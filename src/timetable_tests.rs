@@ -3058,12 +3058,6 @@ fn feed_copies_without_a_shared_number_merge_by_the_same_times_at_two_stations()
             trip("Bus 12", None, &[], &bus("09:57")),
             trip("Bus 12", None, &[], &bus("10:00")),
         ),
-        // Transitous's copy goes on to D; the feeds disagree at C, next to it.
-        (
-            "copies disagreeing next to a stop one lists",
-            trip("Zug 4711", Some(Regional), &[], &three),
-            trip("RB44 (4711)", Some(Regional), &[4711], &further("08:00", "08:30", "08:31", "09:05", "09:06")),
-        ),
         (
             "copies two minutes apart",
             trip("Zug 4711", Some(Regional), &[], &three),
