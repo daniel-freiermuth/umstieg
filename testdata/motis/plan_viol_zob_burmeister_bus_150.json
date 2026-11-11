@@ -1,0 +1,43 @@
+{
+ "itineraries": [
+  {
+   "legs": [
+    {
+     "mode": "BUS",
+     "startTime": "2026-12-21T12:05:00Z",
+     "endTime": "2026-12-21T12:07:00Z",
+     "tripId": "20261221_12:23_de-DELFI_3454281337",
+     "headsign": "Husum(Nordsee) Bahnhof",
+     "routeShortName": "150",
+     "routeLongName": "",
+     "tripShortName": "0150031",
+     "displayName": "150",
+     "agencyName": "Autokraft Kiel GmbH",
+     "from": {
+      "name": "Viöl ZOB",
+      "stopId": "de-DELFI_de:01054:94207::1",
+      "lat": 54.569077,
+      "lon": 9.180705,
+      "tz": "Europe/Berlin",
+      "departure": "2026-12-21T12:05:00Z",
+      "scheduledDeparture": "2026-12-21T12:05:00Z",
+      "pickupType": "NORMAL",
+      "dropoffType": "NORMAL"
+     },
+     "to": {
+      "name": "Viöl Burmeister",
+      "stopId": "de-DELFI_de:01054:94202::1",
+      "lat": 54.569134000000005,
+      "lon": 9.171445,
+      "tz": "Europe/Berlin",
+      "arrival": "2026-12-21T12:07:00Z",
+      "scheduledArrival": "2026-12-21T12:07:00Z",
+      "pickupType": "NORMAL",
+      "dropoffType": "NORMAL"
+     },
+     "intermediateStops": []
+    }
+   ]
+  }
+ ]
+}
