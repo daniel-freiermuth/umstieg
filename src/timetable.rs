@@ -282,6 +282,34 @@ impl Trip {
     fn call_at(&self, station: StationIdx) -> Option<&Call> {
         self.calls.iter().find(|c| c.station == station)
     }
+
+    /// Another copy's `call` here, `copy` being that copy's calls: the call at
+    /// its station nearest it in planned time, if `call` is in turn the copy's
+    /// nearest there. Where a train calls at a station twice (a loop, a
+    /// reversal) and one copy lists a single visit, the other copy's other
+    /// visit is a stop that copy lacks. Times compare arrival to arrival and
+    /// departure to departure: a ride boarding after a long layover is nearer
+    /// the next visit's arrival than its own.
+    fn visit(&self, copy: &[Call], call: &Call) -> Option<&Call> {
+        self.calls.get(visit_of(&self.calls, copy, call)?)
+    }
+}
+
+/// Position in `calls` of [`Trip::visit`].
+fn visit_of(calls: &[Call], copy: &[Call], call: &Call) -> Option<usize> {
+    let nearest = |among: &[Call], to: &Call| {
+        let apart = |a: Timestamp, b: Timestamp| a.duration_since(b).abs();
+        let half = |x: Option<Time>, y: Option<Time>| x.zip(y).map(|(x, y)| apart(x.planned, y.planned));
+        // Like halves where both have one; a leg's end against another's start otherwise.
+        let gap = |c: &Call| {
+            let like = half(c.arrival, to.arrival).into_iter().chain(half(c.departure, to.departure)).min();
+            like.or_else(|| c.planned().zip(to.planned()).map(|(a, b)| apart(a, b))).unwrap_or(SignedDuration::MAX)
+        };
+        among.iter().enumerate().filter(|(_, c)| c.station == to.station).min_by_key(|(_, c)| gap(c)).map(|(k, _)| k)
+    };
+    let k = nearest(calls, call)?;
+    let back = nearest(copy, calls.get(k)?)?;
+    std::ptr::eq(copy.get(back)?, call).then_some(k)
 }
 
 #[derive(Debug, Clone)]
@@ -2080,9 +2108,11 @@ fn merge(
         motis.numbers.iter().find_map(|n| {
             by_number.get(n)?.iter().copied().find(|&i| {
                 motis.calls.iter().any(|c| {
-                    trips.get(i).and_then(|t| t.call_at(c.station)).is_some_and(|d| match (d.planned(), c.planned()) {
-                        (Some(a), Some(b)) => a.duration_since(b).abs() <= MERGE_TOLERANCE,
-                        _ => false,
+                    trips.get(i).and_then(|t| t.visit(&motis.calls, c)).is_some_and(|d| {
+                        match (d.planned(), c.planned()) {
+                            (Some(a), Some(b)) => a.duration_since(b).abs() <= MERGE_TOLERANCE,
+                            _ => false,
+                        }
                     })
                 })
             })
@@ -2204,7 +2234,7 @@ fn merge(
             let fits = |&i: &usize| {
                 let Some(base) = trips.get(i).filter(|_| !same_source(&sources, i)) else { return false };
                 let met = motis.calls.iter().any(|c| {
-                    base.call_at(c.station).is_some_and(|d| {
+                    base.visit(&motis.calls, c).is_some_and(|d| {
                         close(c.arrival.map(|t| t.planned), d.arrival.map(|t| t.planned))
                             || close(c.departure.map(|t| t.planned), d.departure.map(|t| t.planned))
                     })
@@ -2299,6 +2329,8 @@ fn merge(
                 // cancellation). Before and past them it may run, cut short
                 // or starting late.
                 let cancelled = trip.calls.iter().filter(|c| c.from_board).all(|c| c.cancelled);
+                let visits: Vec<Option<usize>> =
+                    motis.calls.iter().map(|c| visit_of(&trip.calls, &motis.calls, c)).collect();
                 let mut added = Vec::new();
                 // Past where its route is known (Trafikverket's announced
                 // stretch) the route names nothing to be off.
@@ -2306,7 +2338,7 @@ fn merge(
                 let known_at = |t: Option<Timestamp>| {
                     t.is_some_and(|t| from.is_none_or(|f| f <= t) && until.is_none_or(|u| t <= u))
                 };
-                for call in &motis.calls {
+                for (call, visit) in motis.calls.iter().zip(visits) {
                     let name = stations.get(call.station.0).and_then(|s| s.board_name.as_ref());
                     let off_route =
                         known_at(call.planned()) && name.is_some_and(|n| !route.is_empty() && !named_on(route, n));
@@ -2319,7 +2351,7 @@ fn merge(
                         && !inside
                         && (owned || !takes(i, reach, call.station) || !on_route(route, call.station));
                     let unanchored = from_feed && !anchored(&anchors, call.planned());
-                    if let Some(base) = trip.calls.iter_mut().find(|b| b.station == call.station) {
+                    if let Some(base) = visit.and_then(|k| trip.calls.get_mut(k)) {
                         // A rule the base doesn't know is the copy's: Trafikverket
                         // announces 3943's departure at Hässleholm, Transitous says
                         // it takes no passengers there; a planner's ride starting
@@ -2335,7 +2367,7 @@ fn merge(
                             base.departure = base.departure.or(call.departure);
                         }
                     }
-                    if trip.call_at(call.station).is_none()
+                    if visit.is_none()
                         && !off_route
                         && !unknown_inside
                         && !unanchored
@@ -2460,7 +2492,7 @@ fn agree(a: &Call, b: &Call) -> bool {
 /// `calls` of another copy at stations `base` calls at too: (planned time,
 /// whether the copies agree there).
 fn anchors_of(base: &Trip, calls: &[Call]) -> Vec<(Timestamp, bool)> {
-    calls.iter().filter_map(|c| Some((c.planned()?, agree(c, base.call_at(c.station)?)))).collect()
+    calls.iter().filter_map(|c| Some((c.planned()?, agree(c, base.visit(calls, c)?)))).collect()
 }
 
 /// Whether a stop at `t` lies only next to `anchors` where the copies agree.
@@ -2482,7 +2514,7 @@ fn absorbs(base: &Trip, other: &Trip) -> bool {
     }
     let anchors = anchors_of(base, &other.calls);
     other.calls.iter().all(|c| {
-        base.call_at(c.station).map_or_else(
+        base.visit(&other.calls, c).map_or_else(
             || anchored(&anchors, c.planned()),
             |b| {
                 let lacks =
@@ -2508,7 +2540,7 @@ fn in_step(base: &Trip, other: &Trip) -> bool {
     let mut compared = other
         .calls
         .iter()
-        .filter_map(|c| Some((c, base.call_at(c.station)?)))
+        .filter_map(|c| Some((c, base.visit(&other.calls, c)?)))
         .filter(|(c, b)| !(c.several_stops || b.several_stops))
         .peekable();
     compared.peek().is_some() && compared.all(|(c, b)| same(c.arrival, b.arrival) && same(c.departure, b.departure))
@@ -2524,7 +2556,7 @@ fn in_step(base: &Trip, other: &Trip) -> bool {
 fn one_run(base: &Trip, other: &Trip) -> bool {
     // (other's planned time, base's) at each station both list.
     let shared: Vec<Span> =
-        other.calls.iter().filter_map(|c| Some((c.planned()?, base.call_at(c.station)?.planned()?))).collect();
+        other.calls.iter().filter_map(|c| Some((c.planned()?, base.visit(&other.calls, c)?.planned()?))).collect();
     let pairs = || shared.iter().flat_map(|a| shared.iter().map(move |b| (a, b)));
     let same_way = pairs().any(|(a, b)| a.0 < b.0 && a.1 < b.1) && !pairs().any(|(a, b)| a.0 < b.0 && a.1 > b.1);
     let ends = |side: fn(&Span) -> Timestamp| shared.iter().map(side).min().zip(shared.iter().map(side).max());
@@ -2536,10 +2568,9 @@ fn one_run(base: &Trip, other: &Trip) -> bool {
 /// Whether `other` has `base`'s very times at every station both list.
 fn same_times(base: &Trip, other: &Trip) -> bool {
     let same = |a: Option<Time>, b: Option<Time>| a.zip(b).is_none_or(|(a, b)| a.planned == b.planned);
-    other
-        .calls
-        .iter()
-        .all(|c| base.call_at(c.station).is_none_or(|b| same(c.arrival, b.arrival) && same(c.departure, b.departure)))
+    other.calls.iter().all(|c| {
+        base.visit(&other.calls, c).is_none_or(|b| same(c.arrival, b.arrival) && same(c.departure, b.departure))
+    })
 }
 
 /// Whether a route names the station `name`, as feeds name one station
