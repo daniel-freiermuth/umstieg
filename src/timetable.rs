@@ -685,6 +685,8 @@ pub async fn build(
         }
         None => Vec::new(),
     };
+    // Every leg is in: the planners' and Transitous's departures in Sweden.
+    join_legs(&mut rough.trips);
     stations.name_by_db((origin_idx, destination_idx));
     let from_trafikverket = !swedish.is_empty() && !sweden_from_transitous;
     // Without DB or Trafikverket every train comes from the planners, and two
@@ -843,9 +845,17 @@ fn add_departures(
     }
 }
 
-/// `leg`'s train, at `calls`, into `trips` by its trip id. Legs of one trip
-/// from different answers meet where one ends (arrival only) and another
-/// starts (departure only).
+/// `leg`'s train, at `calls`, into `trips` by its trip id. A call already
+/// known is one sharing a planned time at its station: a train can call at
+/// a station twice (a loop, a reversal). A new call goes next to the known
+/// call its leg passes before or after it, so [`join_legs`]'s sort keeps a
+/// leg's order among calls at one minute (hops taking none). A leg sharing
+/// no known call goes before the first known call planned after its start:
+/// one the train reached during the leg would be on it, so the train
+/// reaches that call after the leg's end. It goes before the known calls the
+/// train leaves just ahead of that one too (at its start minute, the leg
+/// taking none): each runs on to the known call after it, so no leg comes
+/// between.
 fn add_trip(trips: &mut HashMap<String, Trip>, trip_id: &str, leg: &Leg, calls: Vec<Call>) {
     let entry = trips.entry(trip_id.to_owned()).or_insert_with(|| Trip {
         label: leg.label(),
@@ -855,17 +865,91 @@ fn add_trip(trips: &mut HashMap<String, Trip>, trip_id: &str, leg: &Leg, calls: 
         calls: Vec::new(),
         transitous: true,
     });
+    // Where the leg's next new call goes, once one of its calls is known;
+    // before that, its new calls wait for the first known one.
+    let mut next: Option<usize> = None;
+    let mut before = Vec::new();
     for call in calls {
-        match entry.calls.iter_mut().find(|c| c.station == call.station) {
-            Some(known) => {
-                known.arrival = known.arrival.or(call.arrival);
-                known.departure = known.departure.or(call.departure);
-                // Each leg says only the rules of the halves it rides.
-                known.access.board = known.access.board.or(call.access.board);
-                known.access.alight = known.access.alight.or(call.access.alight);
+        match entry.calls.iter_mut().enumerate().find(|(_, c)| same_visit(c, &call)) {
+            Some((known, c)) => {
+                absorb(c, &call);
+                let waiting = before.len();
+                entry.calls.splice(known..known, std::mem::take(&mut before));
+                next = Some(known.saturating_add(waiting).saturating_add(1));
             }
-            None => entry.calls.push(call),
+            None => match &mut next {
+                Some(at) => {
+                    entry.calls.insert(*at, call);
+                    *at = at.saturating_add(1);
+                }
+                None => before.push(call),
+            },
         }
+    }
+    let start = before.first().and_then(Call::planned);
+    let after =
+        start.and_then(|start| entry.calls.iter().position(|c| c.planned() > Some(start))).unwrap_or(entry.calls.len());
+    let left_ahead = entry.calls.iter().take(after).rev().take_while(|c| c.departure.is_some()).count();
+    let at = after.saturating_sub(left_ahead);
+    entry.calls.splice(at..at, before);
+}
+
+/// Whether `a` and `b` are one stop of a train: at one station, sharing a
+/// planned arrival or departure, or one leg ending there (arrival only) at
+/// the very minute the next starts (departure only): no dwell.
+fn same_visit(a: &Call, b: &Call) -> bool {
+    let planned = |t: Option<Time>| t.map(|t| t.planned);
+    let meet = |end: &Call, start: &Call| {
+        end.departure.is_none()
+            && start.arrival.is_none()
+            && planned(end.arrival).is_some_and(|t| planned(start.departure) == Some(t))
+    };
+    a.station == b.station
+        && (planned(a.arrival).is_some_and(|t| planned(b.arrival) == Some(t))
+            || planned(a.departure).is_some_and(|t| planned(b.departure) == Some(t))
+            || meet(a, b)
+            || meet(b, a))
+}
+
+/// `call`'s times where `known`, the same stop, lacks them.
+fn absorb(known: &mut Call, call: &Call) {
+    known.arrival = known.arrival.or(call.arrival);
+    known.departure = known.departure.or(call.departure);
+    // Each leg says only the rules of the halves it rides.
+    known.access.board = known.access.board.or(call.access.board);
+    known.access.alight = known.access.alight.or(call.access.alight);
+}
+
+/// A trip's calls from all its legs, in time order, as one stop where a leg
+/// ends (arrival only) and the next starts there (departure only), or where
+/// copies of a stop met only through a third. Once every leg is in: legs
+/// ending and starting at different visits of a station only look like
+/// meeting while the stops between them are unknown. Calls at one minute
+/// (hops taking none) keep their order from [`add_trip`]: a leg's own, and
+/// a leg's that started earlier before another's starting at that minute.
+/// Other neighbouring calls at one station are stops in a row there from
+/// different answers (one riding past Marktplatz and Rathaus, 200 m on,
+/// another boarding at Rathaus): one call, as [`leg_calls`] makes them,
+/// with the first's times and a departure where it lacks one.
+fn join_legs(trips: &mut HashMap<String, Trip>) {
+    for trip in trips.values_mut() {
+        trip.calls.sort_by_key(Call::planned);
+        trip.calls.dedup_by(|later, earlier| {
+            if later.station != earlier.station {
+                return false;
+            }
+            let meet = earlier.departure.is_none() && later.arrival.is_none();
+            if meet || same_visit(earlier, later) {
+                absorb(earlier, later);
+            } else {
+                // The later's arrival would come after the first's departure.
+                earlier.departure = earlier.departure.or(later.departure);
+                earlier.access.board = earlier.access.board.or(later.access.board);
+                earlier.several_stops = true;
+            }
+            earlier.several_stops |= later.several_stops;
+            true
+        });
     }
 }
 
