@@ -485,6 +485,25 @@ describe("the best connections", () => {
     expect(search(net, [], { ...window, maxDuration: 60 * M })).toEqual(["1:0>2@0 2:2>9@57"]);
   });
 
+  test("boarding there instead counts the stops from boarding that train on, not those before", () => {
+    // A walk from 0 to 1 (10 min) for bus 1 at 20 to 2 at 60, where bus 2 leaves at 57 (a change
+    // missed by 3 min) for 9 at 58. Bus 2 also left 0 at 0, reaching 2 and 9 within 59 minutes:
+    // listed, so changing to it at 2 is a detour, though bus 1 reached 2 later than that.
+    const net = [
+      ride(1, [
+        [1, 20],
+        [2, 60],
+      ]),
+      ride(2, [
+        [0, 0],
+        [2, 57, 57],
+        [9, 58],
+      ]),
+      walk(0, 1, 10),
+    ];
+    expect(search(net, [], { until: 30 * M, maxDuration: 59 * M })).toEqual(["2:0>9@0"]);
+  });
+
   test("boarding a train at the origin instead counts only if it leaves within the window", () => {
     // 1 from 0 at 25 to 1 at 40; 2 from 0 at 35 via 1 (45 to 50) to 9 at 70.
     const net = [
