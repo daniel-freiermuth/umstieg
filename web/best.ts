@@ -550,6 +550,7 @@ function search(
     // and reaching every stop from there in time (after a missed change, one may be reached
     // later than the destination).
     const detour = deferred.some(([from, u]) => {
+      // Stryker disable next-line UnaryOperator: from boarding a train on, every presence has a `latest`.
       const latest = Math.max(...presence.slice(from).map((p) => p.latest ?? -Infinity));
       return u.some(({ stations, by }) => latest <= by && !stations.some((s) => visited[s]));
     });
