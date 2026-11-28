@@ -370,7 +370,7 @@ impl Db {
             let (mut ids, mut visits) = (Vec::new(), Vec::new());
             for visit in self.plan(eva, &slot).await?.iter() {
                 if let Some(class) = visit.class {
-                    coverage.0.push((slot.clone(), class));
+                    coverage.0.push((utc_hour(*hour), class));
                 }
                 let id = visit_id(visit);
                 let mut visit = visit.clone();
@@ -418,21 +418,27 @@ fn parse_station_cache(text: &str) -> HashMap<String, Option<Station>> {
         .collect()
 }
 
-/// (slot, class) pairs a fetched board contains: if a board lists trains of a
-/// class for an hour, a train of that class missing from it does not call there.
+/// (UTC hour, class) pairs a fetched board contains: if a board lists trains of
+/// a class for an hour, a train of that class missing from it does not call there.
+/// Not keyed by `slot`: the night clocks go back, one slot spans two UTC hours.
 #[derive(Debug, Clone, Default)]
-pub struct Coverage(Vec<(String, ProductClass)>);
+pub struct Coverage(Vec<(i64, ProductClass)>);
 
 impl Coverage {
     pub fn covers(&self, at: Timestamp, class: ProductClass) -> bool {
-        let slot = slot(at);
-        self.0.iter().any(|(s, c)| *s == slot && *c == class)
+        let hour = utc_hour(at);
+        self.0.iter().any(|&(h, c)| h == hour && c == class)
     }
 
     /// Coverage of the given (time, class) pairs: a board's trains.
     pub fn of(entries: &[(Timestamp, ProductClass)]) -> Self {
-        Self(entries.iter().map(|&(t, c)| (slot(t), c)).collect())
+        Self(entries.iter().map(|&(t, c)| (utc_hour(t), c)).collect())
     }
+}
+
+/// Hours since the epoch, the UTC hour `t` falls in.
+fn utc_hour(t: Timestamp) -> i64 {
+    t.as_second().div_euclid(3600)
 }
 
 /// "YYMMDD/HH" in German local time, the API's hour slot format.
