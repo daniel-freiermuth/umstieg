@@ -2040,6 +2040,11 @@ var asPick = (t) => ({
 });
 function applyPicks() {
   candidates = withBest(narrow(picks));
+  for (const i of candidates?.chains ?? []) {
+    const { group } = item(D.chains, i);
+    if (!rowed.has(group))
+      groupRow(group);
+  }
   pinned = candidates === null ? null : pinAfter(candidates.chains, pinned);
 }
 var searched = new Map;
@@ -2069,10 +2074,7 @@ function chainOf(c) {
     add(p);
     return D.pieces.length - 1;
   });
-  const groups = D.groups.length;
   const group = groupOf(D.groups, D.trips, c);
-  if (D.groups.length > groups)
-    groupRow(group);
   D.chains.push({ group, header: header(c, D.limits.minTransfer, clock), pieces });
   const i = D.chains.length - 1;
   const fallbacks = c.steps.filter((s) => s.kind === "ride").slice(1).flatMap((_, change) => alternatives.forChange(c, change).map((a) => ({
@@ -2417,7 +2419,9 @@ document.addEventListener("keydown", (e) => {
   refresh();
 });
 var groupsEl = byId("groups", HTMLDivElement);
+var rowed = new Set;
 function groupRow(i) {
+  rowed.add(i);
   const g = item(D.groups, i);
   const row = document.createElement("div");
   row.className = "group";
