@@ -530,11 +530,14 @@ function search(
     const v = visited[s] ?? 0;
     return v ? v - 1 : null;
   };
-  const presence: Presence[] = [];
+  // With, as the server's, the latest arrival on the way there from the stop
+  // before: the arrival, or a later one at a station the ride passed; null at the origin.
+  const presence: (Presence & { latest: number | null })[] = [];
   const used = new Set<number>();
   const steps: Step[] = [];
-  // Per train boarded, what makes boarding it no detour after all (as `detourUnless` says).
-  const deferred: Unless[][] = [];
+  // Per train boarded, the first presence after boarding it and what makes boarding it
+  // no detour after all (as `detourUnless` says).
+  const deferred: [number, Unless[]][] = [];
   let found: Connection[] = [];
   let nodes = 0;
   let complete = true;
@@ -543,8 +546,14 @@ function search(
   let slack: number | null = null;
 
   const record = (arrival: number): void => {
-    // A detour after all: boarding a train earlier was listed, passing none of the stations.
-    if (deferred.some((u) => u.some(({ stations, by }) => arrival <= by && !stations.some((s) => visited[s])))) return;
+    // A detour after all: boarding a train earlier was listed, passing none of the stations
+    // and reaching every stop from there in time (after a missed change, one may be reached
+    // later than the destination).
+    const detour = deferred.some(([from, u]) => {
+      const latest = Math.max(...presence.slice(from).map((p) => p.latest ?? -Infinity));
+      return u.some(({ stations, by }) => latest <= by && !stations.some((s) => visited[s]));
+    });
+    if (detour) return;
     if (!needs.every((n) => meets(steps, n))) return;
     const c: Connection = { steps: [...steps], departure: leave, arrival, changes: rides - 1, slack };
     const k = keyOf(c);
@@ -608,9 +617,18 @@ function search(
         const end = start + d;
         steps.push({ kind: "walk", from: station, to, start, end });
         // The origin, where a train calling there too is boarded instead, and where the walk leads.
-        const marks: Presence[] =
-          deadline === null ? [{ station, arrival: null, since: limits.from, slackOut: null, starts: 0 }] : [];
-        marks.push({ station: to, arrival: end, since: end, slackOut: null, starts: deadline === null ? d : null });
+        const marks: (Presence & { latest: number | null })[] =
+          deadline === null
+            ? [{ station, arrival: null, since: limits.from, slackOut: null, starts: 0, latest: null }]
+            : [];
+        marks.push({
+          station: to,
+          arrival: end,
+          since: end,
+          slackOut: null,
+          starts: deadline === null ? d : null,
+          latest: end,
+        });
         presence.push(...marks);
         visited[to] = presence.length;
         // The walk's length counts against the departure only before the first train.
@@ -642,13 +660,13 @@ function search(
         if (u === null) continue;
         unless = u;
       }
-      deferred.push(unless);
       const saved = { leave, slack };
       const here = presence[presence.length - 1];
       const first = rides === 0;
       // The change made here, for detour checks further on; at the origin
       // (or where a walk from it led), the first train's departure.
-      if (first || !here) presence.push({ station, arrival: null, since: dep, slackOut: null, starts: lead });
+      if (first || !here)
+        presence.push({ station, arrival: null, since: dep, slackOut: null, starts: lead, latest: null });
       else here.slackOut = here.arrival === null ? null : dep - here.arrival;
       if (first) {
         leave = dep - lead;
@@ -660,6 +678,9 @@ function search(
       rides++;
       // The stop each station passed leads to.
       const stop = presence.length;
+      deferred.push([stop, unless]);
+      // The latest arrival at a station passed so far.
+      let latest = dep;
       const passed: number[] = [],
         through: number[] = [];
       for (let j = k + 1; j < run.calls.length; j++) {
@@ -667,6 +688,7 @@ function search(
         // Arriving before departing means merged data disagrees: no riding on.
         if (visited[c.station] || c.arr === null || c.arr > limit || c.arr < dep) break;
         visited[c.station] = stop + 1;
+        latest = Math.max(latest, c.arr);
         passed.push(c.station);
         // Passed without stopping: ridden through, not left.
         if (run.skips.has(j)) {
@@ -677,7 +699,7 @@ function search(
         const lb = limits.lowerBound;
         if (lb && !((lb[c.station] ?? Infinity) < (lb[station] ?? -Infinity))) continue;
         steps.push({ kind: "ride", trip: run.trip, calls: run.calls.slice(k, j + 1), passes: [...through] });
-        presence.push({ station: c.station, arrival: c.arr, since: c.arr, slackOut: null, starts: null });
+        presence.push({ station: c.station, arrival: c.arr, since: c.arr, slackOut: null, starts: null, latest });
         explore(c.station, c.arr, limit, false, 0);
         presence.pop();
         steps.pop();

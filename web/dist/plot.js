@@ -638,7 +638,11 @@ function search(pieces, network, stations, limits, needs, maxNodes, every) {
   let leave = 0;
   let slack = null;
   const record2 = (arrival) => {
-    if (deferred.some((u) => u.some(({ stations: stations2, by }) => arrival <= by && !stations2.some((s) => visited[s]))))
+    const detour = deferred.some(([from, u]) => {
+      const latest = Math.max(...presence2.slice(from).map((p) => p.latest ?? -Infinity));
+      return u.some(({ stations: stations2, by }) => latest <= by && !stations2.some((s) => visited[s]));
+    });
+    if (detour)
       return;
     if (!needs.every((n) => meets(steps, n)))
       return;
@@ -698,8 +702,15 @@ function search(pieces, network, stations, limits, needs, maxNodes, every) {
         }
         const end = start + d;
         steps.push({ kind: "walk", from: station, to, start, end });
-        const marks = deadline === null ? [{ station, arrival: null, since: limits.from, slackOut: null, starts: 0 }] : [];
-        marks.push({ station: to, arrival: end, since: end, slackOut: null, starts: deadline === null ? d : null });
+        const marks = deadline === null ? [{ station, arrival: null, since: limits.from, slackOut: null, starts: 0, latest: null }] : [];
+        marks.push({
+          station: to,
+          arrival: end,
+          since: end,
+          slackOut: null,
+          starts: deadline === null ? d : null,
+          latest: end
+        });
         presence2.push(...marks);
         visited[to] = presence2.length;
         explore(to, end, deadline, true, d);
@@ -736,12 +747,11 @@ function search(pieces, network, stations, limits, needs, maxNodes, every) {
           continue;
         unless = u;
       }
-      deferred.push(unless);
       const saved = { leave, slack };
       const here = presence2[presence2.length - 1];
       const first = rides === 0;
       if (first || !here)
-        presence2.push({ station, arrival: null, since: dep, slackOut: null, starts: lead });
+        presence2.push({ station, arrival: null, since: dep, slackOut: null, starts: lead, latest: null });
       else
         here.slackOut = here.arrival === null ? null : dep - here.arrival;
       if (first) {
@@ -754,12 +764,15 @@ function search(pieces, network, stations, limits, needs, maxNodes, every) {
       used.add(run.trip);
       rides++;
       const stop = presence2.length;
+      deferred.push([stop, unless]);
+      let latest = dep;
       const passed = [], through = [];
       for (let j = k + 1;j < run.calls.length; j++) {
         const c = item(run.calls, j);
         if (visited[c.station] || c.arr === null || c.arr > limit || c.arr < dep)
           break;
         visited[c.station] = stop + 1;
+        latest = Math.max(latest, c.arr);
         passed.push(c.station);
         if (run.skips.has(j)) {
           through.push(j - k);
@@ -769,7 +782,7 @@ function search(pieces, network, stations, limits, needs, maxNodes, every) {
         if (lb && !((lb[c.station] ?? Infinity) < (lb[station] ?? -Infinity)))
           continue;
         steps.push({ kind: "ride", trip: run.trip, calls: run.calls.slice(k, j + 1), passes: [...through] });
-        presence2.push({ station: c.station, arrival: c.arr, since: c.arr, slackOut: null, starts: null });
+        presence2.push({ station: c.station, arrival: c.arr, since: c.arr, slackOut: null, starts: null, latest });
         explore(c.station, c.arr, limit, false, 0);
         presence2.pop();
         steps.pop();
