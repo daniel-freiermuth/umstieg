@@ -741,6 +741,12 @@ const asPick = (t: Target | Picked): Picked => ({
 });
 function applyPicks(): void {
   candidates = withBest(narrow(picks));
+  // A group none of the listed connections is in gets its row too, to hide it,
+  // once picks list one of its connections: not when a hover's preview finds one.
+  for (const i of candidates?.chains ?? []) {
+    const { group } = item(D.chains, i);
+    if (!rowed.has(group)) groupRow(group);
+  }
   pinned = candidates === null ? null : pinAfter(candidates.chains, pinned);
 }
 
@@ -782,10 +788,7 @@ function chainOf(c: Connection): number {
     add(p);
     return D.pieces.length - 1;
   });
-  const groups = D.groups.length;
   const group = groupOf(D.groups, D.trips, c);
-  // A group none of the listed connections is in gets its row too, to hide it.
-  if (D.groups.length > groups) groupRow(group);
   D.chains.push({ group, header: header(c, D.limits.minTransfer, clock), pieces });
   const i = D.chains.length - 1;
   // Fallbacks per change, as the server computes them for the listed ones.
@@ -1175,8 +1178,11 @@ document.addEventListener("keydown", (e) => {
 });
 
 const groupsEl = byId("groups", HTMLDivElement);
+/** The groups with a row in the group list. */
+const rowed = new Set<number>();
 /** Group `i`'s row in the group list: hovering highlights its listed connections, clicking hides it. */
 function groupRow(i: number): void {
+  rowed.add(i);
   const g = item(D.groups, i);
   const row = document.createElement("div");
   row.className = "group";
