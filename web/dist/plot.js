@@ -445,9 +445,12 @@ function detourUnless(presence2, earlier, dep, deadline, limits, reached) {
       const stations = comfortable && (leaves === null || leaves <= limits.until) ? notYetPassed(stop, earlier.slice(at + 1), reached) : null;
       if (stations) {
         const by = leaves === null ? Infinity : leaves + limits.maxDuration;
-        if (stations.length === 0 && by >= deadline)
+        const lb = limits.lowerBound;
+        const remaining = lb ? lb[p.station] ?? -Infinity : null;
+        const forward = remaining === null || remaining >= (lb?.[here.station] ?? -Infinity);
+        if (stations.length === 0 && by >= deadline && forward)
           return null;
-        unless.push({ stations, by });
+        unless.push({ stations, by, remaining });
       }
     }
     worst = Math.min(worst, p.slackOut ?? Infinity);
@@ -638,11 +641,13 @@ function search(pieces, network, stations, limits, needs, maxNodes, every) {
   let leave = 0;
   let slack = null;
   const record2 = (arrival) => {
-    const detour = deferred.some(([from, u]) => {
-      const latest = Math.max(...presence2.slice(from).map((p) => p.latest ?? -Infinity));
-      return u.some(({ stations: stations2, by }) => latest <= by && !stations2.some((s) => visited[s]));
-    });
-    if (detour)
+    const lb = limits.lowerBound;
+    const detour = ([left, unless]) => {
+      const latest = Math.max(...presence2.slice(left).map((p) => p.latest ?? -Infinity));
+      const remaining = lb?.[item(presence2, left).station] ?? Infinity;
+      return unless.some((u) => latest <= u.by && (u.remaining === null || remaining < u.remaining) && !u.stations.some((s) => visited[s]));
+    };
+    if (deferred.some(detour))
       return;
     if (!needs.every((n) => meets(steps, n)))
       return;
