@@ -504,6 +504,37 @@ describe("the best connections", () => {
     expect(search(net, [], { until: 30 * M, maxDuration: 59 * M })).toEqual(["2:0>9@0"]);
   });
 
+  test("forward only: boarding there instead counts only where its ride reduces the best case too", () => {
+    // A 5-minute walk from 0 to 1; 1 from 0 at 15 via 1 (20) and 2 (35) to 3 at 50;
+    // 2 from 2 at 40 to 9 at 60; 4 from 3 at 52 to 9 at 57. 0 is as close to 9 as 2:
+    // 1 from 0 to 2 is no progress, never listed, so the walk to it is no detour.
+    const net = [
+      walk(0, 1, 5),
+      ride(1, [
+        [0, 15],
+        [1, 20, 20],
+        [2, 35, 35],
+        [3, 50],
+      ]),
+      ride(2, [
+        [2, 40],
+        [9, 60],
+      ]),
+    ];
+    const lowerBound = [20, 35, 20, 5, 0, 0, 0, 0, 0, 0];
+    expect(search(net)).toEqual(["1:0>2@15 2:2>9@40"]);
+    expect(search(net, [], { lowerBound })).toEqual(["walk 0>1@15 1:1>2@20 2:2>9@40"]);
+    // Leaving 1 at 3 instead, closer to 9 than 0, 1 from 0 is progress: the walk to it is pruned there.
+    const on = [
+      ...net,
+      ride(4, [
+        [3, 52],
+        [9, 57],
+      ]),
+    ];
+    expect(search(on, [], { lowerBound })).toEqual(["1:0>3@15 4:3>9@52", "walk 0>1@15 1:1>2@20 2:2>9@40"]);
+  });
+
   test("boarding a train at the origin instead counts only if it leaves within the window", () => {
     // 1 from 0 at 25 to 1 at 40; 2 from 0 at 35 via 1 (45 to 50) to 9 at 70.
     const net = [
@@ -977,7 +1008,8 @@ describe("detourUnless", () => {
       maxDuration = 100,
       reached = (): number | null => null,
     }: { deadline?: number; until?: number; maxDuration?: number; reached?: (s: number) => number | null } = {},
-  ): Unless[] | null => detourUnless(stops, earlier, dep, deadline, { until, maxDuration, minTransfer: 3 }, reached);
+  ): Unless[] | null =>
+    detourUnless(stops, earlier, dep, deadline, { until, maxDuration, minTransfer: 3, lowerBound: null }, reached);
   test("nothing to compare at the start", () => {
     expect(unless([], calls([0, 5]), 10)).toEqual([]);
     expect(unless([at(0, null, 5)], calls([0, 5]), 10)).toEqual([]);
@@ -1006,10 +1038,10 @@ describe("detourUnless", () => {
     const stops = [at(0, null, 5, 10), at(2, 20, 20)];
     const train = calls([0, 8], [5, 12], [6, 15]);
     // 5 and 6 not visited: a detour unless the rest of the connection passes one.
-    expect(unless(stops, train, 30)).toEqual([{ stations: [5, 6], by: Infinity }]);
+    expect(unless(stops, train, 30)).toEqual([{ stations: [5, 6], by: Infinity, remaining: null }]);
     // 5 passed on the way to 2: a detour whatever follows, as long as 6 is not passed later.
     expect(unless(stops, train, 30, { reached: (s) => (s === 5 ? 1 : null) })).toEqual([
-      { stations: [6], by: Infinity },
+      { stations: [6], by: Infinity, remaining: null },
     ]);
     expect(unless(stops, calls([0, 8], [5, 12]), 30, { reached: (s) => (s === 5 ? 1 : null) })).toBeNull();
     // At a station the connection had been at by then (0's stop): that ride would end there, no alternative.
@@ -1020,7 +1052,9 @@ describe("detourUnless", () => {
     const stops = [at(0, null, 0, null, 0), at(1, 10, 10, null, 10)];
     const train = calls([0, 4]);
     // Arriving by 4 + 35 is that detour; arriving later, it was never listed.
-    expect(unless(stops, train, 35, { deadline: 60, maxDuration: 35 })).toEqual([{ stations: [], by: 39 }]);
+    expect(unless(stops, train, 35, { deadline: 60, maxDuration: 35 })).toEqual([
+      { stations: [], by: 39, remaining: null },
+    ]);
     expect(unless(stops, train, 35, { deadline: 39, maxDuration: 35 })).toBeNull();
     // Leaving the origin after the window: no alternative.
     expect(unless(stops, train, 35, { until: 3 })).toEqual([]);
@@ -1029,10 +1063,22 @@ describe("detourUnless", () => {
     // leaves the origin a walk (10 minutes) before, from the walk's end or the boarding there.
     const walked = [...stops, at(1, null, 15, null, 10), at(2, 25, 25)];
     const late = calls([1, 20]);
-    const listed = { stations: [], by: 45 };
+    const listed = { stations: [], by: 45, remaining: null };
     expect(unless(walked, late, 35, { deadline: 60, maxDuration: 35 })).toEqual([listed, listed]);
     expect(unless(walked, late, 35, { until: 9 })).toEqual([]);
     expect(unless(walked, late, 35, { until: 10 })).toBeNull();
+  });
+  test("with forward only, a detour whatever follows only where the earlier stop is no closer to the end", () => {
+    // The origin and a 10-minute walk to 1: boarding there at 35 a train that left 0 at 4, arriving by 39.
+    const stops = [at(0, null, 0, null, 0), at(1, 10, 10, null, 10)];
+    const train = calls([0, 4]);
+    const forward = (lowerBound: number[]): Unless[] | null =>
+      detourUnless(stops, train, 35, 39, { until: 100, maxDuration: 35, minTransfer: 3, lowerBound }, () => null);
+    // From 0 as close as from 1, or further: any ride from 1 is progress from 0 too.
+    expect(forward([20, 20])).toBeNull();
+    expect(forward([30, 20])).toBeNull();
+    // From 0 closer: a detour only where the connection leaves the train closer still.
+    expect(forward([10, 20])).toEqual([{ stations: [], by: 39, remaining: 10 }]);
   });
 });
 

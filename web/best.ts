@@ -227,11 +227,15 @@ export interface Presence {
 
 /**
  * What makes boarding a train from one earlier stop no detour after all: the
- * rest of the connection passes one of `stations`, or arrives after `by`.
+ * rest of the connection passes one of `stations`, or arrives after `by`, or,
+ * with forward only, leaves the train where the least remaining time is not
+ * below `remaining`, the earlier stop's (riding there from it is no progress;
+ * null without forward only).
  */
 export interface Unless {
   stations: number[];
   by: number;
+  remaining: number | null;
 }
 
 /**
@@ -246,18 +250,23 @@ export interface Unless {
  * also an earlier one, there or where the walk led, but only for a
  * connection arriving within the travel time limit from leaving the origin
  * for it. Either way only one leaving the origin within the window counts,
- * as the search lists no other. As the server's: null if it is a detour
+ * as the search lists no other. With forward only, only one whose ride from
+ * the earlier stop reduces the best case too counts, as the search lists no
+ * other: where the least remaining time there is below that of where the
+ * connection boards, wherever it leaves the train; otherwise only where it
+ * does so below the earlier stop's. As the server's: null if it is a detour
  * whatever follows (arriving by `deadline`); otherwise, per earlier stop it
  * is a detour from unless the rest of the connection passes one or arrives
  * later, the stations the train passes from there that the connection has
- * not been at (none: no detour) and the latest arrival boarding there allows.
+ * not been at (none: no detour), the latest arrival boarding there allows
+ * and its least remaining time.
  */
 export function detourUnless(
   presence: readonly Presence[],
   earlier: readonly Call[],
   dep: number,
   deadline: number,
-  limits: Pick<Limits, "until" | "maxDuration" | "minTransfer">,
+  limits: Pick<Limits, "until" | "maxDuration" | "minTransfer" | "lowerBound">,
   reached: (station: number) => number | null,
 ): Unless[] | null {
   const unless: Unless[] = [];
@@ -280,8 +289,13 @@ export function detourUnless(
       if (stations) {
         // It may leave the origin earlier than the connection and take longer: listed only if within the limit.
         const by = leaves === null ? Infinity : leaves + limits.maxDuration;
-        if (stations.length === 0 && by >= deadline) return null;
-        unless.push({ stations, by });
+        // As the ride loop's: a train boarded at a station missing from the server's bounds is never left.
+        const lb = limits.lowerBound;
+        const remaining = lb ? (lb[p.station] ?? -Infinity) : null;
+        // Wherever the connection leaves the train, riding there from the earlier stop is progress too.
+        const forward = remaining === null || remaining >= (lb?.[here.station] ?? -Infinity);
+        if (stations.length === 0 && by >= deadline && forward) return null;
+        unless.push({ stations, by, remaining });
       }
     }
     worst = Math.min(worst, p.slackOut ?? Infinity);
@@ -535,9 +549,9 @@ function search(
   const presence: (Presence & { latest: number | null })[] = [];
   const used = new Set<number>();
   const steps: Step[] = [];
-  // Per train boarded, the first presence after boarding it and what makes boarding it
-  // no detour after all (as `detourUnless` says).
-  const deferred: [number, Unless[]][] = [];
+  // Per train boarded, the presence where it is left (the first after boarding it) and
+  // what makes boarding it no detour after all (as `detourUnless` says).
+  const deferred: [left: number, unless: Unless[]][] = [];
   let found: Connection[] = [];
   let nodes = 0;
   let complete = true;
@@ -548,13 +562,19 @@ function search(
   const record = (arrival: number): void => {
     // A detour after all: boarding a train earlier was listed, passing none of the stations
     // and reaching every stop from there in time (after a missed change, one may be reached
-    // later than the destination).
-    const detour = deferred.some(([from, u]) => {
+    // later than the destination) and, with forward only, leaving it where less remains
+    // than where it would be boarded.
+    const lb = limits.lowerBound;
+    const detour = ([left, unless]: [number, Unless[]]): boolean => {
       // Stryker disable next-line UnaryOperator: from boarding a train on, every presence has a `latest`.
-      const latest = Math.max(...presence.slice(from).map((p) => p.latest ?? -Infinity));
-      return u.some(({ stations, by }) => latest <= by && !stations.some((s) => visited[s]));
-    });
-    if (detour) return;
+      const latest = Math.max(...presence.slice(left).map((p) => p.latest ?? -Infinity));
+      const remaining = lb?.[item(presence, left).station] ?? Infinity;
+      return unless.some(
+        (u) =>
+          latest <= u.by && (u.remaining === null || remaining < u.remaining) && !u.stations.some((s) => visited[s]),
+      );
+    };
+    if (deferred.some(detour)) return;
     if (!needs.every((n) => meets(steps, n))) return;
     const c: Connection = { steps: [...steps], departure: leave, arrival, changes: rides - 1, slack };
     const k = keyOf(c);
