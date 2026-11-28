@@ -2885,6 +2885,55 @@ async fn boards_are_asked_about_whole_hours() {
 }
 
 #[tokio::test]
+async fn boards_cover_utc_hours_on_the_night_clocks_go_back() {
+    use crate::testkit::{TvRun, TvWorld};
+    // On 2026-10-25 both 00:xx and 01:xx UTC are 02:xx in Berlin.
+    let world = TvWorld::new(
+        vec![
+            ("G", "Göteborg C", "SE", GOTEBORG.0, GOTEBORG.1),
+            ("Kh", "Karlshamn", "SE", KARLSHAMN.0, KARLSHAMN.1),
+            ("Dk.kh", "Köpenhamn H", "DK", 55.672, 12.565),
+        ],
+        vec![
+            TvRun {
+                ident: "1060",
+                product: "Öresundståg",
+                traffic: "Tåg",
+                stops: vec![("Kh", "24:28", "24:30"), ("Dk.kh", "26:00", "")],
+            },
+            TvRun {
+                ident: "1062",
+                product: "Öresundståg",
+                traffic: "Tåg",
+                stops: vec![("Kh", "", "25:30"), ("Dk.kh", "27:30", "")],
+            },
+        ],
+    );
+    let url = crate::testkit::serve_trafikverket(&world).await;
+    let tv = crate::trafikverket::Trafikverket::new(&url, "key", "umstieg-test").unwrap();
+    let mut stations = Stations::default();
+    let origin = stations.intern(Sighting { name: "Göteborg C", position: Some(GOTEBORG), ..Sighting::default() });
+    let destination = stations.intern(Sighting { name: "Karlshamn", position: Some(KARLSHAMN), ..Sighting::default() });
+    // Karlshamn's board until 01:00 UTC lists 1060 at 00:30 UTC: it covers
+    // that hour, not 01:00 to 02:00 UTC, which it was never asked about.
+    let corridor = HashMap::from([(origin, (at("23:00"), at("24:00"))), (destination, (at("23:30"), at("24:15")))]);
+    let (mut discovered, mut warnings) = (Vec::new(), Vec::new());
+    let found =
+        swedish(&tv, &unused_motis(), &mut stations, &corridor, (origin, destination), &mut discovered, &mut warnings)
+            .await;
+    assert!(warnings.is_empty(), "{warnings:?}");
+
+    // Transitous's copy of 1062 keeps its stop at Karlshamn at 01:30 UTC.
+    let copenhagen = index_of(&stations, "Köpenhamn H");
+    let boards: Boards = found.coverage.into_iter().map(|(idx, coverage)| (idx, (Vec::new(), coverage))).collect();
+    let motis =
+        motis_trip("Öresundståg 1062", Some(Regional), &[(destination.0, "", "25:30"), (copenhagen.0, "27:30", "")]);
+    let trips = merge(&stations.list, &boards, raw(vec![("m", motis)]), found.trips, false);
+    let calls: Vec<usize> = trips.iter().filter(|t| t.label == "Öresundståg 1062").map(|t| calls_of(t).len()).collect();
+    assert_eq!(calls, [2]);
+}
+
+#[tokio::test]
 async fn trafikverket_is_not_asked_without_swedish_stations() {
     let world = tv_world();
     let url = crate::testkit::serve_trafikverket(&world).await;
