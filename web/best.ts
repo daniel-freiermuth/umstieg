@@ -293,6 +293,7 @@ export function detourUnless(
         const lb = limits.lowerBound;
         const remaining = lb ? (lb[p.station] ?? -Infinity) : null;
         // Wherever the connection leaves the train, riding there from the earlier stop is progress too.
+        // Stryker disable next-line UnaryOperator: boarded where the bounds are missing, the ride loop never leaves the train: nothing follows either way.
         const forward = remaining === null || remaining >= (lb?.[here.station] ?? -Infinity);
         if (stations.length === 0 && by >= deadline && forward) return null;
         unless.push({ stations, by, remaining });
