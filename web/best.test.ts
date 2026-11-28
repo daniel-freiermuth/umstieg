@@ -1069,16 +1069,23 @@ describe("detourUnless", () => {
     expect(unless(walked, late, 35, { until: 10 })).toBeNull();
   });
   test("with forward only, a detour whatever follows only where the earlier stop is no closer to the end", () => {
-    // The origin and a 10-minute walk to 1: boarding there at 35 a train that left 0 at 4, arriving by 39.
-    const stops = [at(0, null, 0, null, 0), at(1, 10, 10, null, 10)];
-    const train = calls([0, 4]);
-    const forward = (lowerBound: number[]): Unless[] | null =>
-      detourUnless(stops, train, 35, 39, { until: 100, maxDuration: 35, minTransfer: 3, lowerBound }, () => null);
+    // The origin and a 10-minute walk to 1: boarding there at 35 a train that left the origin at 4, arriving by 39.
+    const forward = (lowerBound: number[], origin = 0): Unless[] | null =>
+      detourUnless(
+        [at(origin, null, 0, null, 0), at(1, 10, 10, null, 10)],
+        calls([origin, 4]),
+        35,
+        39,
+        { until: 100, maxDuration: 35, minTransfer: 3, lowerBound },
+        () => null,
+      );
     // From 0 as close as from 1, or further: any ride from 1 is progress from 0 too.
     expect(forward([20, 20])).toBeNull();
     expect(forward([30, 20])).toBeNull();
     // From 0 closer: a detour only where the connection leaves the train closer still.
     expect(forward([10, 20])).toEqual([{ stations: [], by: 39, remaining: 10 }]);
+    // From an origin missing from the server's bounds: never, as forward only never leaves a train boarded there.
+    expect(forward([10, 20], 2)).toEqual([{ stations: [], by: 39, remaining: -Infinity }]);
   });
 });
 
