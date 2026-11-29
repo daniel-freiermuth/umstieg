@@ -29,7 +29,8 @@ const BOARD_MARGIN: SignedDuration = SignedDuration::from_mins(30);
 const MAX_HOURS_PER_STATION: usize = 10;
 /// Cap on stations added because DB trains call there between corridor stations.
 const MAX_DISCOVERED: usize = 20;
-/// Stops of different feeds closer than this are one station.
+/// Stops of different feeds closer than this are one station: to any stop
+/// the station was seen at, as a big one's platforms lie far apart.
 const SAME_STATION_METERS: f64 = 300.0;
 /// Walk between nearby stations without a MOTIS footpath: `SAME_STATION_METERS`
 /// at walking pace (1 m/s) is at most this long.
@@ -261,6 +262,10 @@ pub struct Station {
     /// used in train routes.
     pub board_name: Option<String>,
     pub position: Option<(f64, f64)>,
+    /// Where the stops it is known by (its platforms) are, `position` first:
+    /// stops joining by EVA number, signature or name. One joining only by
+    /// proximity adds none, so the reach doesn't chain along a tram line.
+    pub stops: Vec<(f64, f64)>,
     /// Transitous (MOTIS) station id, for asking about trains there.
     pub motis_id: Option<String>,
 }
@@ -361,6 +366,10 @@ struct Stations {
     /// Stations named after a bus stop (the coach stop at Malmö C): the first
     /// train stop there names them.
     bus_named: HashSet<StationIdx>,
+    /// Keys (name, EVA number, signature) of stops that joined a station only
+    /// by proximity: seen again, such a stop is that station but still none
+    /// of its platforms.
+    near_keys: HashSet<String>,
 }
 
 impl Stations {
@@ -380,7 +389,7 @@ impl Stations {
                 by_key.insert(format!("tv:{tv}"), i);
             }
         }
-        Self { list, by_key, bus_named: HashSet::new() }
+        Self { list, by_key, bus_named: HashSet::new(), near_keys: HashSet::new() }
     }
 
     /// Station `idx` is Trafikverket's `station`: its trains from there on.
@@ -392,6 +401,7 @@ impl Stations {
         }
         if st.position.is_none() {
             st.position = station.position;
+            st.stops.extend(station.position);
         }
         self.by_key.insert(format!("tv:{}", station.signature), idx);
         self.by_key.insert(format!("name:{}", db::station_key(&station.name)), idx);
@@ -446,21 +456,36 @@ impl Stations {
         let tv_key = s.tv.map(|t| format!("tv:{t}"));
         let differ = |a: Option<&String>, b: Option<&str>| matches!((a, b), (Some(a), Some(b)) if a != b);
         let compatible = |st: &Station| !differ(st.eva.as_ref(), s.eva) && !differ(st.tv.as_ref(), s.tv);
-        let found = [&eva_key, &tv_key]
-            .into_iter()
-            .flatten()
-            .find_map(|k| self.by_key.get(k))
-            .or_else(|| self.by_key.get(&name_key).filter(|&&i| self.list.get(i.0).is_some_and(compatible)))
-            .copied()
-            .or_else(|| {
-                let here = s.position?;
-                self.list
-                    .iter()
-                    .position(|st| {
-                        compatible(st) && st.position.is_some_and(|p| meters(p, here) <= SAME_STATION_METERS)
-                    })
-                    .map(StationIdx)
-            });
+        let by_id = [&eva_key, &tv_key].into_iter().flatten().find_map(|k| Some((k.clone(), *self.by_key.get(k)?)));
+        let by_name = || self.by_key.get(&name_key).filter(|&&i| self.list.get(i.0).is_some_and(compatible)).copied();
+        let known = by_id.as_ref().map(|&(_, i)| i).or_else(by_name);
+        let found = known.or_else(|| {
+            let here = s.position?;
+            let near = |st: &Station| st.stops.iter().any(|&p| meters(p, here) <= SAME_STATION_METERS);
+            self.list.iter().position(|st| compatible(st) && near(st)).map(StationIdx)
+        });
+        // A platform: a stop known by EVA number, signature or a name of its
+        // own, near the platforms known (a bus stop named like the station
+        // 1 km off, which `build` gives the station's EVA number by its name,
+        // is the station but no platform), or a new station's first stop.
+        let near_platforms = |idx: StationIdx| {
+            let stops = self.list.get(idx.0).map(|st| st.stops.as_slice()).unwrap_or_default();
+            stops.is_empty()
+                || s.position.is_some_and(|here| stops.iter().any(|&p| meters(p, here) <= SAME_STATION_METERS))
+        };
+        let platform = match (by_id, known, found) {
+            (_, _, None) => true,
+            (Some((key, idx)), ..) => !self.near_keys.contains(&key) && near_platforms(idx),
+            (None, Some(idx), _) => !self.near_keys.contains(&name_key) && near_platforms(idx),
+            (None, None, Some(_)) => {
+                for key in [Some(&name_key), eva_key.as_ref(), tv_key.as_ref()].into_iter().flatten() {
+                    if !self.by_key.contains_key(key) {
+                        self.near_keys.insert(key.clone());
+                    }
+                }
+                false
+            }
+        };
         if let Some(idx) = found.filter(|i| !s.bus && self.bus_named.remove(i))
             && let Some(station) = self.list.get_mut(idx.0)
         {
@@ -476,6 +501,7 @@ impl Stations {
                 tv: None,
                 board_name: None,
                 position: None,
+                stops: Vec::new(),
                 motis_id: None,
             });
             StationIdx(self.list.len().saturating_sub(1))
@@ -497,6 +523,9 @@ impl Stations {
         }
         if station.position.is_none() {
             station.position = s.position;
+        }
+        if let Some(here) = s.position.filter(|p| platform && !station.stops.contains(p)) {
+            station.stops.push(here);
         }
         if station.motis_id.is_none() {
             station.motis_id = s.motis_id.map(str::to_owned);
@@ -679,6 +708,11 @@ fn from_motis(
 ) -> Rough {
     let (origin_idx, destination_idx) = ends;
     let mut rough = Rough { trips: HashMap::new(), corridor: HashMap::new(), footpaths: HashMap::new() };
+    // Every answer's train stops first: a station's platforms are then known
+    // before a coach stop next to it, whichever answer names that first.
+    for leg in itineraries.iter().flat_map(|i| &i.legs).filter(|l| l.trip_id.is_some() && l.class().is_some()) {
+        leg_calls(leg, resolved, stations);
+    }
     for itinerary in itineraries {
         // Walks at the ends lead from / to the queried place: coordinates
         // (no stop id) stand for our origin or destination, stops for a hub.
@@ -771,12 +805,15 @@ fn finish(trips: Vec<Trip>) -> Vec<Trip> {
 }
 
 /// The walks from MOTIS, plus walks between nearby stations kept apart
-/// (different EVA numbers), sorted by (from, to).
+/// (different EVA numbers): any of their platforms within `SAME_STATION_METERS`,
+/// as `intern` measures. Sorted by (from, to).
 fn footpaths(stations: &[Station], mut walks: HashMap<(StationIdx, StationIdx), SignedDuration>) -> Vec<Footpath> {
+    let near = |a: &Station, b: &Station| {
+        a.stops.iter().any(|&pa| b.stops.iter().any(|&pb| meters(pa, pb) <= SAME_STATION_METERS))
+    };
     for (a, sa) in stations.iter().enumerate() {
         for (b, sb) in stations.iter().enumerate().filter(|&(b, _)| b != a) {
-            let (Some(pa), Some(pb)) = (sa.position, sb.position) else { continue };
-            if meters(pa, pb) <= SAME_STATION_METERS {
+            if near(sa, sb) {
                 walks.entry((StationIdx(a), StationIdx(b))).or_insert(NEARBY_WALK);
             }
         }

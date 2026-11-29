@@ -63,6 +63,7 @@ impl Builder {
             tv: None,
             board_name: None,
             position: None,
+            stops: Vec::new(),
             motis_id: None,
         });
         StationIdx(self.stations.len() - 1)

@@ -197,9 +197,10 @@ command line logs nothing unless `RUST_LOG` is set.
    EFA's times win, and the other copy only adds stops where both agree on the
    stops around them (Transitous had ICE 273 22 minutes late at Mannheim).
    Stations from different feeds are unified by EVA number, Trafikverket
-   signature, name or distance (< 300 m); names compare without words for
-   "station" ("Landskrona St.", "Landskrona station") and with "Central" as
-   "C". DB's
+   signature, name or distance (< 300 m from any of its platforms, so
+   Heidelberg Hbf's coach stop out front joins it; a stop joining by distance
+   doesn't extend that reach); names compare without words for "station"
+   ("Landskrona St.", "Landskrona station") and with "Central" as "C". DB's
    EVA number is the one the stop id carries, else DB's station of the same
    name ("Padborg st" for Transitous's "Padborg St."), not a bus stop of the
    place ("Padborg St. (togbus)", whose board has no trains). A station goes

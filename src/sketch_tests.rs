@@ -175,7 +175,16 @@ fn onward_asks_at_the_center_else_where_the_first_train_boards() {
 }
 
 fn station(name: &str, position: Option<(f64, f64)>) -> crate::timetable::Station {
-    crate::timetable::Station { name: name.to_owned(), eva: None, tv: None, board_name: None, position, motis_id: None }
+    let stops = position.into_iter().collect();
+    crate::timetable::Station {
+        name: name.to_owned(),
+        eva: None,
+        tv: None,
+        board_name: None,
+        position,
+        stops,
+        motis_id: None,
+    }
 }
 
 #[test]
