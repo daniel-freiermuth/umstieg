@@ -39,6 +39,7 @@ fn station(name: &str, board_name: Option<&str>) -> Station {
         tv: None,
         board_name: board_name.map(str::to_owned),
         position: None,
+        stops: Vec::new(),
         motis_id: None,
     }
 }
@@ -567,7 +568,75 @@ fn a_coach_stop_names_a_station_only_until_a_train_stops_there() {
     );
     let (stations, _) = rough(&[Itinerary { legs: vec![coach] }, Itinerary { legs: vec![train] }], false);
     let names: Vec<&str> = stations.list.iter().map(|s| s.name.as_str()).collect();
-    assert_eq!(names, ["Origin", "Destination", "Göteborg Nils Ericson", "Malmö Centralstation", "Karlshamn"]);
+    assert_eq!(names, ["Origin", "Destination", "Malmö Centralstation", "Karlshamn", "Göteborg Nils Ericson"]);
+}
+
+#[test]
+fn a_coach_stop_near_a_stations_platforms_joins_it_whichever_answer_names_it_first() {
+    // Heidelberg Hbf: the coach stop out front 311 m from one platform, 290 m
+    // from another; the answer with the coach comes first.
+    let hbf = (49.403_57, 8.675_442);
+    let located = |name: &str, position: (f64, f64), arrival: &str, departure: &str| {
+        let mut p = stop(name, arrival, departure);
+        (p.lat, p.lon) = (Some(position.0), Some(position.1));
+        p
+    };
+    let mut coach = ride(
+        "flix",
+        vec![
+            located("Heidelberg central train station", north(hbf, 440.0), "", "07:00"),
+            located("Freiburg ZOB", (47.997, 7.841), "09:30", ""),
+        ],
+    );
+    coach.mode = Mode::Coach;
+    let platform = |trip: &str, position: (f64, f64)| {
+        ride(
+            trip,
+            vec![
+                located("Heidelberg, Hauptbahnhof", position, "", "08:00"),
+                located("Bruchsal", (49.124, 8.590), "08:20", ""),
+            ],
+        )
+    };
+    let itineraries = [
+        Itinerary { legs: vec![coach] },
+        Itinerary { legs: vec![platform("re", hbf)] },
+        Itinerary { legs: vec![platform("s3", north(hbf, 150.0))] },
+    ];
+    let (stations, _) = rough(&itineraries, false);
+    let names: Vec<&str> = stations.list.iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(names, ["Origin", "Destination", "Heidelberg, Hauptbahnhof", "Bruchsal", "Freiburg ZOB"]);
+}
+
+#[test]
+fn a_stop_joining_far_from_the_station_does_not_widen_it() {
+    // A bus stop named like the station 1 km away (or a feed placing it
+    // there), with or without the EVA number `build` looks up by its name.
+    let hbf = (49.479_4, 8.469_6);
+    for eva in [None, Some("8000244")] {
+        let mut stations = Stations::default();
+        let station = stations.intern(Sighting {
+            name: "Mannheim Hbf",
+            eva: Some("8000244"),
+            position: Some(hbf),
+            ..Sighting::default()
+        });
+        let named = stations.intern(Sighting {
+            name: "Mannheim Hbf",
+            eva,
+            position: Some(north(hbf, 1000.0)),
+            bus: true,
+            ..Sighting::default()
+        });
+        assert_eq!(named, station, "{eva:?}: the name still makes it the station");
+        let near_it = stations.intern(Sighting {
+            name: "Tram X",
+            position: Some(north(hbf, 1250.0)),
+            bus: true,
+            ..Sighting::default()
+        });
+        assert_ne!(near_it, station, "{eva:?}");
+    }
 }
 
 #[test]
@@ -691,6 +760,79 @@ fn stations_unify_by_proximity_unless_both_have_different_evas() {
 }
 
 #[test]
+fn a_stop_near_any_platform_of_a_station_is_that_station() {
+    // Heidelberg Hbf's platforms lie up to 150 m apart, the coach stop out
+    // front 290 m from one of them and 311 m from another.
+    let platform = (49.403_57, 8.675_442);
+    for (first, second) in [(north(platform, 0.0), north(platform, 150.0)), (north(platform, 150.0), platform)] {
+        let mut stations = Stations::default();
+        let hbf = stations.intern(Sighting {
+            name: "Heidelberg, Hauptbahnhof",
+            position: Some(first),
+            ..Sighting::default()
+        });
+        stations.intern(Sighting { name: "Heidelberg, Hauptbahnhof", position: Some(second), ..Sighting::default() });
+        let coach = stations.intern(Sighting {
+            name: "Heidelberg central train station",
+            position: Some(north(platform, 440.0)),
+            bus: true,
+            ..Sighting::default()
+        });
+        assert_eq!(coach, hbf, "platforms at {first:?} and {second:?}");
+        assert_eq!(stations.list[hbf.0].name, "Heidelberg, Hauptbahnhof");
+    }
+}
+
+#[test]
+fn a_stop_joining_by_proximity_does_not_widen_the_station() {
+    // Stops of a line 280 m apart, each seen by every train passing: only the
+    // first is near the station, by name or by its own EVA number seen again.
+    let hbf = (49.403_57, 8.675_442);
+    // (Stops with EVA numbers of their own beyond the first stay apart anyway.)
+    for evas in [[None, None, None], [Some("8000001"), None, None]] {
+        let mut stations = Stations::default();
+        let station = stations.intern(Sighting { name: "Hbf", position: Some(hbf), ..Sighting::default() });
+        let mut stops: Vec<StationIdx> = Vec::new();
+        for (m, eva) in [280.0, 560.0, 840.0].into_iter().zip(evas) {
+            let name = format!("Stop {m}");
+            for _ in 0..2 {
+                stops.push(stations.intern(Sighting {
+                    name: &name,
+                    eva,
+                    position: Some(north(hbf, m)),
+                    bus: eva.is_none(),
+                    ..Sighting::default()
+                }));
+            }
+        }
+        assert_eq!(stops[..2], [station, station], "{evas:?}");
+        assert!(stops[2..].iter().all(|&s| s != station), "{evas:?}: {stops:?}");
+    }
+}
+
+#[test]
+fn a_finished_timetable_still_knows_every_platform_of_a_station() {
+    let platform = (49.403_57, 8.675_442);
+    let mut stations = Stations::default();
+    let hbf =
+        stations.intern(Sighting { name: "Heidelberg, Hauptbahnhof", position: Some(platform), ..Sighting::default() });
+    stations.intern(Sighting {
+        name: "Heidelberg, Hauptbahnhof",
+        position: Some(north(platform, 150.0)),
+        ..Sighting::default()
+    });
+    // As `add_stops` interns a leg's stops into a finished timetable.
+    let mut stations = Stations::from_list(stations.list);
+    let coach = stations.intern(Sighting {
+        name: "Heidelberg central train station",
+        position: Some(north(platform, 440.0)),
+        bus: true,
+        ..Sighting::default()
+    });
+    assert_eq!(coach, hbf);
+}
+
+#[test]
 fn stations_fill_unknown_fields_from_later_sightings_first_wins() {
     let mut stations = Stations::default();
     let a = stations.intern(Sighting { name: "Fulda", ..Sighting::default() });
@@ -729,14 +871,20 @@ fn nearby_stations_kept_apart_get_minimum_walks_both_ways() {
     let positioned = |name: &str, eva: &str, position| Station {
         eva: Some(eva.to_owned()),
         position: Some(position),
+        stops: vec![position],
         ..station(name, Some(name))
     };
+    // The main station's platforms reach 350 m north: "Nord" lies 270 m
+    // from the farthest, 620 m from where the station was first seen.
+    let mut main = positioned("Hamburg Hbf", "8002549", hbf);
+    main.stops.push(north(hbf, 350.0));
     let stations = [
-        positioned("Hamburg Hbf", "8002549", hbf),
+        main,
         positioned("Hamburg Hbf (S-Bahn)", "8098549", north(hbf, 120.0)),
         positioned("Hamburg Hbf (U)", "1", north(hbf, 299.0)),
         positioned("Hamburg Dammtor", "8002548", north(hbf, 1500.0)),
         station("Somewhere", None),
+        positioned("Nord", "2", north(hbf, 620.0)),
     ];
     // MOTIS knows a quicker way from the S-Bahn station up to the main hall.
     let motis = HashMap::from([((StationIdx(1), StationIdx(0)), minutes(2))]);
@@ -748,10 +896,12 @@ fn nearby_stations_kept_apart_get_minimum_walks_both_ways() {
     let expected = [
         (0, 1, minutes(5)),
         (0, 2, minutes(5)),
+        (0, 5, minutes(5)),
         (1, 0, minutes(2)),
         (1, 2, minutes(5)),
         (2, 0, minutes(5)),
         (2, 1, minutes(5)),
+        (5, 0, minutes(5)),
     ];
     assert_eq!(got, expected);
 }
