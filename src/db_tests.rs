@@ -302,7 +302,7 @@ fn labels_prefer_line_then_category() {
 
 #[test]
 fn station_patterns_try_db_spellings_first() {
-    let cases: [(&str, Option<&str>, &[&str]); 9] = [
+    let cases: [(&str, Option<&str>, &[&str]); 11] = [
         ("Mannheim Hauptbahnhof", None, &["Mannheim Hbf", "Mannheim Hauptbahnhof"]),
         ("Hamburg, Hauptbahnhof", None, &["Hamburg Hbf", "Hamburg, Hauptbahnhof"]),
         ("Fulda Bahnhof", None, &["Fulda", "Fulda Bahnhof"]),
@@ -324,6 +324,9 @@ fn station_patterns_try_db_spellings_first() {
         ("Hamburg Hbf", Some("de-DELFI_de:02000:10950"), &["Hamburg Hbf"]),
         ("København H", Some("dk-rejseplanen_000008600626"), &["8600626", "København H"]),
         ("Malmö C", Some("se-Trafiklab_740000003"), &["Malmö C"]),
+        // DB spells the station word differently, or only a bus stop with it.
+        ("Kolding St.", Some("dk-rejseplanen_000008600083"), &["8600083", "Kolding St.", "Kolding"]),
+        ("Emmaboda station", None, &["Emmaboda station", "Emmaboda"]),
     ];
     for (name, stop_id, expected) in cases {
         assert_eq!(station_patterns(name, stop_id), expected, "{name} / {stop_id:?}");
@@ -505,6 +508,55 @@ async fn resolve_falls_back_to_the_same_place_skipping_bus_stops_and_other_place
     let db = client(&fake).await;
     let station = db.resolve("Testheim Bahnhof", None).await.unwrap().unwrap();
     assert_eq!(station.eva, "8000998");
+}
+
+#[tokio::test]
+async fn resolve_takes_the_station_the_stop_ids_eva_names_whatever_its_name() {
+    let fake = Arc::new(Fake::default());
+    fake.on("/station/8600551", 200, &stations_xml(&[("Nykøbing (Falster)", "8600551")])).on(
+        "/station/Nyk%C3%B8bing%20F%20St.",
+        200,
+        &stations_xml(&[("Nykøbing F St", "8650551")]),
+    );
+    let db = client(&fake).await;
+    let station = db.resolve("Nykøbing F St.", Some("dk-rejseplanen_000008600551")).await.unwrap().unwrap();
+    assert_eq!(station.eva, "8600551");
+    assert_eq!(fake.log(), ["/station/8600551"]);
+}
+
+#[tokio::test]
+async fn resolve_prefers_the_station_under_another_spelling_to_a_bus_stop_named_like_it() {
+    let fake = Arc::new(Fake::default());
+    // DB's search for "Padborg St." finds only the replacement bus stop; the
+    // station is "Padborg st", and its board is the one with the trains.
+    fake.on("/station/Padborg%20St.", 200, &stations_xml(&[("Padborg St. (togbus)", "8650100")])).on(
+        "/station/Padborg",
+        200,
+        &stations_xml(&[("Padborg st", "8601899")]),
+    );
+    let db = client(&fake).await;
+    let station = db.resolve("Padborg St.", None).await.unwrap().unwrap();
+    assert_eq!((station.eva.as_str(), station.name.as_str()), ("8601899", "Padborg st"));
+}
+
+#[tokio::test]
+async fn a_later_pattern_failing_keeps_the_station_of_the_same_place_found_before_uncached() {
+    let fake = Arc::new(Fake::default());
+    fake.on("/station/Padborg%20St.", 200, &stations_xml(&[("Padborg St. (togbus)", "8650100")]));
+    for _ in 0..MAX_ATTEMPTS {
+        fake.on("/station/Padborg", 500, "upstream down");
+    }
+    fake.on("/station/Padborg%20St.", 200, &stations_xml(&[("Padborg St. (togbus)", "8650100")])).on(
+        "/station/Padborg",
+        200,
+        &stations_xml(&[("Padborg st", "8601899")]),
+    );
+    let db = client(&fake).await;
+    let station = db.resolve("Padborg St.", None).await.unwrap().unwrap();
+    assert_eq!(station.eva, "8650100", "the lookup doesn't fail for the pattern after it");
+    // Not kept: once DB answers again, the next lookup finds the station.
+    let again = db.resolve("Padborg St.", None).await.unwrap().unwrap();
+    assert_eq!(again.eva, "8601899");
 }
 
 #[tokio::test]

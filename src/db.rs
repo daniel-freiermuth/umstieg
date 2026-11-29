@@ -31,8 +31,11 @@ const MAX_ATTEMPTS: u32 = 3;
 const BACKOFF: Duration = if cfg!(test) { Duration::from_millis(1) } else { Duration::from_secs(1) };
 /// A request still unanswered after this is given up on.
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
-/// Station lookups, `name\teva\tdb name` per line (empty eva: DB doesn't know it).
-const STATION_CACHE: &str = "stations.tsv";
+/// Station lookups, `name\teva\tdb name` per line (empty eva: DB doesn't know
+/// it). Renamed when lookups pick differently, so earlier picks are asked again.
+const STATION_CACHE: &str = "stations-2.tsv";
+/// Last words of station names meaning "station", folded; "St." folds to "st".
+const STATION_WORDS: [&str; 5] = ["station", "stasjon", "resecentrum", "stn", "st"];
 
 /// DB API Marketplace app credentials (see `keys`).
 pub struct Credentials {
@@ -272,22 +275,45 @@ impl Db {
         if let Some(hit) = lock(&self.stations).get(name) {
             return Ok(hit.clone());
         }
+        let key = station_key(name);
         let mut found = None;
+        let mut same_place_only: Option<Station> = None;
         for pattern in station_patterns(name, stop_id) {
-            let Some(xml) = self.get(&format!("/station/{}", urlencode(&pattern))).await? else {
-                continue;
+            let xml = match self.get(&format!("/station/{}", urlencode(&pattern))).await {
+                Ok(Some(xml)) => xml,
+                Ok(None) => continue,
+                // Patterns tried only for something better than a station of
+                // the same place: that one stands, not kept, so the next
+                // lookup asks again.
+                Err(e) => match same_place_only {
+                    Some(station) => {
+                        tracing::warn!(name, "DB station lookup for {pattern}: {e:#}; taking {} for now", station.name);
+                        return Ok(Some(station));
+                    }
+                    None => return Err(e),
+                },
             };
             let candidates = parse_stations(&xml)?;
-            // Prefer the exact name: searching "Fulda" also matches "Fulda-Horas".
+            // The station the stop id's EVA number names, if it is of the
+            // place; else prefer the exact name (searching "Fulda" also
+            // matches "Fulda-Horas"), then the station under DB's spelling
+            // ("Kolding st" for "Kolding St."); a station of the same place
+            // only if no pattern finds any: searching "Padborg St." finds
+            // only the bus stop "Padborg St. (togbus)", "Padborg" the station.
             let pick = candidates
                 .iter()
-                .find(|s| s.name == pattern)
-                .or_else(|| candidates.iter().find(|s| same_place(&s.name, name)));
+                .find(|s| s.eva == pattern && same_place(&s.name, name))
+                .or_else(|| candidates.iter().find(|s| s.name == pattern))
+                .or_else(|| candidates.iter().find(|s| station_key(&s.name) == key));
             if let Some(station) = pick {
                 found = Some(station.clone());
                 break;
             }
+            if same_place_only.is_none() {
+                same_place_only = candidates.iter().find(|s| same_place(&s.name, name)).cloned();
+            }
         }
+        let found = found.or(same_place_only);
         lock(&self.stations).insert(name.to_owned(), found.clone());
         if let Some(dir) = &self.cache_dir {
             let append = || -> Result<()> {
@@ -469,7 +495,18 @@ fn station_patterns(name: &str, stop_id: Option<&str>) -> Vec<String> {
     if !patterns.iter().any(|p| p == name) {
         patterns.push(name.to_owned());
     }
+    // DB spells the word for station differently ("Kolding st", "Emmaboda").
+    if let Some(stem) = without_station_word(name).filter(|stem| !patterns.iter().any(|p| p == stem)) {
+        patterns.push(stem.to_owned());
+    }
     patterns
+}
+
+/// `name` without a last word meaning "station": "Kolding" for "Kolding St.".
+fn without_station_word(name: &str) -> Option<&str> {
+    let (stem, last) = name.trim().trim_end_matches('.').rsplit_once(' ')?;
+    let stem = stem.trim_end();
+    (!stem.is_empty() && STATION_WORDS.contains(&fold(last).as_str())).then_some(stem)
 }
 
 /// Lowercase ASCII-ish form so that "Koebenhavn H" and "København H" compare equal.
@@ -496,8 +533,8 @@ pub fn fold(s: &str) -> String {
 pub fn station_key(name: &str) -> String {
     let folded = fold(name);
     let mut key = folded.as_str();
-    for suffix in [" station", " stasjon", " resecentrum", " stn", " st"] {
-        key = key.strip_suffix(suffix).unwrap_or(key);
+    for word in STATION_WORDS {
+        key = key.strip_suffix(word).and_then(|k| k.strip_suffix(' ')).unwrap_or(key);
     }
     let central = [" centralstation", " centralen", " central"].iter().find_map(|s| key.strip_suffix(s));
     central.map_or_else(|| key.to_owned(), |base| format!("{base} c"))
