@@ -120,7 +120,7 @@ fn same_rules(a: &TimeZone, b: &TimeZone) -> bool {
     fn changes(zone: &TimeZone) -> impl Iterator<Item = Timestamp> + '_ {
         let mut last = Timestamp::UNIX_EPOCH;
         zone.following(Timestamp::UNIX_EPOCH).map(|change| change.timestamp()).take_while(move |&at| {
-            let onward = last < at && at < END;
+            let onward = at > last && at < END;
             last = at;
             onward
         })

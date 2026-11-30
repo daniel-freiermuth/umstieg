@@ -72,4 +72,7 @@ exclude_re = [
   # A stop at the very time of the departure ends the train there, as does
   # finding none after it: the departure's time either way.
   'replace > with >= in last_call_on$',
+  # No tzdb zone changes at the very moment the comparison ends (2200-01-01
+  # 00:00 UTC), so also comparing that moment can't change the answer.
+  'replace < with <= in same_rules::changes$',
 ]
