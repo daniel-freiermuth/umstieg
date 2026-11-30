@@ -17,7 +17,7 @@ import {
 } from "./geometry";
 import type { Connection, Need } from "./best";
 import { type Drawn, duration, header, piecesOf, route, signature } from "./connections";
-import { Fallbacks, arrive } from "./fallback";
+import { Fallbacks, WINDOW, arrive, transfers } from "./fallback";
 import { type Narrowed, type Picked, atHeights, narrow, pinAfter, reachedOver, toggle } from "./picks";
 import { bestConnections } from "./raptor";
 import {
@@ -133,18 +133,16 @@ function detailOf(i: number): Detail {
   const known = D.details.get(i);
   if (known) return known;
   const c = item(found, i);
-  const fallbacks = c.steps
-    .filter((s) => s.kind === "ride")
-    .slice(1)
-    .flatMap((_, change) =>
-      alternatives.forChange(c, change).map((a) => ({
-        at: item(D.names, a.station),
-        line: a.line,
-        pieces: a.pieces.map(addPiece),
-        arrive: arrive(a.lands, c.arrival, clock),
-      })),
-    );
-  const detail = { route: routeOf(i), fallbacks };
+  const changes = transfers(c).map((t, change) => ({
+    at: item(D.names, t.station),
+    fallbacks: alternatives.forChange(c, change).map((a) => ({
+      at: item(D.names, a.station),
+      line: a.line,
+      pieces: a.pieces.map(addPiece),
+      arrive: arrive(a.lands, c.arrival, clock),
+    })),
+  }));
+  const detail = { route: routeOf(i), changes };
   D.details.set(i, detail);
   // The fallbacks' pieces drawn at the chosen heights.
   applyHeights(D, metricIndex);
@@ -941,7 +939,7 @@ function refresh(): void {
       // train): one target per stretch and per continuous stay, naming all.
       const byPiece = new Map<Piece, Set<Fallback>>(),
         waits = new Map<number, { y: number; spans: { from: number; to: number; f: Fallback }[] }>();
-      for (const f of fbDetail.fallbacks) {
+      for (const f of fbDetail.changes.flatMap((ch) => ch.fallbacks)) {
         const g = el("g", {}, fbLayer);
         for (const p of f.pieces) {
           const line = el("polyline", { points: pts(p), class: `${p.kind}${p.warn ? " warn" : ""}` }, g);
@@ -1094,13 +1092,11 @@ function renderPanel(): void {
     const d = detailOf(pinned);
     let html = list.length > 1 ? `<span class="back" id="back">← all ${String(list.length)} connections</span>` : "";
     html += `<b>${esc(c.header)}</b>\n${esc(d.route).replaceAll(" ‖", "\n‖").replaceAll("‖ ", "‖\n")}`;
-    let at: string | null = null;
-    for (const f of d.fallbacks) {
-      if (f.at !== at) {
-        html += `\n\n<span class="fb">If the change at ${esc(f.at)} is missed:</span>`;
-        at = f.at;
-      }
-      html += `\n<span class="fb">• ${esc(f.line)} · arrive ${esc(f.arrive)}</span>`;
+    // Every change, also one nothing goes from within the window if missed: the riskiest.
+    for (const ch of d.changes) {
+      html += `\n\n<span class="fb">If the change at ${esc(ch.at)} is missed:</span>`;
+      if (ch.fallbacks.length === 0) html += `\n<span class="fb">nothing within ${esc(duration(WINDOW))}</span>`;
+      for (const f of ch.fallbacks) html += `\n<span class="fb">• ${esc(f.line)} · arrive ${esc(f.arrive)}</span>`;
     }
     details.innerHTML = html;
     document.getElementById("back")?.addEventListener("click", () => {
