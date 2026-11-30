@@ -646,6 +646,42 @@ describe("fallbacks, as the server finds them", () => {
     expect(lines(w, plan)).toEqual([["walk 10m to C 10:40 BUS 1 → 10:50 D", "10:50"]]);
   });
 
+  test("bounded by the fastest with any number of changes, as the server's", () => {
+    // From B the fastest changes four times (35m): RB 6 (70m) is within its hour, BUS 1 (105m)
+    // is not, though it is within an hour of the fastest with at most three changes (RB 6).
+    const hops: [string, string, string, string, string][] = [
+      ["H 1", "B", "09:05", "C", "09:10"],
+      ["H 2", "C", "09:12", "E", "09:17"],
+      ["H 3", "E", "09:19", "F", "09:24"],
+      ["H 4", "F", "09:26", "G", "09:31"],
+      ["H 5", "G", "09:33", "D", "09:40"],
+    ];
+    const { w, plan } = missedAtB(
+      ...hops.map(([label, from, dep, to, arr]): [string, [string, string, string][]] => [
+        label,
+        [
+          [from, "", dep],
+          [to, arr, ""],
+        ],
+      ]),
+      [
+        "RB 6",
+        [
+          ["B", "", "09:10"],
+          ["D", "10:20", ""],
+        ],
+      ],
+      [
+        "BUS 1",
+        [
+          ["B", "", "09:05"],
+          ["D", "10:50", ""],
+        ],
+      ],
+    );
+    expect(lines(w, plan)).toEqual([["09:10 RB 6 → 10:20 D", "10:20"]]);
+  });
+
   test("after a change with a walk, a ride back to a train past the window stays", () => {
     // STR 9 leaves Zentrum after the window from there.
     const { w, plan } = walkedChange(

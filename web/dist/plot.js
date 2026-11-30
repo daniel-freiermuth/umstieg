@@ -999,7 +999,7 @@ class Fallbacks {
       keepDetours: true,
       lowerBound: null
     };
-    const best = bestThrough(g.pieces, g.network, g.names.length, limits, []).found;
+    const best = bestThrough(g.pieces, g.network, g.names.length, { ...limits, maxChanges: Infinity }, []).found;
     const fastest = Math.min(...best.map((c) => c.arrival - c.departure));
     const bounded = { ...limits, maxDuration: fastest + EXTRA, keepDetours: false };
     const found = everyConnection(g.pieces, g.network, g.names.length, bounded);

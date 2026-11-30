@@ -38,7 +38,8 @@ pub struct Fallbacks<'n> {
     min_transfer: SignedDuration,
     /// Where the fallbacks' times are shown in.
     zone: TimeZone,
-    cache: HashMap<(StationIdx, Timestamp), Vec<Chain>>,
+    /// The candidates, and the fastest connection bounding them where none of them is it.
+    cache: HashMap<(StationIdx, Timestamp), (Vec<Chain>, Option<Chain>)>,
 }
 
 impl<'n> Fallbacks<'n> {
@@ -48,6 +49,17 @@ impl<'n> Fallbacks<'n> {
 
     /// What leaves `station` after the `missed` train, once there at `ready`.
     fn candidates(&mut self, station: StationIdx, missed: Timestamp, ready: Timestamp) -> Result<&[Chain]> {
+        Ok(&self.searched(station, missed, ready)?.0)
+    }
+
+    /// The candidates, and the fastest connection from there with any number
+    /// of changes, where it is none of them: it bounds them.
+    fn searched(
+        &mut self,
+        station: StationIdx,
+        missed: Timestamp,
+        ready: Timestamp,
+    ) -> Result<&(Vec<Chain>, Option<Chain>)> {
         let (net, min_transfer) = (self.net, self.min_transfer);
         let after = checked::later(missed, SignedDuration::from_mins(1), "departure after a missed train")?.max(ready);
         match self.cache.entry((station, after)) {
@@ -67,14 +79,16 @@ impl<'n> Fallbacks<'n> {
                     forward_only: false,
                     max_nodes: NODES,
                 };
-                Ok(slot.insert(enumerate::enumerate(net, &limits)?.chains))
+                let found = enumerate::enumerate(net, &limits)?;
+                Ok(slot.insert((found.chains, found.fastest_beyond)))
             }
         }
     }
 
     /// Every fallback of every change a connection on `network` can make (a
     /// train's arrival, maybe a walk, then any later train there, or one
-    /// missed by up to `missed_by`): with their stretches the page finds the
+    /// missed by up to `missed_by`), and the fastest connection bounding them
+    /// where none of them is it: with their stretches the page finds the
     /// fallbacks of connections it finds itself.
     pub fn for_network(&mut self, network: &Usable, missed_by: SignedDuration) -> Result<Vec<Chain>> {
         let tt = self.net.tt;
@@ -115,7 +129,9 @@ impl<'n> Fallbacks<'n> {
         }
         let mut all = Vec::new();
         for (station, departure, at) in changes {
-            all.extend_from_slice(self.candidates(station, departure, at)?);
+            let (chains, fastest_beyond) = self.searched(station, departure, at)?;
+            all.extend_from_slice(chains);
+            all.extend(fastest_beyond.iter().cloned());
         }
         Ok(all)
     }

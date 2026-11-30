@@ -169,6 +169,10 @@ pub struct Enumeration {
     /// effort cap cut short the search for it, a lower bound (and
     /// `complete_up_to` is `None`).
     pub fastest: Option<SignedDuration>,
+    /// A connection taking `fastest` that the search looked for beyond the
+    /// listed ones (it changes more than `max_changes` times, or is a detour);
+    /// `None` where a listed one takes it, or it is unknown.
+    pub fastest_beyond: Option<Chain>,
     /// Highest number of changes for which the list is complete; below
     /// `max_changes` when the effort cap was hit.
     pub complete_up_to: Option<usize>,
@@ -593,6 +597,7 @@ pub fn enumerate_reporting(net: &Network<'_>, limits: &Limits, report: &dyn Fn(P
         return Ok(Enumeration {
             chains: Vec::new(),
             fastest: None,
+            fastest_beyond: None,
             complete_up_to: Some(limits.max_changes),
             nodes: 0,
         });
@@ -620,11 +625,16 @@ pub fn enumerate_reporting(net: &Network<'_>, limits: &Limits, report: &dyn Fn(P
     };
     match fastest {
         // Left out by the limits only.
-        Fastest::Takes(Some(f)) if f == fastest_duration => Ok(listing),
-        Fastest::Takes(Some(f)) => list(net, limits, f, report),
+        Fastest::Takes(Some((f, chain))) if f == fastest_duration => {
+            Ok(Enumeration { fastest_beyond: Some(chain), ..listing })
+        }
+        Fastest::Takes(Some((f, chain))) => {
+            Ok(Enumeration { fastest_beyond: Some(chain), ..list(net, limits, f, report)? })
+        }
         Fastest::Takes(None) => Ok(Enumeration {
             chains: Vec::new(),
             fastest: None,
+            fastest_beyond: None,
             complete_up_to: Some(limits.max_changes),
             nodes: listing.nodes,
         }),
@@ -651,13 +661,13 @@ fn list(net: &Network<'_>, limits: &Limits, fastest: SignedDuration, report: &dy
     }
 
     let chains = search.found.into_iter().map(|steps| Chain { steps }).collect();
-    Ok(Enumeration { chains, fastest: Some(fastest), complete_up_to, nodes: search.nodes })
+    Ok(Enumeration { chains, fastest: Some(fastest), fastest_beyond: None, complete_up_to, nodes: search.nodes })
 }
 
 /// How the search for the fastest connection came out.
 enum Fastest {
-    /// The fastest connection's duration; `None` if there is none.
-    Takes(Option<SignedDuration>),
+    /// The fastest connection and its duration; `None` if there is none.
+    Takes(Option<(SignedDuration, Chain)>),
     /// The effort cap cut it short.
     CutShort,
 }
@@ -690,9 +700,13 @@ fn fastest_listed(
             return Ok(Fastest::CutShort);
         }
         if !search.found.is_empty() {
-            let mut fastest = None;
+            let mut fastest: Option<(SignedDuration, Chain)> = None;
             for steps in search.found {
-                improve(&mut fastest, Chain { steps }.duration(tt)?);
+                let chain = Chain { steps };
+                let duration = chain.duration(tt)?;
+                if fastest.as_ref().is_none_or(|&(f, _)| duration < f) {
+                    fastest = Some((duration, chain));
+                }
             }
             return Ok(Fastest::Takes(fastest));
         }

@@ -591,3 +591,33 @@ fn a_change_with_a_walk_sends_from_where_the_train_leaves_what_walks_first_too()
     let shown: Vec<String> = all.iter().map(|c| show(&tt, &c.steps)).collect();
     assert!(shown.iter().any(|s| s == "walk Hbf-W / BUS F W-Ziel"), "{shown:?}");
 }
+
+/// The fallbacks are bounded by the fastest with any number of changes: from B
+/// the fastest changes four times (35m), so RB 6 (70m) is listed and BUS 1
+/// (105m) not, though it is within an hour of the fastest with at most three
+/// changes (RB 6). The page bounds them the same: the network holds that fastest.
+#[test]
+fn fallbacks_are_bounded_by_the_fastest_with_any_number_of_changes() {
+    let mut b = Builder::new();
+    b.trip("RE 1", &[("A", "", "08:00"), ("B", "08:50", "")]);
+    b.trip("RE 2", &[("B", "", "09:00"), ("D", "09:30", "")]);
+    for (label, from, dep, to, arr) in [
+        ("H 1", "B", "09:05", "C", "09:10"),
+        ("H 2", "C", "09:12", "E", "09:17"),
+        ("H 3", "E", "09:19", "F", "09:24"),
+        ("H 4", "F", "09:26", "G", "09:31"),
+        ("H 5", "G", "09:33", "D", "09:40"),
+    ] {
+        b.trip(label, &[(from, "", dep), (to, arr, "")]);
+    }
+    b.trip("RB 6", &[("B", "", "09:10"), ("D", "10:20", "")]);
+    b.trip("BUS 1", &[("B", "", "09:05"), ("D", "10:50", "")]);
+    let tt = b.build("A", "D");
+    let net = Network::new(&tt).unwrap();
+    let p = plan(&tt, &[("RE 1", "A", "B"), ("RE 2", "B", "D")]);
+    let mut fallbacks = Fallbacks::new(&net, MIN_TRANSFER, &TimeZone::UTC);
+    assert_eq!(summaries(&tt, &fallbacks.for_change(&p, 0).unwrap()), expect(&[("RB 6 B-D", "10:20")]));
+    let all = fallbacks.for_network(&crate::usable::of_chains(&tt, [&p]), SignedDuration::ZERO).unwrap();
+    let shown: Vec<String> = all.iter().map(|c| show(&tt, &c.steps)).collect();
+    assert!(shown.iter().any(|s| s == "H 1 B-C / H 2 C-E / H 3 E-F / H 4 F-G / H 5 G-D"), "{shown:?}");
+}

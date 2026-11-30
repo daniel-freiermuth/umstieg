@@ -96,9 +96,10 @@ export class Fallbacks {
       keepDetours: true,
       lowerBound: null,
     };
-    // As the server's: an hour above the fastest with detours kept bounds the
-    // search, and so which detour's alternative is listed (and prunes it).
-    const best = bestThrough(g.pieces, g.network, g.names.length, limits, []).found;
+    // As the server's: an hour above the fastest with any number of changes and
+    // detours kept bounds the search (the network holds that fastest), and so
+    // which detour's alternative is listed (and prunes it).
+    const best = bestThrough(g.pieces, g.network, g.names.length, { ...limits, maxChanges: Infinity }, []).found;
     const fastest = Math.min(...best.map((c) => c.arrival - c.departure));
     const bounded = { ...limits, maxDuration: fastest + EXTRA, keepDetours: false };
     const found = everyConnection(g.pieces, g.network, g.names.length, bounded);
