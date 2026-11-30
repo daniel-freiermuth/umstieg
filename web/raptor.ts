@@ -319,10 +319,12 @@ export function bestConnections(
             slack = null;
             met = l.walked ? l.met | walking(origin, l.station, out) | staying(l.station, boarded, boarded) : l.met;
           } else {
+            // Missed by, and the buffer, from the latest time reached: after a loop the arrival
+            // here is earlier, but the traveller isn't.
             if (boarded < l.now - missedBy) continue;
             dep = l.dep;
             now = l.now;
-            slack = Math.min(l.slack ?? Infinity, boarded - l.arr);
+            slack = Math.min(l.slack ?? Infinity, boarded - l.now);
             met = l.met | staying(l.station, Math.min(l.arr, boarded), Math.max(l.arr, boarded));
           }
           met |= atStation(c.station);

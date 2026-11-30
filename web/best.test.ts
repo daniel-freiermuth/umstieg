@@ -1420,7 +1420,7 @@ function keyOfPath(p: Step[], fromNow = false): Key {
     dep: (r0?.kind === "ride" ? (r0.calls[0]?.dep ?? 0) : 0) - lead,
     arr: last?.kind === "walk" ? last.end : (last?.calls[last.calls.length - 1]?.arr ?? 0),
     changes: rides - 1,
-    slack: rides > 1 ? Math.min(fromNow ? -behindOf(p) : slackOf(p), ENOUGH_BUFFER) : ENOUGH_BUFFER,
+    slack: rides > 1 ? Math.min(fromNow ? 0 - behindOf(p) : slackOf(p), ENOUGH_BUFFER) : ENOUGH_BUFFER,
   };
 }
 const beaten = (a: Key, b: Key): boolean =>
