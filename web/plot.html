@@ -211,8 +211,9 @@
         width: min(380px, calc(100vw - 48px));
         height: 8px;
       }
+      /* Not on the button's focus: clicking it again must close the card. */
       .info:hover .info-body,
-      .info:focus-within .info-body,
+      .info-body:focus-within,
       .info.open .info-body {
         opacity: 1;
         visibility: visible;
