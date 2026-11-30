@@ -2308,12 +2308,10 @@ function renderPanel() {
     });
     picksEl.appendChild(row);
   }
-  if (picks.length) {
-    const hint = document.createElement("div");
-    hint.className = "pick-hint";
-    hint.textContent = "Click more lines or stations to narrow down; Esc clears.";
-    picksEl.appendChild(hint);
-  }
+  const hint = document.createElement("div");
+  hint.className = "pick-hint";
+  hint.textContent = picks.length ? "Click more lines or stations to narrow down; Esc clears." : HINT;
+  picksEl.appendChild(hint);
   const list = candidates ? candidates.chains : listed;
   if (pinned !== null) {
     panelTitle.textContent = "Selected connection";
@@ -2346,12 +2344,6 @@ ${esc(route2).replaceAll(" ‖", `
   const n = String(list.length);
   panelTitle.textContent = candidates ? (picks.length > 1 ? `${n} best connections pass all ${String(picks.length)}` : `${n} best connections pass it`) + (candidates.complete ? "" : " (search cut short)") : `${n} best connections`;
   details.replaceChildren();
-  if (!candidates) {
-    const hint = document.createElement("div");
-    hint.className = "pick-hint";
-    hint.textContent = HINT;
-    details.appendChild(hint);
-  }
   const shown = list.slice(0, MAX_LISTED);
   want(shown);
   let labelled = false;

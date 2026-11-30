@@ -1081,12 +1081,11 @@ function renderPanel(): void {
     });
     picksEl.appendChild(row);
   }
-  if (picks.length) {
-    const hint = document.createElement("div");
-    hint.className = "pick-hint";
-    hint.textContent = "Click more lines or stations to narrow down; Esc clears.";
-    picksEl.appendChild(hint);
-  }
+  // Above the heading: how to pick, or how to go on once picked.
+  const hint = document.createElement("div");
+  hint.className = "pick-hint";
+  hint.textContent = picks.length ? "Click more lines or stations to narrow down; Esc clears." : HINT;
+  picksEl.appendChild(hint);
   // Without picks, the server's best connections; with picks, the best passing them all.
   const list = candidates ? candidates.chains : listed;
   if (pinned !== null) {
@@ -1117,12 +1116,6 @@ function renderPanel(): void {
       (candidates.complete ? "" : " (search cut short)")
     : `${n} best connections`;
   details.replaceChildren();
-  if (!candidates) {
-    const hint = document.createElement("div");
-    hint.className = "pick-hint";
-    hint.textContent = HINT;
-    details.appendChild(hint);
-  }
   // The first ones: the rest takes picks to narrow down, not scrolling.
   const shown = list.slice(0, MAX_LISTED);
   want(shown);
