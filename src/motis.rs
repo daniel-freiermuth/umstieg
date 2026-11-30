@@ -345,6 +345,11 @@ impl Motis {
         Self { sketch, ..self }
     }
 
+    /// This client, asking again instead of reusing recent answers if `refresh`.
+    pub fn refreshing(self, refresh: bool) -> Self {
+        Self { disk: self.disk.refreshing(refresh), ..self }
+    }
+
     /// Where the search this client asks for draws.
     pub const fn sketch(&self) -> &Sketch {
         &self.sketch

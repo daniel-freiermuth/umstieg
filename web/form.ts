@@ -344,6 +344,23 @@ if (placed.via !== undefined) {
 }
 const advanced = fold("Advanced", changed(placed.advanced, SPEC.values), "advanced");
 advanced.append(...placed.advanced.map(optionRow));
+// The search's second mode: run it again although a recent result is kept,
+// asking every planner anew (`fresh=1`, sent only by this button).
+const fresh = element("button", {
+  type: "submit",
+  name: "fresh",
+  value: "1",
+  className: "fresh",
+  textContent: "Search again without cached answers",
+});
+const freshHelp = element("div", {
+  className: "help",
+  textContent:
+    "Ignores a kept result of the same search and the planners' answers from the last 10 minutes. Slower, and more requests to the services.",
+});
+const freshRow = element("div", { className: "field fresh-row" });
+freshRow.append(fresh, freshHelp);
+advanced.append(freshRow);
 const options = fold("Options", changed([...placed.options, ...placed.advanced], SPEC.values), "options");
 options.append(...placed.options.map(optionRow), advanced);
 more.append(options);

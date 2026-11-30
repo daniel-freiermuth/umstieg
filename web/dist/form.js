@@ -478,6 +478,20 @@ if (placed.via !== undefined) {
 }
 var advanced = fold("Advanced", changed(placed.advanced, SPEC.values), "advanced");
 advanced.append(...placed.advanced.map(optionRow));
+var fresh = element("button", {
+  type: "submit",
+  name: "fresh",
+  value: "1",
+  className: "fresh",
+  textContent: "Search again without cached answers"
+});
+var freshHelp = element("div", {
+  className: "help",
+  textContent: "Ignores a kept result of the same search and the planners' answers from the last 10 minutes. Slower, and more requests to the services."
+});
+var freshRow = element("div", { className: "field fresh-row" });
+freshRow.append(fresh, freshHelp);
+advanced.append(freshRow);
 var options = fold("Options", changed([...placed.options, ...placed.advanced], SPEC.values), "options");
 options.append(...placed.options.map(optionRow), advanced);
 more.append(options);
