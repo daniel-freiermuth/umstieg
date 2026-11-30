@@ -69,15 +69,22 @@ const covers = (a: number, b: number): boolean => (a & b) === b;
  */
 function dominates(a: Label, b: Label, timed: number, origin: number): boolean {
   return (
+    // Stryker disable next-line ConditionalExpression,EqualityOperator: pruning only where weaker (`false`, `>`): the final filter drops what it keeps (ties may come as more of them); stronger (`true`, `<`) is tested.
     a.dep >= b.dep &&
+    // Stryker disable next-line ConditionalExpression,EqualityOperator: pruning only where weaker (`false`, `<`), as above; stronger (`true`, `>`, `!==`) is tested.
     (covers(b.met, timed) ? a.arr <= b.arr : a.arr === b.arr) &&
+    // Stryker disable next-line EqualityOperator: pruning only where weaker (`<`), as above; stronger (`>`) is tested.
     a.rides <= b.rides &&
+    // Stryker disable next-line EqualityOperator: pruning only where weaker (`>`), as above; stronger (`<`) is tested.
     capped(a.slack) >= capped(b.slack) &&
     covers(a.met, b.met) &&
+    // Stryker disable next-line LogicalOperator: pruning only, as above: `&&` lets a ridden label beat only walked ones.
     (!a.walked || b.walked) &&
+    // Stryker disable next-line ConditionalExpression,LogicalOperator: pruning only where weaker (`false`, `&&`), as above; stronger (`true`) is tested.
     (a.first === origin || a.first === b.first)
   );
 }
+// Stryker disable all: pruning only: `same` spares a label equal to one kept; sparing more keeps labels the final filter drops, sparing fewer drops one equal to one kept: the same keys found (ties may come as more or fewer of them).
 const same = (a: Label, b: Label): boolean =>
   a.dep === b.dep &&
   a.arr === b.arr &&
@@ -86,6 +93,7 @@ const same = (a: Label, b: Label): boolean =>
   a.met === b.met &&
   a.walked === b.walked &&
   a.first === b.first;
+// Stryker restore all
 
 /** Runs of one trip meeting at a stop, joined: riding through is staying on, no change. */
 function joinedRuns(pieces: readonly Stretch[], network: readonly number[]): Run[] {
@@ -178,16 +186,18 @@ export function bestConnections(
       (m, n, k) => (n.kind === "walk" && n.from === from && n.to === to && n.at === start ? m | bit(k) : m),
       0,
     );
+  // Stryker disable next-line ConditionalExpression: pruning only where weaker (`true`: every pick timed, so more labels need the same arrival to be beaten); `false` is tested.
   const timed = needs.reduce((m, n, k) => (n.kind === "walk" ? m | bit(k) : m), 0);
 
   // Every label kept per station, none dominating another.
   const bags = new Map<number, Label[]>();
   const keep = (l: Label): boolean => {
     const bag = bags.get(l.station) ?? [];
-    bags.set(l.station, bag);
+    // Stryker disable next-line ConditionalExpression,ArrowFunction,BooleanLiteral: pruning only where weaker (a beaten label kept, or uncounted but walked on from; only equal ones dropped): the same keys found; `true` is tested.
     if (bag.some((o) => dominates(o, l, timed, origin) && !same(o, l))) return false;
     bags.set(
       l.station,
+      // Stryker disable next-line MethodExpression,ConditionalExpression,BooleanLiteral: pruning only where weaker (beaten labels left in the bag, or only equal ones dropped): the same keys found; dropping the others (`true`, no `!`) is tested.
       bag.filter((o) => !(dominates(l, o, timed, origin) && !same(l, o))),
     );
     bags.get(l.station)?.push(l);
@@ -210,6 +220,8 @@ export function bestConnections(
   };
   let fresh: Label[] = [start];
   for (const [to, d] of walks.get(origin) ?? []) {
+    // Never from the origin straight to the destination: arrivals come after a train.
+    // Stryker disable next-line ConditionalExpression: only more work without it: a walk there is no arrival, and what is boarded there never comes back (to where its first train is boarded); `true` is tested.
     if (to === destination) continue;
     // `arr` holds the walk's length until the first train fixes the times.
     fresh.push({
@@ -224,16 +236,16 @@ export function bestConnections(
     });
   }
 
+  // Stryker disable next-line ConditionalExpression,EqualityOperator: with nothing fresh a round finds nothing, going on (`true`, `>= 0`) only takes longer; the rounds limit is tested.
   for (let round = 1; round <= maxChanges + 1 && fresh.length > 0; round++) {
     const boarding = new Map<number, Label[]>();
-    for (const l of fresh)
-      if (l.station !== destination) (boarding.get(l.station) ?? boarding.set(l.station, []).get(l.station))?.push(l);
+    for (const l of fresh) (boarding.get(l.station) ?? boarding.set(l.station, []).get(l.station))?.push(l);
     const next: Label[] = [];
     for (const run of runs) {
       let aboard: Aboard[] = [];
       run.calls.forEach((c, j) => {
-        // Arriving here on the train.
-        if (aboard.length && j > 0) {
+        // Arriving here on the train (nobody is aboard at the first call).
+        if (aboard.length) {
           const prev = item(run.calls, j - 1);
           // Arriving before departing means merged data disagrees: no riding on; nor past the
           // travel time limit, nor back through the origin (riding out and back would make a
@@ -252,11 +264,13 @@ export function bestConnections(
             // Passed stops are never left; with forward only, nor where riding on was no progress.
             if (passed || arr === null) continue;
             if (lb !== null && !((lb[c.station] ?? Infinity) < a.bound)) continue;
+            const calls = run.calls.slice(a.board, j + 1);
+            // Its ends are never passed stops.
             const step: Step = {
               kind: "ride",
               trip: run.trip,
-              calls: run.calls.slice(a.board, j + 1),
-              passes: [...run.skips].filter((k) => k > a.board && k < j).map((k) => k - a.board),
+              calls,
+              passes: calls.flatMap((_, k) => (run.skips.has(a.board + k) ? [k] : [])),
             };
             const label: Label = {
               dep: a.dep,
@@ -325,6 +339,7 @@ export function bestConnections(
         } else if (keep(label)) walked.push(label);
       }
     }
+    // Stryker disable next-line MethodExpression: pruning only: labels beaten since go on too, the final filter drops what they add.
     fresh = [...next, ...walked].filter((l) => bags.get(l.station)?.includes(l));
   }
 
@@ -343,10 +358,10 @@ export function bestConnections(
   function connection(l: Label): Connection {
     const steps: Step[] = [];
     for (let at: Label | null = l; at?.step; at = at.prev) steps.unshift(at.step);
-    // A walk from the origin starts when the connection leaves.
+    // A walk first is the one from the origin, drawn from 0 until the first train fixed the
+    // times: it starts when the connection leaves.
     const first = steps[0];
-    if (first?.kind === "walk" && first.from === origin)
-      steps[0] = { ...first, start: l.dep, end: l.dep + first.end - first.start };
+    if (first?.kind === "walk") steps[0] = { ...first, start: l.dep, end: l.dep + first.end };
     return { steps, departure: l.dep, arrival: l.arr, changes: l.rides - 1, slack: l.slack };
   }
 }

@@ -1550,7 +1550,6 @@ function bestConnections(pieces, network2, limits, needs) {
   const bags = new Map;
   const keep = (l) => {
     const bag = bags.get(l.station) ?? [];
-    bags.set(l.station, bag);
     if (bag.some((o) => dominates(o, l, timed, origin) && !same(o, l)))
       return false;
     bags.set(l.station, bag.filter((o) => !(dominates(l, o, timed, origin) && !same(l, o))));
@@ -1588,13 +1587,12 @@ function bestConnections(pieces, network2, limits, needs) {
   for (let round = 1;round <= maxChanges + 1 && fresh.length > 0; round++) {
     const boarding = new Map;
     for (const l of fresh)
-      if (l.station !== destination)
-        (boarding.get(l.station) ?? boarding.set(l.station, []).get(l.station))?.push(l);
+      (boarding.get(l.station) ?? boarding.set(l.station, []).get(l.station))?.push(l);
     const next = [];
     for (const run of runs) {
       let aboard = [];
       run.calls.forEach((c, j) => {
-        if (aboard.length && j > 0) {
+        if (aboard.length) {
           const prev = item(run.calls, j - 1);
           const arr = c.arr;
           if (arr === null || c.station === origin)
@@ -1612,11 +1610,12 @@ function bestConnections(pieces, network2, limits, needs) {
               continue;
             if (lb !== null && !((lb[c.station] ?? Infinity) < a.bound))
               continue;
+            const calls = run.calls.slice(a.board, j + 1);
             const step = {
               kind: "ride",
               trip: run.trip,
-              calls: run.calls.slice(a.board, j + 1),
-              passes: [...run.skips].filter((k) => k > a.board && k < j).map((k) => k - a.board)
+              calls,
+              passes: calls.flatMap((_, k) => run.skips.has(a.board + k) ? [k] : [])
             };
             const label = {
               dep: a.dep,
@@ -1707,8 +1706,8 @@ function bestConnections(pieces, network2, limits, needs) {
     for (let at = l;at?.step; at = at.prev)
       steps.unshift(at.step);
     const first = steps[0];
-    if (first?.kind === "walk" && first.from === origin)
-      steps[0] = { ...first, start: l.dep, end: l.dep + first.end - first.start };
+    if (first?.kind === "walk")
+      steps[0] = { ...first, start: l.dep, end: l.dep + first.end };
     return { steps, departure: l.dep, arrival: l.arr, changes: l.rides - 1, slack: l.slack };
   }
 }
