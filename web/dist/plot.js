@@ -1574,7 +1574,7 @@ if (D.back)
 var legend = byId("legend", HTMLDivElement);
 function writeLegend() {
   const metric = item(D.metrics, metricIndex);
-  legend.innerHTML = `x: time (${D.tz}). y: ${metric.description} (${metric.unit}), goal at the bottom.<br>` + `Coloured: riding, one colour per train · thin grey: waiting (red: below minimum transfer, or missed ✗: only if a train waits) · dotted: walking.<br>` + `Parallel lines: same route later. Steeper: faster. Dashed: fallbacks of the selection (orange dots: waiting).<br>` + `<kbd>Esc</kbd> clears your picks and the selection.<br>` + `Wheel: zoom (<kbd>Shift</kbd> time only, <kbd>Alt</kbd> height only) · drag: pan · two fingers: zoom (sideways time, up and down height) · double-click: reset.`;
+  legend.innerHTML = `x: time (${D.tz}). y: ${metric.description} (${metric.unit}), goal at the bottom.<br>` + `Coloured: riding, one colour per train · thin grey: waiting (red: below minimum transfer, or missed ✗: only if a train waits) · dotted: walking.<br>` + `Parallel lines: same route later. Steeper: faster. Dashed: fallbacks of the selection (orange dots: waiting).<br>` + `Wheel: zoom (<kbd>Shift</kbd> time only, <kbd>Alt</kbd> height only) · drag: pan · two fingers: zoom (sideways time, up and down height) · double-click: reset.`;
 }
 function fitText(t, text, width) {
   t.textContent = text;
@@ -2310,7 +2310,7 @@ function renderPanel() {
   }
   const hint = document.createElement("div");
   hint.className = "pick-hint";
-  hint.textContent = picks.length ? "Click more lines or stations to narrow down; Esc clears." : HINT;
+  hint.textContent = picks.length ? "Click more lines or stations to narrow down, the background to clear." : HINT;
   picksEl.appendChild(hint);
   const list = candidates ? candidates.chains : listed;
   if (pinned !== null) {

@@ -223,7 +223,6 @@ function writeLegend(): void {
     `x: time (${D.tz}). y: ${metric.description} (${metric.unit}), goal at the bottom.<br>` +
     `Coloured: riding, one colour per train · thin grey: waiting (red: below minimum transfer, or missed ✗: only if a train waits) · dotted: walking.<br>` +
     `Parallel lines: same route later. Steeper: faster. Dashed: fallbacks of the selection (orange dots: waiting).<br>` +
-    `<kbd>Esc</kbd> clears your picks and the selection.<br>` +
     `Wheel: zoom (<kbd>Shift</kbd> time only, <kbd>Alt</kbd> height only) · drag: pan · two fingers: zoom (sideways time, up and down height) · double-click: reset.`;
 }
 
@@ -1084,7 +1083,7 @@ function renderPanel(): void {
   // Above the heading: how to pick, or how to go on once picked.
   const hint = document.createElement("div");
   hint.className = "pick-hint";
-  hint.textContent = picks.length ? "Click more lines or stations to narrow down; Esc clears." : HINT;
+  hint.textContent = picks.length ? "Click more lines or stations to narrow down, the background to clear." : HINT;
   picksEl.appendChild(hint);
   // Without picks, the server's best connections; with picks, the best passing them all.
   const list = candidates ? candidates.chains : listed;
