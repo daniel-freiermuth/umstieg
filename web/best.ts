@@ -701,10 +701,13 @@ function search(
       // The stop each station passed leads to.
       const stop = presence.length;
       deferred.push([stop, unless]);
-      // The latest arrival at a station passed so far.
+      // Where the train can be left, with the latest arrival at a station
+      // passed so far and the stops passed without stopping on the way.
       let latest = dep;
       const passed: number[] = [],
-        through: number[] = [];
+        passedAt: number[] = [],
+        through: number[] = [],
+        exits: { j: number; arr: number; latest: number; through: number[] }[] = [];
       for (let j = k + 1; j < run.calls.length; j++) {
         const c = item(run.calls, j);
         // Arriving before departing means merged data disagrees: no riding on.
@@ -712,6 +715,7 @@ function search(
         visited[c.station] = stop + 1;
         latest = Math.max(latest, c.arr);
         passed.push(c.station);
+        passedAt.push(j);
         // Passed without stopping: ridden through, not left.
         if (run.skips.has(j)) {
           through.push(j - k);
@@ -720,9 +724,20 @@ function search(
         // A station the server's search didn't know (stops completed after it) is never left at.
         const lb = limits.lowerBound;
         if (lb && !((lb[c.station] ?? Infinity) < (lb[station] ?? -Infinity))) continue;
-        steps.push({ kind: "ride", trip: run.trip, calls: run.calls.slice(k, j + 1), passes: [...through] });
-        presence.push({ station: c.station, arrival: c.arr, since: c.arr, slackOut: null, starts: null, latest });
-        explore(c.station, c.arr, limit, false, 0);
+        exits.push({ j, arr: c.arr, latest, through: [...through] });
+      }
+      // The farthest stop first: riding on tends to reach the destination
+      // sooner, and what it finds early prunes the rest. Stations past the
+      // stop explored aren't ridden to.
+      let marked = passed.length;
+      for (let e = exits.length - 1; e >= 0; e--) {
+        const { j, arr, latest: last, through: skipped } = item(exits, e);
+        // Stops until the exit itself, which is among those passed.
+        while (item(passedAt, marked - 1) > j) visited[item(passed, --marked)] = 0;
+        const at = item(run.calls, j).station;
+        steps.push({ kind: "ride", trip: run.trip, calls: run.calls.slice(k, j + 1), passes: skipped });
+        presence.push({ station: at, arrival: arr, since: arr, slackOut: null, starts: null, latest: last });
+        explore(at, arr, limit, false, 0);
         presence.pop();
         steps.pop();
       }
