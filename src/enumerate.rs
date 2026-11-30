@@ -169,9 +169,10 @@ pub struct Enumeration {
     /// effort cap cut short the search for it, a lower bound (and
     /// `complete_up_to` is `None`).
     pub fastest: Option<SignedDuration>,
-    /// A connection taking `fastest` that the search looked for beyond the
-    /// listed ones (it changes more than `max_changes` times, or is a detour);
-    /// `None` where a listed one takes it, or it is unknown.
+    /// The connection taking `fastest` that the search for it found with any
+    /// number of changes and detours, where no listed one takes earliest
+    /// arrival's; it may be listed too. `None` where one does, or where
+    /// `fastest` is unknown or a lower bound.
     pub fastest_beyond: Option<Chain>,
     /// Highest number of changes for which the list is complete; below
     /// `max_changes` when the effort cap was hit.
