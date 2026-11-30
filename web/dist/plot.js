@@ -85,15 +85,6 @@ var decodePiece = (v, path) => {
     span: field(o, "span", nullable(pair(number, number)), path)
   };
 };
-var decodeDetail = (v, path) => {
-  const o = object(v, path);
-  return {
-    route: field(o, "route", string, path),
-    fallbacks: field(o, "fallbacks", array(pair(number, string)), path),
-    changes: field(o, "changes", array(pair(string, number)), path)
-  };
-};
-var decodeDetails = array(decodeDetail);
 var decodeData = (v, path) => {
   const o = object(v, path);
   return {
@@ -109,23 +100,6 @@ var decodeData = (v, path) => {
     trips: field(o, "trips", array(string), path),
     pieces: field(o, "pieces", array(decodePiece), path),
     network: field(o, "network", array(number), path),
-    fallbacks: field(o, "fallbacks", array((f, p) => {
-      const of = object(f, p);
-      return {
-        at: field(of, "at", string, p),
-        line: field(of, "line", string, p),
-        pieces: field(of, "pieces", array(number), p)
-      };
-    }), path),
-    chains: field(o, "chains", array((c, p) => {
-      const oc = object(c, p);
-      return {
-        header: field(oc, "header", string, p),
-        missed: field(oc, "missed", boolean, p),
-        pieces: field(oc, "pieces", array(number), p)
-      };
-    }), path),
-    details_url: field(o, "details_url", string, path),
     limits: field(o, "limits", (l, p) => {
       const ol = object(l, p);
       const n = (name) => field(ol, name, number, p);
@@ -145,7 +119,7 @@ var decodeData = (v, path) => {
   };
 };
 function load(data) {
-  const { pieces: rawPieces, fallbacks: rawFallbacks, chains, limits: l, ...rest } = data;
+  const { pieces: rawPieces, limits: l, ...rest } = data;
   const limits = {
     origin: l.origin,
     destination: l.destination,
@@ -169,16 +143,7 @@ function load(data) {
     span,
     pts: []
   }));
-  const fallbacks = rawFallbacks.map((f) => ({ at: f.at, line: f.line, pieces: f.pieces.map((i) => item(pieces, i)) }));
-  return { ...rest, limits, pieces, fallbacks, chains, details: new Map };
-}
-function addDetails(plot, details) {
-  for (const [i, { route, fallbacks, changes }] of details)
-    plot.details.set(i, {
-      route,
-      fallbacks: fallbacks.map(([f, arrive]) => ({ ...item(plot.fallbacks, f), arrive })),
-      changes: changes.map(([at, n]) => ({ at, fallbacks: n }))
-    });
+  return { ...rest, limits, pieces, chains: [], details: new Map };
 }
 function applyHeights(plot, metric) {
   const heights = item(plot.metrics, metric).heights;
@@ -342,16 +307,6 @@ function signature(steps) {
       return `w${String(s.from)}>${String(s.to)}@${String(s.start)}`;
     const a = s.calls[0], b = s.calls[s.calls.length - 1];
     return `${String(s.trip)}:${String(a?.station)}@${String(a?.dep)}>${String(b?.station)}@${String(b?.arr)}`;
-  }).join(" ");
-}
-function signatureOfPieces(pieces) {
-  return pieces.flatMap((p) => {
-    const a = p.raw[0], b = p.raw[p.raw.length - 1];
-    if (!a || !b || p.kind === "wait")
-      return [];
-    if (p.kind === "walk")
-      return [`w${String(a[1])}>${String(b[1])}@${String(a[0])}`];
-    return [`${String(p.trip)}:${String(a[1])}@${String(a[0])}>${String(b[1])}@${String(b[0])}`];
   }).join(" ");
 }
 function header(c, minTransfer, clock) {
@@ -1714,9 +1669,6 @@ function bestConnections(pieces, network2, limits, needs) {
 
 // plot.ts
 var D = load(decodeData(parseJson(byId("data", HTMLScriptElement).text), "data"));
-var LISTED = D.chains.length;
-var listed = Array.from({ length: LISTED }, (_, i) => i);
-var listedBySignature = new Map(D.chains.map((c, i) => [signatureOfPieces(c.pieces.map((pi) => item(D.pieces, pi))), i]));
 var clockFmt = new Intl.DateTimeFormat("en-GB", {
   hour: "2-digit",
   minute: "2-digit",
@@ -1735,46 +1687,33 @@ var alternatives = new Fallbacks({
   trips: D.trips,
   clock
 });
-var DETAILS_AT_ONCE = 500;
+var found = [];
+var bySignature = new Map;
+var listed = inListOrder(bestConnections(D.pieces, D.network, D.limits, []).map(chainOf));
+var LISTED = D.chains.length;
 var MAX_LISTED = 200;
 var TIP_LISTED = 8;
-var asked = new Set;
-var lost = new Set;
-var routeOf = (i) => D.details.get(i)?.route ?? (lost.has(i) ? "(details gone: the search has expired, run it again)" : "…");
+var routeOf = (i) => route(item(found, i), D.names, D.trips, D.limits.minTransfer, clock);
 function detailOf(i) {
   const known = D.details.get(i);
-  if (known === undefined)
-    want([i]);
-  return known;
+  if (known)
+    return known;
+  const c = item(found, i);
+  const fallbacks = c.steps.filter((s) => s.kind === "ride").slice(1).flatMap((_, change) => alternatives.forChange(c, change).map((a) => ({
+    at: item(D.names, a.station),
+    line: a.line,
+    pieces: a.pieces.map(addPiece),
+    arrive: arrive(a.lands, c.arrival, clock)
+  })));
+  const detail = { route: routeOf(i), fallbacks };
+  D.details.set(i, detail);
+  applyHeights(D, metricIndex);
+  return detail;
 }
-function want(chains) {
-  const missing = chains.filter((i) => !D.details.has(i) && !asked.has(i));
-  for (let at = 0;at < missing.length; at += DETAILS_AT_ONCE) {
-    const ids = missing.slice(at, at + DETAILS_AT_ONCE);
-    for (const i of ids)
-      asked.add(i);
-    (async () => {
-      try {
-        const response = await fetch(`${D.details_url}?ids=${ids.join(",")}`);
-        if (!response.ok && response.status !== 400 && response.status !== 404)
-          throw new Error(`status ${String(response.status)}`);
-        if (response.ok) {
-          const got = decodeDetails(parseJson(await response.text()), "details");
-          addDetails(D, got.map((d, k) => [item(ids, k), d]));
-        } else
-          for (const i of ids)
-            lost.add(i);
-      } catch {
-        for (const i of ids)
-          asked.delete(i);
-        return;
-      }
-      panelKey = null;
-      if (view)
-        view.fbKey = undefined;
-      refresh();
-    })();
-  }
+function addPiece(p) {
+  const piece = { ...p, skips: [], setdowns: [], span: null, pts: [] };
+  D.pieces.push(piece);
+  return piece;
 }
 var NS = "http://www.w3.org/2000/svg";
 var plotEl = byId("plot", HTMLDivElement);
@@ -2095,15 +2034,15 @@ function render() {
   const timeAt = (e) => dom.t0 + (e.clientX - svg.getBoundingClientRect().left - m.l) / (W - m.l - m.r) * (dom.t1 - dom.t0);
   const byDistance = (e, key) => {
     const r = svg.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
-    const found = [];
+    const found2 = [];
     for (const h of document.elementsFromPoint(e.clientX, e.clientY)) {
       if (!(h instanceof SVGPolylineElement))
         continue;
       const i = h.dataset[key];
       if (i !== undefined)
-        found.push([distanceToLine(px, py, [...h.points]), Number(i)]);
+        found2.push([distanceToLine(px, py, [...h.points]), Number(i)]);
     }
-    return found.sort((a, b) => a[0] - b[0]).map(([, i]) => i);
+    return found2.sort((a, b) => a[0] - b[0]).map(([, i]) => i);
   };
   const nearest = (e, key) => byDistance(e, key)[0] ?? null;
   const targetAt = (e) => {
@@ -2299,34 +2238,18 @@ function withBest(n) {
   return { ...n, chains };
 }
 function chainOf(c) {
-  const listed2 = listedBySignature.get(signature(c.steps));
-  if (listed2 !== undefined)
-    return listed2;
-  const add = (p) => {
-    const piece = { ...p, skips: [], setdowns: [], span: null, pts: [] };
-    D.pieces.push(piece);
-    return piece;
-  };
+  const known = bySignature.get(signature(c.steps));
+  if (known !== undefined)
+    return known;
   const pieces = piecesOf(c, D.names, D.trips, D.limits.minTransfer, clock).map((p) => {
-    add(p);
+    addPiece(p);
     return D.pieces.length - 1;
   });
   const missed = c.slack !== null && c.slack < 0;
   D.chains.push({ header: header(c, D.limits.minTransfer, clock), missed, pieces });
+  found.push(c);
   const i = D.chains.length - 1;
-  const changes = [];
-  const fallbacks = transfers(c).flatMap((t, change) => {
-    const found = alternatives.forChange(c, change).map((a) => ({
-      at: item(D.names, a.station),
-      line: a.line,
-      pieces: a.pieces.map(add),
-      arrive: arrive(a.lands, c.arrival, clock)
-    }));
-    changes.push({ at: item(D.names, t.station), fallbacks: found.length });
-    return found;
-  });
-  D.details.set(i, { route: route(c, D.names, D.trips, D.limits.minTransfer, clock), fallbacks, changes });
-  listedBySignature.set(signature(c.steps), i);
+  bySignature.set(signature(c.steps), i);
   return i;
 }
 function clearPicks() {
@@ -2349,12 +2272,12 @@ function liveStation(s) {
 }
 var touchedCache = new WeakMap;
 function touchedBy(segments) {
-  let found = touchedCache.get(segments);
-  if (found === undefined) {
-    found = stationsOf(segments, D.pieces);
-    touchedCache.set(segments, found);
+  let found2 = touchedCache.get(segments);
+  if (found2 === undefined) {
+    found2 = stationsOf(segments, D.pieces);
+    touchedCache.set(segments, found2);
   }
-  return found;
+  return found2;
 }
 var hoverPick = null;
 function previewOf(h) {
@@ -2441,8 +2364,8 @@ function refresh() {
     el("polyline", { points: pts(hoverTarget), class: "hover-piece" }, hoverLayer);
   const fbKey = (focus2) => focus2 === pinned ? focus2 : null;
   const focus = preview ?? pinned;
-  const fbDetail = ((k) => k === null ? undefined : detailOf(k))(fbKey(focus));
-  const fk = fbDetail === undefined ? null : fbKey(focus);
+  const fk = fbKey(focus);
+  const fbDetail = fk === null ? undefined : detailOf(fk);
   if (fk !== view.fbKey) {
     view.fbKey = fk;
     fbLayer.replaceChildren();
@@ -2537,7 +2460,6 @@ function whoAt(h, pv) {
     note = chains.length ? `${k} best connection${chains.length > 1 ? "s pass" : " passes"} your picks and this · click to narrow to ${chains.length > 1 ? "them" : "it"}` : "no connection passes your picks and this";
   const only = chains.length === 1 ? chains[0] : undefined;
   if (only !== undefined) {
-    want([only]);
     const one = `<br><b>${esc(item(D.chains, only).header)}</b><span style="color:var(--muted)">${esc(routeOf(only))}</span>`;
     return pv === null && !picked ? one : muted(note) + one;
   }
@@ -2581,23 +2503,20 @@ function renderPanel() {
     const c = item(D.chains, pinned);
     const d = detailOf(pinned);
     let html = list.length > 1 ? `<span class="back" id="back">← all ${String(list.length)} connections</span>` : "";
-    const route2 = routeOf(pinned);
     html += `<b>${esc(c.header)}</b>
-${esc(route2).replaceAll(" ‖", `
+${esc(d.route).replaceAll(" ‖", `
 ‖`).replaceAll("‖ ", `‖
 `)}`;
-    let next = 0;
-    for (const ch of d?.changes ?? []) {
-      html += `
+    let at = null;
+    for (const f of d.fallbacks) {
+      if (f.at !== at) {
+        html += `
 
-<span class="fb">If the change at ${esc(ch.at)} is missed:</span>`;
-      if (ch.fallbacks === 0)
-        html += `
-<span class="fb">nothing within ${esc(duration(WINDOW))}</span>`;
-      for (const f of (d?.fallbacks ?? []).slice(next, next + ch.fallbacks))
-        html += `
+<span class="fb">If the change at ${esc(f.at)} is missed:</span>`;
+        at = f.at;
+      }
+      html += `
 <span class="fb">• ${esc(f.line)} · arrive ${esc(f.arrive)}</span>`;
-      next += ch.fallbacks;
     }
     details.innerHTML = html;
     document.getElementById("back")?.addEventListener("click", () => {
@@ -2610,7 +2529,6 @@ ${esc(route2).replaceAll(" ‖", `
   panelTitle.textContent = candidates ? picks.length > 1 ? `${n} best connections pass all ${String(picks.length)}` : `${n} best connections pass it` : `${n} best connections`;
   details.replaceChildren();
   const shown = list.slice(0, MAX_LISTED);
-  want(shown);
   let labelled = false;
   for (const i of shown) {
     const c = item(D.chains, i);

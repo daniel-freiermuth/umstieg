@@ -8,11 +8,11 @@ Planners return only the Pareto set (departure, arrival, changes) and drop
 everything else, e.g. a trip that waits longer at a change for the same final
 train. Open timetables can also be wrong: DELFI, the source behind Transitous
 and gtfs.de, routes ICE 378 via Frankfurt Hbf, while DB runs it via Frankfurt
-Süd. `umstieg` builds its own small timetable and enumerates. It lists the
-connections no other one beats on departure, arrival, changes *and* worst
-buffer at a change (up to 90 minutes: more counts as enough) — so leaving
-earlier for the same train with 40 minutes to change instead of 4 stays — and
-`--all` lists every one.
+Süd. `umstieg` builds its own small timetable, enumerates every connection
+within the limits and draws them all; the page lists the connections no other
+one beats on departure, arrival, changes *and* worst buffer at a change (up to
+90 minutes: more counts as enough) — so leaving earlier for the same train with
+40 minutes to change instead of 4 stays.
 
 ```sh
 umstieg serve                     # http://127.0.0.1:8080/
@@ -61,9 +61,8 @@ within the limits, listed or not, and on the fallbacks of every change those
 can make (what to do when a change is missed: later trains, other routes),
 each stretch once: riding in one colour per
 train (follow a train across all connections), waiting as a thin horizontal
-line (merged per station; a listed connection's changes red below
-`--min-transfer`), walking dotted. The page carries this network once and
-only the listed connections in full, so it stays small however many
+line (merged per station; a change red below `--min-transfer`), walking dotted.
+The page carries this network once, so it stays small however many
 connections there are (Frankfurt Süd → Hamburg, an hour: 396 000, 0.2 MB). Later departures of the same route
 run parallel, faster trains are steeper and overtake slower ones.
 
@@ -96,10 +95,11 @@ boarded), which would leave within the window though it really starts later.
 So it also lists walking to the same train's next stop, or riding ahead to
 catch it further on, where that leaves later. Of connections alike in all four
 criteria (the same trains, changing at another station) it lists one; a pick
-of the other finds that. If one is left it is selected. Fallbacks of a connection found through picks are found
-in the page too (`web/fallback.ts`, the server's rules), over the network,
-which holds every fallback's stretches: for the listed connections they come
-out exactly as the server's. The
+of the other finds that. If one is left it is selected. Without picks the
+page lists the best of all, found the same way when it opens. A connection's
+fallbacks are found in the page too, when it is selected (`web/fallback.ts`,
+the server's rules), over the network, which holds every fallback's
+stretches. The
 highlight is what is reachable through every pick; it and the other listed
 connections fade to 30 % once one is selected or previewed. Picks stay marked
 with an orange band. With picks, hovering previews the click: the highlight
@@ -168,8 +168,8 @@ Advanced, runs the search anew even while the server keeps it, asking
 Transitous, EFA and SJ again instead of reusing their answers from the last 10
 minutes, and then shows the usual link; while
 the link's search still runs, it shows that one instead of starting another. The plot
-page carries the drawing; a connection's route and fallbacks are fetched when it
-is shown (a night search can list 190 000 connections). The plot's ⓘ also says
+page carries the drawing; the page finds the connections in it (a night
+search can have 190 000). The plot's ⓘ also says
 what the search did (the timetable built, the rough routes' change stations,
 the requests sent, states explored) and where the data comes from. Searches
 beyond `--parallel` wait their turn: each loads
@@ -260,18 +260,15 @@ and cache hits; `RUST_LOG=debug` also every request to the server itself.
    Variants riding the same trains but changing at different stations are all
    kept (RNV 4 → S1 changing at Ludwigshafen Hbf or at Ludwigshafen Mitte).
    If the effort cap (`--max-nodes`) is hit, the plot's subtitle says up to
-   how many changes the list is complete.
+   how many changes the enumeration is complete.
 
-   The listing keeps the connections no other one beats: leaving no earlier,
-   arriving no later, changing no more often and with no smaller worst buffer
-   (counted up to 90 minutes; a direct connection's as enough, a missed
-   change's as negative). `--all` lists them all. The plot draws what all of
-   them use.
+   The plot draws what all of them use, and the stretches of every change's
+   fallbacks; the page finds the best connections over that network (above).
 
 4. **Stops for the display**: a train only DB boards know (no Transitous
    answer rode it) has times only where boards were fetched, and looks like a
    slow nonstop train: FLX 1236 Frankfurt Süd → Hamburg Hbf via Fulda, Erfurt
-   and Berlin. For up to 20 such trains in the listed connections, widest gaps
+   and Berlin. For up to 20 such trains in the connections found, widest gaps
    first, Transitous' departures at a known stop and then the trip fill in the
    stops between (two requests each, cached for 10 minutes). Only where both
    agree on the times; the search has run already, so changes there aren't

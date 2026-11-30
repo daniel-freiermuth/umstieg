@@ -1,6 +1,6 @@
 {
  "title": "Mannheim Hbf → Frankfurt (Main) Hauptbahnhof",
- "subtitle": "departing 09:00–09:30 · fastest 46m · limits: ≤ 3h46 travel time, ≤ 15 changes · 912 connections, the 47 best, 453 with a change missed by ≤ 5m",
+ "subtitle": "departing 09:00–09:30 · fastest 46m · limits: ≤ 3h46 travel time, ≤ 15 changes · 912 connections, 453 with a change missed by ≤ 5m",
  "about": [
   "timetable: 412 stations, 1208 trains · rough routes via Frankfurt (Main) Hauptbahnhof · 9 Transitous requests",
   "Data: Transitous, https://transitous.org/sources/ — live data where available."
@@ -391,40 +391,6 @@
   3,
   4
  ],
- "fallbacks": [
-  {
-   "at": "Frankfurt (Main) Südbahnhof",
-   "line": "10:24 RE54 (4608) → 10:29 Frankfurt (Main) Hauptbahnhof",
-   "pieces": [
-    5,
-    6
-   ]
-  },
-  {
-   "at": "Frankfurt (Main) Südbahnhof",
-   "line": "10:28 U3 (30008) → 10:30 Frankfurt (Main) Willy-Brandt-Platz ‖3m⚠‖ 10:33 U4 (40001) → 10:35 Frankfurt (Main) Hauptbahnhof",
-   "pieces": [
-    7,
-    8,
-    9,
-    10
-   ]
-  }
- ],
- "chains": [
-  {
-   "header": "09:29 → 10:15  46m  2×  min 1m⚠",
-   "missed": false,
-   "pieces": [
-    0,
-    1,
-    2,
-    3,
-    4
-   ]
-  }
- ],
- "details_url": "/job/1/chains",
  "limits": {
   "origin": 0,
   "destination": 3,

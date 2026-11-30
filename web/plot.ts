@@ -1,16 +1,4 @@
-import {
-  type Detail,
-  type DetailData,
-  type Fallback,
-  type Piece,
-  type Row,
-  addDetails,
-  applyHeights,
-  decodeData,
-  decodeDetails,
-  extent,
-  load,
-} from "./data";
+import { type Detail, type Fallback, type Piece, type Row, applyHeights, decodeData, extent, load } from "./data";
 import { parseJson } from "./decode";
 import { byId } from "./dom";
 import {
@@ -28,8 +16,8 @@ import {
   zoom,
 } from "./geometry";
 import type { Connection, Need } from "./best";
-import { type Drawn, duration, header, piecesOf, route, signature, signatureOfPieces } from "./connections";
-import { Fallbacks, WINDOW, arrive, transfers } from "./fallback";
+import { type Drawn, duration, header, piecesOf, route, signature } from "./connections";
+import { Fallbacks, arrive } from "./fallback";
 import { type Narrowed, type Picked, atHeights, narrow, pinAfter, reachedOver, toggle } from "./picks";
 import { bestConnections } from "./raptor";
 import {
@@ -97,12 +85,6 @@ interface View {
 }
 
 const D = load(decodeData(parseJson(byId("data", HTMLScriptElement).text), "data"));
-/** The server's best connections come first in `D.chains`, by departure; those found through picks follow. */
-const LISTED = D.chains.length;
-const listed = Array.from({ length: LISTED }, (_, i) => i);
-const listedBySignature = new Map(
-  D.chains.map((c, i) => [signatureOfPieces(c.pieces.map((pi) => item(D.pieces, pi))), i]),
-);
 const clockFmt = new Intl.DateTimeFormat("en-GB", {
   hour: "2-digit",
   minute: "2-digit",
@@ -120,7 +102,7 @@ const inListOrder = (chains: readonly number[]): number[] =>
     .map((i) => [Number(item(D.chains, i).missed), departureOf(i), i] as const)
     .sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2])
     .map(([, , i]) => i);
-/** Fallbacks of connections found through picks, over the network (which holds every fallback's stretches). */
+/** Fallbacks of the connections, over the network (which holds every fallback's stretches). */
 const alternatives = new Fallbacks({
   pieces: D.pieces,
   network: D.network,
@@ -130,56 +112,49 @@ const alternatives = new Fallbacks({
   clock,
 });
 
-// Connections' routes and fallbacks: in the page of a plot file, otherwise
-// asked for when shown (`umstieg serve` keeps them; a night search can list
-// 140 000 connections, which would make the page huge).
-const DETAILS_AT_ONCE = 500;
+/** Each connection as found, by its index in `D.chains`: its route and fallbacks are worked out when shown. */
+const found: Connection[] = [];
+const bySignature = new Map<string, number>();
+/**
+ * The best connections, feasible first, each by departure: what the panel
+ * lists without picks. They come first in `D.chains`; those found through
+ * picks follow.
+ */
+const listed = inListOrder(bestConnections(D.pieces, D.network, D.limits, []).map(chainOf));
+const LISTED = D.chains.length;
+
 /** Connections listed in the panel at most. */
 const MAX_LISTED = 200;
 /** Connections listed in a tooltip at most. */
 const TIP_LISTED = 8;
-const asked = new Set<number>(),
-  lost = new Set<number>();
-/** A connection's route, or what stands in for it until (unless) it arrives. */
-const routeOf = (i: number): string =>
-  D.details.get(i)?.route ?? (lost.has(i) ? "(details gone: the search has expired, run it again)" : "…");
-/** The connection's details if known; otherwise asks for them and redraws once they arrive. */
-function detailOf(i: number): Detail | undefined {
+const routeOf = (i: number): string => route(item(found, i), D.names, D.trips, D.limits.minTransfer, clock);
+/** The connection's route and fallbacks per change (over the network, which holds every fallback's stretches), worked out when first shown. */
+function detailOf(i: number): Detail {
   const known = D.details.get(i);
-  if (known === undefined) want([i]);
-  return known;
+  if (known) return known;
+  const c = item(found, i);
+  const fallbacks = c.steps
+    .filter((s) => s.kind === "ride")
+    .slice(1)
+    .flatMap((_, change) =>
+      alternatives.forChange(c, change).map((a) => ({
+        at: item(D.names, a.station),
+        line: a.line,
+        pieces: a.pieces.map(addPiece),
+        arrive: arrive(a.lands, c.arrival, clock),
+      })),
+    );
+  const detail = { route: routeOf(i), fallbacks };
+  D.details.set(i, detail);
+  // The fallbacks' pieces drawn at the chosen heights.
+  applyHeights(D, metricIndex);
+  return detail;
 }
-function want(chains: readonly number[]): void {
-  const missing = chains.filter((i) => !D.details.has(i) && !asked.has(i));
-  for (let at = 0; at < missing.length; at += DETAILS_AT_ONCE) {
-    const ids = missing.slice(at, at + DETAILS_AT_ONCE);
-    for (const i of ids) asked.add(i);
-    void (async () => {
-      try {
-        const response = await fetch(`${D.details_url}?ids=${ids.join(",")}`);
-        // The server answers only 200, 400 or 404: any other failure is its
-        // proxy's (a 502 or 504 while the server is slow), not a gone search.
-        if (!response.ok && response.status !== 400 && response.status !== 404)
-          throw new Error(`status ${String(response.status)}`);
-        // Asked once only: a plot whose search is gone has no details left to give.
-        if (response.ok) {
-          const got = decodeDetails(parseJson(await response.text()), "details");
-          addDetails(
-            D,
-            got.map((d, k): [number, DetailData] => [item(ids, k), d]),
-          );
-        } else for (const i of ids) lost.add(i);
-      } catch {
-        // Failed (a network blip, the laptop asleep) or answered with something
-        // else (a proxy's page): asked again when shown again.
-        for (const i of ids) asked.delete(i);
-        return;
-      }
-      panelKey = null;
-      if (view) view.fbKey = undefined;
-      refresh();
-    })();
-  }
+/** A piece the page draws itself; the search runs over `D.network`, which these never join. */
+function addPiece(p: Drawn): Piece {
+  const piece = { ...p, skips: [], setdowns: [], span: null, pts: [] };
+  D.pieces.push(piece);
+  return piece;
 }
 
 const NS = "http://www.w3.org/2000/svg";
@@ -817,37 +792,19 @@ function withBest(n: Narrowed | null): Candidates | null {
   return { ...n, chains };
 }
 
-/** The connection's index in `D.chains`: a listed one's, else a new one, drawn and described here. */
+/** The connection's index in `D.chains`: a known one's, else a new one, drawn and described here. */
 function chainOf(c: Connection): number {
-  const listed = listedBySignature.get(signature(c.steps));
-  if (listed !== undefined) return listed;
-  const add = (p: Drawn): Piece => {
-    // Drawn only: the search runs over `D.network`, which these never join.
-    const piece = { ...p, skips: [], setdowns: [], span: null, pts: [] };
-    D.pieces.push(piece);
-    return piece;
-  };
+  const known = bySignature.get(signature(c.steps));
+  if (known !== undefined) return known;
   const pieces = piecesOf(c, D.names, D.trips, D.limits.minTransfer, clock).map((p) => {
-    add(p);
+    addPiece(p);
     return D.pieces.length - 1;
   });
   const missed = c.slack !== null && c.slack < 0;
   D.chains.push({ header: header(c, D.limits.minTransfer, clock), missed, pieces });
+  found.push(c);
   const i = D.chains.length - 1;
-  // Fallbacks per change, as the server computes them for the listed ones; every change named.
-  const changes: { at: string; fallbacks: number }[] = [];
-  const fallbacks = transfers(c).flatMap((t, change) => {
-    const found = alternatives.forChange(c, change).map((a) => ({
-      at: item(D.names, a.station),
-      line: a.line,
-      pieces: a.pieces.map(add),
-      arrive: arrive(a.lands, c.arrival, clock),
-    }));
-    changes.push({ at: item(D.names, t.station), fallbacks: found.length });
-    return found;
-  });
-  D.details.set(i, { route: route(c, D.names, D.trips, D.limits.minTransfer, clock), fallbacks, changes });
-  listedBySignature.set(signature(c.steps), i);
+  bySignature.set(signature(c.steps), i);
   return i;
 }
 function clearPicks(): void {
@@ -972,8 +929,8 @@ function refresh(): void {
   const fbKey = (focus: number | null): number | null => (focus === pinned ? focus : null);
   const focus = preview ?? pinned;
   // Drawn once the selection's details are known.
-  const fbDetail = ((k) => (k === null ? undefined : detailOf(k)))(fbKey(focus));
-  const fk = fbDetail === undefined ? null : fbKey(focus);
+  const fk = fbKey(focus);
+  const fbDetail = fk === null ? undefined : detailOf(fk);
   if (fk !== view.fbKey) {
     view.fbKey = fk;
     fbLayer.replaceChildren();
@@ -1091,7 +1048,6 @@ function whoAt(h: Hover, pv: Candidates | null): string {
       : "no connection passes your picks and this";
   const only = chains.length === 1 ? chains[0] : undefined;
   if (only !== undefined) {
-    want([only]);
     const one = `<br><b>${esc(item(D.chains, only).header)}</b><span style="color:var(--muted)">${esc(routeOf(only))}</span>`;
     return pv === null && !picked ? one : muted(note) + one;
   }
@@ -1130,23 +1086,21 @@ function renderPanel(): void {
     hint.textContent = "Click more lines or stations to narrow down, the background to clear.";
     picksEl.appendChild(hint);
   }
-  // Without picks, the server's best connections; with picks, the best passing them all.
+  // Without picks, the best connections; with picks, the best passing them all.
   const list = candidates ? candidates.chains : listed;
   if (pinned !== null) {
     panelTitle.textContent = "Selected connection";
     const c = item(D.chains, pinned);
     const d = detailOf(pinned);
     let html = list.length > 1 ? `<span class="back" id="back">← all ${String(list.length)} connections</span>` : "";
-    const route = routeOf(pinned);
-    html += `<b>${esc(c.header)}</b>\n${esc(route).replaceAll(" ‖", "\n‖").replaceAll("‖ ", "‖\n")}`;
-    // Every change, also one nothing goes from within the window if missed: the riskiest.
-    let next = 0;
-    for (const ch of d?.changes ?? []) {
-      html += `\n\n<span class="fb">If the change at ${esc(ch.at)} is missed:</span>`;
-      if (ch.fallbacks === 0) html += `\n<span class="fb">nothing within ${esc(duration(WINDOW))}</span>`;
-      for (const f of (d?.fallbacks ?? []).slice(next, next + ch.fallbacks))
-        html += `\n<span class="fb">• ${esc(f.line)} · arrive ${esc(f.arrive)}</span>`;
-      next += ch.fallbacks;
+    html += `<b>${esc(c.header)}</b>\n${esc(d.route).replaceAll(" ‖", "\n‖").replaceAll("‖ ", "‖\n")}`;
+    let at: string | null = null;
+    for (const f of d.fallbacks) {
+      if (f.at !== at) {
+        html += `\n\n<span class="fb">If the change at ${esc(f.at)} is missed:</span>`;
+        at = f.at;
+      }
+      html += `\n<span class="fb">• ${esc(f.line)} · arrive ${esc(f.arrive)}</span>`;
     }
     details.innerHTML = html;
     document.getElementById("back")?.addEventListener("click", () => {
@@ -1164,7 +1118,6 @@ function renderPanel(): void {
   details.replaceChildren();
   // The first ones: the rest takes picks to narrow down, not scrolling.
   const shown = list.slice(0, MAX_LISTED);
-  want(shown);
   // Feasible ones come first: the missed ones get a label above them.
   let labelled = false;
   for (const i of shown) {

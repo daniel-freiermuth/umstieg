@@ -687,8 +687,8 @@ fn at(hhmm: &str) -> String {
     format!("{} {hhmm}", day())
 }
 
-/// Amsel → Zielhafen Hbf from 08:00 Berlin time for an hour, every connection
-/// listed, unless `extra` says otherwise.
+/// Amsel → Zielhafen Hbf from 08:00 Berlin time for an hour, unless `extra`
+/// says otherwise.
 fn args(extra: &[&str]) -> SearchArgs {
     let start = start_at();
     let mut argv = vec!["umstieg", "Amsel", "Zielhafen Hbf"];
@@ -698,9 +698,6 @@ fn args(extra: &[&str]) -> SearchArgs {
             argv.extend([option, default]);
         }
     }
-    // Every connection, so tests see what the enumeration finds; listing
-    // only the best is tested on its own.
-    argv.push("--all");
     argv.extend(extra);
     Cli::try_parse_from(argv).unwrap().args
 }
@@ -723,17 +720,43 @@ fn fake_keys() -> anyhow::Result<Keys> {
 struct Searched {
     /// The plot's data; null if no connection was found.
     data: Value,
-    /// The connections' details, as the page fetches them.
-    details: Vec<crate::plot::Detail>,
-    /// Title and subtitle, what the search did and where the data comes from,
-    /// then a line per connection, header and route, in the page's order;
-    /// without a plot, the report of no connection found.
+    /// Title and subtitle, then what the search did and where the data comes
+    /// from, line by line; without a plot, the report of no connection found.
     text: String,
     warnings: Vec<String>,
 }
 
+impl Searched {
+    /// The drawn network's pieces: their kind, info and warning flag.
+    fn network(&self) -> Vec<(&str, &str, bool)> {
+        let pieces = self.data["pieces"].as_array().unwrap_or_else(|| panic!("no plot:\n{}", self.text));
+        self.data["network"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|i| &pieces[usize::try_from(i.as_u64().unwrap()).unwrap()])
+            .map(|p| (p["kind"].as_str().unwrap(), p["info"].as_str().unwrap(), p["warn"].as_bool().unwrap()))
+            .collect()
+    }
+
+    /// The infos of the network's rides: "ICE 101 · 09:10 CET Bergstadt Hbf → 10:30 CET Zielhafen Hbf".
+    fn rides(&self) -> Vec<&str> {
+        self.network().into_iter().filter(|&(kind, _, _)| kind == "ride").map(|(_, info, _)| info).collect()
+    }
+
+    /// Whether a ride in the network has an info containing `part`.
+    fn rides_with(&self, part: &str) -> bool {
+        self.rides().iter().any(|info| info.contains(part))
+    }
+
+    /// The infos of every piece in the network, one per line, for messages.
+    fn drawn(&self) -> String {
+        self.network().iter().map(|(kind, info, _)| format!("{kind} {info}")).collect::<Vec<_>>().join("\n")
+    }
+}
+
 fn plot_page(sketch: Sketch) -> PlotPage {
-    PlotPage { back: None, details_url: "/job/1/chains".to_owned(), sketch }
+    PlotPage { back: None, sketch }
 }
 
 async fn search(stand_in: &StandIn, extra: &[&str], with_credentials: bool) -> anyhow::Result<Searched> {
@@ -752,23 +775,14 @@ async fn search(stand_in: &StandIn, extra: &[&str], with_credentials: bool) -> a
 /// `outcome` as the page shows it.
 fn searched(outcome: search::Outcome, warnings: Vec<String>) -> Searched {
     match outcome {
-        search::Outcome::Plot(plot) => {
-            let data = testkit::embedded_json(&plot.html, "data");
+        search::Outcome::Plot(html) => {
+            let data = testkit::embedded_json(&html, "data");
             let about: Vec<&str> = data["about"].as_array().unwrap().iter().map(|l| l.as_str().unwrap()).collect();
-            let lines: Vec<String> = data["chains"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .zip(&plot.details)
-                .map(|(c, d)| format!("  {}   {}", c["header"].as_str().unwrap(), d.route))
-                .collect();
             let (title, subtitle) = (data["title"].as_str().unwrap(), data["subtitle"].as_str().unwrap());
-            let text = format!("{title}, {subtitle}\n{}\n\n{}\n", about.join("\n"), lines.join("\n"));
-            Searched { data, details: plot.details, text, warnings }
+            let text = format!("{title}, {subtitle}\n{}\n", about.join("\n"));
+            Searched { data, text, warnings }
         }
-        search::Outcome::NoConnection { report } => {
-            Searched { data: Value::Null, details: Vec::new(), text: report, warnings }
-        }
+        search::Outcome::NoConnection { report } => Searched { data: Value::Null, text: report, warnings },
     }
 }
 
@@ -778,20 +792,11 @@ fn summary(text: &str) -> &str {
     first.find("fastest ").and_then(|at| first.get(at..)).unwrap_or_else(|| panic!("no summary in\n{text}"))
 }
 
-/// "  08:10 CET → 10:30 CET …", not the data credits.
-fn is_connection(line: &str) -> bool {
-    line.strip_prefix("  ").is_some_and(|l| l.starts_with(|c: char| c.is_ascii_digit()))
-}
-
-fn connection_lines(text: &str) -> Vec<&str> {
-    text.lines().filter(|l| is_connection(l)).collect()
-}
-
 // ---------------------------------------------------------------------------
 // Searches through search::run
 
 #[tokio::test(flavor = "multi_thread")]
-async fn live_search_lists_every_connection_with_delays_and_markers() {
+async fn live_search_draws_every_train_ridden_with_its_delays() {
     let _serial = SERIAL.lock().await;
     let stand_in = StandIn::start(Efa::Working).await;
     let found = search(&stand_in, &[], true).await.unwrap();
@@ -805,19 +810,25 @@ async fn live_search_lists_every_connection_with_delays_and_markers() {
         summary(text),
         "fastest 2h01 · limits: ≤ 5h01 travel time, ≤ 15 changes · 6 connections, 1 with a change missed by ≤ 5m",
     );
-    // Feasible ones by departure (then arrival), then the missed one.
-    let expected = [
-        "  08:05 CET → 10:30 CET  2h25  1×  min 21m   08:05 CET STR 4 → 08:41 CET Bergstadt Zentrum ‖21m walk 8m‖ \
-         09:10 CET Bergstadt Hbf ICE 101 → 10:30 CET Zielhafen Hbf",
-        "  08:05 CET → 10:49 CET  2h44  1×  min 41m   08:05 CET STR 4 → 08:41 CET Bergstadt Zentrum ‖41m walk 8m‖ \
-         09:30 CET Bergstadt Hbf ICE 203 → 10:49 CET (+4) Zielhafen Hbf",
-        "  08:10 CET → 10:30 CET  2h20  1×  min 30m   08:10 CET S1 (31101) → 08:40 CET Bergstadt Hbf ‖30m‖ 09:10 CET ICE 101 → 10:30 CET Zielhafen Hbf",
-        "  08:10 CET → 10:49 CET  2h39  1×  min 50m   08:10 CET S1 (31101) → 08:40 CET Bergstadt Hbf ‖50m‖ 09:30 CET ICE 203 → 10:49 CET (+4) Zielhafen Hbf",
-        "  08:48 CET → 10:49 CET  2h01  1×  min 18m   08:48 CET (+8) S1 (31103) → 09:12 CET (+6) Bergstadt Hbf ‖18m‖ 09:30 CET ICE 203 → 10:49 CET (+4) Zielhafen Hbf",
-        "  08:48 CET → 10:30 CET  1h42  1×  min missed 2m✗   08:48 CET (+8) S1 (31103) → 09:12 CET (+6) Bergstadt Hbf ‖missed 2m✗‖ 09:10 CET ICE 101 → 10:30 CET Zielhafen Hbf",
-    ];
-    assert_eq!(connection_lines(text), expected, "{text}");
-    assert!(text.contains("\nData: Transitous, https://transitous.org/sources/ — live data where available.\nDeutsche Bahn Timetables API.\n"), "{text}");
+    // Every train some connection rides, with live times: ICE 203 reaches
+    // Zielhafen 4 minutes late, S1 31103 leaves 8 minutes late.
+    let mut rides = found.rides();
+    rides.sort_unstable();
+    assert_eq!(
+        rides,
+        [
+            "ICE 101 → Zielhafen Hbf · 09:10 CET Bergstadt Hbf → 10:30 CET Zielhafen Hbf",
+            "ICE 203 → Zielhafen Hbf · 09:30 CET Bergstadt Hbf → 10:49 CET (+4) Zielhafen Hbf",
+            "S1 (31101) → Bergstadt Hbf · 08:10 CET Amsel → 08:40 CET Bergstadt Hbf",
+            "S1 (31103) → Bergstadt Hbf · 08:48 CET (+8) Amsel → 09:12 CET (+6) Bergstadt Hbf",
+            "STR 4 → Bergstadt Zentrum · 08:05 CET Amsel → 08:41 CET Bergstadt Zentrum",
+        ],
+        "{}",
+        found.drawn()
+    );
+    // The tram's stop is a walk from the station.
+    assert!(found.network().contains(&("walk", "walk 8m to Bergstadt Hbf", false)), "{}", found.drawn());
+    assert!(text.ends_with("\nData: Transitous, https://transitous.org/sources/ — live data where available.\nDeutsche Bahn Timetables API.\n"), "{text}");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -826,8 +837,8 @@ async fn trains_only_db_boards_know_get_their_stops_from_transitous() {
     let stand_in = StandIn::with_flix().await;
     let found = search(&stand_in, &[], true).await.unwrap();
     assert!(found.warnings.is_empty(), "{:?}", found.warnings);
-    let flx = "08:55 CET FLX 1236 → 10:40 CET Zielhafen Hbf";
-    assert!(found.text.contains(flx), "{}", found.text);
+    let flx = "FLX 1236 → Zielhafen Hbf · 08:55 CET Bergstadt Hbf → 10:40 CET Zielhafen Hbf";
+    assert!(found.rides().contains(&flx), "{}", found.drawn());
     // In the plot the ride passes the stops only Transitous' trip has.
     let data = &found.data;
     let names = data["names"].as_array().unwrap();
@@ -961,37 +972,35 @@ async fn the_progress_page_gets_the_sketch_in_pieces_until_the_search_is_done() 
 async fn detours_are_pruned_unless_kept() {
     let _serial = SERIAL.lock().await;
     let stand_in = StandIn::start(Efa::Working).await;
-    let detour = "  08:10 CET → 10:49 CET  2h39  2×  min 24m   08:10 CET S1 (31101) → 08:40 CET Bergstadt Hbf ‖30m‖ 09:10 CET ICE 101 \
-                  → 09:40 CET Kreuzhausen ‖24m‖ 10:04 CET (+4) ICE 203 → 10:49 CET (+4) Zielhafen Hbf";
+    // The detour: ICE 101 to Kreuzhausen, there ICE 203 on.
+    let detour = ("wait", "at Kreuzhausen", false);
     let pruned = search(&stand_in, &[], true).await.unwrap();
-    assert!(!pruned.text.contains("09:40 CET Kreuzhausen"), "{}", pruned.text);
+    assert!(summary(&pruned.text).contains(" · 6 connections, 1 with a change missed"), "{}", pruned.text);
+    assert!(!pruned.network().contains(&detour), "{}", pruned.drawn());
 
     let kept = search(&stand_in, &["--keep-detours"], true).await.unwrap();
-    let text = &kept.text;
     // The detour after the missed change misses it too.
-    assert!(summary(text).contains(" · 9 connections, 2 with a change missed"), "{text}");
-    let lines = connection_lines(text);
-    let at = |part: &str| lines.iter().position(|l| l.contains(part)).unwrap_or_else(|| panic!("no {part} in\n{text}"));
-    let feasible = lines.iter().position(|l| *l == detour).unwrap_or_else(|| panic!("{text}"));
-    // A detour after a missed change is listed with the missed ones, after every feasible one.
-    assert!(feasible < at("‖missed 2m✗‖ 09:10 CET ICE 101 → 09:40 CET Kreuzhausen ‖24m‖"), "{text}");
+    assert!(summary(&kept.text).contains(" · 9 connections, 2 with a change missed"), "{}", kept.text);
+    assert!(kept.network().contains(&detour), "{}", kept.drawn());
+    assert_eq!(kept.data["limits"]["keep_detours"], true, "the page's own search keeps them too");
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn missed_by_bounds_the_listed_missed_changes() {
+async fn missed_by_bounds_the_missed_changes() {
     let _serial = SERIAL.lock().await;
     let stand_in = StandIn::start(Efa::Working).await;
     // S1 31103 reaches Bergstadt at 09:12, ICE 101 leaves at 09:10.
-    for (missed_by, listed) in [("0", false), ("1", false), ("2", true), ("5", true)] {
-        let found = search(&stand_in, &["--missed-by", missed_by], true).await.unwrap();
+    for (missed_by, counted) in [(0, false), (1, false), (2, true), (5, true)] {
+        let found = search(&stand_in, &["--missed-by", &missed_by.to_string()], true).await.unwrap();
         let text = &found.text;
-        assert_eq!(text.contains("‖missed 2m✗‖ 09:10 CET ICE 101"), listed, "--missed-by {missed_by}:\n{text}");
-        let counts = if listed {
+        let counts = if counted {
             format!(" · 6 connections, 1 with a change missed by ≤ {missed_by}m")
         } else {
             " · 5 connections".to_owned()
         };
         assert!(summary(text).ends_with(&counts), "--missed-by {missed_by}:\n{text}");
+        // The page finds the missed connections itself, as far as the search did.
+        assert_eq!(found.data["limits"]["missed_by"], missed_by, "--missed-by {missed_by}");
     }
 }
 
@@ -999,34 +1008,22 @@ async fn missed_by_bounds_the_listed_missed_changes() {
 async fn planned_ignores_delays_but_keeps_cancellations() {
     let _serial = SERIAL.lock().await;
     let stand_in = StandIn::start(Efa::Working).await;
-    for (min_transfer, buffer) in [("5", "4m⚠"), ("4", "4m")] {
-        let found = search(&stand_in, &["--planned", "--min-transfer", min_transfer], true).await.unwrap();
-        let text = &found.text;
-        assert!(text.lines().next().unwrap().contains(" · planned times, delays ignored · "), "{text}");
-        assert!(summary(text).starts_with("fastest 1h50 · "), "{text}");
-        assert!(summary(text).ends_with(" · 6 connections"), "{text}");
-        let lines = connection_lines(text);
-        assert!(
-            lines.contains(
-                &format!(
-                    "  08:40 CET → 10:30 CET  1h50  1×  min {buffer}   08:40 CET S1 (31103) → 09:06 CET Bergstadt Hbf ‖{buffer}‖ \
-                 09:10 CET ICE 101 → 10:30 CET Zielhafen Hbf"
-                )
-                .as_str()
-            ),
-            "--min-transfer {min_transfer}:\n{text}"
-        );
-        assert!(
-            lines.contains(
-                &"  08:40 CET → 10:45 CET  2h05  1×  min 24m   08:40 CET S1 (31103) → 09:06 CET Bergstadt Hbf ‖24m‖ 09:30 CET ICE 203 \
-                  → 10:45 CET Zielhafen Hbf"
-            ),
-            "{text}"
-        );
-        assert!(!text.contains("(+") && !text.contains('✗'), "delays shown:\n{text}");
-        assert!(!text.contains("IC 305"), "cancelled departure used:\n{text}");
-        assert!(text.contains("Data: Transitous, https://transitous.org/sources/ — planned times."), "{text}");
+    let found = search(&stand_in, &["--planned"], true).await.unwrap();
+    let text = &found.text;
+    assert!(text.lines().next().unwrap().contains(" · planned times, delays ignored · "), "{text}");
+    assert!(summary(text).starts_with("fastest 1h50 · "), "{text}");
+    assert!(summary(text).ends_with(" · 6 connections"), "{text}");
+    let rides = found.rides();
+    for ride in [
+        "S1 (31103) → Bergstadt Hbf · 08:40 CET Amsel → 09:06 CET Bergstadt Hbf",
+        "ICE 203 → Zielhafen Hbf · 09:30 CET Bergstadt Hbf → 10:45 CET Zielhafen Hbf",
+    ] {
+        assert!(rides.contains(&ride), "{ride} missing:\n{}", found.drawn());
     }
+    let drawn = found.drawn();
+    assert!(!drawn.contains("(+"), "delays shown:\n{drawn}");
+    assert!(!drawn.contains("IC 305"), "cancelled departure used:\n{drawn}");
+    assert!(text.contains("Data: Transitous, https://transitous.org/sources/ — planned times."), "{text}");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -1040,22 +1037,19 @@ async fn without_db_only_transitous_and_efa_trains_count() {
         assert!(stand_in.requests("db").is_empty(), "{:?}", stand_in.requests("db"));
         let warned = found.warnings.iter().any(|w| w.starts_with("no DB_CLIENT_ID/DB_API_KEY"));
         assert_eq!(warned, !with_credentials, "{:?}", found.warnings);
-        reports.push(found.text);
+        reports.push((found.text.clone(), found.drawn()));
     }
-    let text = &reports[0];
-    assert_eq!(&reports[1], text);
+    let (text, drawn) = &reports[0];
+    assert_eq!(&reports[1], &reports[0]);
     assert!(summary(text).ends_with(" · 9 connections"), "{text}");
     // Transitous doesn't know the cancellation, the delays or the Kreuzhausen stop.
     assert!(
-        connection_lines(text).contains(
-            &"  08:40 CET → 10:50 CET  2h10  1×  min 14m   08:40 CET S1 (31103) → 09:06 CET Bergstadt Hbf ‖14m‖ 09:20 CET IC 305 \
-              → 10:50 CET Zielhafen Hbf"
-        ),
-        "{text}"
+        drawn.contains("ride IC 305 → Zielhafen Hbf · 09:20 CET Bergstadt Hbf → 10:50 CET Zielhafen Hbf"),
+        "{drawn}"
     );
-    let lines = connection_lines(text);
-    assert!(lines.iter().any(|l| l.contains(" STR 4 → ") && l.contains(" IC 305 → ")), "EFA's tram missing:\n{text}");
-    assert!(!text.contains("Kreuzhausen") && !text.contains("(+") && !text.contains('✗'), "{text}");
+    assert!(drawn.contains("ride STR 4 → Bergstadt Zentrum"), "EFA's tram missing:\n{drawn}");
+    assert!(!drawn.contains("Kreuzhausen") && !drawn.contains("(+"), "{drawn}");
+    assert!(!text.contains("Kreuzhausen"), "{text}");
     assert!(!text.contains("DB requests") && !text.contains("Deutsche Bahn"), "{text}");
 }
 
@@ -1066,9 +1060,11 @@ async fn efa_trouble_costs_its_trams_but_not_the_search() {
         let stand_in = StandIn::start(efa).await;
         let found = search(&stand_in, &[], true).await.unwrap();
         let text = &found.text;
-        assert!(!text.contains("STR 4"), "{text}");
+        let drawn = found.drawn();
+        assert!(!drawn.contains("STR 4") && !drawn.contains("Bergstadt Zentrum"), "{drawn}");
         assert!(summary(text).ends_with(" · 4 connections, 1 with a change missed by ≤ 5m"), "{text}");
-        assert!(text.contains("S1 (31103) → 09:12 CET (+6) Bergstadt Hbf ‖18m‖ 09:30 CET ICE 203"), "{text}");
+        assert!(found.rides_with("S1 (31103) → Bergstadt Hbf · 08:48 CET (+8) Amsel"), "{drawn}");
+        assert!(found.rides_with("ICE 203 → Zielhafen Hbf · 09:30 CET Bergstadt Hbf"), "{drawn}");
         let efa_warnings: Vec<&String> = found.warnings.iter().filter(|w| w.starts_with("EFA ")).collect();
         if efa == Efa::Broken {
             assert!(
@@ -1156,55 +1152,37 @@ async fn out_of_range_limits_set_in_code_fail_the_search_before_asking() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn the_plot_draws_each_connection_as_it_rides() {
+async fn the_plot_draws_the_trains_as_they_ride() {
     let _serial = SERIAL.lock().await;
     let stand_in = StandIn::start(Efa::Working).await;
     let found = search(&stand_in, &[], true).await.unwrap();
-    let (data, details) = (&found.data, &found.details);
+    let data = &found.data;
     assert_eq!(data["title"], "Amsel → Zielhafen Hbf");
-    let chains = data["chains"].as_array().unwrap();
 
     let names: Vec<&str> = data["names"].as_array().unwrap().iter().map(|n| n.as_str().unwrap()).collect();
     let trips: Vec<&str> = data["trips"].as_array().unwrap().iter().map(|t| t.as_str().unwrap()).collect();
-    let pieces = data["pieces"].as_array().unwrap();
-    let chain_pieces = |route_start: &str, last: &str| -> Vec<&Value> {
-        let (chain, _) = chains
-            .iter()
-            .zip(details)
-            .find(|(_, d)| d.route.starts_with(route_start) && d.route.contains(last))
-            .unwrap_or_else(|| panic!("no chain {route_start} … {last}"));
-        chain["pieces"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|i| &pieces[usize::try_from(i.as_u64().unwrap()).unwrap()])
-            .collect()
-    };
+    let pieces: Vec<&Value> = data["network"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| &data["pieces"][usize::try_from(i.as_u64().unwrap()).unwrap()])
+        .collect();
     let minute = |hhmm: &str| json!(berlin(hhmm).as_second().div_euclid(60));
     let point = |p: &Value| (p[0].clone(), names[usize::try_from(p[1].as_u64().unwrap()).unwrap()]);
+    let points = |p: &Value| p["pts"].as_array().unwrap().iter().map(point).collect::<Vec<_>>();
 
-    // Tram, walk, wait, ICE: the walk runs from the tram stop to the station in 8 minutes.
-    let tram = chain_pieces("08:05 CET STR 4", "ICE 101");
-    let kinds: Vec<&str> = tram.iter().map(|p| p["kind"].as_str().unwrap()).collect();
-    assert_eq!(kinds, ["ride", "walk", "wait", "ride"]);
-    let walk: Vec<_> = tram[1]["pts"].as_array().unwrap().iter().map(point).collect();
-    assert_eq!(walk, [(minute("08:41"), "Bergstadt Zentrum"), (minute("08:49"), "Bergstadt Hbf")]);
-    for ride in tram.iter().filter(|p| p["kind"] == "ride") {
+    // The walk runs from the tram stop to the station in 8 minutes, from the tram's arrival.
+    let walks: Vec<_> = pieces.iter().filter(|p| p["kind"] == "walk").map(|p| points(p)).collect();
+    let from_tram = [(minute("08:41"), "Bergstadt Zentrum"), (minute("08:49"), "Bergstadt Hbf")];
+    assert!(walks.iter().any(|w| *w == from_tram), "{walks:?}");
+    for ride in pieces.iter().filter(|p| p["kind"] == "ride") {
         let label = trips[usize::try_from(ride["trip"].as_u64().unwrap()).unwrap()];
         assert!(ride["info"].as_str().unwrap().starts_with(label), "{ride} vs {label}");
     }
 
-    // The missed change: a red wait drawn forward from the departure to the late arrival.
-    let missed = chain_pieces("08:48 CET (+8) S1 (31103)", "ICE 101");
-    let wait = missed.iter().find(|p| p["kind"] == "wait").unwrap();
-    assert_eq!(wait["warn"], true);
-    assert_eq!(wait["info"], "missed 2m✗ at Bergstadt Hbf");
-    let pts: Vec<_> = wait["pts"].as_array().unwrap().iter().map(point).collect();
-    assert_eq!(pts, [(minute("09:10"), "Bergstadt Hbf"), (minute("09:12"), "Bergstadt Hbf")]);
-
     // Live times in the drawing: ICE 203 reaches Zielhafen at 10:49, not 10:45.
-    let late = chain_pieces("08:10 CET S1 (31101)", "ICE 203");
-    let ice = late.last().unwrap()["pts"].as_array().unwrap().iter().map(point).collect::<Vec<_>>();
+    let ice = pieces.iter().find(|p| p["info"].as_str().unwrap().starts_with("ICE 203")).unwrap();
+    let ice = points(ice);
     assert_eq!(ice.first(), Some(&(minute("09:30"), "Bergstadt Hbf")));
     assert_eq!(ice.last(), Some(&(minute("10:49"), "Zielhafen Hbf")));
 }
@@ -1296,17 +1274,12 @@ async fn web_front_end_runs_a_search_to_its_plot() {
     let data = testkit::embedded_json(&plot.text().await.unwrap(), "data");
     assert_eq!(data["back"], back.as_str());
     assert_eq!(data["tz"], "America/New_York", "the plot's time axis");
-    // The form lists the best connections; the network drawn has all six.
-    assert_eq!(data["chains"].as_array().unwrap().len(), 4);
     let subtitle = data["subtitle"].as_str().unwrap();
     assert!(subtitle.starts_with("departing Tue 3 Nov 2026, 02:00 EST–03:00 EST · "), "{data}");
-    // The page has no groups: the subtitle doesn't count them.
-    assert!(subtitle.contains(" · 6 connections, the 4 best,"), "{subtitle}");
-    // Details aren't in the page: it asks for them by connection. ICE 203 at 10:49 in Berlin.
-    assert_eq!(data["details"], Value::Null);
-    let details_url = format!("{site}{}?ids=0,1,2,3", data["details_url"].as_str().unwrap());
-    let details: Value = http.get(details_url).send().await.unwrap().json().await.unwrap();
-    assert!(details.as_array().unwrap().iter().any(|d| d["route"].as_str().unwrap().contains("04:49 EST (+4)")));
+    assert!(subtitle.ends_with(" · 6 connections, 1 with a change missed by ≤ 5m"), "{subtitle}");
+    // Times in the user's zone: ICE 203 at 10:49 in Berlin.
+    let pieces = data["pieces"].as_array().unwrap();
+    assert!(pieces.iter().any(|p| p["info"].as_str().unwrap().ends_with("04:49 EST (+4) Zielhafen Hbf")), "{data}");
     // The back link brings the form up with the same values.
     let again = http.get(format!("{site}{back}")).send().await.unwrap().text().await.unwrap();
     let values = &testkit::embedded_json(&again, "spec")["values"];
@@ -1365,59 +1338,31 @@ async fn web_front_end_reports_bad_input() {
 // ---------------------------------------------------------------------------
 // Fallbacks, nothing found, and the search's own remarks
 
-/// The fallbacks of the connection whose header is `header`, as the page
-/// shows them: "change station: fallback · arrive …", per change in order.
-fn fallbacks_of(found: &Searched, header: &str) -> Vec<String> {
-    let chains = found.data["chains"].as_array().unwrap();
-    let i =
-        chains.iter().position(|c| c["header"] == header).unwrap_or_else(|| panic!("no {header:?} in\n{}", found.text));
-    found.details[i]
-        .fallbacks
-        .iter()
-        .map(|(f, arrive)| {
-            let f = &found.data["fallbacks"][*f];
-            format!("{}: {} · arrive {arrive}", f["at"].as_str().unwrap(), f["line"].as_str().unwrap())
-        })
-        .collect()
-}
-
 #[tokio::test(flavor = "multi_thread")]
-async fn missed_changes_get_their_fallbacks() {
+async fn the_fallbacks_of_missed_changes_are_drawn() {
     let _serial = SERIAL.lock().await;
     let stand_in = StandIn::with_regional().await;
-    let found = search(&stand_in, &[], true).await.unwrap();
-    assert!(summary(&found.text).ends_with(" · 9 connections, 1 with a change missed by ≤ 5m"), "{}", found.text);
-    // Fallbacks for a missed ICE 101: later trains from the change station,
-    // earliest arrival first, the lateness against the plan.
-    assert_eq!(
-        fallbacks_of(&found, "08:10 CET → 10:30 CET  2h20  1×  min 30m"),
-        [
-            "Bergstadt Hbf: 09:30 CET ICE 203 → 10:49 CET (+4) Zielhafen Hbf · arrive 10:49 CET (+19m)",
-            "Bergstadt Hbf: 09:15 CET RE 4711 → 11:10 CET Zielhafen Hbf · arrive 11:10 CET (+40m)",
-        ]
+    // No extra time: only the fastest connections, S1 31103 to ICE 203 or, missed, ICE 101.
+    let found = search(&stand_in, &["--extra-hours", "0"], true).await.unwrap();
+    assert!(summary(&found.text).ends_with(" · 2 connections, 1 with a change missed by ≤ 5m"), "{}", found.text);
+    // RE 4711 arrives too late for any connection, but is what is left at
+    // Bergstadt once ICE 101 is missed: drawn for the page to offer it.
+    assert!(
+        found.rides().contains(&"RE 4711 → Zielhafen Hbf · 09:15 CET Bergstadt Hbf → 11:10 CET Zielhafen Hbf"),
+        "{}",
+        found.drawn()
     );
-    // A fallback arriving earlier than the plan is no delay.
+    // Without the regional train, nothing else is drawn.
+    let without = StandIn::start(Efa::Working).await;
+    let found = search(&without, &["--extra-hours", "0"], true).await.unwrap();
+    let mut rides = found.rides();
+    rides.sort_unstable();
     assert_eq!(
-        fallbacks_of(&found, "08:48 CET → 11:10 CET  2h22  1×  min 3m⚠"),
-        ["Bergstadt Hbf: 09:30 CET ICE 203 → 10:49 CET (+4) Zielhafen Hbf · arrive 10:49 CET (+0m)"]
-    );
-    // Nothing leaves Bergstadt after ICE 203 (IC 305 is earlier, and cancelled).
-    assert_eq!(fallbacks_of(&found, "08:10 CET → 10:49 CET  2h39  1×  min 50m"), Vec::<String>::new());
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn fallbacks_end_back_on_plan() {
-    let _serial = SERIAL.lock().await;
-    let stand_in = StandIn::with_regional().await;
-    let found = search(&stand_in, &["--keep-detours"], true).await.unwrap();
-    // Missing ICE 101 on the detour via Kreuzhausen: ICE 203 from Bergstadt is the
-    // plan's last train, so the trip continues as planned; RE 4711 is 21 min later.
-    // Nothing is left at Kreuzhausen.
-    assert_eq!(
-        fallbacks_of(&found, "08:10 CET → 10:49 CET  2h39  2×  min 24m"),
+        rides,
         [
-            "Bergstadt Hbf: 09:30 CET ICE 203 (back on plan) · arrive 10:49 CET (+0m)",
-            "Bergstadt Hbf: 09:15 CET RE 4711 → 11:10 CET Zielhafen Hbf · arrive 11:10 CET (+21m)",
+            "ICE 101 → Zielhafen Hbf · 09:10 CET Bergstadt Hbf → 10:30 CET Zielhafen Hbf",
+            "ICE 203 → Zielhafen Hbf · 09:30 CET Bergstadt Hbf → 10:49 CET (+4) Zielhafen Hbf",
+            "S1 (31103) → Bergstadt Hbf · 08:48 CET (+8) Amsel → 09:12 CET (+6) Bergstadt Hbf",
         ]
     );
 }
@@ -1441,23 +1386,25 @@ async fn the_effort_cap_is_reported() {
     let _serial = SERIAL.lock().await;
     let stand_in = StandIn::start(Efa::Working).await;
 
-    // Capped before any connection is complete.
+    // Capped before any connection is complete: nothing to draw.
     let found = search(&stand_in, &["--max-nodes", "1"], true).await.unwrap();
     assert!(
         summary(&found.text).ends_with(" · 0 connections, incomplete even without changes; raise --max-nodes"),
         "{}",
         found.text
     );
-    assert!(connection_lines(&found.text).is_empty(), "{}", found.text);
+    assert!(found.network().is_empty(), "{}", found.drawn());
 
     // Capped after a few rounds: complete up to some changes, and every
-    // connection (all have one change) is listed.
+    // connection (all have one change) is found and drawn.
     let found = search(&stand_in, &["--max-nodes", "60"], true).await.unwrap();
+    assert!(summary(&found.text).contains(" · 6 connections, "), "{}", found.text);
     let rest = summary(&found.text).split_once(", complete up to ").unwrap_or_else(|| panic!("{}", found.text)).1;
     let changes: usize =
         rest.strip_suffix(" changes; raise --max-nodes for more").unwrap_or_else(|| panic!("{rest}")).parse().unwrap();
     assert!((1..15).contains(&changes), "{rest}");
-    assert_eq!(connection_lines(&found.text).len(), 6, "{}", found.text);
+    let uncapped = search(&stand_in, &[], true).await.unwrap();
+    assert_eq!(found.drawn(), uncapped.drawn());
 
     // Uncapped: no remark.
     let found = search(&stand_in, &["--keep-detours"], true).await.unwrap();

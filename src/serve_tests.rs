@@ -10,10 +10,7 @@ use axum::routing::get;
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
-use super::{
-    ADVANCED, App, FieldKind, Form, Job, JobOutcome, KEEP_JOBS, MAX_DETAILS, NOT_IN_FORM, admit, fields, parse, router,
-};
-use crate::plot::{Detail, Rendered};
+use super::{ADVANCED, App, FieldKind, Form, Job, JobOutcome, KEEP_JOBS, NOT_IN_FORM, admit, fields, parse, router};
 use crate::search::Endpoints;
 use crate::sync::lock;
 use crate::testkit::{self, embedded_json};
@@ -23,17 +20,7 @@ fn params(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
 }
 
 fn plotted(html: &str) -> JobOutcome {
-    JobOutcome::Plot(Rendered {
-        html: html.to_owned(),
-        details: vec![
-            Detail {
-                route: "08:00 ICE 1 → 09:00 B".to_owned(),
-                fallbacks: vec![(0, "10:00 (+1h)".to_owned())],
-                changes: vec![("B".to_owned(), 1)],
-            },
-            Detail { route: "08:30 RE 2 → 10:00 B".to_owned(), fallbacks: Vec::new(), changes: Vec::new() },
-        ],
-    })
+    JobOutcome::Plot(html.to_owned())
 }
 
 fn job(result: Option<JobOutcome>) -> Job {
@@ -64,7 +51,6 @@ fn form_fields_are_the_search_options_minus_text_only_ones() {
             "extra_hours",
             "min_transfer",
             "missed_by",
-            "all",
             "via",
             "hubs",
             "keep_detours",
@@ -181,7 +167,7 @@ fn parse_takes_values_literally_even_if_they_look_like_options() {
     assert_eq!((args.from.as_str(), args.to.as_str()), ("-Nord", "--window=5"));
     assert_eq!(args.via, ["--all", "-x"]);
     assert_eq!(args.at.as_deref(), Some("--planned"));
-    assert!(args.window == 120 && !args.all && !args.planned);
+    assert!(args.window == 120 && !args.planned);
 }
 
 #[test]
@@ -598,39 +584,6 @@ async fn a_search_link_with_a_relative_time_is_not_answered_by_an_older_search()
     assert_eq!((path.as_str(), &rest), ("/search", &same));
     assert_eq!(at, format!("{}T08:00", today().date()));
     assert_eq!(lock(&app.jobs).len(), 2, "the dated link starts the search, not this one");
-}
-
-#[tokio::test]
-async fn connection_details_are_handed_out_by_index() {
-    let app = app("http://127.0.0.1:9");
-    lock(&app.jobs).insert(1, job(None));
-    lock(&app.jobs).insert(3, job(Some(plotted("<html>plot</html>"))));
-    let (code, headers, body) = get_page(&app, "/job/3/chains?ids=1,0,1").await;
-    assert_eq!(code, StatusCode::OK);
-    assert_eq!(headers[header::CACHE_CONTROL.as_str()], "private, max-age=3600");
-    let route =
-        |r: &str, fallbacks: Value, changes: Value| json!({"route": r, "fallbacks": fallbacks, "changes": changes});
-    assert_eq!(
-        serde_json::from_str::<Value>(&body).unwrap(),
-        json!([
-            route("08:30 RE 2 → 10:00 B", json!([]), json!([])),
-            route("08:00 ICE 1 → 09:00 B", json!([[0, "10:00 (+1h)"]]), json!([["B", 1]])),
-            route("08:30 RE 2 → 10:00 B", json!([]), json!([]))
-        ])
-    );
-    for (uri, code) in [
-        ("/job/3/chains?ids=2", StatusCode::NOT_FOUND),
-        ("/job/1/chains?ids=0", StatusCode::NOT_FOUND),
-        ("/job/9/chains?ids=0", StatusCode::NOT_FOUND),
-        ("/job/3/chains?ids=0,x", StatusCode::BAD_REQUEST),
-        ("/job/3/chains", StatusCode::BAD_REQUEST),
-    ] {
-        assert_eq!(get_page(&app, uri).await.0, code, "{uri}");
-    }
-    let many = vec!["0"; MAX_DETAILS].join(",");
-    assert_eq!(get_page(&app, &format!("/job/3/chains?ids={many}")).await.0, StatusCode::OK);
-    let too_many = vec!["0"; MAX_DETAILS + 1].join(",");
-    assert_eq!(get_page(&app, &format!("/job/3/chains?ids={too_many}")).await.0, StatusCode::BAD_REQUEST);
 }
 
 #[tokio::test]
