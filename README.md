@@ -160,7 +160,7 @@ with that date and time, so opened tomorrow it runs tomorrow's search instead
 of showing today's. "Search again without cached answers", under Options →
 Advanced, runs the search anew even while the server keeps it, asking
 Transitous, EFA and SJ again instead of reusing their answers from the last 10
-minutes (`--fresh` on the command line), and then shows the usual link; while
+minutes, and then shows the usual link; while
 the link's search still runs, it shows that one instead of starting another. The plot
 page carries the drawing; a connection's route and fallbacks are fetched when it
 is shown (a night search can list 190 000 connections). The plot's ⓘ also says
