@@ -800,9 +800,9 @@ impl Report {
             writeln!(out, "\nNo connection found.{}", later(planner_first, zone))?;
             return Ok(Outcome { text: out, plot: None });
         };
-        let (summary, completeness) =
-            summarize(fastest, result.complete_up_to, &limits, (total, listed, groups.len()), missed);
-        writeln!(out, "{summary} ({} states explored{completeness})\n", result.nodes)?;
+        let summary = |groups| summarize(fastest, result.complete_up_to, &limits, (total, listed, groups), missed);
+        let (text_summary, completeness) = summary(Some(groups.len()));
+        writeln!(out, "{text_summary} ({} states explored{completeness})\n", result.nodes)?;
 
         write_groups(&mut out, tt, &groups, &args, &mut fallbacks, min_transfer, zone)?;
         let times = if args.planned { "planned times" } else { "live data where available" };
@@ -828,7 +828,7 @@ impl Report {
                     title,
                     bounds: bounds(&limits, fastest, lower_bound),
                     usable: &network.unwrap_or_default(),
-                    subtitle: format!("{departing} · {summary}{completeness}"),
+                    subtitle: format!("{departing} · {}{completeness}", summary(None).0),
                     groups: &groups,
                     metric: args.metric,
                     min_transfer,
@@ -846,12 +846,13 @@ impl Report {
 }
 
 /// The summary line, and how complete the enumeration is (", complete up to
-/// 2 changes; raise --max-nodes for more", or nothing when it is).
+/// 2 changes; raise --max-nodes for more", or nothing when it is). Groups are
+/// counted when given: the text report has them, the plot doesn't.
 fn summarize(
     fastest: SignedDuration,
     complete_up_to: Option<usize>,
     limits: &Limits,
-    (total, listed, groups): (usize, usize, usize),
+    (total, listed, groups): (usize, usize, Option<usize>),
     missed: usize,
 ) -> (String, String) {
     let completeness = match complete_up_to {
@@ -859,10 +860,11 @@ fn summarize(
         Some(n) => format!(", complete up to {n} changes; raise --max-nodes for more"),
         None => ", incomplete even without changes; raise --max-nodes".to_owned(),
     };
+    let grouped = groups.map(|g| format!(" in {g} groups")).unwrap_or_default();
     let listing = if listed == total {
-        format!("{total} connections in {groups} groups")
+        format!("{total} connections{grouped}")
     } else {
-        format!("{total} connections, the {listed} best in {groups} groups")
+        format!("{total} connections, the {listed} best{grouped}")
     };
     let summary = format!(
         "fastest {} · limits: ≤ {} travel time, ≤ {} changes · {listing}{}",

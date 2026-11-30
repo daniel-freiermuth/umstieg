@@ -1298,7 +1298,8 @@ async fn web_front_end_runs_a_search_to_its_plot() {
     assert_eq!(data["chains"].as_array().unwrap().len(), 4);
     let subtitle = data["subtitle"].as_str().unwrap();
     assert!(subtitle.starts_with("departing Tue 3 Nov 2026, 02:00 EST–03:00 EST · "), "{data}");
-    assert!(subtitle.contains(" · 6 connections, the 4 best in "), "{subtitle}");
+    // The page has no groups: the subtitle doesn't count them.
+    assert!(subtitle.contains(" · 6 connections, the 4 best,"), "{subtitle}");
     // Details aren't in the page: it asks for them by connection. ICE 203 at 10:49 in Berlin.
     assert_eq!(data["details"], Value::Null);
     let details_url = format!("{site}{}?ids=0,1,2,3", data["details_url"].as_str().unwrap());
