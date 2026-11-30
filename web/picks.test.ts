@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { Pt } from "./geometry";
-import { type Picked, atHeights, narrow, pinAfter, reachedOver, step, toggle } from "./picks";
+import { type Picked, atHeights, narrow, pinAfter, reachedOver, toggle } from "./picks";
 import { type Line, type Network, type Ride, type Segment, type Source, covers, network, onStretch } from "./reach";
 
 const pick = (id: string, station: number | null, segments: Segment[] | null = null): Picked => ({
@@ -64,28 +64,6 @@ describe("pinAfter", () => {
     test(name, () => {
       expect(pinAfter(chains, pinned)).toBe(expected);
     });
-});
-
-describe("step", () => {
-  const list = [10, 20, 30];
-  const cases: [string, number | null, boolean, number | null][] = [
-    ["down from nothing: the first", null, true, 10],
-    ["up from nothing: the first", null, false, 10],
-    ["down", 10, true, 20],
-    ["up", 20, false, 10],
-    ["down from the last wraps", 30, true, 10],
-    ["up from the first wraps", 10, false, 30],
-    ["from one not listed: the first", 99, false, 10],
-  ];
-  for (const [name, pinned, down, expected] of cases)
-    test(name, () => {
-      expect(step(list, pinned, down)).toBe(expected);
-    });
-
-  test("an empty list has nothing to step to", () => {
-    expect(step([], null, true)).toBeNull();
-    expect(step([], 5, false)).toBeNull();
-  });
 });
 
 describe("toggle", () => {
@@ -257,7 +235,6 @@ describe("reachedOver", () => {
       })),
       pieces.map((_, k) => k),
       [],
-      () => true,
     );
   // Train 0: A (station 0) at 0 → X (1) at 10 → B (2) at 20; train 1: X at 15 → C (3) at 30.
   const trains: Pick<Line, "kind" | "trip" | "raw">[] = [

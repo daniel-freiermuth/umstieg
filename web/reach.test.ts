@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { Interval, Pt } from "./geometry";
 import {
   type Line,
+  type Network,
   type Route,
   type Segment,
   type Source,
@@ -93,8 +94,8 @@ class Plot {
   get base(): number[] {
     return this.pieces.map((_, i) => i);
   }
-  net(visible: (chain: number) => boolean = () => true): ReturnType<typeof network> {
-    return network(this.pieces, this.base, this.chains, visible);
+  net(): Network {
+    return network(this.pieces, this.base, this.chains);
   }
   reach(src: Source): string[] {
     return this.show(this.net().reach(src));
@@ -594,7 +595,7 @@ describe("network", () => {
       ["short"],
     );
     // Only "long" and "other" are the network here; "short" is a listed connection's piece.
-    const net = network(plot.pieces, [plot.index("long"), plot.index("other")], plot.chains, () => true);
+    const net = network(plot.pieces, [plot.index("long"), plot.index("other")], plot.chains);
     expect(net.rides.map((r) => [r.trip, r.pts[0][0], r.pts[1][0], plot.names[r.piece], [...r.chains]])).toEqual([
       [1, 0, 10, "long", [0, 1]],
       [1, 10, 12, "long", [0]],
@@ -633,22 +634,6 @@ describe("network", () => {
       net.chainsAt(B, 10),
       net.chainsAt(D, 40),
     ]).toEqual([[0, 1], [], [], [0], []]);
-  });
-
-  test("hidden connections pass nowhere; the network stays", () => {
-    const net = changesAtB.net((chain) => chain !== 1);
-    expect(net.rides.map((r) => [r.trip, [...r.chains]])).toEqual([
-      [1, [0]],
-      [2, [0]],
-      [3, []],
-      [4, []],
-    ]);
-    expect(net.chainsAt(B, 27)).toEqual([0]);
-    expect([...net.touching].map(([s, cs]) => [s, [...cs]]).sort()).toEqual([
-      [A, [0]],
-      [B, [0]],
-      [C, [0]],
-    ]);
   });
 
   test("walks list the connections walking them; stations touched by any point", () => {
@@ -903,7 +888,7 @@ describe("reach on random timetables", () => {
     for (let seed = 1; seed <= 200; seed++) {
       const rnd = random(seed);
       const { pieces, chains } = randomPlot(rnd);
-      const net = network(pieces, base(pieces), chains, () => true);
+      const net = network(pieces, base(pieces), chains);
       // A station something stays at, so there is something to reach.
       const stations = [...net.stays.keys()];
       const s = stations[rnd(stations.length)] ?? 0,
@@ -924,7 +909,7 @@ describe("reach on random timetables", () => {
     for (let seed = 1; seed <= 200; seed++) {
       const rnd = random(seed);
       const { pieces, chains } = randomPlot(rnd);
-      const net = network(pieces, base(pieces), chains, () => true);
+      const net = network(pieces, base(pieces), chains);
       chains.forEach((c, i) => {
         for (const pi of c.pieces) {
           const p = pieces[pi];
@@ -944,7 +929,7 @@ describe("reach on random timetables", () => {
   // The closure the slow way: relax every stretch and walk until nothing
   // changes, then mark what is reached as the fast way does.
   function slowReach(pieces: readonly Line[], chains: readonly Route[], src: Source): Segment[] {
-    const net = network(pieces, base(pieces), chains, () => true);
+    const net = network(pieces, base(pieces), chains);
     const ea = new Map<number, number>(),
       ld = new Map<number, number>(),
       boarded = new Map<number, number>(),
@@ -1039,7 +1024,7 @@ describe("reach on random timetables", () => {
     for (let seed = 1; seed <= 200; seed++) {
       const rnd = random(seed);
       const { pieces, chains } = randomPlot(rnd);
-      const net = network(pieces, base(pieces), chains, () => true);
+      const net = network(pieces, base(pieces), chains);
       const s = rnd(5),
         t = 10 + rnd(30);
       // On a random stretch, as hovering it asks.
@@ -1061,7 +1046,7 @@ describe("reach on random timetables", () => {
     for (let seed = 1; seed <= 200; seed++) {
       const rnd = random(seed);
       const { pieces, chains } = randomPlot(rnd);
-      const net = network(pieces, base(pieces), chains, () => true);
+      const net = network(pieces, base(pieces), chains);
       const stations = [...net.stays.keys()];
       const s = stations[rnd(stations.length)] ?? 0;
       for (let t1 = 0; t1 <= 60; t1 += 3)

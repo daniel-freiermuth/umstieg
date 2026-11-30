@@ -65,7 +65,7 @@ connections there are (Frankfurt Süd → Hamburg, an hour: 396 000, 0.2 MB). La
 run parallel, faster trains are steeper and overtake slower ones.
 
 Hovering only previews: it highlights what is reachable through the point under
-the mouse and names the listed connections there by group. On a flat line at a station
+the mouse and names the listed connections there. On a flat line at a station
 (waiting, or in a train standing there; one target per continuous stay, nothing
 stacks) that is every connection arriving by then, up to the station, and every
 one leaving from then on, from the station, later departures included. On a
@@ -77,16 +77,17 @@ connection makes count too (ICE 774 to Kassel, then ICE 772). Station names on
 the axis work the same way: hovering shows every connection touching the
 station and what is reachable through it at any time.
 
-Clicking a line or station name picks it: picks are shown at the top of the side
-panel, and clicking a pick (or its line again) removes it. The best connections
-passing every pick are shown below, also ones beaten overall (marked so): picking
+The side panel lists the best connections by departure; hovering one previews
+it, clicking selects it. Clicking a line or station name picks it: picks are
+shown at the top of the side panel, and clicking a pick (or its line again)
+removes it. The list then narrows to the best connections passing every pick,
+also ones beaten overall (marked so): picking
 ICE 593 Ulm → Augsburg lists the 09:21 via Stuttgart, adding ICE 374 Freiburg →
 Offenburg the 08:55 via Mannheim, which the 09:21 beats. The page finds them
 itself, over the drawn network by the server's rules (window, travel time,
 changes, changes missed by a little, walks, no station twice, no detours;
 `web/best.ts`), in milliseconds; without picks it finds exactly the listed
-ones. If one is left it is selected. Hovering a listed connection previews it,
-clicking selects it. Fallbacks of a connection found through picks are found
+ones. If one is left it is selected. Fallbacks of a connection found through picks are found
 in the page too (`web/fallback.ts`, the server's rules), over the network,
 which holds every fallback's stretches: for the listed connections they come
 out exactly as the server's. The
@@ -97,11 +98,10 @@ through the picks and the hovered line together, the best connections passing
 both ("1 best connection passes your picks and this"), the others faded; on a
 pick, what removing it leaves. What the picks' highlight leaves grey can be
 neither hovered nor picked; station names it doesn't touch fade and are blocked alike.
-`↑`/`↓` step through the list, `Esc` or clicking the background clears. The selection gets its changes
+`Esc` or clicking the background clears picks and selection. The selection gets its changes
 labelled and its fallbacks drawn dashed in train colours, starting with a
 dotted wait from the missed departure; hovering a fallback stretch names it and
-every fallback using it. Hovering a group (first … last train) highlights it, clicking
-hides it.
+every fallback using it.
 
 The mouse wheel zooms around the pointer (`Shift`: time only, `Alt`: height
 only), dragging pans, two fingers on a touch screen zoom (spread sideways: time,

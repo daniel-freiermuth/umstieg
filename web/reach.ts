@@ -276,15 +276,9 @@ const stretchKey = (trip: number, a: Pt, b: Pt): string =>
  *   stays: per station, its waits and standing trains,
  *   walks: per walk.
  * `base` are the network's pieces (everything on some connection within the
- * limits); `chains` the listed connections, visible or not, which only say
- * who passes where.
+ * limits); `chains` the listed connections, which only say who passes where.
  */
-export function network(
-  pieces: readonly Line[],
-  base: readonly number[],
-  chains: readonly Route[],
-  visible: (chain: number) => boolean,
-): Network {
+export function network(pieces: readonly Line[], base: readonly number[], chains: readonly Route[]): Network {
   const rides = new Map<string, Ride>(),
     waits: number[] = [],
     walks = new Map<number, Set<number>>(),
@@ -319,7 +313,6 @@ export function network(
   const present = new Map<number, Presence[]>(),
     touching = new Map<number, Set<number>>();
   chains.forEach((c, i) => {
-    if (!visible(i)) return;
     for (const pi of c.pieces) {
       const p = item(pieces, pi);
       const calls = callsAt(p);

@@ -1150,22 +1150,6 @@ async fn plot_embeds_every_connection_of_the_report() {
 
     assert_eq!(data["back"], Value::Null);
     assert_eq!(data["title"], "Amsel → Zielhafen Hbf");
-    let groups: Vec<(String, u64)> = data["groups"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|g| (g["label"].as_str().unwrap().to_owned(), g["count"].as_u64().unwrap()))
-        .collect();
-    let reported: Vec<(String, u64)> = text
-        .lines()
-        .filter_map(|l| l.strip_prefix("■ "))
-        .map(|l| {
-            let (label, count) = l.rsplit_once("  (").unwrap();
-            (label.to_owned(), count.trim_end_matches(')').parse().unwrap())
-        })
-        .collect();
-    assert_eq!(groups, reported);
-
     let chains = data["chains"].as_array().unwrap();
     let details = data["details"].as_array().unwrap();
     let lines = connection_lines(text);

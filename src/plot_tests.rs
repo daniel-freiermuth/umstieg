@@ -533,16 +533,12 @@ fn rendered_data_is_consistent() {
             assert!(idx(&p["trip"]) < data["trips"].as_array().unwrap().len());
         }
     }
-    let groups = data["groups"].as_array().unwrap();
     let chains = data["chains"].as_array().unwrap();
-    let counted: usize = groups.iter().map(|g| idx(&g["count"])).sum();
-    assert_eq!(counted, chains.len());
     assert_eq!(chains.len(), 3, "ICE with RE 2 or RE 4, and the bus");
     let fallbacks = data["fallbacks"].as_array().unwrap();
     let details = data["details"].as_array().unwrap();
     assert_eq!(details.len(), chains.len(), "one per connection, in the page itself");
     for (c, d) in chains.iter().zip(details) {
-        assert!(idx(&c["group"]) < groups.len());
         assert!(indexes(&c["pieces"]).iter().all(|&i| i < pieces.len()));
         for r in d["fallbacks"].as_array().unwrap() {
             assert!(idx(&r[0]) < fallbacks.len());
@@ -652,15 +648,18 @@ fn a_missed_walked_changes_fallbacks_wait_from_when_the_traveller_is_where_they_
 }
 
 #[test]
-fn groups_name_their_first_and_last_trip_which_a_label_shared_by_runs_of_a_line_does_not() {
+fn connections_are_listed_by_departure_not_by_group() {
     let mut b = testkit::Builder::new();
-    let early = b.trip("STR 4", &[("A", "", "08:50"), ("B", "09:00", "")]);
-    let late = b.trip("STR 4", &[("A", "", "09:10"), ("B", "09:20", "")]);
+    let tram = b.trip("STR 4", &[("A", "", "08:50"), ("B", "09:00", "")]);
     let ice = b.trip("ICE 578", &[("B", "", "09:30"), ("C", "10:30", "")]);
+    let direct = b.trip("RE 1", &[("A", "", "09:00"), ("C", "10:00", "")]);
     let tt = b.build("A", "C");
     let net = Network::new(&tt).unwrap();
-    let chains = [early, late].map(|tram| Chain { steps: vec![ride(tram, 0, 1), ride(ice, 0, 1)] });
-    let groups = enumerate::group(&tt, chains.into()).unwrap();
+    let chains =
+        vec![Chain { steps: vec![ride(tram, 0, 1), ride(ice, 0, 1)] }, Chain { steps: vec![ride(direct, 0, 1)] }];
+    // Grouped, the direct one comes first: it arrives earlier.
+    let groups = enumerate::group(&tt, chains).unwrap();
+    assert_eq!(groups[0].first, direct);
     let mut fallbacks = Fallbacks::new(&net, MIN, &berlin());
     let plot = Plot {
         bounds: bounds(),
@@ -676,15 +675,9 @@ fn groups_name_their_first_and_last_trip_which_a_label_shared_by_runs_of_a_line_
         progress: &|_, _| {},
     };
     let data = embedded_json(&render(&net, &mut fallbacks, &plot).unwrap().html, "data");
-    // The page files connections it finds itself by these, as the server does.
-    let out: Vec<_> = data["groups"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|g| (g["label"].as_str().unwrap().to_owned(), idx(&g["first"]), idx(&g["last"])))
-        .collect();
-    let label = "STR 4 … ICE 578".to_owned();
-    assert_eq!(out, [(label.clone(), early.0, ice.0), (label, late.0, ice.0)]);
+    let headers: Vec<&str> = data["chains"].as_array().unwrap().iter().map(|c| c["header"].as_str().unwrap()).collect();
+    let departs: Vec<&str> = headers.iter().map(|h| h.split(" →").next().unwrap()).collect();
+    assert_eq!(departs, ["10:50 CEST", "11:00 CEST"], "{headers:?}");
 }
 
 #[test]

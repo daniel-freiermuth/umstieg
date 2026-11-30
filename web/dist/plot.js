@@ -105,15 +105,6 @@ var decodeData = (v, path) => {
     stations: field(o, "stations", array(number), path),
     names: field(o, "names", array(string), path),
     trips: field(o, "trips", array(string), path),
-    groups: field(o, "groups", array((g, p) => {
-      const og = object(g, p);
-      return {
-        label: field(og, "label", string, p),
-        count: field(og, "count", number, p),
-        first: field(og, "first", number, p),
-        last: field(og, "last", number, p)
-      };
-    }), path),
     pieces: field(o, "pieces", array(decodePiece), path),
     network: field(o, "network", array(number), path),
     fallbacks: field(o, "fallbacks", array((f, p) => {
@@ -127,7 +118,6 @@ var decodeData = (v, path) => {
     chains: field(o, "chains", array((c, p) => {
       const oc = object(c, p);
       return {
-        group: field(oc, "group", number, p),
         header: field(oc, "header", string, p),
         pieces: field(oc, "pieces", array(number), p)
       };
@@ -830,15 +820,6 @@ function buffer(ms, minTransfer) {
   return `${duration(ms)}${ms < minTransfer ? "⚠" : ""}`;
 }
 var trainName = (trip) => trip.split(" → ")[0] ?? trip;
-function groupOf(groups, trips, c) {
-  const rides = c.steps.flatMap((s) => s.kind === "ride" ? [s.trip] : []);
-  const first = item(rides, 0), last = item(rides, rides.length - 1);
-  const found = groups.findIndex((g) => g.first === first && g.last === last);
-  if (found >= 0)
-    return found;
-  const label = `${trainName(item(trips, first))} … ${trainName(item(trips, last))}`;
-  return groups.push({ label, count: 0, first, last }) - 1;
-}
 function signature(steps) {
   return steps.map((s) => {
     if (s.kind === "walk")
@@ -1228,7 +1209,7 @@ function late(ld, footBack, x, t) {
     late(ld, footBack, y, t - d);
 }
 var stretchKey = (trip, a, b) => `${String(trip)}:${String(a[0])}:${String(a[2])}:${String(b[0])}:${String(b[2])}`;
-function network(pieces, base, chains, visible) {
+function network(pieces, base, chains) {
   const rides = new Map, waits = [], walks = new Map, stays = new Map;
   const stay = (s, y, span) => {
     entry(stays, s, () => ({ y, spans: [] })).spans.push(span);
@@ -1255,8 +1236,6 @@ function network(pieces, base, chains, visible) {
   }
   const present = new Map, touching = new Map;
   chains.forEach((c, i) => {
-    if (!visible(i))
-      return;
     for (const pi of c.pieces) {
       const p = item(pieces, pi);
       const calls = callsAt(p);
@@ -1430,11 +1409,6 @@ function pinAfter(chains, pinned) {
     return item(chains, 0);
   return pinned !== null && chains.includes(pinned) ? pinned : null;
 }
-function step(list, pinned, down) {
-  const now = pinned === null ? -1 : list.indexOf(pinned);
-  const next = now < 0 ? 0 : (now + (down ? 1 : list.length - 1)) % list.length;
-  return list[next] ?? null;
-}
 function toggle(picks, target) {
   return picks.some((p) => p.id === target.id) ? picks.filter((p) => p.id !== target.id) : [...picks, target];
 }
@@ -1505,6 +1479,7 @@ function stretch(raw, heights, from, to) {
 // plot.ts
 var D = load(decodeData(parseJson(byId("data", HTMLScriptElement).text), "data"));
 var LISTED = D.chains.length;
+var listed = Array.from({ length: LISTED }, (_, i) => i);
 var listedBySignature = new Map(D.chains.map((c, i) => [signatureOfPieces(c.pieces.map((pi) => item(D.pieces, pi))), i]));
 var clockFmt = new Intl.DateTimeFormat("en-GB", {
   hour: "2-digit",
@@ -1514,6 +1489,8 @@ var clockFmt = new Intl.DateTimeFormat("en-GB", {
   timeZoneName: "short"
 });
 var clock = (ms) => clockFmt.format(ms);
+var departureOf = (i) => Math.min(...item(D.chains, i).pieces.map((pi) => item(D.pieces, pi).raw[0]?.[0] ?? Infinity));
+var byDeparture = (chains) => chains.map((i) => [departureOf(i), i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([, i]) => i);
 var alternatives = new Fallbacks({
   pieces: D.pieces,
   network: D.network,
@@ -1524,6 +1501,7 @@ var alternatives = new Fallbacks({
 });
 var DETAILS_AT_ONCE = 500;
 var MAX_LISTED = 200;
+var TIP_LISTED = 8;
 var asked = new Set;
 var lost = new Set;
 var routeOf = (i) => D.details.get(i)?.route ?? (lost.has(i) ? "(details gone: the search has expired, run it again)" : "…");
@@ -1582,14 +1560,12 @@ var timeFmt = new Intl.DateTimeFormat(undefined, {
   timeZoneName: "short"
 });
 var trainColor = (t) => `hsl(${String(t * 137.508 % 360)}, 70%, 45%)`;
-var HINT = "Drawn is everything on some connection within the limits, or on its fallbacks; listed are the best " + "connections. Hover a line " + "or station name to see what is reachable through it. Click it to pick it: the best connections passing it " + "are shown, also ones beaten overall (one alone is selected). Click more to narrow down (hovering previews " + "it; grey parts and faded station names lead past your picks), a pick again to remove it.";
-var hidden = new Set;
+var HINT = "Hover a line or station name to see what is reachable through it; click it to keep only the best connections passing it.";
 var pinned = null;
 var picks = [];
 var candidates = null;
 var hoverTarget = null;
 var preview = null;
-var softGroup = null;
 byId("title", HTMLHeadingElement).textContent = D.title;
 byId("subtitle", HTMLParagraphElement).textContent = D.subtitle;
 if (D.back)
@@ -1597,7 +1573,7 @@ if (D.back)
 var legend = byId("legend", HTMLDivElement);
 function writeLegend() {
   const metric = item(D.metrics, metricIndex);
-  legend.innerHTML = `x: time (${D.tz}). y: ${metric.description} (${metric.unit}), goal at the bottom.<br>` + `Coloured: riding, one colour per train · thin grey: waiting (red: below minimum transfer, or missed by live data ✗) · dotted: walking.<br>` + `Parallel lines: same route later. Steeper: faster. Dashed: fallbacks of the selection (orange dots: waiting).<br>` + `<kbd>↑</kbd> <kbd>↓</kbd> step through listed connections, <kbd>Esc</kbd> clears the selection.<br>` + `Wheel: zoom (<kbd>Shift</kbd> time only, <kbd>Alt</kbd> height only) · drag: pan · two fingers: zoom (sideways time, up and down height) · double-click: reset.`;
+  legend.innerHTML = `x: time (${D.tz}). y: ${metric.description} (${metric.unit}), goal at the bottom.<br>` + `Coloured: riding, one colour per train · thin grey: waiting (red: below minimum transfer, or missed by live data ✗) · dotted: walking.<br>` + `Parallel lines: same route later. Steeper: faster. Dashed: fallbacks of the selection (orange dots: waiting).<br>` + `<kbd>Esc</kbd> clears your picks and the selection.<br>` + `Wheel: zoom (<kbd>Shift</kbd> time only, <kbd>Alt</kbd> height only) · drag: pan · two fingers: zoom (sideways time, up and down height) · double-click: reset.`;
 }
 function fitText(t, text, width) {
   t.textContent = text;
@@ -1657,7 +1633,7 @@ metricSelect.addEventListener("change", () => {
 });
 applyMetric(D.metric);
 function buildModel() {
-  const net = network(D.pieces, D.network, D.chains.slice(0, LISTED), (i) => !hidden.has(item(D.chains, i).group));
+  const net = network(D.pieces, D.network, D.chains.slice(0, LISTED));
   const { stays, walks, touching, chainsAt, reach: closure, moment } = net;
   picks = reachedOver(picks, net);
   const edges = net.rides.map((r) => {
@@ -1845,8 +1821,8 @@ function render() {
     });
   });
   const axis = el("g", { class: "axis" }, svg);
-  const step2 = tickStep(dom.t1 - dom.t0, W - m.l - m.r);
-  for (let t = Math.ceil(dom.t0 / step2) * step2;t <= dom.t1; t += step2) {
+  const step = tickStep(dom.t1 - dom.t0, W - m.l - m.r);
+  for (let t = Math.ceil(dom.t0 / step) * step;t <= dom.t1; t += step) {
     el("line", { x1: x(t), x2: x(t), y1: m.t, y2: H - m.b }, axis);
     el("text", { x: x(t), y: H - 10, "text-anchor": "middle" }, axis).textContent = tickFmt.format(t);
   }
@@ -2049,11 +2025,6 @@ var asPick = (t) => ({
 });
 function applyPicks() {
   candidates = withBest(narrow(picks));
-  for (const i of candidates?.chains ?? []) {
-    const { group } = item(D.chains, i);
-    if (!rowed.has(group))
-      groupRow(group);
-  }
   pinned = candidates === null ? null : pinAfter(candidates.chains, pinned);
 }
 var searched = new Map;
@@ -2064,16 +2035,16 @@ function withBest(n) {
   let found = searched.get(key);
   if (found === undefined) {
     const { found: conns, complete } = bestThrough(D.pieces, D.network, D.names.length, D.limits, n.needs);
-    found = { chains: conns.map(chainOf), complete };
+    found = { chains: byDeparture(conns.map(chainOf)), complete };
     searched.set(key, found);
     applyHeights(D, metricIndex);
   }
-  return { ...n, chains: found.chains.filter((i) => !hidden.has(item(D.chains, i).group)), complete: found.complete };
+  return { ...n, ...found };
 }
 function chainOf(c) {
-  const listed = listedBySignature.get(signature(c.steps));
-  if (listed !== undefined)
-    return listed;
+  const listed2 = listedBySignature.get(signature(c.steps));
+  if (listed2 !== undefined)
+    return listed2;
   const add = (p) => {
     const piece = { ...p, skips: [], setdowns: [], span: null, pts: [] };
     D.pieces.push(piece);
@@ -2083,8 +2054,7 @@ function chainOf(c) {
     add(p);
     return D.pieces.length - 1;
   });
-  const group = groupOf(D.groups, D.trips, c);
-  D.chains.push({ group, header: header(c, D.limits.minTransfer, clock), pieces });
+  D.chains.push({ header: header(c, D.limits.minTransfer, clock), pieces });
   const i = D.chains.length - 1;
   const fallbacks = c.steps.filter((s) => s.kind === "ride").slice(1).flatMap((_, change) => alternatives.forChange(c, change).map((a) => ({
     at: item(D.names, a.station),
@@ -2128,7 +2098,7 @@ function previewOf(h) {
   if (h === null || !("id" in h) || typeof h.id !== "string" || picks.length === 0)
     return null;
   const target = asPick({ ...h, id: h.id });
-  const key = JSON.stringify([target.id, target.reach?.key, picks.map((p) => p.id), [...hidden], metricIndex]);
+  const key = JSON.stringify([target.id, target.reach?.key, picks.map((p) => p.id), metricIndex]);
   if (hoverPick?.key !== key)
     hoverPick = { key, result: withBest(narrow(toggle(picks, target))) };
   return hoverPick.result;
@@ -2148,11 +2118,6 @@ function refresh() {
     hoverTarget.chains.forEach((i) => soft.add(i));
   else if (hoverTarget?.reach?.with)
     hoverTarget.reach.with.forEach((i) => soft.add(i));
-  if (softGroup !== null)
-    D.chains.forEach((c, i) => {
-      if (i < LISTED && c.group === softGroup && !hidden.has(c.group))
-        soft.add(i);
-    });
   if (candidates)
     candidates.chains.forEach((i) => {
       if (!soft.has(i))
@@ -2298,18 +2263,13 @@ function whoAt(h, pv) {
     return `<br><span style="color:var(--accent)">If the change at ${esc(at.join(" / "))} is missed:</span>` + h.fallbacks.map((f) => muted(`• ${esc(f.line)} · arrive ${esc(f.arrive)}`)).join("");
   }
   const chains = pv ? pv.chains : h.chains;
-  const groups = new Map;
-  for (const i of chains) {
-    const g = item(D.chains, i).group;
-    groups.set(g, (groups.get(g) ?? 0) + 1);
-  }
   const k = String(chains.length);
   let note;
   const picked = "id" in h && picks.some((p) => p.id === h.id);
   if (picked)
     note = pv ? `picked · click to remove it: ${k} best connections pass the others` : "picked · click to remove it";
   else if (pv === null)
-    note = chains.length ? `${k} of the listed connections in ${String(groups.size)} group${groups.size > 1 ? "s" : ""} · click for the best through it` : "none of the listed connections · click for the best through it";
+    note = chains.length ? `${k} of the listed connections · click for the best through it` : "none of the listed connections · click for the best through it";
   else
     note = chains.length ? `${k} best connection${chains.length > 1 ? "s pass" : " passes"} your picks and this · click to narrow to ${chains.length > 1 ? "them" : "it"}` : "no connection passes your picks and this";
   const only = chains.length === 1 ? chains[0] : undefined;
@@ -2318,8 +2278,11 @@ function whoAt(h, pv) {
     const one = `<br><b>${esc(item(D.chains, only).header)}</b><span style="color:var(--muted)">${esc(routeOf(only))}</span>`;
     return pv === null && !picked ? one : muted(note) + one;
   }
-  const list = [...groups].sort((a, b) => b[1] - a[1]).map(([g, n]) => `• ${esc(item(D.groups, g).label)} (${String(n)})`).join("<br>");
-  return muted(note) + (list ? `<br>${list}` : "");
+  const shown = byDeparture(chains).slice(0, TIP_LISTED);
+  const list = shown.map((i) => `• ${esc(item(D.chains, i).header)}`);
+  if (chains.length > shown.length)
+    list.push(`… and ${String(chains.length - shown.length)} more`);
+  return muted(note) + (list.length ? `<br>${list.join("<br>")}` : "");
 }
 function moveTip(e) {
   const r = plotEl.getBoundingClientRect();
@@ -2349,11 +2312,12 @@ function renderPanel() {
     hint.textContent = "Click more lines or stations to narrow down; Esc clears.";
     picksEl.appendChild(hint);
   }
+  const list = candidates ? candidates.chains : listed;
   if (pinned !== null) {
     panelTitle.textContent = "Selected connection";
     const c = item(D.chains, pinned);
     const d = detailOf(pinned);
-    let html = candidates && candidates.chains.length > 1 ? `<span class="back" id="back">← all ${String(candidates.chains.length)} connections</span>` : "";
+    let html = list.length > 1 ? `<span class="back" id="back">← all ${String(list.length)} connections</span>` : "";
     const route2 = routeOf(pinned);
     html += `<b>${esc(c.header)}</b>
 ${esc(route2).replaceAll(" ‖", `
@@ -2375,92 +2339,54 @@ ${esc(route2).replaceAll(" ‖", `
       pinned = null;
       refresh();
     });
-  } else if (candidates) {
-    const n = String(candidates.chains.length);
-    panelTitle.textContent = (picks.length > 1 ? `${n} best connections pass all ${String(picks.length)}` : `${n} best connections pass it`) + (candidates.complete ? "" : " (search cut short)");
-    details.replaceChildren();
-    const shown = candidates.chains.slice(0, MAX_LISTED);
-    want(shown);
-    for (const i of shown) {
-      const c = item(D.chains, i);
-      const row = document.createElement("div");
-      row.className = "candidate";
-      const route2 = routeOf(i);
-      const note = i < LISTED ? "" : ` <span class="unlisted">· beaten overall</span>`;
-      row.innerHTML = `<b>${esc(c.header)}</b>${note}<div class="route">${esc(route2)}</div>`;
-      row.addEventListener("mouseenter", () => {
-        preview = i;
-        refresh();
-      });
-      row.addEventListener("mouseleave", () => {
-        preview = null;
-        refresh();
-      });
-      row.addEventListener("click", () => {
-        preview = null;
-        pinned = i;
-        refresh();
-      });
-      details.appendChild(row);
-    }
-    const more = candidates.chains.length - shown.length;
-    if (more > 0) {
-      const note = document.createElement("div");
-      note.className = "pick-hint";
-      note.textContent = `… and ${String(more)} more: click lines or stations to narrow down.`;
-      details.appendChild(note);
-    }
-  } else {
-    panelTitle.textContent = "Selection";
-    details.textContent = HINT;
+    return;
+  }
+  const n = String(list.length);
+  panelTitle.textContent = candidates ? (picks.length > 1 ? `${n} best connections pass all ${String(picks.length)}` : `${n} best connections pass it`) + (candidates.complete ? "" : " (search cut short)") : `${n} best connections`;
+  details.replaceChildren();
+  if (!candidates) {
+    const hint = document.createElement("div");
+    hint.className = "pick-hint";
+    hint.textContent = HINT;
+    details.appendChild(hint);
+  }
+  const shown = list.slice(0, MAX_LISTED);
+  want(shown);
+  for (const i of shown) {
+    const c = item(D.chains, i);
+    const row = document.createElement("div");
+    row.className = "candidate";
+    const route2 = routeOf(i);
+    const note = i < LISTED ? "" : ` <span class="unlisted">· beaten overall</span>`;
+    row.innerHTML = `<b>${esc(c.header)}</b>${note}<div class="route">${esc(route2)}</div>`;
+    row.addEventListener("mouseenter", () => {
+      preview = i;
+      refresh();
+    });
+    row.addEventListener("mouseleave", () => {
+      preview = null;
+      refresh();
+    });
+    row.addEventListener("click", () => {
+      preview = null;
+      pinned = i;
+      refresh();
+    });
+    details.appendChild(row);
+  }
+  const more = list.length - shown.length;
+  if (more > 0) {
+    const note = document.createElement("div");
+    note.className = "pick-hint";
+    note.textContent = `… and ${String(more)} more: click lines or stations to narrow down.`;
+    details.appendChild(note);
   }
 }
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") {
-    clearPicks();
-    refresh();
+  if (e.key !== "Escape")
     return;
-  }
-  if (!candidates || e.key !== "ArrowDown" && e.key !== "ArrowUp")
-    return;
-  e.preventDefault();
-  pinned = step(candidates.chains, pinned, e.key === "ArrowDown");
+  clearPicks();
   refresh();
-});
-var groupsEl = byId("groups", HTMLDivElement);
-var rowed = new Set;
-function groupRow(i) {
-  rowed.add(i);
-  const g = item(D.groups, i);
-  const row = document.createElement("div");
-  row.className = "group";
-  row.innerHTML = `<span>${esc(g.label)}</span><span class="count">${String(g.count)}</span>`;
-  row.addEventListener("mouseenter", () => {
-    softGroup = hidden.has(i) ? null : i;
-    refresh();
-  });
-  row.addEventListener("mouseleave", () => {
-    softGroup = null;
-    refresh();
-  });
-  row.addEventListener("click", () => {
-    if (hidden.has(i))
-      hidden.delete(i);
-    else
-      hidden.add(i);
-    row.classList.toggle("off", hidden.has(i));
-    softGroup = null;
-    if (pinned !== null && item(D.chains, pinned).group === i)
-      pinned = null;
-    applyPicks();
-    panelKey = null;
-    buildModel();
-    render();
-  });
-  groupsEl.appendChild(row);
-}
-D.groups.forEach((_, i) => {
-  groupRow(i);
 });
 buildModel();
 new ResizeObserver(render).observe(plotEl);
