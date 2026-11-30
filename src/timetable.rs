@@ -1895,13 +1895,17 @@ fn merge(
         if let Some(twin) = twin {
             // A coupled train's portions kept apart each take the copy. Past
             // their boards they may part, each to its own end: there only a
-            // portion the copy names takes its stops, or one whose own route
-            // goes there (a station DB doesn't know by MOTIS' name for it).
+            // portion the copy names takes its stops, or, where it names none
+            // that runs, one whose own route goes there (a station DB doesn't
+            // know by MOTIS' name for it). Two portions parting may both end
+            // at one station: each takes its own copy's time there.
             let coupled = copies.get(twin).filter(|c| !c.is_empty());
             let into = coupled.map_or_else(|| std::slice::from_ref(&twin), Vec::as_slice);
+            let in_copy = |t: &Trip| t.numbers.iter().any(|n| motis.numbers.contains(n));
+            let owned = coupled.is_some_and(|c| c.iter().any(|&i| trips.get(i).is_some_and(in_copy)));
             for &i in into {
                 let Some((trip, route)) = trips.get_mut(i).zip(routes.get(i)) else { continue };
-                let whole = coupled.is_none() || trip.numbers.iter().any(|n| motis.numbers.contains(n));
+                let whole = coupled.is_none() || in_copy(trip);
                 trip.transitous = true;
                 // Entur's copy of an Öresundståg has no number; Trafiklab's has.
                 if trip.numbers.is_empty() && !motis.numbers.is_empty() {
@@ -1940,7 +1944,7 @@ fn merge(
                             )
                         })
                     };
-                    let parted = !whole && !inside && !on_route();
+                    let parted = !whole && !inside && (owned || !on_route());
                     let unanchored = from_feed && !anchored(&anchors, call.planned());
                     // Where the base's ride ends or starts, the copy passing
                     // through gives the half it lacks (`absorbs` checked they agree).
