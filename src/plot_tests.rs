@@ -625,6 +625,38 @@ fn connections_are_listed_feasible_first_then_missed_each_by_departure() {
 }
 
 #[test]
+fn connections_alike_in_departure_and_arrival_come_fewer_changes_first_whatever_order_they_were_found_in() {
+    let mut b = testkit::Builder::new();
+    let s1 = b.trip("S1", &[("A", "", "08:50"), ("B", "09:00", "")]);
+    let ice = b.trip("ICE 203", &[("B", "", "09:30"), ("C", "10:30", "")]);
+    let out = b.trip("RB 2", &[("B", "", "09:05"), ("D", "09:10", "")]);
+    let back = b.trip("RB 3", &[("D", "", "09:15"), ("B", "09:20", "")]);
+    let tt = b.build("A", "C");
+    let net = Network::new(&tt).unwrap();
+    let direct = Chain { steps: vec![ride(s1, 0, 1), ride(ice, 0, 1)] };
+    let detour = Chain { steps: vec![ride(s1, 0, 1), ride(out, 0, 1), ride(back, 0, 1), ride(ice, 0, 1)] };
+    for listed in [[direct.clone(), detour.clone()], [detour.clone(), direct.clone()]] {
+        let mut fallbacks = Fallbacks::new(&net, MIN, &berlin());
+        let data =
+            embedded_json(&render(&net, &mut fallbacks, &plot(&listed, &Usable::default())).unwrap().html, "data");
+        let changes: Vec<usize> = data["chains"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|c| {
+                c["header"]
+                    .as_str()
+                    .unwrap()
+                    .split("  ")
+                    .find(|p| p.ends_with('×'))
+                    .map_or(0, |p| p.trim_end_matches('×').parse().unwrap())
+            })
+            .collect();
+        assert_eq!(changes, [1, 3]);
+    }
+}
+
+#[test]
 fn only_the_requested_metric_must_be_computable() {
     let mut tt = located();
     tt.stations[tt.origin.0].position = None;
