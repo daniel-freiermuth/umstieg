@@ -1561,7 +1561,6 @@ var timeFmt = new Intl.DateTimeFormat(undefined, {
   timeZoneName: "short"
 });
 var trainColor = (t) => `hsl(${String(t * 137.508 % 360)}, 70%, 45%)`;
-var HINT = "Hover a line or station name to see what is reachable through it; click it to keep only the best connections passing it.";
 var pinned = null;
 var picks = [];
 var candidates = null;
@@ -1572,10 +1571,27 @@ byId("subtitle", HTMLParagraphElement).textContent = D.subtitle;
 if (D.back)
   Object.assign(byId("new-search", HTMLAnchorElement), { href: D.back, hidden: false });
 var legend = byId("legend", HTMLDivElement);
+var swatch = (stroke, width, dash = "") => `<svg width="28" height="8" aria-hidden="true"><line x1="2" y1="4" x2="26" y2="4" stroke="${stroke}" ` + `stroke-width="${String(width)}" stroke-linecap="round"${dash ? ` stroke-dasharray="${dash}"` : ""}/></svg>`;
 function writeLegend() {
   const metric = item(D.metrics, metricIndex);
-  legend.innerHTML = `x: time (${D.tz}). y: ${metric.description} (${metric.unit}), goal at the bottom.<br>` + `Coloured: riding, one colour per train · thin grey: waiting (red: below minimum transfer, or missed ✗: only if a train waits) · dotted: walking.<br>` + `Parallel lines: same route later. Steeper: faster. Dashed: fallbacks of the selection (orange dots: waiting).<br>` + `Wheel: zoom (<kbd>Shift</kbd> time only, <kbd>Alt</kbd> height only) · drag: pan · two fingers: zoom (sideways time, up and down height) · double-click: reset.`;
+  const ride = `<svg width="28" height="8" aria-hidden="true"><line x1="2" y1="6" x2="14" y2="2" stroke="${trainColor(1)}" stroke-width="2" stroke-linecap="round"/><line x1="14" y1="6" x2="26" y2="2" stroke="${trainColor(2)}" stroke-width="2" stroke-linecap="round"/></svg>`;
+  legend.innerHTML = `<h3>Reading the plot</h3>` + `<p><b>x</b> time (${esc(D.tz)}) · <b>y</b> ${esc(metric.description)} (${esc(metric.unit)}), goal at the bottom</p>` + `<ul>` + `<li>${ride}<span>riding, one colour per train: steeper is faster, parallel is the same route later</span></li>` + `<li>${swatch("var(--wait)", 1.2)}<span>waiting</span></li>` + `<li>${swatch("var(--warn)", 1.6)}<span>a change below the minimum transfer, or missed ✗: works only if a train waits</span></li>` + `<li>${swatch("var(--wait)", 1.2, "3 3")}<span>walking</span></li>` + `<li>${swatch(trainColor(3), 2.2, "7 4")}<span>fallbacks of the selection, <span style="color:var(--accent)">orange dots</span> their waits</span></li>` + `</ul>` + `<h3>Using it</h3>` + `<ul class="muted">` + `<li>Hover a line or station name: what is reachable through it.</li>` + `<li>Click it: only the best connections passing it are listed; click more to narrow down, the background to clear.</li>` + `<li>Wheel zooms (Shift: time only, Alt: height only), drag pans, two fingers zoom, double-click resets.</li>` + `</ul>`;
 }
+var info = byId("info", HTMLDivElement);
+var infoBtn = byId("info-btn", HTMLButtonElement);
+infoBtn.addEventListener("click", () => {
+  infoBtn.setAttribute("aria-expanded", String(info.classList.toggle("open")));
+});
+document.addEventListener("pointerdown", (e) => {
+  if (e.target instanceof Node && info.contains(e.target))
+    return;
+  info.classList.remove("open");
+  infoBtn.setAttribute("aria-expanded", "false");
+}, true);
+for (const type of ["pointerdown", "wheel", "dblclick", "click"])
+  info.addEventListener(type, (e) => {
+    e.stopPropagation();
+  });
 function fitText(t, text, width) {
   t.textContent = text;
   const whole = t.getComputedTextLength();
@@ -1639,8 +1655,8 @@ function buildModel() {
   picks = reachedOver(picks, net);
   const edges = net.rides.map((r) => {
     const [a, b] = r.pts;
-    const info = `${item(D.trips, r.trip)} · ${timeFmt.format(a[0])} ${item(D.names, a[2])} → ${timeFmt.format(b[0])} ${item(D.names, b[2])}`;
-    return { ...r, info };
+    const info2 = `${item(D.trips, r.trip)} · ${timeFmt.format(a[0])} ${item(D.names, a[2])} → ${timeFmt.format(b[0])} ${item(D.names, b[2])}`;
+    return { ...r, info: info2 };
   });
   const targets = [];
   for (const e of edges) {
@@ -1754,7 +1770,7 @@ function render() {
   const md = model;
   if (!md)
     return;
-  plotEl.querySelectorAll("svg").forEach((s) => {
+  plotEl.querySelectorAll(":scope > svg").forEach((s) => {
     s.remove();
   });
   const { clientWidth: W, clientHeight: H } = plotEl;
@@ -2248,10 +2264,10 @@ function refresh() {
     }
   }
   if (hoverTarget) {
-    const { info, trip } = hoverTarget;
-    const swatch = trip === undefined ? "" : `<span style="color:${trainColor(trip)}">■</span> `;
+    const { info: info2, trip } = hoverTarget;
+    const swatch2 = trip === undefined ? "" : `<span style="color:${trainColor(trip)}">■</span> `;
     const who = whoAt(hoverTarget, pv);
-    tip.innerHTML = `<b>${swatch}${esc(info)}</b>${who}`;
+    tip.innerHTML = `<b>${swatch2}${esc(info2)}</b>${who}`;
     tip.style.display = "block";
   } else {
     tip.style.display = "none";
@@ -2308,10 +2324,12 @@ function renderPanel() {
     });
     picksEl.appendChild(row);
   }
-  const hint = document.createElement("div");
-  hint.className = "pick-hint";
-  hint.textContent = picks.length ? "Click more lines or stations to narrow down, the background to clear." : HINT;
-  picksEl.appendChild(hint);
+  if (picks.length) {
+    const hint = document.createElement("div");
+    hint.className = "pick-hint";
+    hint.textContent = "Click more lines or stations to narrow down, the background to clear.";
+    picksEl.appendChild(hint);
+  }
   const list = candidates ? candidates.chains : listed;
   if (pinned !== null) {
     panelTitle.textContent = "Selected connection";
