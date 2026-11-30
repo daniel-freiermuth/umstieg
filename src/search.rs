@@ -70,17 +70,66 @@ fn time_zone(s: &str) -> Result<TimeZone, String> {
 }
 
 /// This machine's time zone: TZ ("Europe/Berlin", ":Europe/Berlin" or a
-/// zoneinfo path) if set, else /etc/localtime; one the plot page can show.
-/// A name the system's tzdb lacks comes from the bundled copy, as for
-/// `--time-zone`.
+/// zoneinfo path) if set, else /etc/localtime, named by /etc/timezone where
+/// it is a copy rather than a link; one the plot page can show. A name the
+/// system's tzdb lacks comes from the bundled copy, as for `--time-zone`.
 fn machine_zone() -> Result<TimeZone> {
     let zone = TimeZone::try_system()
         .or_else(|err| bundled_zone(Path::new("/etc/localtime")).ok_or(err))
         .context("cannot tell this machine's time zone; give --time-zone")?;
+    let zone = match zone.iana_name() {
+        Some(_) => zone,
+        None => etc_timezone_zone(Path::new("/etc/timezone"), Path::new("/etc/localtime")).unwrap_or(zone),
+    };
     if !showable(&zone) {
         bail!("this machine's time zone has no IANA name such as Europe/Berlin; give --time-zone");
     }
     Ok(zone)
+}
+
+/// With TZ unset, the zone `etc_timezone` names, as `--time-zone` takes it,
+/// if its rules are those in `localtime`: jiff reads an /etc/localtime that
+/// is a copy, not a link (a container's bind mount of the host's), without a
+/// name, and Debian and its containers name it there. That name goes stale
+/// (a Debian image's "Etc/UTC" under a host's localtime), so one whose rules
+/// differ is not taken.
+fn etc_timezone_zone(etc_timezone: &Path, localtime: &Path) -> Option<TimeZone> {
+    if std::env::var_os("TZ").is_some() {
+        return None;
+    }
+    let name = std::fs::read_to_string(etc_timezone).ok()?;
+    let zone = time_zone(name.trim()).ok()?;
+    let local = TimeZone::tzif(name.trim(), &std::fs::read(localtime).ok()?).ok()?;
+    same_rules(&zone, &local).then_some(zone)
+}
+
+/// Whether `a` and `b` show every moment from 1970 to 2200 with the same
+/// offset and abbreviation, however their data is encoded: jiff's "UTC" is
+/// built in, and the bundled tzdb's zones are not the system's files byte for
+/// byte (transitions that change nothing, Ireland's DST flag the other way
+/// round). Searches run on live timetables, so history before 1970 is left
+/// out: Debian's files keep a zone's own (backzone), the bundled tzdb has it
+/// share another's ("Europe/Stockholm" is Berlin's). Both are constant
+/// between their transitions, so the moments to compare are 1970 and each
+/// transition of either after it.
+fn same_rules(a: &TimeZone, b: &TimeZone) -> bool {
+    const END: Timestamp = Timestamp::constant(7_258_118_400, 0);
+    /// A zone file without rules past its last transition (a version 1 file,
+    /// or an empty footer) has jiff repeat that transition forever, so the
+    /// walk ends where it stops moving forward.
+    fn changes(zone: &TimeZone) -> impl Iterator<Item = Timestamp> + '_ {
+        let mut last = Timestamp::UNIX_EPOCH;
+        zone.following(Timestamp::UNIX_EPOCH).map(|change| change.timestamp()).take_while(move |&at| {
+            let onward = last < at && at < END;
+            last = at;
+            onward
+        })
+    }
+    let same_at = |at: Timestamp| {
+        let (a, b) = (a.to_offset_info(at), b.to_offset_info(at));
+        a.offset() == b.offset() && a.abbreviation() == b.abbreviation()
+    };
+    same_at(Timestamp::UNIX_EPOCH) && changes(a).chain(changes(b)).all(same_at)
 }
 
 /// The zone TZ names, else the one the `localtime` symlink points to, from
