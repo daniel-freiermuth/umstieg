@@ -218,16 +218,23 @@ fn run_key(ident: &str) -> trafikverket::RunKey {
 }
 
 #[test]
-fn a_trafikverket_board_lists_its_runs_at_their_planned_time() {
-    let seen = [trafikverket::Seen {
-        run: run_key("319"),
-        planned: at("08:05"),
+fn a_trafikverket_board_lists_its_runs_arriving_or_departing_live_times_first() {
+    let seen = |ident: &str, planned: &str, live: Option<&str>, departs: bool| trafikverket::Seen {
+        run: run_key(ident),
+        planned: at(planned),
+        live: live.map(at),
+        departs,
         class: crate::timetable::ProductClass::Regional,
-    }];
+    };
+    // A delayed arrival, a departure on time.
+    let seen = [seen("319", "08:05", Some("08:15"), false), seen("320", "09:00", None, true)];
     let expected = Item::Asked {
         place: Place { name: "G station".to_owned(), at: (57.7, 11.97) },
         span: Some((at("07:30").as_second(), at("10:30").as_second())),
-        seen: vec![Seen("tv:319/2026-10-24".to_owned(), s("08:05"), s("08:05"))],
+        seen: vec![
+            Seen("tv:319/2026-10-24".to_owned(), s("08:15"), None),
+            Seen("tv:320/2026-10-24".to_owned(), None, s("09:00")),
+        ],
     };
     let span = (at("07:30"), at("10:30"));
     assert_eq!(tv_board(&tv_station("G", Some((57.7, 11.97))), span, &seen), Some(expected));
