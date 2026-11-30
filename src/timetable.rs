@@ -1829,13 +1829,9 @@ fn merge(
         let not_efa = |id: &str| !id.starts_with(crate::efa::TRIP_PREFIX);
         not_efa(&a.0).cmp(&not_efa(&b.0)).then_with(|| a.0.cmp(&b.0))
     });
-    // Trains from those feeds by number: the same number at the same time at
-    // one station is one train, whatever class the feeds gave it.
-    let mut feed_by_number: HashMap<u32, Vec<usize>> = HashMap::new();
-    // Trips from `planned` on are the planners' own, with no board or fed train.
-    let planned = trips.len();
-    for (id, motis) in raw {
-        let by_number = motis.numbers.iter().find_map(|n| {
+    // The trip a copy names by its number, run at its time at a shared stop.
+    let numbered = |trips: &[Trip], motis: &Trip| {
+        motis.numbers.iter().find_map(|n| {
             by_number.get(n)?.iter().copied().find(|&i| {
                 motis.calls.iter().any(|c| {
                     trips.get(i).and_then(|t| t.call_at(c.station)).is_some_and(|d| match (d.planned(), c.planned()) {
@@ -1844,7 +1840,22 @@ fn merge(
                     })
                 })
             })
-        });
+        })
+    };
+    // Stops some copy names a trip at: an unnamed copy fitting another trip
+    // as well is that one's there. A copy stopping short claims no further.
+    let claimed: HashSet<(usize, StationIdx)> = raw
+        .iter()
+        .filter_map(|(_, motis)| Some((numbered(&trips, motis)?, motis)))
+        .flat_map(|(i, motis)| motis.calls.iter().map(move |c| (i, c.station)))
+        .collect();
+    // Trains from those feeds by number: the same number at the same time at
+    // one station is one train, whatever class the feeds gave it.
+    let mut feed_by_number: HashMap<u32, Vec<usize>> = HashMap::new();
+    // Trips from `planned` on are the planners' own, with no board or fed train.
+    let planned = trips.len();
+    for (id, motis) in raw {
+        let by_number = numbered(&trips, &motis);
         // Without DB or Trafikverket, a planner's train without a number of
         // its own can still name it (`planner_number`). With them, `merge`
         // matches as it always did: such copies join by shared times.
@@ -1966,6 +1977,9 @@ fn merge(
                 })
                 .collect();
             let most = reach.iter().copied().max();
+            // A portion another copy names at a stop takes it from that copy:
+            // one naming none of them may go in first with another's time.
+            let takes = |i: usize, r: usize, at: StationIdx| Some(r) == most && !claimed.contains(&(i, at));
             for (&i, &reach) in into.iter().zip(&reach) {
                 let Some((trip, route)) = trips.get_mut(i).zip(routes.get(i)) else { continue };
                 let whole = coupled.is_none() || in_copy(trip);
@@ -1998,7 +2012,9 @@ fn merge(
                     let off_route = name.is_some_and(|n| !route.is_empty() && !route.contains(n));
                     let inside = within(span, call);
                     let unknown_inside = name.is_none() && !route.is_empty() && inside;
-                    let parted = !whole && !inside && (owned || Some(reach) < most || !on_route(route, call.station));
+                    let parted = !whole
+                        && !inside
+                        && (owned || !takes(i, reach, call.station) || !on_route(route, call.station));
                     let unanchored = from_feed && !anchored(&anchors, call.planned());
                     // Where the base's ride ends or starts, the copy passing
                     // through gives the half it lacks (`absorbs` checked they agree).

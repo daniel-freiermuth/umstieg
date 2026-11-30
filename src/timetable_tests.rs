@@ -2177,6 +2177,125 @@ fn coupled_db_runs_parting_to_one_end_each_keep_their_own_time_there() {
     }
 }
 
+#[test]
+fn coupled_db_runs_parting_to_one_end_each_keep_their_own_time_there_where_a_copy_fits_both() {
+    // As above, but 2808's copy carries a number neither portion has and goes
+    // by E under a name DB's route doesn't know: past the boards it fits both
+    // portions' routes at Z only. 774's own copy names 774, so the other copy
+    // is 2808's: 774 keeps its own time at Z, whichever copy goes in first.
+    let stations: Vec<Station> =
+        [("A", Some("A")), ("B", Some("B")), ("C", None), ("E", None), ("Z", None), ("E other name", None)]
+            .iter()
+            .map(|&(n, b)| station(n, b))
+            .collect();
+    let stops: &Stops<'_> = &[(0, "", "08:00"), (1, "09:00", "09:02")];
+    let portion = |id, label, tail: [&str; 2]| {
+        path_after(path_after(run(id, label, Some(LongDistance), stops), 0, &["B", tail[0], tail[1]]), 1, &tail)
+    };
+    let copy_774 = &[(0, "", "08:00"), (1, "09:00", "09:02"), (2, "10:00", "10:01"), (4, "11:00", "")];
+    let copy_2808 = &[(0, "", "08:00"), (1, "09:00", "09:02"), (5, "10:00", "10:01"), (4, "11:30", "")];
+    for (id_774, id_2808) in [("1-774", "2-2808"), ("2-774", "1-2808")] {
+        for (m774, m2808) in [("m1", "m2"), ("m2", "m1")] {
+            let visits =
+                portion(id_774, "ICE 774", ["C", "Z"]).into_iter().chain(portion(id_2808, "ICE 2808", ["E", "Z"]));
+            let motis = raw(vec![
+                (m774, motis_trip("ICE 774", Some(LongDistance), copy_774)),
+                (m2808, motis_trip("ICE 9999", Some(LongDistance), copy_2808)),
+            ]);
+            let trips = finish(merge(&stations, &boards(visits), motis, Vec::new(), false));
+            let case = format!("{id_774}/{m774} and {id_2808}/{m2808}: {trips:?}");
+            let at_z = |number| -> Vec<_> {
+                trips
+                    .iter()
+                    .filter(|t| t.numbers.contains(&number))
+                    .filter_map(|t| t.call_at(StationIdx(4)))
+                    .map(|c| c.arrival.map(|t| t.planned))
+                    .collect()
+            };
+            assert_eq!(calls_numbered(&trips, 774), [vec![(0, false), (1, false), (2, false), (4, false)]], "{case}");
+            assert_eq!(at_z(774), [Some(at("11:00"))], "{case}");
+            assert_eq!(at_z(2808), [Some(at("11:30"))], "{case}");
+        }
+    }
+}
+
+#[test]
+fn coupled_db_runs_parting_to_one_end_each_keep_their_own_time_there_where_both_are_named_and_a_copy_fits_both() {
+    // As above, but 2808 has a copy naming it too: a copy fitting both at Z
+    // gives neither its time there, whichever copy goes in first.
+    let stations: Vec<Station> =
+        [("A", Some("A")), ("B", Some("B")), ("C", None), ("E", None), ("Z", None), ("E other name", None)]
+            .iter()
+            .map(|&(n, b)| station(n, b))
+            .collect();
+    let stops: &Stops<'_> = &[(0, "", "08:00"), (1, "09:00", "09:02")];
+    let portion = |id, label, tail: [&str; 2]| {
+        path_after(path_after(run(id, label, Some(LongDistance), stops), 0, &["B", tail[0], tail[1]]), 1, &tail)
+    };
+    let copy_774 = &[(0, "", "08:00"), (1, "09:00", "09:02"), (2, "10:00", "10:01"), (4, "11:00", "")];
+    let copy_2808 = &[(0, "", "08:00"), (1, "09:00", "09:02"), (3, "10:00", "10:01"), (4, "11:30", "")];
+    let copy_9999 = &[(0, "", "08:00"), (1, "09:00", "09:02"), (5, "10:00", "10:01"), (4, "11:30", "")];
+    for (id_774, id_2808) in [("1-774", "2-2808"), ("2-774", "1-2808")] {
+        for [m774, m2808, m9999] in [["m1", "m2", "m3"], ["m2", "m3", "m1"], ["m3", "m1", "m2"], ["m3", "m2", "m1"]] {
+            let visits =
+                portion(id_774, "ICE 774", ["C", "Z"]).into_iter().chain(portion(id_2808, "ICE 2808", ["E", "Z"]));
+            let motis = raw(vec![
+                (m774, motis_trip("ICE 774", Some(LongDistance), copy_774)),
+                (m2808, motis_trip("ICE 2808", Some(LongDistance), copy_2808)),
+                (m9999, motis_trip("ICE 9999", Some(LongDistance), copy_9999)),
+            ]);
+            let trips = finish(merge(&stations, &boards(visits), motis, Vec::new(), false));
+            let case = format!("{id_774}/{m774} and {id_2808}/{m2808}, 9999/{m9999}: {trips:?}");
+            let at_z = |number| -> Vec<_> {
+                trips
+                    .iter()
+                    .filter(|t| t.numbers.contains(&number))
+                    .filter_map(|t| t.call_at(StationIdx(4)))
+                    .map(|c| c.arrival.map(|t| t.planned))
+                    .collect()
+            };
+            assert_eq!(calls_numbered(&trips, 774), [vec![(0, false), (1, false), (2, false), (4, false)]], "{case}");
+            assert_eq!(calls_numbered(&trips, 2808), [vec![(0, false), (1, false), (3, false), (4, false)]], "{case}");
+            assert_eq!(at_z(774), [Some(at("11:00"))], "{case}");
+            assert_eq!(at_z(2808), [Some(at("11:30"))], "{case}");
+        }
+    }
+}
+
+#[test]
+fn coupled_db_portion_named_by_a_copy_stopping_short_keeps_its_end_from_an_unnamed_copy() {
+    // As above, but the copy naming 774 (EFA's) ends at B, and 774's run on
+    // to Z comes from a copy numbered neither, by C under a name DB's route
+    // doesn't know: nothing else gives 774 its end, so it takes this one's.
+    let stations: Vec<Station> =
+        [("A", Some("A")), ("B", Some("B")), ("C", None), ("E", None), ("Z", None), ("C other name", None)]
+            .iter()
+            .map(|&(n, b)| station(n, b))
+            .collect();
+    let stops: &Stops<'_> = &[(0, "", "08:00"), (1, "09:00", "09:02")];
+    let portion = |id, label, tail: [&str; 2]| {
+        path_after(path_after(run(id, label, Some(LongDistance), stops), 0, &["B", tail[0], tail[1]]), 1, &tail)
+    };
+    let short_774 = &[(0, "", "08:00"), (1, "09:00", "")];
+    let copy_774 = &[(0, "", "08:00"), (1, "09:00", "09:02"), (5, "10:00", "10:01"), (4, "11:00", "")];
+    for (id_774, id_2808) in [("1-774", "2-2808"), ("2-774", "1-2808")] {
+        let visits = portion(id_774, "ICE 774", ["C", "Z"]).into_iter().chain(portion(id_2808, "ICE 2808", ["E", "Z"]));
+        let motis = raw(vec![
+            ("efa:774", motis_trip("ICE 774", Some(LongDistance), short_774)),
+            ("m1", motis_trip("ICE 9999", Some(LongDistance), copy_774)),
+        ]);
+        let trips = finish(merge(&stations, &boards(visits), motis, Vec::new(), false));
+        let case = format!("{id_774} and {id_2808}: {trips:?}");
+        let at_z: Vec<_> = trips
+            .iter()
+            .filter(|t| t.numbers.contains(&774))
+            .filter_map(|t| t.call_at(StationIdx(4)))
+            .map(|c| c.arrival.map(|t| t.planned))
+            .collect();
+        assert_eq!(at_z, [Some(at("11:00"))], "{case}");
+    }
+}
+
 // ---------------------------------------------------------------- merge: MOTIS into DB
 
 /// DB's ICE 616 at A and B; MOTIS has it at A and at E (unknown to DB, after
