@@ -4,8 +4,8 @@ use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
 
 use super::{
-    Endpoints, Event, Report, SearchArgs, check_via_ids, dated_at, extra_time, machine_zone, parse_time_in,
-    ride_source, time_zone,
+    Endpoints, Event, Report, SearchArgs, bundled_zone, check_via_ids, dated_at, extra_time, machine_zone,
+    parse_time_in, ride_source, time_zone,
 };
 use crate::enumerate::{self, Limits, Network};
 use crate::testkit::{self, Builder, at};
@@ -177,6 +177,56 @@ fn the_machine_zone_is_tz_else_the_system_s() {
         let link = link.to_string_lossy();
         run(None, link.split_once("zoneinfo/").map_or(&*link, |(_, name)| name));
     }
+}
+
+#[test]
+fn a_tz_name_the_system_tzdb_lacks_comes_from_the_bundled_one() {
+    const EXPECT: &str = "UMSTIEG_TEST_EXPECT";
+    if testkit::in_child() {
+        assert!(TimeZone::get("Asia/Calcutta").is_err(), "the test's tzdb lacks it");
+        let got = machine_zone().map_or_else(|e| format!("{e:#}"), |zone| zone.iana_name().unwrap().to_owned());
+        assert_eq!(got, std::env::var(EXPECT).unwrap());
+        return;
+    }
+    // A tzdb with Berlin only, as Debian's and Ubuntu's default tzdata leave
+    // out the legacy links ("Asia/Calcutta") that TZ may still name.
+    let tmp = tempfile::tempdir().unwrap();
+    let tzdir = tmp.path().join("zoneinfo");
+    std::fs::create_dir_all(tzdir.join("Europe")).unwrap();
+    std::fs::copy("/usr/share/zoneinfo/Europe/Berlin", tzdir.join("Europe/Berlin")).unwrap();
+    let path = tzdir.join("Asia/Calcutta");
+    let test = "search::tests::a_tz_name_the_system_tzdb_lacks_comes_from_the_bundled_one";
+    for tz in ["Asia/Calcutta", ":Asia/Calcutta", path.to_str().unwrap()] {
+        let env = [("TZDIR", tzdir.as_os_str()), ("TZ", tz.as_ref()), (EXPECT, "Asia/Calcutta".as_ref())];
+        testkit::rerun_with_env(test, &env);
+    }
+}
+
+#[test]
+fn a_localtime_link_to_a_name_the_system_tzdb_lacks_comes_from_the_bundled_one() {
+    const EXPECT: &str = "UMSTIEG_TEST_EXPECT";
+    const LOCALTIME: &str = "UMSTIEG_TEST_LOCALTIME";
+    if testkit::in_child() {
+        let localtime = std::path::PathBuf::from(std::env::var_os(LOCALTIME).unwrap());
+        let got = bundled_zone(&localtime).and_then(|zone| zone.iana_name().map(str::to_owned));
+        assert_eq!(got, Some(std::env::var(EXPECT).unwrap()));
+        return;
+    }
+    // /etc/localtime linked to a legacy name ("Asia/Calcutta") that Debian's
+    // and Ubuntu's default tzdata leave out: the link dangles.
+    let tmp = tempfile::tempdir().unwrap();
+    let localtime = tmp.path().join("localtime");
+    std::os::unix::fs::symlink(tmp.path().join("zoneinfo/Asia/Calcutta"), &localtime).unwrap();
+    let test = "search::tests::a_localtime_link_to_a_name_the_system_tzdb_lacks_comes_from_the_bundled_one";
+    let with = |tz: Option<&str>, expect: &str| {
+        let mut env: Vec<(&str, &std::ffi::OsStr)> =
+            vec![(LOCALTIME, localtime.as_os_str()), (EXPECT, expect.as_ref())];
+        env.extend(tz.map(|tz| ("TZ", tz.as_ref())));
+        testkit::rerun_with_env(test, &env);
+    };
+    with(None, "Asia/Calcutta");
+    // TZ, if set, comes first, as for jiff.
+    with(Some("Europe/Kiev"), "Europe/Kiev");
 }
 
 /// The report for `tt`, departing 08:00–09:00, changes taking no time at all.
