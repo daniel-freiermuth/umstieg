@@ -1734,7 +1734,6 @@ var bySignature = new Map;
 var listed = inListOrder(bestConnections(D.pieces, D.network, D.limits, []).map(chainOf));
 var LISTED = D.chains.length;
 var MAX_LISTED = 200;
-var TIP_LISTED = 8;
 var routeOf = (i) => route(item(found, i), D.names, D.trips, D.limits.minTransfer, clock);
 function detailOf(i) {
   const known = D.details.get(i);
@@ -2479,19 +2478,20 @@ function refresh() {
   if (hoverTarget) {
     const { info: info2, trip } = hoverTarget;
     const swatch2 = trip === undefined ? "" : `<span style="color:${trainColor(trip)}">■</span> `;
-    const who = whoAt(hoverTarget, pv);
-    tip.innerHTML = `<b>${swatch2}${esc(info2)}</b>${who}`;
+    const cut = trip === undefined ? -1 : info2.indexOf(" · ");
+    const name = cut < 0 ? `<b>${swatch2}${esc(info2)}</b>` : `<b>${swatch2}${esc(info2.slice(0, cut))}</b>${esc(info2.slice(cut + 3))}`;
+    tip.innerHTML = name + whoAt(hoverTarget, pv);
     tip.style.display = "block";
   } else {
     tip.style.display = "none";
   }
   renderPanel();
 }
-var muted = (html) => `<br><span style="color:var(--muted)">${html}</span>`;
+var muted = (html) => `<span style="display:block;color:var(--muted)">${html}</span>`;
 function whoAt(h, pv) {
   if (h.fallbacks) {
     const at = [...new Set(h.fallbacks.map((f) => f.at))];
-    return `<br><span style="color:var(--accent)">If the change at ${esc(at.join(" / "))} is missed:</span>` + h.fallbacks.map((f) => muted(`• ${esc(f.line)} · arrive ${esc(f.arrive)}`)).join("");
+    return `<span style="display:block;color:var(--accent)">If the change at ${esc(at.join(" / "))} is missed:</span>` + h.fallbacks.map((f) => muted(`• ${esc(f.line)} · arrive ${esc(f.arrive)}`)).join("");
   }
   const chains = pv ? pv.chains : h.chains;
   const k = String(chains.length);
@@ -2503,16 +2503,7 @@ function whoAt(h, pv) {
     note = chains.length ? `${k} of the listed connections · click for the best through it` : "none of the listed connections · click for the best through it";
   else
     note = chains.length ? `${k} best connection${chains.length > 1 ? "s pass" : " passes"} your picks and this · click to narrow to ${chains.length > 1 ? "them" : "it"}` : "no connection passes your picks and this";
-  const only = chains.length === 1 ? chains[0] : undefined;
-  if (only !== undefined) {
-    const one = `<br><b>${esc(item(D.chains, only).header)}</b><span style="color:var(--muted)">${esc(routeOf(only))}</span>`;
-    return pv === null && !picked ? one : muted(note) + one;
-  }
-  const shown = inListOrder(chains).slice(0, TIP_LISTED);
-  const list = shown.map((i) => `• ${esc(item(D.chains, i).header)}`);
-  if (chains.length > shown.length)
-    list.push(`… and ${String(chains.length - shown.length)} more`);
-  return muted(note) + (list.length ? `<br>${list.join("<br>")}` : "");
+  return muted(note);
 }
 function moveTip(e) {
   const r = plotEl.getBoundingClientRect();

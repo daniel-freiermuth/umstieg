@@ -125,8 +125,6 @@ const LISTED = D.chains.length;
 
 /** Connections listed in the panel at most. */
 const MAX_LISTED = 200;
-/** Connections listed in a tooltip at most. */
-const TIP_LISTED = 8;
 const routeOf = (i: number): string => route(item(found, i), D.names, D.trips, D.limits.minTransfer, clock);
 /** The connection's route and fallbacks per change (over the network, which holds every fallback's stretches), worked out when first shown. */
 function detailOf(i: number): Detail {
@@ -1006,8 +1004,13 @@ function refresh(): void {
   if (hoverTarget) {
     const { info, trip } = hoverTarget;
     const swatch = trip === undefined ? "" : `<span style="color:${trainColor(trip)}">■</span> `;
-    const who = whoAt(hoverTarget, pv);
-    tip.innerHTML = `<b>${swatch}${esc(info)}</b>${who}`;
+    // A train's name and where it goes, then the stretch hovered on its own line (`b` is a block).
+    const cut = trip === undefined ? -1 : info.indexOf(" · ");
+    const name =
+      cut < 0
+        ? `<b>${swatch}${esc(info)}</b>`
+        : `<b>${swatch}${esc(info.slice(0, cut))}</b>${esc(info.slice(cut + 3))}`;
+    tip.innerHTML = name + whoAt(hoverTarget, pv);
     tip.style.display = "block";
   } else {
     tip.style.display = "none";
@@ -1015,17 +1018,18 @@ function refresh(): void {
   renderPanel();
 }
 
-const muted = (html: string): string => `<br><span style="color:var(--muted)">${html}</span>`;
+/** A line of its own under the name (a block, as the name is: no `<br>`, which would leave one empty). */
+const muted = (html: string): string => `<span style="display:block;color:var(--muted)">${html}</span>`;
 
 /**
- * The tooltip below the hovered thing's name: the fallbacks there, or the
- * listed connections passing it; with picks, what a click would leave.
+ * The tooltip below the hovered thing's name: the fallbacks there, or how
+ * many listed connections pass it; with picks, what a click would leave.
  */
 function whoAt(h: Hover, pv: Candidates | null): string {
   if (h.fallbacks) {
     const at = [...new Set(h.fallbacks.map((f) => f.at))];
     return (
-      `<br><span style="color:var(--accent)">If the change at ${esc(at.join(" / "))} is missed:</span>` +
+      `<span style="display:block;color:var(--accent)">If the change at ${esc(at.join(" / "))} is missed:</span>` +
       h.fallbacks.map((f) => muted(`• ${esc(f.line)} · arrive ${esc(f.arrive)}`)).join("")
     );
   }
@@ -1044,15 +1048,7 @@ function whoAt(h: Hover, pv: Candidates | null): string {
     note = chains.length
       ? `${k} best connection${chains.length > 1 ? "s pass" : " passes"} your picks and this · click to narrow to ${chains.length > 1 ? "them" : "it"}`
       : "no connection passes your picks and this";
-  const only = chains.length === 1 ? chains[0] : undefined;
-  if (only !== undefined) {
-    const one = `<br><b>${esc(item(D.chains, only).header)}</b><span style="color:var(--muted)">${esc(routeOf(only))}</span>`;
-    return pv === null && !picked ? one : muted(note) + one;
-  }
-  const shown = inListOrder(chains).slice(0, TIP_LISTED);
-  const list = shown.map((i) => `• ${esc(item(D.chains, i).header)}`);
-  if (chains.length > shown.length) list.push(`… and ${String(chains.length - shown.length)} more`);
-  return muted(note) + (list.length ? `<br>${list.join("<br>")}` : "");
+  return muted(note);
 }
 
 function moveTip(e: MouseEvent): void {
