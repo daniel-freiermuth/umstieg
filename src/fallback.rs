@@ -38,7 +38,7 @@ pub struct Fallbacks<'n> {
     min_transfer: SignedDuration,
     /// Where the fallbacks' times are shown in.
     zone: TimeZone,
-    /// The candidates, and the fastest connection bounding them where none of them is it.
+    /// The candidates, and the fastest connection bounding them where they may lack it.
     cache: HashMap<(StationIdx, Timestamp), (Vec<Chain>, Option<Chain>)>,
 }
 
@@ -53,7 +53,7 @@ impl<'n> Fallbacks<'n> {
     }
 
     /// The candidates, and the fastest connection from there with any number
-    /// of changes, where it is none of them: it bounds them.
+    /// of changes, where they may lack it: it bounds them.
     fn searched(
         &mut self,
         station: StationIdx,
@@ -88,7 +88,7 @@ impl<'n> Fallbacks<'n> {
     /// Every fallback of every change a connection on `network` can make (a
     /// train's arrival, maybe a walk, then any later train there, or one
     /// missed by up to `missed_by`), and the fastest connection bounding them
-    /// where none of them is it: with their stretches the page finds the
+    /// where they may lack it: with their stretches the page finds the
     /// fallbacks of connections it finds itself.
     pub fn for_network(&mut self, network: &Usable, missed_by: SignedDuration) -> Result<Vec<Chain>> {
         let tt = self.net.tt;

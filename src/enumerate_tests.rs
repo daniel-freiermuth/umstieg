@@ -991,6 +991,32 @@ fn fastest_never_passes_a_station_twice() {
     }
 }
 
+/// Where earliest arrival's 40 min (back through X) isn't a connection, the
+/// search for the fastest goes on until it finds connections, here RE 4 and
+/// RE 5 in 55 min and RE 6 and RE 7 in 50 at once, and the fastest of them
+/// bounds the list and comes along: with no change allowed, it isn't listed.
+/// Found connections come in hash order, new with each search: repeated, the
+/// 50 min come after the 55 in some, so keeping the first found fails.
+#[test]
+fn the_fastest_found_beyond_the_listed_comes_along() {
+    let mut b = back_through_a_cancelled_stop();
+    b.trip("RE 4", &[("A", "", "08:00"), ("B", "08:20", "")]);
+    b.trip("RE 5", &[("B", "", "08:30"), ("D", "08:55", "")]);
+    b.trip("RE 6", &[("A", "", "08:00"), ("C", "08:20", "")]);
+    b.trip("RE 7", &[("C", "", "08:30"), ("D", "08:50", "")]);
+    let tt = b.build("A", "D");
+    let limits = Limits { max_changes: 0, extra_time: SignedDuration::ZERO, ..limits(&tt, "08:00", "08:00") };
+    let net = Network::new(&tt).unwrap();
+    for _ in 0..32 {
+        let result = enumerate(&net, &limits).unwrap();
+        let beyond = result.fastest_beyond.as_ref().map(|c| show(&tt, &c.steps));
+        assert_eq!(
+            (result.fastest, shown(&tt, &result), beyond.as_deref()),
+            (Some(min(50)), sorted(&[]), Some("RE 6 A-C / RE 7 C-D"))
+        );
+    }
+}
+
 /// 17 states list what takes up to earliest arrival's 40 min (nothing);
 /// finding that RE 4's 60 min are the fastest takes more. Cut short there,
 /// `fastest` is 40 min and the list may lack connections with any changes.

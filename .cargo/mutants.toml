@@ -30,6 +30,9 @@ exclude_re = [
   'replace > with >= in enumerate_reporting$',
   # Lists again with the limit just used: the same list.
   'replace match guard f == fastest_duration with false in enumerate_reporting$',
+  # Of connections equally fast, keeps the last found instead of the first:
+  # the same fastest, and either one on the page's network bounds it the same.
+  'replace < with <= in fastest_listed$',
   # Riding a train past the deadline stops at its first stop: no node, no chain.
   "replace match guard departure > d with false in Search<'_>::explore",
   # presence is empty exactly when no ride was taken, so this arm can't match then.
