@@ -479,6 +479,33 @@ describe("bestConnections: picks", () => {
     ).toContain("1:0>1@10 4:1>9@16");
   });
 
+  test("a change's buffer counts from the latest time reached: a loop doesn't make a missed change look less missed", () => {
+    // Train 1 reaches 1 at 20; train 4 left at 16, missed by 4. Out and back on shuttles 2
+    // (1 at 19 to 2 at 20) and 3 (2 at 18 to 1 at 19) is back "at 19", but train 4 is still
+    // missed by 4, with two changes more: only the direct change is listed, with its buffer.
+    const net = [
+      ride(1, [
+        [0, 10],
+        [1, 20],
+      ]),
+      ride(2, [
+        [1, 19],
+        [2, 20],
+      ]),
+      ride(3, [
+        [2, 18],
+        [1, 19],
+      ]),
+      ride(4, [
+        [1, 16],
+        [9, 30],
+      ]),
+    ];
+    const got = found(net);
+    expect(got.map(show)).toEqual(["1:0>1@10 4:1>9@16"]);
+    expect(got[0]?.slack).toBe(-4 * M);
+  });
+
   test("standing at the origin before the first train is no stay there", () => {
     const net = [
       ride(1, [
