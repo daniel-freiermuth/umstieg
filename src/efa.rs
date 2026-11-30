@@ -129,6 +129,11 @@ impl Efa {
         Self { sketch, ..self }
     }
 
+    /// This client, asking again instead of reusing recent answers if `refresh`.
+    pub fn refreshing(self, refresh: bool) -> Self {
+        Self { disk: self.disk.refreshing(refresh), ..self }
+    }
+
     pub fn request_count(&self) -> usize {
         self.requests.load(Ordering::Relaxed)
     }

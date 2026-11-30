@@ -168,6 +168,10 @@ pub struct SearchArgs {
     /// diversions, extra trains) still applies.
     #[arg(long)]
     pub planned: bool,
+    /// Ask Transitous, EFA and SJ again instead of reusing their answers from
+    /// the last 10 minutes (DB's plans for a day are fixed and stay cached).
+    #[arg(long)]
+    pub fresh: bool,
 }
 
 /// Services asked and how we identify to them: set by whoever runs umstieg
@@ -250,7 +254,7 @@ pub async fn run(
     };
     let user_agent = endpoints.user_agent();
     let sketch = plot.as_ref().map(|p| p.sketch.clone()).unwrap_or_default();
-    let motis = Motis::new(&endpoints.api, &user_agent)?.sketching(sketch.clone());
+    let motis = Motis::new(&endpoints.api, &user_agent)?.sketching(sketch.clone()).refreshing(args.fresh);
     let feeds = Feeds::new(args, endpoints, keys, &user_agent, &sketch, events)?;
     let (efa, db, tv) = (feeds.efa.as_ref(), feeds.db.as_ref(), feeds.tv.as_ref());
 
@@ -533,7 +537,7 @@ impl Feeds {
         let efa = (!endpoints.efa.is_empty())
             .then(|| efa::Efa::new(&endpoints.efa, user_agent))
             .transpose()?
-            .map(|efa| efa.sketching(sketch.clone()));
+            .map(|efa| efa.sketching(sketch.clone()).refreshing(args.fresh));
         let db = match (args.no_db, keys.db) {
             (false, Some(credentials)) => Some(db::Db::new(&endpoints.db_api, credentials, user_agent)?),
             (false, None) => {
@@ -548,7 +552,10 @@ impl Feeds {
             (false, Some(key)) => Some(Trafikverket::new(&endpoints.trafikverket_api, &key, user_agent)?),
             _ => None,
         };
-        let sj = (!endpoints.sj.is_empty()).then(|| Sj::new(&endpoints.sj, user_agent)).transpose()?;
+        let sj = (!endpoints.sj.is_empty())
+            .then(|| Sj::new(&endpoints.sj, user_agent))
+            .transpose()?
+            .map(|sj| sj.refreshing(args.fresh));
         Ok(Self { efa, db, tv, sj })
     }
 

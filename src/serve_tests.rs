@@ -456,6 +456,52 @@ async fn a_search_link_finds_its_search_again_and_shows_its_plot_once_done() {
     assert_eq!(ending(&status), (json!(true), json!("no stop named like \"C\""), Value::Null));
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn a_fresh_search_replaces_the_kept_one_under_its_own_link() {
+    let app = app("http://127.0.0.1:9");
+    let query = "from=A&to=C&at=2026-11-03T08:00";
+    let mut done = job(Some(plotted("<html>old plot</html>")));
+    done.key = super::search_key(&params(&query.split('&').map(|kv| kv.split_once('=').unwrap()).collect::<Vec<_>>()));
+    let key = done.key.clone();
+    lock(&app.jobs).insert(0, done);
+    let (code, headers, page) = get_page(&app, &format!("/search?{query}&fresh=1")).await;
+    assert_ne!(page, "<html>old plot</html>");
+    assert_eq!(code, StatusCode::SEE_OTHER);
+    assert_eq!(headers[header::LOCATION.as_str()], format!("/search?{query}"), "reloading it doesn't search again");
+    let started: Vec<u64> = lock(&app.jobs).iter().filter(|(_, j)| j.key == key).map(|(&id, _)| id).collect();
+    let [fresh] = started[..] else { panic!("one search under the link, the fresh one: {started:?}") };
+    // It fails (no Transitous here): the link searches again, never showing the old plot.
+    finished(&app, fresh).await;
+    let (_, _, page) = get_page(&app, &format!("/search?{query}")).await;
+    assert_ne!(page, "<html>old plot</html>");
+    // Once a fresh search has its plot, the link shows that one.
+    {
+        let mut jobs = lock(&app.jobs);
+        jobs.retain(|_, j| j.key != key);
+        let mut newer = job(Some(plotted("<html>new plot</html>")));
+        newer.key.clone_from(&key);
+        jobs.insert(fresh, newer);
+    }
+    let (_, _, page) = get_page(&app, &format!("/search?{query}")).await;
+    assert_eq!(page, "<html>new plot</html>");
+}
+
+#[tokio::test]
+async fn a_fresh_search_while_one_runs_under_the_link_follows_that_one() {
+    // Pressed twice, or while the link's search still runs: no second search
+    // behind it, and the running one's page keeps its progress.
+    let app = app("http://127.0.0.1:9");
+    let query = "from=A&to=C&at=2026-11-03T08:00";
+    let mut running = job(None);
+    running.key =
+        super::search_key(&params(&query.split('&').map(|kv| kv.split_once('=').unwrap()).collect::<Vec<_>>()));
+    lock(&app.jobs).insert(0, running);
+    let (code, headers, _) = get_page(&app, &format!("/search?{query}&fresh=1")).await;
+    assert_eq!((code, &headers[header::LOCATION.as_str()]), (StatusCode::SEE_OTHER, &format!("/search?{query}")));
+    assert_eq!(lock(&app.jobs).keys().copied().collect::<Vec<_>>(), [0], "nothing started, nothing dropped");
+    assert_eq!(get_page(&app, "/job/0/status").await.0, StatusCode::OK);
+}
+
 /// The sketch items in a status answer.
 async fn sketch_from(app: &Arc<App>, uri: &str) -> Value {
     let (code, _, body) = get_page(app, uri).await;

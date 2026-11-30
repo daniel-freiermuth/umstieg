@@ -32,9 +32,10 @@ const KEEP_JOBS: usize = 20;
 /// the rest (it polls every second) before it is dropped unfetched.
 const SKETCH_KEPT: std::time::Duration = std::time::Duration::from_secs(60);
 /// Options not in the form: text output only, or chosen on the plot page itself
-/// (metric). The services (`Endpoints`) aren't search options at all.
-const NOT_IN_FORM: [&str; 9] =
-    ["html", "detail", "per_group", "metric", "help", "version", "from_id", "to_id", "via_id"];
+/// (metric). The services (`Endpoints`) aren't search options at all. `fresh`
+/// is the form's second submit button, not a field.
+const NOT_IN_FORM: [&str; 10] =
+    ["html", "detail", "per_group", "metric", "help", "version", "from_id", "to_id", "via_id", "fresh"];
 /// Options shown folded under "Advanced".
 const ADVANCED: [&str; 6] = ["all", "hubs", "max_nodes", "no_db", "no_trafikverket", "all_stops"];
 
@@ -297,21 +298,35 @@ struct Progress {
 /// runs, then its plot. A finished search is kept for a while; after that, or
 /// if it failed, the link runs it again (cached answers make that quick). A
 /// time relative to today (none for now, "HH:MM") is dated first: opened
-/// tomorrow, the link means another search.
+/// tomorrow, the link means another search. `fresh=1` runs it again whatever
+/// is kept, asking the services anew, and then shows the link without it, so
+/// reloading the page doesn't start another one.
 async fn search(
     State(app): State<Arc<App>>,
     RawQuery(raw): RawQuery,
     Query(params): Query<Vec<(String, String)>>,
 ) -> Response {
-    let args = match parse(&params) {
+    let mut args = match parse(&params) {
         Ok(args) => args,
         Err(error) => return form_page(&params, Some(&error)).into_response(),
     };
     if let Some(link) = search::dated_at(&args, Timestamp::now()).and_then(|at| dated_link(&params, &at)) {
         return Redirect::to(&link).into_response();
     }
+    let fresh = params.iter().any(|(k, v)| k == "fresh" && !v.trim().is_empty());
+    let params: Vec<(String, String)> = params.into_iter().filter(|(k, _)| k != "fresh").collect();
+    // The link as given, without `fresh`.
+    let raw = raw.unwrap_or_default();
+    let query = raw.split('&').filter(|kv| kv.split('=').next() != Some("fresh")).collect::<Vec<_>>().join("&");
     let key = search_key(&params);
     let mut jobs = lock(&app.jobs);
+    // A fresh search replaces the finished ones kept under its link: should
+    // it fail or find nothing, the link searches again instead of showing an
+    // old plot. One still running under the link is followed instead (the
+    // button pressed twice): no second search queued behind it.
+    if fresh {
+        jobs.retain(|_, j| j.key != key || j.result.is_none());
+    }
     // A search that found nothing runs again too: the trains may have changed.
     let found = jobs
         .iter()
@@ -322,16 +337,27 @@ async fn search(
         .max();
     let id = found.unwrap_or_else(|| {
         let id = app.next.fetch_add(1, Ordering::Relaxed);
-        let query = raw.unwrap_or_default();
-        let job =
-            Job { query, key, started: Instant::now(), log: Vec::new(), now: None, result: None, sketch: Vec::new() };
+        let job = Job {
+            query: query.clone(),
+            key,
+            started: Instant::now(),
+            log: Vec::new(),
+            now: None,
+            result: None,
+            sketch: Vec::new(),
+        };
         admit(&mut jobs, id, job);
+        args.fresh = fresh;
         let job = run(app.clone(), id, args);
         #[cfg(test)]
         let job = crate::cache::TEST_ROOT.scope(app.cache_root.clone(), job);
         tokio::spawn(job);
         id
     });
+    if fresh {
+        drop(jobs);
+        return Redirect::to(&format!("/search?{query}")).into_response();
+    }
     let page = if let Some(JobOutcome::Plot(plot)) = jobs.get(&id).and_then(|j| j.result.as_ref()) {
         plot.html.clone()
     } else {

@@ -11,6 +11,8 @@ use anyhow::{Context, Result};
 pub struct DiskCache {
     dir: Option<PathBuf>,
     ttl: Duration,
+    /// Ask again whatever is stored (the answer is still stored).
+    refresh: bool,
 }
 
 #[cfg(test)]
@@ -58,7 +60,13 @@ pub fn write_atomic(path: &Path, contents: &str) -> Result<()> {
 impl DiskCache {
     /// `<cache root>/<name>`.
     pub fn new(name: &str, ttl: Duration) -> Self {
-        Self { dir: root().map(|d| d.join(name)), ttl }
+        Self { dir: root().map(|d| d.join(name)), ttl, refresh: false }
+    }
+
+    /// This cache, reading nothing stored if `refresh`: a search asking every
+    /// service again. Its answers are stored for later searches all the same.
+    pub fn refreshing(self, refresh: bool) -> Self {
+        Self { refresh, ..self }
     }
 
     /// The cached text for `key` if fresh, else `fetch()`'s result, stored if
@@ -70,7 +78,7 @@ impl DiskCache {
         let mut hasher = std::collections::hash_map::DefaultHasher::new();
         key.hash(&mut hasher);
         let file = self.dir.as_ref().map(|d| d.join(format!("{:016x}.json", hasher.finish())));
-        let fresh = file.as_ref().and_then(|f| {
+        let fresh = file.as_ref().filter(|_| !self.refresh).and_then(|f| {
             let age = std::fs::metadata(f).ok()?.modified().ok()?.elapsed().ok()?;
             (age < self.ttl).then(|| std::fs::read_to_string(f).ok()).flatten()
         });

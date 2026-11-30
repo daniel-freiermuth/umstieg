@@ -41,6 +41,17 @@ async fn fresh_answers_are_reused_stale_ones_fetched_again() {
 }
 
 #[tokio::test]
+async fn a_refreshing_cache_asks_again_and_stores_the_answer_for_others() {
+    let runs = AtomicUsize::new(0);
+    let cache = DiskCache::new("cache-test-refresh", TTL);
+    assert_eq!(cache.get_or_fetch("key", fetch(&runs, "old")).await.unwrap(), "old");
+    let refreshing = DiskCache::new("cache-test-refresh", TTL).refreshing(true);
+    assert_eq!(refreshing.get_or_fetch("key", fetch(&runs, "new")).await.unwrap(), "new", "the fresh hit is ignored");
+    assert_eq!(cache.get_or_fetch("key", fetch(&runs, "newer")).await.unwrap(), "new", "the new answer is stored");
+    assert_eq!(runs.load(Ordering::SeqCst), 2);
+}
+
+#[tokio::test]
 async fn keys_and_caches_are_kept_apart() {
     let runs = AtomicUsize::new(0);
     let cache = DiskCache::new("cache-test-keys", TTL);
