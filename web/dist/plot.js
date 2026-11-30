@@ -771,7 +771,7 @@ function search(pieces, network, stations, limits, needs, maxNodes, every) {
       const stop = presence2.length;
       deferred.push([stop, unless]);
       let latest = dep;
-      const passed = [], through = [];
+      const passed = [], passedAt = [], through = [], exits = [];
       for (let j = k + 1;j < run.calls.length; j++) {
         const c = item(run.calls, j);
         if (visited[c.station] || c.arr === null || c.arr > limit || c.arr < dep)
@@ -779,6 +779,7 @@ function search(pieces, network, stations, limits, needs, maxNodes, every) {
         visited[c.station] = stop + 1;
         latest = Math.max(latest, c.arr);
         passed.push(c.station);
+        passedAt.push(j);
         if (run.skips.has(j)) {
           through.push(j - k);
           continue;
@@ -786,9 +787,17 @@ function search(pieces, network, stations, limits, needs, maxNodes, every) {
         const lb = limits.lowerBound;
         if (lb && !((lb[c.station] ?? Infinity) < (lb[station] ?? -Infinity)))
           continue;
-        steps.push({ kind: "ride", trip: run.trip, calls: run.calls.slice(k, j + 1), passes: [...through] });
-        presence2.push({ station: c.station, arrival: c.arr, since: c.arr, slackOut: null, starts: null, latest });
-        explore(c.station, c.arr, limit, false, 0);
+        exits.push({ j, arr: c.arr, latest, through: [...through] });
+      }
+      let marked = passed.length;
+      for (let e = exits.length - 1;e >= 0; e--) {
+        const { j, arr, latest: last, through: skipped } = item(exits, e);
+        while (item(passedAt, marked - 1) > j)
+          visited[item(passed, --marked)] = 0;
+        const at = item(run.calls, j).station;
+        steps.push({ kind: "ride", trip: run.trip, calls: run.calls.slice(k, j + 1), passes: skipped });
+        presence2.push({ station: at, arrival: arr, since: arr, slackOut: null, starts: null, latest: last });
+        explore(at, arr, limit, false, 0);
         presence2.pop();
         steps.pop();
       }
