@@ -1,0 +1,352 @@
+// The best connections (none beaten on departure, arrival, changes and worst
+// buffer) meeting every need, by McRAPTOR over the drawn network: round k
+// boards the k-th train. Unlike `bestThrough` it keeps no path rules (no
+// station twice, no detours): the four criteria rule out what those rules
+// would, except where only such a path passes a pick.
+
+import {
+  type Call,
+  type Connection,
+  ENOUGH_BUFFER,
+  type Limits,
+  type Need,
+  type Step,
+  type Stretch,
+  callsOf,
+} from "./best";
+import { item } from "./util";
+
+/** A train's run: its calls, the stops it only passes and those it is never boarded at. */
+interface Run {
+  trip: number;
+  calls: Call[];
+  skips: ReadonlySet<number>;
+  setdowns: ReadonlySet<number>;
+}
+
+/** How a label got where it is: the step and the label it continues. */
+interface Label {
+  /** When the connection leaves the origin. */
+  dep: number;
+  /** When it is here, ready to go on. */
+  arr: number;
+  rides: number;
+  /** Worst change buffer so far, null before a change. */
+  slack: number | null;
+  /** Needs met so far, a bit each. */
+  met: number;
+  /** Arrived on foot: no walk on from here. */
+  walked: boolean;
+  station: number;
+  /** Where the first train is boarded (the origin, or where a walk from it leads): never come back to. */
+  first: number;
+  step: Step | null;
+  prev: Label | null;
+}
+
+/** On a train: the label it was boarded from and where. */
+interface Aboard {
+  from: Label;
+  /** Position of the boarding call in the run, and the train's departure there. */
+  board: number;
+  boarded: number;
+  /** The connection's departure from the origin. */
+  dep: number;
+  slack: number | null;
+  met: number;
+  /** With forward only, the least remaining time where boarded. */
+  bound: number;
+}
+
+const capped = (slack: number | null): number => Math.min(slack ?? ENOUGH_BUFFER, ENOUGH_BUFFER);
+const covers = (a: number, b: number): boolean => (a & b) === b;
+
+/**
+ * `a` is no worse than `b` in anything that matters from here on, and better
+ * in one, or equal. While a picked walk (`timed`) is still to come, only the
+ * same arrival will do: a walk starts when the train is left. And `a` may go
+ * on wherever `b` may: it isn't kept from a station `b` may come back to.
+ */
+function dominates(a: Label, b: Label, timed: number, origin: number): boolean {
+  return (
+    a.dep >= b.dep &&
+    (covers(b.met, timed) ? a.arr <= b.arr : a.arr === b.arr) &&
+    a.rides <= b.rides &&
+    capped(a.slack) >= capped(b.slack) &&
+    covers(a.met, b.met) &&
+    (!a.walked || b.walked) &&
+    (a.first === origin || a.first === b.first)
+  );
+}
+const same = (a: Label, b: Label): boolean =>
+  a.dep === b.dep &&
+  a.arr === b.arr &&
+  a.rides === b.rides &&
+  capped(a.slack) === capped(b.slack) &&
+  a.met === b.met &&
+  a.walked === b.walked &&
+  a.first === b.first;
+
+/** Runs of one trip meeting at a stop, joined: riding through is staying on, no change. */
+function joinedRuns(pieces: readonly Stretch[], network: readonly number[]): Run[] {
+  const byTrip = new Map<number, { span: readonly [number, number] | null; run: Run }[]>();
+  for (const p of network.map((pi) => item(pieces, pi))) {
+    if (p.trip === null) continue;
+    const calls = callsOf(p.raw);
+    const at = (points: readonly number[]): Set<number> => {
+      const out = new Set<number>();
+      let call = -1;
+      p.raw.forEach(([, s], i) => {
+        if (p.raw[i - 1]?.[1] !== s) call++;
+        if (points.includes(i)) out.add(call);
+      });
+      return out;
+    };
+    const list = byTrip.get(p.trip) ?? [];
+    byTrip.set(p.trip, list);
+    list.push({ span: p.span, run: { trip: p.trip, calls, skips: at(p.skips), setdowns: at(p.setdowns) } });
+  }
+  const runs: Run[] = [];
+  for (const list of byTrip.values()) {
+    list.sort((a, b) => (a.span?.[0] ?? 0) - (b.span?.[0] ?? 0));
+    let current: { span: readonly [number, number] | null; run: Run } | null = null;
+    for (const next of list) {
+      const end = current?.span?.[1];
+      if (current && end !== undefined && end === next.span?.[0]) {
+        // The shared call: arriving as the first run, leaving as the second.
+        const n = current.run.calls.length - 1;
+        const joint = { ...item(current.run.calls, n), dep: item(next.run.calls, 0).dep };
+        current.run = {
+          trip: current.run.trip,
+          calls: [...current.run.calls.slice(0, n), joint, ...next.run.calls.slice(1)],
+          skips: new Set([...current.run.skips, ...[...next.run.skips].map((k) => k + n)]),
+          setdowns: new Set([
+            ...[...current.run.setdowns].filter((k) => k !== n),
+            ...[...next.run.setdowns].map((k) => k + n),
+          ]),
+        };
+        current.span = [current.span?.[0] ?? 0, next.span[1]];
+      } else {
+        if (current) runs.push(current.run);
+        current = { span: next.span, run: next.run };
+      }
+    }
+    if (current) runs.push(current.run);
+  }
+  return runs;
+}
+
+export function bestConnections(
+  pieces: readonly Stretch[],
+  network: readonly number[],
+  limits: Limits,
+  needs: readonly Need[],
+): Connection[] {
+  const runs = joinedRuns(pieces, network);
+  const walks = new Map<number, Map<number, number>>();
+  for (const p of network.map((pi) => item(pieces, pi))) {
+    if (p.kind !== "walk") continue;
+    const [a, b] = [item(p.raw, 0), item(p.raw, p.raw.length - 1)];
+    const from = walks.get(a[1]) ?? new Map<number, number>();
+    walks.set(a[1], from);
+    from.set(b[1], Math.min(from.get(b[1]) ?? Infinity, b[0] - a[0]));
+  }
+  const { origin, destination, missedBy, maxDuration, maxChanges, lowerBound: lb } = limits;
+  const bit = (k: number): number => 1 << k;
+  const all = (1 << needs.length) - 1;
+  // Needs met by being at a station (calling there, walking from or to it), by
+  // standing there over a time span, by a train's stretch, by a walk.
+  const atStation = (s: number): number =>
+    needs.reduce((m, n, k) => (n.kind === "station" && n.station === s ? m | bit(k) : m), 0);
+  const staying = (s: number, from: number, to: number): number =>
+    needs.reduce((m, n, k) => (n.kind === "stay" && n.station === s && from <= n.at && n.at <= to ? m | bit(k) : m), 0);
+  const stretch = (trip: number, a: Call, b: Call): number =>
+    needs.reduce(
+      (m, n, k) =>
+        n.kind === "ride" &&
+        n.trip === trip &&
+        n.from === a.station &&
+        n.at === a.dep &&
+        n.to === b.station &&
+        n.until === b.arr
+          ? m | bit(k)
+          : m,
+      0,
+    );
+  const walking = (from: number, to: number, start: number): number =>
+    needs.reduce(
+      (m, n, k) => (n.kind === "walk" && n.from === from && n.to === to && n.at === start ? m | bit(k) : m),
+      0,
+    );
+  const timed = needs.reduce((m, n, k) => (n.kind === "walk" ? m | bit(k) : m), 0);
+
+  // Every label kept per station, none dominating another.
+  const bags = new Map<number, Label[]>();
+  const keep = (l: Label): boolean => {
+    const bag = bags.get(l.station) ?? [];
+    bags.set(l.station, bag);
+    if (bag.some((o) => dominates(o, l, timed, origin) && !same(o, l))) return false;
+    bags.set(
+      l.station,
+      bag.filter((o) => !(dominates(l, o, timed, origin) && !same(l, o))),
+    );
+    bags.get(l.station)?.push(l);
+    return true;
+  };
+  const arrived: Label[] = [];
+
+  // Round 0: at the origin, and walked from it, the departure set by the first train.
+  const start: Label = {
+    dep: 0,
+    arr: 0,
+    rides: 0,
+    slack: null,
+    met: atStation(origin),
+    walked: false,
+    station: origin,
+    first: origin,
+    step: null,
+    prev: null,
+  };
+  let fresh: Label[] = [start];
+  for (const [to, d] of walks.get(origin) ?? []) {
+    if (to === destination) continue;
+    // `arr` holds the walk's length until the first train fixes the times.
+    fresh.push({
+      ...start,
+      arr: d,
+      met: start.met | atStation(to),
+      walked: true,
+      station: to,
+      first: to,
+      step: { kind: "walk", from: origin, to, start: 0, end: d },
+      prev: start,
+    });
+  }
+
+  for (let round = 1; round <= maxChanges + 1 && fresh.length > 0; round++) {
+    const boarding = new Map<number, Label[]>();
+    for (const l of fresh)
+      if (l.station !== destination) (boarding.get(l.station) ?? boarding.set(l.station, []).get(l.station))?.push(l);
+    const next: Label[] = [];
+    for (const run of runs) {
+      let aboard: Aboard[] = [];
+      run.calls.forEach((c, j) => {
+        // Arriving here on the train.
+        if (aboard.length && j > 0) {
+          const prev = item(run.calls, j - 1);
+          // Arriving before departing means merged data disagrees: no riding on; nor past the
+          // travel time limit, nor back through the origin (riding out and back would make a
+          // connection leave within the window that really starts later), nor back to where its
+          // first train was boarded (the same, after a walk).
+          const arr = c.arr;
+          if (arr === null || c.station === origin) aboard = [];
+          else
+            aboard = aboard.filter((a) => arr >= a.boarded && arr <= a.dep + maxDuration && c.station !== a.from.first);
+          const passed = run.skips.has(j);
+          for (const a of aboard) {
+            a.met |= stretch(run.trip, prev, c);
+            if (!passed) a.met |= atStation(c.station);
+          }
+          for (const a of aboard) {
+            // Passed stops are never left; with forward only, nor where riding on was no progress.
+            if (passed || arr === null) continue;
+            if (lb !== null && !((lb[c.station] ?? Infinity) < a.bound)) continue;
+            const step: Step = {
+              kind: "ride",
+              trip: run.trip,
+              calls: run.calls.slice(a.board, j + 1),
+              passes: [...run.skips].filter((k) => k > a.board && k < j).map((k) => k - a.board),
+            };
+            const label: Label = {
+              dep: a.dep,
+              arr,
+              rides: round,
+              slack: a.slack,
+              met: a.met,
+              walked: false,
+              station: c.station,
+              first: a.from.first,
+              step,
+              prev: a.from,
+            };
+            if (!keep(label)) continue;
+            if (c.station === destination) arrived.push(label);
+            else next.push(label);
+          }
+          // Staying on: standing here.
+          if (!passed && arr !== null && c.dep !== null)
+            for (const a of aboard) a.met |= staying(c.station, arr, c.dep);
+        }
+        // Boarding here.
+        const boarded = c.dep;
+        if (boarded === null || run.skips.has(j) || run.setdowns.has(j)) return;
+        for (const l of boarding.get(c.station) ?? []) {
+          let dep: number, slack: number | null, met: number;
+          if (l.rides === 0) {
+            // From the origin, or where a walk from it leads (`arr` is its length).
+            const out = boarded - (l.walked ? l.arr : 0);
+            if (out < limits.from || out > limits.until) continue;
+            dep = out;
+            slack = null;
+            met = l.walked ? l.met | walking(origin, l.station, out) | staying(l.station, boarded, boarded) : l.met;
+          } else {
+            if (boarded < l.arr - missedBy) continue;
+            dep = l.dep;
+            slack = Math.min(l.slack ?? Infinity, boarded - l.arr);
+            met = l.met | staying(l.station, Math.min(l.arr, boarded), Math.max(l.arr, boarded));
+          }
+          met |= atStation(c.station);
+          const bound = lb === null ? Infinity : (lb[c.station] ?? -Infinity);
+          aboard.push({ from: l, board: j, boarded, dep, slack, met, bound });
+        }
+      });
+    }
+    // Walks on from where a train was left.
+    const walked: Label[] = [];
+    for (const l of next) {
+      for (const [to, d] of walks.get(l.station) ?? []) {
+        const end = l.arr + d;
+        if (end > l.dep + maxDuration || to === origin || to === l.first) continue;
+        const label: Label = {
+          dep: l.dep,
+          arr: end,
+          rides: l.rides,
+          slack: l.slack,
+          met: l.met | staying(l.station, l.arr, l.arr) | walking(l.station, to, l.arr) | atStation(to),
+          walked: true,
+          station: to,
+          first: l.first,
+          step: { kind: "walk", from: l.station, to, start: l.arr, end },
+          prev: l,
+        };
+        if (to === destination) {
+          if (keep(label)) arrived.push(label);
+        } else if (keep(label)) walked.push(label);
+      }
+    }
+    fresh = [...next, ...walked].filter((l) => bags.get(l.station)?.includes(l));
+  }
+
+  // At the destination: those meeting every need that no other beats, ties all kept.
+  const done = (bags.get(destination) ?? []).filter((l) => arrived.includes(l) && covers(l.met, all));
+  const key = (l: Label): [number, number, number, number] => [l.dep, l.arr, l.rides, capped(l.slack)];
+  const beaten = (b: Label): boolean =>
+    done.some((a) => {
+      const [x, y] = [key(a), key(b)];
+      return x.some((v, k) => v !== y[k]) && x[0] >= y[0] && x[1] <= y[1] && x[2] <= y[2] && x[3] >= y[3];
+    });
+  const found = done.filter((l) => !beaten(l)).map((l) => connection(l));
+  found.sort((a, b) => b.departure - a.departure || a.arrival - b.arrival);
+  return found;
+
+  function connection(l: Label): Connection {
+    const steps: Step[] = [];
+    for (let at: Label | null = l; at?.step; at = at.prev) steps.unshift(at.step);
+    // A walk from the origin starts when the connection leaves.
+    const first = steps[0];
+    if (first?.kind === "walk" && first.from === origin)
+      steps[0] = { ...first, start: l.dep, end: l.dep + first.end - first.start };
+    return { steps, departure: l.dep, arrival: l.arr, changes: l.rides - 1, slack: l.slack };
+  }
+}

@@ -87,10 +87,16 @@ removes it. The list then narrows to the best connections passing every pick,
 also ones beaten overall (marked so): picking
 ICE 593 Ulm → Augsburg lists the 09:21 via Stuttgart, adding ICE 374 Freiburg →
 Offenburg the 08:55 via Mannheim, which the 09:21 beats. The page finds them
-itself, over the drawn network by the server's rules (window, travel time,
-changes, changes missed by a little, walks, no station twice, no detours;
-`web/best.ts`), in milliseconds; without picks it finds exactly the listed
-ones. If one is left it is selected. Fallbacks of a connection found through picks are found
+itself, over the drawn network, by McRAPTOR (`web/raptor.ts`, round k boards
+the k-th train): the best by departure, arrival, changes and worst buffer
+within the window, travel time, changes and changes missed by a little. No
+path rules beyond those: the criteria rule out loops and detours, except a
+connection coming back to its start (the origin, or where its first train is
+boarded), which would leave within the window though it really starts later.
+So it also lists walking to the same train's next stop, or riding ahead to
+catch it further on, where that leaves later. Of connections alike in all four
+criteria (the same trains, changing at another station) it lists one; a pick
+of the other finds that. If one is left it is selected. Fallbacks of a connection found through picks are found
 in the page too (`web/fallback.ts`, the server's rules), over the network,
 which holds every fallback's stretches: for the listed connections they come
 out exactly as the server's. The
