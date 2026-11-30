@@ -410,6 +410,7 @@
  "chains": [
   {
    "header": "09:29 → 10:15  46m  2×  min 1m⚠",
+   "missed": false,
    "pieces": [
     0,
     1,

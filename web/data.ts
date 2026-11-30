@@ -19,7 +19,7 @@ export interface Data {
   /** The pieces on some connection within the limits: what is drawn. */
   network: number[];
   fallbacks: { at: string; line: string; pieces: number[] }[];
-  chains: { header: string; pieces: number[] }[];
+  chains: { header: string; missed: boolean; pieces: number[] }[];
   /** The connections' details, if in the page; otherwise fetched by connection. */
   details: DetailData[] | null;
   /** Where to fetch details (`?ids=`), when not in the page. */
@@ -129,6 +129,7 @@ export const decodeData: Decoder<Data> = (v, path) => {
         const oc = object(c, p);
         return {
           header: field(oc, "header", string, p),
+          missed: field(oc, "missed", boolean, p),
           pieces: field(oc, "pieces", array(number), p),
         };
       }),
@@ -182,6 +183,8 @@ export interface Fallback {
 }
 export interface Chain {
   header: string;
+  /** A change is missed (by up to the limit): it works only if a train waits. */
+  missed: boolean;
   pieces: number[];
 }
 export interface Detail {

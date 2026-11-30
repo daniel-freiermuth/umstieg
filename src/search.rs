@@ -185,8 +185,8 @@ pub struct SearchArgs {
     /// Changes shorter than this many minutes are flagged with ⚠.
     #[arg(long, default_value_t = 5, value_parser = clap::value_parser!(i64).range(0..=MAX_MINUTES))]
     pub min_transfer: i64,
-    /// Also list changes that live data says are missed by up to this many
-    /// minutes (marked ✗): delays can still shift either way. 0 = only feasible ones.
+    /// Also list changes the times (planned or live) miss by up to this many
+    /// minutes (marked ✗): a train may still wait or delays shift. 0 = only feasible ones.
     #[arg(long, default_value_t = 5, value_parser = clap::value_parser!(i64).range(0..=MAX_MINUTES))]
     pub missed_by: i64,
     /// List every connection within the limits, not only the best ones (none

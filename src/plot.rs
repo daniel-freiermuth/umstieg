@@ -195,6 +195,8 @@ struct MetricOut {
 #[derive(Serialize)]
 struct ChainOut {
     header: String,
+    /// Whether a change is missed (by up to `--missed-by`): it works only if a train waits.
+    missed: bool,
     /// Indexes into `Data::pieces`.
     pieces: Vec<usize>,
 }
@@ -594,17 +596,21 @@ pub fn render(net: &Network<'_>, fallbacks: &mut Fallbacks<'_>, plot: &Plot<'_>)
     let mut fallback_index: HashMap<(StationIdx, Timestamp, String), usize> = HashMap::new();
     let mut chains = Vec::new();
     let mut details = Vec::new();
-    // Listed by departure (then arrival): the page shows them in this order.
+    // Feasible ones first, then the missed ones, each by departure (then
+    // arrival): the page shows them in this order.
     let mut listed = plot
         .groups
         .iter()
         .flat_map(|g| &g.chains)
-        .map(|c| Ok(((c.departure(tt)?, c.arrival(tt)?), c)))
+        .map(|c| {
+            let missed = c.min_slack(tt)?.is_some_and(|s| s.is_negative());
+            Ok(((missed, c.departure(tt)?, c.arrival(tt)?), c))
+        })
         .collect::<Result<Vec<_>>>()?;
     listed.sort_by_key(|(key, _)| *key);
     let total = listed.len();
     let mut report_at = enumerate::next_report();
-    for ((_, arrival), chain) in listed {
+    for ((missed, _, arrival), chain) in listed {
         if Instant::now() >= report_at {
             report_at = enumerate::next_report();
             (plot.progress)(chains.len(), total);
@@ -620,6 +626,7 @@ pub fn render(net: &Network<'_>, fallbacks: &mut Fallbacks<'_>, plot: &Plot<'_>)
         }
         chains.push(ChainOut {
             header: text::header(tt, chain, plot.min_transfer, &plot.zone)?,
+            missed,
             pieces: builder.pieces(chain, None, None)?,
         });
         details.push(Detail {

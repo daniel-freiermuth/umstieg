@@ -25,10 +25,11 @@ fastest 9h39 · limits: ≤ 12h39 travel time, ≤ 15 changes · 1090 connection
 ```
 
 `‖42m‖` is the buffer at a change, `⚠` marks buffers below `--min-transfer`,
-`(+5)` live delays. `‖missed 2m✗‖` is a change live data says is gone by that
-much: `--missed-by` (default 5 min, 0 = off) lists those too, since delays can
-still shift either way; they sort after the feasible connections of their
-group, and their fallbacks show what still works. `umstieg --help` lists all options.
+`(+5)` live delays. `‖missed 2m✗‖` is a change the times (planned or live) miss by
+that much: `--missed-by` (default 5 min, 0 = off) lists those too, since a train
+may still wait or delays shift; they sort after the feasible connections of their
+group (in the plot's list: after all feasible ones, under "Only if a train
+waits"), and their fallbacks show what still works. `umstieg --help` lists all options.
 
 Times are in `--time-zone` (e.g. `Europe/Berlin`; default: this machine's, from
 `TZ` or `/etc/localtime`, named by `/etc/timezone` where it is a copy rather

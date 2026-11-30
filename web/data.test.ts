@@ -56,7 +56,11 @@ describe("decodeData", () => {
       setdowns: [],
       span: [0, 2],
     });
-    expect(d.chains[0]).toEqual({ header: "09:29 → 10:15  46m  2×  min 1m⚠", pieces: [0, 1, 2, 3, 4] });
+    expect(d.chains[0]).toEqual({
+      header: "09:29 → 10:15  46m  2×  min 1m⚠",
+      missed: false,
+      pieces: [0, 1, 2, 3, 4],
+    });
     expect(d.details?.[0]?.fallbacks).toEqual([
       [0, "10:29 (+14m)"],
       [1, "10:35 (+20m)"],

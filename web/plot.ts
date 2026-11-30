@@ -28,7 +28,7 @@ import {
   zoom,
 } from "./geometry";
 import { type Connection, type Need, bestThrough } from "./best";
-import { type Drawn, header, piecesOf, route, signature, signatureOfPieces } from "./connections";
+import { type Drawn, duration, header, piecesOf, route, signature, signatureOfPieces } from "./connections";
 import { Fallbacks, arrive } from "./fallback";
 import { type Narrowed, type Picked, atHeights, narrow, pinAfter, reachedOver, toggle } from "./picks";
 import {
@@ -113,11 +113,12 @@ const clock = (ms: number): string => clockFmt.format(ms);
 /** When connection `i` leaves: the earliest point of its pieces. */
 const departureOf = (i: number): number =>
   Math.min(...item(D.chains, i).pieces.map((pi) => item(D.pieces, pi).raw[0]?.[0] ?? Infinity));
-const byDeparture = (chains: readonly number[]): number[] =>
+/** Feasible connections first, then those missing a change, each by departure. */
+const inListOrder = (chains: readonly number[]): number[] =>
   chains
-    .map((i) => [departureOf(i), i] as const)
-    .sort((a, b) => a[0] - b[0] || a[1] - b[1])
-    .map(([, i]) => i);
+    .map((i) => [Number(item(D.chains, i).missed), departureOf(i), i] as const)
+    .sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2])
+    .map(([, , i]) => i);
 /** Fallbacks of connections found through picks, over the network (which holds every fallback's stretches). */
 const alternatives = new Fallbacks({
   pieces: D.pieces,
@@ -220,7 +221,7 @@ function writeLegend(): void {
   const metric = item(D.metrics, metricIndex);
   legend.innerHTML =
     `x: time (${D.tz}). y: ${metric.description} (${metric.unit}), goal at the bottom.<br>` +
-    `Coloured: riding, one colour per train · thin grey: waiting (red: below minimum transfer, or missed by live data ✗) · dotted: walking.<br>` +
+    `Coloured: riding, one colour per train · thin grey: waiting (red: below minimum transfer, or missed ✗: only if a train waits) · dotted: walking.<br>` +
     `Parallel lines: same route later. Steeper: faster. Dashed: fallbacks of the selection (orange dots: waiting).<br>` +
     `<kbd>Esc</kbd> clears your picks and the selection.<br>` +
     `Wheel: zoom (<kbd>Shift</kbd> time only, <kbd>Alt</kbd> height only) · drag: pan · two fingers: zoom (sideways time, up and down height) · double-click: reset.`;
@@ -766,7 +767,7 @@ function withBest(n: Narrowed | null): Candidates | null {
   let found = searched.get(key);
   if (found === undefined) {
     const { found: conns, complete } = bestThrough(D.pieces, D.network, D.names.length, D.limits, n.needs);
-    found = { chains: byDeparture(conns.map(chainOf)), complete };
+    found = { chains: inListOrder(conns.map(chainOf)), complete };
     searched.set(key, found);
     applyHeights(D, metricIndex);
   }
@@ -787,7 +788,8 @@ function chainOf(c: Connection): number {
     add(p);
     return D.pieces.length - 1;
   });
-  D.chains.push({ header: header(c, D.limits.minTransfer, clock), pieces });
+  const missed = c.slack !== null && c.slack < 0;
+  D.chains.push({ header: header(c, D.limits.minTransfer, clock), missed, pieces });
   const i = D.chains.length - 1;
   // Fallbacks per change, as the server computes them for the listed ones.
   const fallbacks = c.steps
@@ -1050,7 +1052,7 @@ function whoAt(h: Hover, pv: Candidates | null): string {
     const one = `<br><b>${esc(item(D.chains, only).header)}</b><span style="color:var(--muted)">${esc(routeOf(only))}</span>`;
     return pv === null && !picked ? one : muted(note) + one;
   }
-  const shown = byDeparture(chains).slice(0, TIP_LISTED);
+  const shown = inListOrder(chains).slice(0, TIP_LISTED);
   const list = shown.map((i) => `• ${esc(item(D.chains, i).header)}`);
   if (chains.length > shown.length) list.push(`… and ${String(chains.length - shown.length)} more`);
   return muted(note) + (list.length ? `<br>${list.join("<br>")}` : "");
@@ -1124,8 +1126,17 @@ function renderPanel(): void {
   // The first ones: the rest takes picks to narrow down, not scrolling.
   const shown = list.slice(0, MAX_LISTED);
   want(shown);
+  // Feasible ones come first: the missed ones get a label above them.
+  let labelled = false;
   for (const i of shown) {
     const c = item(D.chains, i);
+    if (c.missed && !labelled) {
+      labelled = true;
+      const label = document.createElement("div");
+      label.className = "missed-label";
+      label.textContent = `Only if a train waits: a change missed by up to ${duration(D.limits.missedBy)} ✗`;
+      details.appendChild(label);
+    }
     const row = document.createElement("div");
     row.className = "candidate";
     const route = routeOf(i);

@@ -119,6 +119,7 @@ var decodeData = (v, path) => {
       const oc = object(c, p);
       return {
         header: field(oc, "header", string, p),
+        missed: field(oc, "missed", boolean, p),
         pieces: field(oc, "pieces", array(number), p)
       };
     }), path),
@@ -1490,7 +1491,7 @@ var clockFmt = new Intl.DateTimeFormat("en-GB", {
 });
 var clock = (ms) => clockFmt.format(ms);
 var departureOf = (i) => Math.min(...item(D.chains, i).pieces.map((pi) => item(D.pieces, pi).raw[0]?.[0] ?? Infinity));
-var byDeparture = (chains) => chains.map((i) => [departureOf(i), i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([, i]) => i);
+var inListOrder = (chains) => chains.map((i) => [Number(item(D.chains, i).missed), departureOf(i), i]).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]).map(([, , i]) => i);
 var alternatives = new Fallbacks({
   pieces: D.pieces,
   network: D.network,
@@ -1573,7 +1574,7 @@ if (D.back)
 var legend = byId("legend", HTMLDivElement);
 function writeLegend() {
   const metric = item(D.metrics, metricIndex);
-  legend.innerHTML = `x: time (${D.tz}). y: ${metric.description} (${metric.unit}), goal at the bottom.<br>` + `Coloured: riding, one colour per train · thin grey: waiting (red: below minimum transfer, or missed by live data ✗) · dotted: walking.<br>` + `Parallel lines: same route later. Steeper: faster. Dashed: fallbacks of the selection (orange dots: waiting).<br>` + `<kbd>Esc</kbd> clears your picks and the selection.<br>` + `Wheel: zoom (<kbd>Shift</kbd> time only, <kbd>Alt</kbd> height only) · drag: pan · two fingers: zoom (sideways time, up and down height) · double-click: reset.`;
+  legend.innerHTML = `x: time (${D.tz}). y: ${metric.description} (${metric.unit}), goal at the bottom.<br>` + `Coloured: riding, one colour per train · thin grey: waiting (red: below minimum transfer, or missed ✗: only if a train waits) · dotted: walking.<br>` + `Parallel lines: same route later. Steeper: faster. Dashed: fallbacks of the selection (orange dots: waiting).<br>` + `<kbd>Esc</kbd> clears your picks and the selection.<br>` + `Wheel: zoom (<kbd>Shift</kbd> time only, <kbd>Alt</kbd> height only) · drag: pan · two fingers: zoom (sideways time, up and down height) · double-click: reset.`;
 }
 function fitText(t, text, width) {
   t.textContent = text;
@@ -2035,7 +2036,7 @@ function withBest(n) {
   let found = searched.get(key);
   if (found === undefined) {
     const { found: conns, complete } = bestThrough(D.pieces, D.network, D.names.length, D.limits, n.needs);
-    found = { chains: byDeparture(conns.map(chainOf)), complete };
+    found = { chains: inListOrder(conns.map(chainOf)), complete };
     searched.set(key, found);
     applyHeights(D, metricIndex);
   }
@@ -2054,7 +2055,8 @@ function chainOf(c) {
     add(p);
     return D.pieces.length - 1;
   });
-  D.chains.push({ header: header(c, D.limits.minTransfer, clock), pieces });
+  const missed = c.slack !== null && c.slack < 0;
+  D.chains.push({ header: header(c, D.limits.minTransfer, clock), missed, pieces });
   const i = D.chains.length - 1;
   const fallbacks = c.steps.filter((s) => s.kind === "ride").slice(1).flatMap((_, change) => alternatives.forChange(c, change).map((a) => ({
     at: item(D.names, a.station),
@@ -2278,7 +2280,7 @@ function whoAt(h, pv) {
     const one = `<br><b>${esc(item(D.chains, only).header)}</b><span style="color:var(--muted)">${esc(routeOf(only))}</span>`;
     return pv === null && !picked ? one : muted(note) + one;
   }
-  const shown = byDeparture(chains).slice(0, TIP_LISTED);
+  const shown = inListOrder(chains).slice(0, TIP_LISTED);
   const list = shown.map((i) => `• ${esc(item(D.chains, i).header)}`);
   if (chains.length > shown.length)
     list.push(`… and ${String(chains.length - shown.length)} more`);
@@ -2352,8 +2354,16 @@ ${esc(route2).replaceAll(" ‖", `
   }
   const shown = list.slice(0, MAX_LISTED);
   want(shown);
+  let labelled = false;
   for (const i of shown) {
     const c = item(D.chains, i);
+    if (c.missed && !labelled) {
+      labelled = true;
+      const label = document.createElement("div");
+      label.className = "missed-label";
+      label.textContent = `Only if a train waits: a change missed by up to ${duration(D.limits.missedBy)} ✗`;
+      details.appendChild(label);
+    }
     const row = document.createElement("div");
     row.className = "candidate";
     const route2 = routeOf(i);

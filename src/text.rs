@@ -41,7 +41,7 @@ pub fn timed(t: Option<Time>, zone: &TimeZone) -> String {
 }
 
 /// "12m", "3m⚠" below the minimum transfer, "missed 2m✗" for a change that
-/// live data says is gone (listed with `--missed-by`: delays may still shift).
+/// the times miss (listed with `--missed-by`: a train may still wait).
 pub fn buffer(slack: SignedDuration, min_transfer: SignedDuration) -> String {
     if slack < SignedDuration::ZERO {
         return format!("missed {}✗", duration(slack.abs()));
