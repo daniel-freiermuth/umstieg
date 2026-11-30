@@ -4,8 +4,8 @@ use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
 
 use super::{
-    Endpoints, Event, Report, SearchArgs, bundled_zone, check_via_ids, dated_at, extra_time, machine_zone,
-    parse_time_in, ride_source, time_zone,
+    Endpoints, Event, Report, SearchArgs, bundled_zone, check_via_ids, dated_at, etc_timezone_zone, extra_time,
+    machine_zone, parse_time_in, ride_source, time_zone,
 };
 use crate::enumerate::{self, Limits, Network};
 use crate::testkit::{self, Builder, at};
@@ -227,6 +227,76 @@ fn a_localtime_link_to_a_name_the_system_tzdb_lacks_comes_from_the_bundled_one()
     with(None, "Asia/Calcutta");
     // TZ, if set, comes first, as for jiff.
     with(Some("Europe/Kiev"), "Europe/Kiev");
+}
+
+#[test]
+fn with_tz_unset_etc_timezone_names_the_zone_of_the_localtime_copy() {
+    const EXPECT: &str = "UMSTIEG_TEST_EXPECT";
+    const DIR: &str = "UMSTIEG_TEST_DIR";
+    if testkit::in_child() {
+        let dir = std::path::PathBuf::from(std::env::var_os(DIR).unwrap());
+        let got = etc_timezone_zone(&dir.join("timezone"), &dir.join("localtime"))
+            .map_or_else(|| "none".to_owned(), |zone| zone.iana_name().unwrap().to_owned());
+        assert_eq!(got, std::env::var(EXPECT).unwrap());
+        return;
+    }
+    // A container bind-mounting the host's /etc/localtime sees a regular
+    // file, which jiff reads without a name; Debian's /etc/timezone has it.
+    let tmp = tempfile::tempdir().unwrap();
+    std::fs::copy("/usr/share/zoneinfo/Europe/Stockholm", tmp.path().join("localtime")).unwrap();
+    let etc_timezone = tmp.path().join("timezone");
+    let test = "search::tests::with_tz_unset_etc_timezone_names_the_zone_of_the_localtime_copy";
+    let with = |content: Option<&str>, tz: Option<&str>, expect: &str| {
+        match content {
+            Some(content) => std::fs::write(&etc_timezone, content).unwrap(),
+            None => drop(std::fs::remove_file(&etc_timezone)),
+        }
+        let mut env: Vec<(&str, &std::ffi::OsStr)> = vec![(DIR, tmp.path().as_os_str()), (EXPECT, expect.as_ref())];
+        env.extend(tz.map(|tz| ("TZ", tz.as_ref())));
+        testkit::rerun_with_env(test, &env);
+    };
+    with(Some("Europe/Stockholm\n"), None, "Europe/Stockholm");
+    // A stale name (a Debian image's "Etc/UTC" under the host's localtime),
+    // or one of another zone, is not taken: its times would all be wrong.
+    with(Some("Etc/UTC\n"), None, "none");
+    with(Some("UTC\n"), None, "none");
+    with(Some("Europe/London\n"), None, "none");
+    // TZ, if set, is what jiff read: /etc/timezone does not rename it.
+    with(Some("Europe/Stockholm\n"), Some("/tmp/copy-of-a-zone"), "none");
+    // Only a name the plot page can show, as for --time-zone.
+    with(Some("Factory\n"), None, "none");
+    with(None, None, "none");
+    // A UTC copy, as Alpine's `cp /usr/share/zoneinfo/UTC /etc/localtime`
+    // leaves it: jiff's "UTC" is its built-in zone rather than the tzdb's.
+    std::fs::copy("/usr/share/zoneinfo/UTC", tmp.path().join("localtime")).unwrap();
+    with(Some("UTC\n"), None, "UTC");
+    with(Some("Etc/UTC\n"), None, "Etc/UTC");
+    with(Some("Europe/Stockholm\n"), None, "none");
+    // A TZif copy without rules for after its last transition (a version 1
+    // file, or an empty footer): jiff repeats that transition forever.
+    let kolkata = std::fs::read("/usr/share/zoneinfo/Asia/Kolkata").unwrap();
+    let footer = kolkata[..kolkata.len() - 1].iter().rposition(|&b| b == b'\n').unwrap();
+    std::fs::write(tmp.path().join("localtime"), [&kolkata[..=footer], b"\n"].concat()).unwrap();
+    with(Some("Asia/Kolkata\n"), None, "Asia/Kolkata");
+    with(Some("Asia/Tokyo\n"), None, "none");
+    // Debian's and Ubuntu's files keep a zone's own history before 1970
+    // (backzone) where other tzdbs, the bundled one too, share another's:
+    // a Berlin whose history before 1970 differs (zic of the .zi beside it).
+    std::fs::copy("testdata/localtime/berlin-other-before-1970", tmp.path().join("localtime")).unwrap();
+    with(Some("Europe/Berlin\n"), None, "Europe/Berlin");
+    with(Some("Europe/London\n"), None, "none");
+    // A name the system's tzdb lacks (Debian's tzdata-legacy, or no tzdata
+    // at all) comes from the bundled copy, encoded otherwise than the system
+    // file the host's localtime is a copy of: the rules match, not the bytes.
+    let tzdir = tmp.path().join("zoneinfo");
+    std::fs::create_dir_all(tzdir.join("Europe")).unwrap();
+    std::fs::copy("/usr/share/zoneinfo/Europe/Berlin", tzdir.join("Europe/Berlin")).unwrap();
+    std::fs::copy("/usr/share/zoneinfo/Asia/Kolkata", tmp.path().join("localtime")).unwrap();
+    for (name, expect) in [("Asia/Calcutta", "Asia/Calcutta"), ("Asia/Tokyo", "none"), ("Europe/Berlin", "none")] {
+        std::fs::write(&etc_timezone, format!("{name}\n")).unwrap();
+        let env = [("TZDIR", tzdir.as_os_str()), (DIR, tmp.path().as_os_str()), (EXPECT, expect.as_ref())];
+        testkit::rerun_with_env(test, &env);
+    }
 }
 
 /// The report for `tt`, departing 08:00–09:00, changes taking no time at all.
