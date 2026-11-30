@@ -8,6 +8,17 @@ import { network } from "./reach";
 const text = await Bun.file(new URL("../testdata/web/plot.json", import.meta.url)).text();
 const json = parseJson(text);
 const fresh = (): Data => decodeData(json, "data");
+// Its details, as the server hands them out (`/job/{id}/chains`).
+const DETAILS = JSON.stringify([
+  {
+    route:
+      "09:29 ICE 692 → 10:06 Frankfurt (Main) Südbahnhof ‖4m⚠‖ 10:10 U1 (10001) → 10:12 Frankfurt (Main) Willy-Brandt-Platz ‖1m⚠‖ 10:13 U5 (2100024) → 10:15 Frankfurt (Main) Hauptbahnhof",
+    fallbacks: [
+      [0, "10:29 (+14m)"],
+      [1, "10:35 (+20m)"],
+    ],
+  },
+]);
 const MIN = 60e3;
 
 /** The fixture with one value replaced at a path of keys and indices. */
@@ -61,10 +72,6 @@ describe("decodeData", () => {
       missed: false,
       pieces: [0, 1, 2, 3, 4],
     });
-    expect(d.details?.[0]?.fallbacks).toEqual([
-      [0, "10:29 (+14m)"],
-      [1, "10:35 (+20m)"],
-    ]);
   });
 
   test("rejects malformed data, naming where", () => {
@@ -74,11 +81,10 @@ describe("decodeData", () => {
       [patched(["pieces", 2, "pts", 1, 1], "8"), "data.pieces[2].pts[1][1]: expected a number"],
       [patched(["pieces", 0, "trip"], "0"), "data.pieces[0].trip: expected a number"],
       [patched(["metrics", 1, "heights", 4], "2"), "data.metrics[1].heights[4]: expected a number"],
-      [patched(["details", 0, "fallbacks", 1], [1]), "data.details[0].fallbacks[1]: expected a pair"],
+      [patched(["about", 1], 1), "data.about[1]: expected a string"],
       [patched(["fallbacks", 1, "pieces", 0], null), "data.fallbacks[1].pieces[0]: expected a number"],
       [patched(["back"], 1), "data.back: expected a string"],
       [without("tz", []), "data.tz: expected a value"],
-      [without("route", ["details", 0]), "data.details[0].route: expected a value"],
       [without("header", ["chains", 0]), "data.chains[0].header: expected a value"],
       [without("warn", ["pieces", 5]), "data.pieces[5].warn: expected a value"],
     ];
@@ -87,26 +93,19 @@ describe("decodeData", () => {
 
   test("nullable fields take null", () => {
     expect(decodeData(patched(["back"], null), "data").back).toBeNull();
-    expect(decodeData(patched(["details"], null), "data").details).toBeNull();
     expect(decodeData(patched(["metrics", 0, "heights", 3], null), "data").metrics[0]?.heights[3]).toBeNull();
   });
 });
 
 describe("load", () => {
-  test("minutes become milliseconds; fallbacks are the plot's pieces with the chain's arrival", () => {
+  test("minutes become milliseconds; fallbacks are the plot's pieces", () => {
     const plot = load(fresh());
     expect(plot.pieces[0]?.raw).toEqual([
       [29881949 * MIN, 0],
       [29881986 * MIN, 2],
     ]);
-    const [first, second] = plot.details.get(0)?.fallbacks ?? [];
-    expect(first?.arrive).toBe("10:29 (+14m)");
-    expect(second?.line).toBe(
-      "10:28 U3 (30008) → 10:30 Frankfurt (Main) Willy-Brandt-Platz ‖3m⚠‖ 10:33 U4 (40001) → 10:35 Frankfurt (Main) Hauptbahnhof",
-    );
     // Shared, so heights applied to the plot's pieces show in the fallbacks.
-    expect(first?.pieces.map((p) => plot.pieces.indexOf(p))).toEqual([5, 6]);
-    expect(second?.pieces.map((p) => plot.pieces.indexOf(p))).toEqual([7, 8, 9, 10]);
+    expect(plot.fallbacks[0]?.pieces.map((p) => plot.pieces.indexOf(p))).toEqual([5, 6]);
   });
 
   test("the search's limits come in milliseconds", () => {
@@ -128,12 +127,15 @@ describe("load", () => {
     expect(lowerBound).toEqual([7200e3, -Infinity, 0]);
   });
 
-  test("details not in the page are added as they arrive, linked up the same way", () => {
-    const plot = load(decodeData(patched(["details"], null), "data"));
+  test("details are added as they arrive: fallbacks are the plot's, with the connection's arrival", () => {
+    const plot = load(fresh());
     expect(plot.details.size).toBe(0);
-    const [detail] = fresh().details ?? [];
+    const [detail] = decodeDetails(parseJson(DETAILS), "details");
     if (detail === undefined) throw new Error("no detail in the sample");
     addDetails(plot, [[0, detail]]);
+    expect(plot.details.get(0)?.fallbacks[1]?.line).toBe(
+      "10:28 U3 (30008) → 10:30 Frankfurt (Main) Willy-Brandt-Platz ‖3m⚠‖ 10:33 U4 (40001) → 10:35 Frankfurt (Main) Hauptbahnhof",
+    );
     expect(plot.details.get(0)?.route).toStartWith("09:29 ICE 692 → 10:06 Frankfurt (Main) Südbahnhof");
     expect(plot.details.get(0)?.fallbacks.map((f) => [f.arrive, f.pieces.map((p) => plot.pieces.indexOf(p))])).toEqual([
       ["10:29 (+14m)", [5, 6]],

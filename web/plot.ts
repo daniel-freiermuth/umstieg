@@ -155,13 +155,13 @@ function want(chains: readonly number[]): void {
     for (const i of ids) asked.add(i);
     void (async () => {
       try {
-        const response = D.details_url === null ? null : await fetch(`${D.details_url}?ids=${ids.join(",")}`);
+        const response = await fetch(`${D.details_url}?ids=${ids.join(",")}`);
         // The server answers only 200, 400 or 404: any other failure is its
         // proxy's (a 502 or 504 while the server is slow), not a gone search.
-        if (response && !response.ok && response.status !== 400 && response.status !== 404)
+        if (!response.ok && response.status !== 400 && response.status !== 404)
           throw new Error(`status ${String(response.status)}`);
         // Asked once only: a plot whose search is gone has no details left to give.
-        if (response?.ok) {
+        if (response.ok) {
           const got = decodeDetails(parseJson(await response.text()), "details");
           addDetails(
             D,
@@ -236,7 +236,16 @@ function writeLegend(): void {
     `<li>Hover a line or station name: what is reachable through it.</li>` +
     `<li>Click it: only the best connections passing it are listed; click more to narrow down, the background to clear.</li>` +
     `<li>Wheel zooms (Shift: time only, Alt: height only), drag pans, two fingers zoom, double-click resets.</li>` +
-    `</ul>`;
+    `</ul>` +
+    `<h3>This search</h3>` +
+    `<ul class="muted">${D.about.map((line) => `<li><span>${linked(line)}</span></li>`).join("")}</ul>`;
+}
+/** `text` escaped, its web addresses as links. */
+function linked(text: string): string {
+  return esc(text).replace(
+    /https:\/\/[^\s<]+[^\s<.,)]/g,
+    (url) => `<a href="${url}" target="_blank" rel="noopener">${url}</a>`,
+  );
 }
 // Opens on hover; a click (a tap) keeps it open until the next press elsewhere.
 const info = byId("info", HTMLDivElement);

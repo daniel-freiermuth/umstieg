@@ -98,6 +98,7 @@ var decodeData = (v, path) => {
   return {
     title: field(o, "title", string, path),
     subtitle: field(o, "subtitle", string, path),
+    about: field(o, "about", array(string), path),
     back: field(o, "back", nullable(string), path),
     tz: field(o, "tz", string, path),
     metrics: field(o, "metrics", array(decodeMetric), path),
@@ -123,8 +124,7 @@ var decodeData = (v, path) => {
         pieces: field(oc, "pieces", array(number), p)
       };
     }), path),
-    details: field(o, "details", nullable(decodeDetails), path),
-    details_url: field(o, "details_url", nullable(string), path),
+    details_url: field(o, "details_url", string, path),
     limits: field(o, "limits", (l, p) => {
       const ol = object(l, p);
       const n = (name) => field(ol, name, number, p);
@@ -144,7 +144,7 @@ var decodeData = (v, path) => {
   };
 };
 function load(data) {
-  const { pieces: rawPieces, fallbacks: rawFallbacks, chains, details: rawDetails, limits: l, ...rest } = data;
+  const { pieces: rawPieces, fallbacks: rawFallbacks, chains, limits: l, ...rest } = data;
   const limits = {
     origin: l.origin,
     destination: l.destination,
@@ -169,16 +169,7 @@ function load(data) {
     pts: []
   }));
   const fallbacks = rawFallbacks.map((f) => ({ at: f.at, line: f.line, pieces: f.pieces.map((i) => item(pieces, i)) }));
-  const plot = {
-    ...rest,
-    limits,
-    pieces,
-    fallbacks,
-    chains,
-    details: new Map
-  };
-  addDetails(plot, (rawDetails ?? []).map((d, i) => [i, d]));
-  return plot;
+  return { ...rest, limits, pieces, fallbacks, chains, details: new Map };
 }
 function addDetails(plot, details) {
   for (const [i, { route, fallbacks }] of details)
@@ -1520,10 +1511,10 @@ function want(chains) {
       asked.add(i);
     (async () => {
       try {
-        const response = D.details_url === null ? null : await fetch(`${D.details_url}?ids=${ids.join(",")}`);
-        if (response && !response.ok && response.status !== 400 && response.status !== 404)
+        const response = await fetch(`${D.details_url}?ids=${ids.join(",")}`);
+        if (!response.ok && response.status !== 400 && response.status !== 404)
           throw new Error(`status ${String(response.status)}`);
-        if (response?.ok) {
+        if (response.ok) {
           const got = decodeDetails(parseJson(await response.text()), "details");
           addDetails(D, got.map((d, k) => [item(ids, k), d]));
         } else
@@ -1575,7 +1566,10 @@ var swatch = (stroke, width, dash = "") => `<svg width="28" height="8" aria-hidd
 function writeLegend() {
   const metric = item(D.metrics, metricIndex);
   const ride = `<svg width="28" height="8" aria-hidden="true"><line x1="2" y1="6" x2="14" y2="2" stroke="${trainColor(1)}" stroke-width="2" stroke-linecap="round"/><line x1="14" y1="6" x2="26" y2="2" stroke="${trainColor(2)}" stroke-width="2" stroke-linecap="round"/></svg>`;
-  legend.innerHTML = `<h3>Reading the plot</h3>` + `<p><b>x</b> time (${esc(D.tz)}) · <b>y</b> ${esc(metric.description)} (${esc(metric.unit)}), goal at the bottom</p>` + `<ul>` + `<li>${ride}<span>riding, one colour per train: steeper is faster, parallel is the same route later</span></li>` + `<li>${swatch("var(--wait)", 1.2)}<span>waiting</span></li>` + `<li>${swatch("var(--warn)", 1.6)}<span>a change below the minimum transfer, or missed ✗: works only if a train waits</span></li>` + `<li>${swatch("var(--wait)", 1.2, "3 3")}<span>walking</span></li>` + `<li>${swatch(trainColor(3), 2.2, "7 4")}<span>fallbacks of the selection, <span style="color:var(--accent)">orange dots</span> their waits</span></li>` + `</ul>` + `<h3>Using it</h3>` + `<ul class="muted">` + `<li>Hover a line or station name: what is reachable through it.</li>` + `<li>Click it: only the best connections passing it are listed; click more to narrow down, the background to clear.</li>` + `<li>Wheel zooms (Shift: time only, Alt: height only), drag pans, two fingers zoom, double-click resets.</li>` + `</ul>`;
+  legend.innerHTML = `<h3>Reading the plot</h3>` + `<p><b>x</b> time (${esc(D.tz)}) · <b>y</b> ${esc(metric.description)} (${esc(metric.unit)}), goal at the bottom</p>` + `<ul>` + `<li>${ride}<span>riding, one colour per train: steeper is faster, parallel is the same route later</span></li>` + `<li>${swatch("var(--wait)", 1.2)}<span>waiting</span></li>` + `<li>${swatch("var(--warn)", 1.6)}<span>a change below the minimum transfer, or missed ✗: works only if a train waits</span></li>` + `<li>${swatch("var(--wait)", 1.2, "3 3")}<span>walking</span></li>` + `<li>${swatch(trainColor(3), 2.2, "7 4")}<span>fallbacks of the selection, <span style="color:var(--accent)">orange dots</span> their waits</span></li>` + `</ul>` + `<h3>Using it</h3>` + `<ul class="muted">` + `<li>Hover a line or station name: what is reachable through it.</li>` + `<li>Click it: only the best connections passing it are listed; click more to narrow down, the background to clear.</li>` + `<li>Wheel zooms (Shift: time only, Alt: height only), drag pans, two fingers zoom, double-click resets.</li>` + `</ul>` + `<h3>This search</h3>` + `<ul class="muted">${D.about.map((line) => `<li><span>${linked(line)}</span></li>`).join("")}</ul>`;
+}
+function linked(text) {
+  return esc(text).replace(/https:\/\/[^\s<]+[^\s<.,)]/g, (url) => `<a href="${url}" target="_blank" rel="noopener">${url}</a>`);
 }
 var info = byId("info", HTMLDivElement);
 var infoBtn = byId("info-btn", HTMLButtonElement);

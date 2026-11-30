@@ -1,6 +1,6 @@
 //! What a running search has seen so far, for `umstieg serve`'s progress page
 //! to draw behind it: the ends, the stations asked about, the trains of every
-//! answer, then the timetable. Off (the command line) it costs nothing.
+//! answer, then the timetable. Off it costs nothing.
 
 use std::sync::Arc;
 

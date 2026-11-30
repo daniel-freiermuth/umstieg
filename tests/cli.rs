@@ -36,20 +36,6 @@ impl Drop for KillOnDrop {
 }
 
 #[test]
-fn a_failing_search_exits_with_its_error() {
-    let api = failing_server();
-    let output = Command::new(env!("CARGO_BIN_EXE_umstieg"))
-        .args(["Fulda", "Kassel", "--no-db", "--efa", "", "--api", &api, "--db-api", &api])
-        .env_clear()
-        .output()
-        .unwrap();
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(!output.status.success(), "{stderr}");
-    assert!(stderr.contains("500"), "{stderr}");
-    assert!(output.stdout.is_empty(), "no report");
-}
-
-#[test]
 fn serve_listens_until_stopped() {
     // Port 0: the server picks a free port and logs it; a port picked here and
     // freed for it could be taken by a parallel test in between.

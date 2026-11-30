@@ -738,54 +738,6 @@ fn same_trains_changing_at_different_stations_are_all_kept() {
 }
 
 #[test]
-fn groups_by_first_and_last_train_feasible_first_then_arrival_changes_buffer() {
-    let mut b = Builder::new();
-    b.trip("ICE 1", &[("A", "", "08:00"), ("B", "08:30", "08:31"), ("C", "08:36+20", "")]);
-    b.trip("RE 3", &[("B", "", "08:40"), ("C", "08:50", "08:51"), ("E", "09:00", "09:01"), ("D", "09:30", "")]);
-    b.trip("S 6", &[("B", "", "08:32"), ("E", "08:55", "")]);
-    b.walk("B", "E", 10);
-    b.trip("ICE 2", &[("A", "", "08:10"), ("F", "08:40", "")]);
-    b.trip("RE 4", &[("F", "", "08:45"), ("D", "09:20", "")]);
-    b.trip("RE 5", &[("F", "", "08:40"), ("D", "09:25", "")]); // no buffer, but caught
-    b.trip("RE 8", &[("F", "", "08:39"), ("D", "09:10", "")]);
-    b.trip("ICE 9", &[("A", "", "08:20"), ("D", "09:20", "")]);
-    b.trip("IC 10", &[("A", "", "08:25"), ("D", "09:20", "")]);
-    let tt = b.build("A", "D");
-    let r = |label, from, to| ride(&tt, label, from, to);
-    let chains = [
-        vec![r("ICE 2", "A", "F"), r("RE 8", "F", "D")], // missed by 1, arrives 09:10
-        vec![r("ICE 1", "A", "C"), r("RE 3", "C", "D")], // missed by 5
-        vec![r("ICE 1", "A", "B"), r("S 6", "B", "E"), r("RE 3", "E", "D")], // 2 changes, min 2
-        vec![r("ICE 1", "A", "B"), r("RE 3", "B", "D")], // 10 min
-        vec![r("ICE 1", "A", "B"), walk(&tt, "B", "E"), r("RE 3", "E", "D")], // 21 min
-        vec![r("ICE 2", "A", "F"), r("RE 4", "F", "D")], // 09:20, one change
-        vec![r("ICE 2", "A", "F"), r("RE 5", "F", "D")], // 09:25, zero buffer
-        vec![r("IC 10", "A", "D")],                      // 09:20 direct, leaves 08:25
-        vec![r("ICE 9", "A", "D")],                      // 09:20 direct, leaves 08:20
-    ];
-    let groups = group(&tt, chains.into_iter().map(|steps| Chain { steps }).collect()).unwrap();
-    let got: Vec<Vec<String>> = groups.iter().map(|g| g.chains.iter().map(|c| show(&tt, &c.steps)).collect()).collect();
-    let expected = [
-        &["ICE 9 A-D"][..],
-        &["IC 10 A-D"],
-        &["ICE 2 A-F / RE 4 F-D"],
-        &["ICE 2 A-F / RE 5 F-D"],
-        &[
-            "ICE 1 A-B / walk B-E / RE 3 E-D",
-            "ICE 1 A-B / RE 3 B-D",
-            "ICE 1 A-B / S 6 B-E / RE 3 E-D",
-            "ICE 1 A-C / RE 3 C-D",
-        ],
-        &["ICE 2 A-F / RE 8 F-D"],
-    ];
-    assert_eq!(got, expected);
-    for g in &groups {
-        let trips: Vec<TripIdx> = g.chains[0].rides().map(|ride| ride.trip).collect();
-        assert_eq!((g.first, g.last), (trips[0], trips[trips.len() - 1]));
-    }
-}
-
-#[test]
 fn chain_times_transfers_and_buffers() {
     let mut b = Builder::new();
     b.trip("ICE 1", &[("A", "", "08:00+2"), ("B", "08:30+4", "")]);

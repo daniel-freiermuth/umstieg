@@ -215,8 +215,6 @@ pub struct Call {
     /// Times from a station board feed (DB, Trafikverket): live data is
     /// authoritative there, elsewhere the last known delay is carried forward.
     pub from_board: bool,
-    /// The board feed is Trafikverket's rather than DB's.
-    pub trafikverket: bool,
 }
 
 impl Call {
@@ -893,7 +891,6 @@ fn leg_calls(leg: &Leg, resolved: &HashMap<String, db::Station>, stations: &mut 
             platform: p.track.clone(),
             cancelled: p.cancelled,
             from_board: false,
-            trafikverket: false,
         })
         // Stops passed without times (Limburg Süd for ICE 616) can't be used.
         .filter(|c| c.arrival.is_some() || c.departure.is_some())
@@ -1557,7 +1554,6 @@ fn fed_trip(run: &trafikverket::Run, by_sig: &HashMap<&str, &trafikverket::Stati
             platform: stop.track.clone(),
             cancelled,
             from_board: true,
-            trafikverket: true,
         });
     }
     if open && let Some(end) = end {
@@ -1654,7 +1650,6 @@ fn board_trip(stations: &[Station], mut calls: Vec<(StationIdx, &Visit)>) -> Fed
                     .map(str::to_owned),
                 cancelled,
                 from_board: true,
-                trafikverket: false,
             }
         })
         .collect();

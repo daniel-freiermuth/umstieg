@@ -8,6 +8,8 @@ import { item } from "./util";
 export interface Data {
   title: string;
   subtitle: string;
+  /** What was searched and where the data comes from, line by line. */
+  about: string[];
   back: string | null;
   tz: string; // the user's zone every time is shown in: "Europe/Berlin"
   metrics: Metric[];
@@ -20,10 +22,8 @@ export interface Data {
   network: number[];
   fallbacks: { at: string; line: string; pieces: number[] }[];
   chains: { header: string; missed: boolean; pieces: number[] }[];
-  /** The connections' details, if in the page; otherwise fetched by connection. */
-  details: DetailData[] | null;
-  /** Where to fetch details (`?ids=`), when not in the page. */
-  details_url: string | null;
+  /** Where to fetch the connections' details (`?ids=`). */
+  details_url: string;
   /** The search's limits: unix minutes, minutes. */
   limits: LimitsData;
 }
@@ -100,6 +100,7 @@ export const decodeData: Decoder<Data> = (v, path) => {
   return {
     title: field(o, "title", string, path),
     subtitle: field(o, "subtitle", string, path),
+    about: field(o, "about", array(string), path),
     back: field(o, "back", nullable(string), path),
     tz: field(o, "tz", string, path),
     metrics: field(o, "metrics", array(decodeMetric), path),
@@ -135,8 +136,7 @@ export const decodeData: Decoder<Data> = (v, path) => {
       }),
       path,
     ),
-    details: field(o, "details", nullable(decodeDetails), path),
-    details_url: field(o, "details_url", nullable(string), path),
+    details_url: field(o, "details_url", string, path),
     limits: field(
       o,
       "limits",
@@ -191,13 +191,13 @@ export interface Detail {
   route: string;
   fallbacks: Fallback[];
 }
-export interface Plot extends Omit<Data, "pieces" | "fallbacks" | "chains" | "details" | "limits"> {
+export interface Plot extends Omit<Data, "pieces" | "fallbacks" | "chains" | "limits"> {
   /** The search's limits in ms, for searching through picks. */
   limits: Limits;
   pieces: Piece[];
   fallbacks: Omit<Fallback, "arrive">[];
   chains: Chain[];
-  /** Details by connection, as far as known: all if in the page. */
+  /** Details by connection, as far as fetched (or found in the page). */
   details: Map<number, Detail>;
 }
 
@@ -207,7 +207,7 @@ export interface Plot extends Omit<Data, "pieces" | "fallbacks" | "chains" | "de
  * apply to both. `pts` is empty until heights are applied.
  */
 export function load(data: Data): Plot {
-  const { pieces: rawPieces, fallbacks: rawFallbacks, chains, details: rawDetails, limits: l, ...rest } = data;
+  const { pieces: rawPieces, fallbacks: rawFallbacks, chains, limits: l, ...rest } = data;
   const limits: Limits = {
     origin: l.origin,
     destination: l.destination,
@@ -232,19 +232,7 @@ export function load(data: Data): Plot {
     pts: [],
   }));
   const fallbacks = rawFallbacks.map((f) => ({ at: f.at, line: f.line, pieces: f.pieces.map((i) => item(pieces, i)) }));
-  const plot: Plot = {
-    ...rest,
-    limits,
-    pieces,
-    fallbacks,
-    chains,
-    details: new Map(),
-  };
-  addDetails(
-    plot,
-    (rawDetails ?? []).map((d, i) => [i, d]),
-  );
-  return plot;
+  return { ...rest, limits, pieces, fallbacks, chains, details: new Map() };
 }
 
 /**
