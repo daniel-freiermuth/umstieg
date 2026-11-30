@@ -96,6 +96,8 @@ export interface Reach {
   key: string;
   with?: Set<number>;
   segments: Segment[];
+  /** Where it starts: reached from there again over the network at another metric's heights. */
+  from?: Source;
 }
 
 /** A piece as reachability sees it. */

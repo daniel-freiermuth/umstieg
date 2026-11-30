@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { type Picked, atHeights, narrow, pinAfter, step, toggle } from "./picks";
-import type { Segment } from "./reach";
+import type { Pt } from "./geometry";
+import { type Picked, atHeights, narrow, pinAfter, reachedOver, step, toggle } from "./picks";
+import { type Line, type Network, type Ride, type Segment, type Source, covers, network, onStretch } from "./reach";
 
 const pick = (id: string, station: number | null, segments: Segment[] | null = null): Picked => ({
   id,
@@ -237,5 +238,165 @@ describe("atHeights", () => {
       [5, 30, 2],
       [15, 30, 2],
     ]);
+  });
+});
+
+describe("reachedOver", () => {
+  // The network as drawn at `heights`: stations without one are left out of the lines.
+  const drawnAt = (pieces: Pick<Line, "kind" | "trip" | "raw">[], heights: (number | null)[]): Network =>
+    network(
+      pieces.map((p): Line => ({
+        ...p,
+        warn: false,
+        pts: p.raw.flatMap(([t, s]): Pt[] => {
+          const h = heights[s] ?? null;
+          return h === null ? [] : [[t, h, s]];
+        }),
+        skips: [],
+        setdowns: [],
+      })),
+      pieces.map((_, k) => k),
+      [],
+      () => true,
+    );
+  // Train 0: A (station 0) at 0 → X (1) at 10 → B (2) at 20; train 1: X at 15 → C (3) at 30.
+  const trains: Pick<Line, "kind" | "trip" | "raw">[] = [
+    {
+      kind: "ride",
+      trip: 0,
+      raw: [
+        [0, 0],
+        [10, 1],
+        [20, 2],
+      ],
+    },
+    {
+      kind: "ride",
+      trip: 1,
+      raw: [
+        [15, 1],
+        [30, 3],
+      ],
+    },
+  ];
+  const withX = drawnAt(trains, [30, 20, 10, 0]),
+    withoutX = drawnAt(trains, [30, null, 10, 0]);
+  // Station A's row, picked: what is reachable through it at any time.
+  const from: Source = { at: [], fwd: [[0, -Infinity]], back: [[0, Infinity]] };
+  const picked = (net: Network): Picked => ({
+    ...pick("station:0", 0),
+    reach: { key: "station:0", segments: net.reach(from), from },
+  });
+
+  test("a pick's highlight after a metric switch is what picking it there reaches, both ways", () => {
+    // Changing to train 1 at X takes X on the lines.
+    expect(sorted(withX.reach(from))).toEqual([
+      [0, 0, 20],
+      [1, 15, 30],
+    ]);
+    expect(withoutX.reach(from)).toEqual([[0, 0, 20]]);
+    expect(reachedOver([picked(withX)], withoutX)).toEqual([picked(withoutX)]);
+    expect(reachedOver([picked(withoutX)], withX)).toEqual([picked(withX)]);
+  });
+
+  test("a picked moment at a station is named as the new heights' network names it, apart from moments reaching otherwise", () => {
+    // A wait at station 0 from 0 to 100; train 0 leaves it at 50 for station 1,
+    // which has no height at first: alike moments at 10 and 70 there, not after.
+    const pieces: Pick<Line, "kind" | "trip" | "raw">[] = [
+      {
+        kind: "wait",
+        trip: null,
+        raw: [
+          [0, 0],
+          [100, 0],
+        ],
+      },
+      {
+        kind: "ride",
+        trip: 0,
+        raw: [
+          [50, 0],
+          [60, 1],
+        ],
+      },
+    ];
+    const before = drawnAt(pieces, [10, null]),
+      after = drawnAt(pieces, [10, 5]);
+    expect(before.moment(0, 10)).toBe(before.moment(0, 70));
+    const src: Source = { at: [[0, 10]] };
+    const stay = (net: Network): Picked => ({
+      ...pick("stay:0:0", null),
+      reach: { key: net.moment(0, 10), segments: net.reach(src), from: src },
+    });
+    const [moved] = reachedOver([stay(before)], after);
+    expect(moved).toEqual(stay(after));
+    // Hovering the stay at 70 there reaches less (the train has left), and is named apart.
+    expect(after.reach({ at: [[0, 70]] })).not.toEqual(moved?.reach?.segments);
+    expect(moved?.reach?.key).not.toBe(after.moment(0, 70));
+  });
+
+  test("a picked stretch whose stops lose their height reaches what picking the line it lies on there does, and again its own after switching back", () => {
+    const ride = (trip: number, ...raw: [number, number][]): Pick<Line, "kind" | "trip" | "raw"> => ({
+      kind: "ride",
+      trip,
+      raw,
+    });
+    const pieces = [
+      // Another train under way at 10.
+      ride(2, [5, 4], [15, 5]),
+      // Train 0 at stations 0, 1, 2, 3 at 0, 10, 20, 30, its later part listed first.
+      ride(0, [20, 2], [30, 3]),
+      ride(0, [0, 0], [10, 1], [20, 2]),
+      // From station 2 at 25: one getting off train 0 there catches it.
+      ride(1, [25, 2], [40, 3]),
+      // From station 1 at 12: one on train 0 from 10 on does not.
+      ride(3, [12, 1], [22, 4]),
+    ];
+    // Station 1 loses its height: train 0 runs 0 → 20 at once.
+    const all = drawnAt(pieces, [5, 4, 3, 2, 1, 0]),
+      merged = drawnAt(pieces, [5, null, 3, 2, 1, 0]);
+    const stretchAt = (net: Network, t: number): Ride => {
+      const r = net.rides.find((x) => x.trip === 0 && x.pts[0][0] === t);
+      if (r === undefined) throw new Error(`no stretch from ${String(t)}`);
+      return r;
+    };
+    // Picked 10 → 20; it now lies on the line 0 → 20.
+    const src = onStretch(stretchAt(all, 10));
+    const picked: Picked = {
+      ...pick("ride:0:10:20", null),
+      reach: { key: "ride:0:10:20", segments: all.reach(src), from: src },
+    };
+    const [moved] = reachedOver([picked], merged);
+    const segments = moved?.reach?.segments ?? [];
+    expect(segments).toEqual(merged.reach(onStretch(stretchAt(merged, 0))));
+    expect(covers(segments, [], { piece: 2, from: 0, to: 20 })).toBe(true);
+    expect(covers(segments, [], { piece: 3, from: 25, to: 40 })).toBe(true);
+    expect(reachedOver(moved ? [moved] : [], all)).toEqual([picked]);
+    expect(covers(picked.reach?.segments ?? [], [], { piece: 4, from: 12, to: 22 })).toBe(false);
+  });
+
+  test("highlights from anything but one moment at a station keep their name", () => {
+    const sources: Source[] = [
+      from,
+      { at: [], back: [[0, 0]], ride: { trip: 0, from: 0, until: 0 } },
+      {
+        at: [
+          [0, 0],
+          [1, 10],
+        ],
+      },
+      { at: [[0, 0]], fwd: [[1, 10]] },
+      { at: [[0, 0]], back: [[1, 10]] },
+      { at: [[0, 0]], ride: { trip: 0, from: 0, until: 0 } },
+    ];
+    for (const src of sources) {
+      const p: Picked = { ...pick("p", null), reach: { key: "k", segments: [], from: src } };
+      expect(reachedOver([p], withX)).toEqual([{ ...p, reach: { key: "k", segments: withX.reach(src), from: src } }]);
+    }
+  });
+
+  test("picks without a highlight stay as they are", () => {
+    const plain = pick("walk", null);
+    expect(reachedOver([plain], withX)).toEqual([plain]);
   });
 });

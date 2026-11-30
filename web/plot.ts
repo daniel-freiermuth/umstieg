@@ -30,11 +30,12 @@ import {
 import { type Connection, type Need, bestThrough } from "./best";
 import { type Drawn, groupOf, header, piecesOf, route, signature, signatureOfPieces } from "./connections";
 import { Fallbacks, arrive } from "./fallback";
-import { type Narrowed, type Picked, atHeights, narrow, pinAfter, step, toggle } from "./picks";
+import { type Narrowed, type Picked, atHeights, narrow, pinAfter, reachedOver, step, toggle } from "./picks";
 import {
   type Reach,
   type Ride,
   type Segment,
+  type Source,
   type Spot,
   covers,
   network,
@@ -280,6 +281,8 @@ metricSelect.value = String(D.metric);
 metricSelect.addEventListener("change", () => {
   applyMetric(+metricSelect.value);
   buildModel();
+  // The highlight follows the picks' (buildModel).
+  applyPicks();
   render();
 });
 applyMetric(D.metric);
@@ -290,6 +293,9 @@ applyMetric(D.metric);
 function buildModel(): void {
   const net = network(D.pieces, D.network, D.chains.slice(0, LISTED), (i) => !hidden.has(item(D.chains, i).group));
   const { stays, walks, touching, chainsAt, reach: closure, moment } = net;
+  // Which stations one changes trains at depends on the heights: the picks
+  // reach over this network what picking them here does, named as here.
+  picks = reachedOver(picks, net);
   const edges = net.rides.map((r): Edge => {
     const [a, b] = r.pts;
     const info = `${item(D.trips, r.trip)} · ${timeFmt.format(a[0])} ${item(D.names, a[2])} → ${timeFmt.format(b[0])} ${item(D.names, b[2])}`;
@@ -303,6 +309,7 @@ function buildModel(): void {
     // what it leads to, and the connections riding it.
     const [a, b] = e.pts;
     const id = `ride:${String(e.trip)}:${String(a[0])}:${String(b[0])}`;
+    const src = onStretch(e);
     let t: Target | null = null;
     targets.push({
       pts: e.pts,
@@ -318,7 +325,8 @@ function buildModel(): void {
           reach: {
             key: id,
             with: e.chains,
-            segments: closure(onStretch(e)),
+            segments: closure(src),
+            from: src,
           },
         };
         return t;
@@ -341,9 +349,11 @@ function buildModel(): void {
             (x): x is string => x !== null,
           );
           // The moment names what is reachable, so the highlight is rebuilt
-          // only when it changes.
+          // only when it changes. Its source is this time's own: moments alike
+          // at these heights can differ at another metric's.
           const key = moment(s, t);
-          const r: Reach = reach?.key === key ? reach : { key, segments: closure({ at: [[s, t]] }) };
+          const src: Source = { at: [[s, t]] };
+          const r: Reach = reach?.key === key ? reach : { key, segments: closure(src) };
           reach = r;
           const trip = trains.length === 1 && !waiting ? trains[0] : undefined;
           return {
@@ -351,7 +361,7 @@ function buildModel(): void {
             info: `at ${item(D.names, s)} · ${timeFmt.format(t)} · ${parts.join(" · ")}`,
             ...(trip === undefined ? {} : { trip }),
             chains: chainsAt(s, t),
-            reach: r,
+            reach: { ...r, from: src },
             pts,
             spot: { station: s, t },
             need: { kind: "stay", station: s, at: t },
@@ -382,6 +392,7 @@ function buildModel(): void {
   const stationTarget = (s: number): Target =>
     entry(stationTargets, s, () => {
       const chains = touching.get(s) ?? new Set<number>();
+      const src: Source = { at: [], fwd: [[s, -Infinity]], back: [[s, Infinity]] };
       const h = heightOf(s);
       // Only stations with a row have a label to hover.
       if (h === null) throw new Error(`station ${String(s)} has no height`);
@@ -397,7 +408,8 @@ function buildModel(): void {
         reach: {
           key: `station:${String(s)}`,
           with: chains,
-          segments: closure({ at: [], fwd: [[s, -Infinity]], back: [[s, Infinity]] }),
+          segments: closure(src),
+          from: src,
         },
       };
     });
@@ -833,7 +845,7 @@ let hoverPick: { key: string; result: Candidates | null } | null = null;
 function previewOf(h: Hover | null): Candidates | null {
   if (h === null || !("id" in h) || typeof h.id !== "string" || picks.length === 0) return null;
   const target = asPick({ ...h, id: h.id });
-  const key = JSON.stringify([target.id, target.reach?.key, picks.map((p) => p.id), [...hidden]]);
+  const key = JSON.stringify([target.id, target.reach?.key, picks.map((p) => p.id), [...hidden], metricIndex]);
   if (hoverPick?.key !== key) hoverPick = { key, result: withBest(narrow(toggle(picks, target))) };
   return hoverPick.result;
 }

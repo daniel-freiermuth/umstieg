@@ -1446,6 +1446,25 @@ function atHeights(picks, pieces, heights) {
     };
   });
 }
+function reachedOver(picks, net) {
+  return picks.map((p) => {
+    if (p.reach?.from === undefined)
+      return p;
+    const { from } = p.reach;
+    const { ride } = from;
+    const across = ride && net.rides.find((r) => r.trip === ride.trip && r.pts[0][0] < ride.from && ride.from < r.pts[1][0]);
+    const [at, ...more] = from.at;
+    const one = at !== undefined && more.length === 0 && from.fwd === undefined && from.back === undefined && !ride;
+    return {
+      ...p,
+      reach: {
+        ...p.reach,
+        key: one ? net.moment(...at) : p.reach.key,
+        segments: net.reach(across ? onStretch(across) : from)
+      }
+    };
+  });
+}
 function stretch(raw, heights, from, to) {
   const drawn = raw.flatMap(([t, s], k) => {
     const h = heights[s] ?? null;
@@ -1624,12 +1643,14 @@ metricSelect.value = String(D.metric);
 metricSelect.addEventListener("change", () => {
   applyMetric(+metricSelect.value);
   buildModel();
+  applyPicks();
   render();
 });
 applyMetric(D.metric);
 function buildModel() {
   const net = network(D.pieces, D.network, D.chains.slice(0, LISTED), (i) => !hidden.has(item(D.chains, i).group));
   const { stays, walks, touching, chainsAt, reach: closure, moment } = net;
+  picks = reachedOver(picks, net);
   const edges = net.rides.map((r) => {
     const [a, b] = r.pts;
     const info = `${item(D.trips, r.trip)} · ${timeFmt.format(a[0])} ${item(D.names, a[2])} → ${timeFmt.format(b[0])} ${item(D.names, b[2])}`;
@@ -1641,6 +1662,7 @@ function buildModel() {
       continue;
     const [a, b] = e.pts;
     const id = `ride:${String(e.trip)}:${String(a[0])}:${String(b[0])}`;
+    const src = onStretch(e);
     let t = null;
     targets.push({
       pts: e.pts,
@@ -1656,7 +1678,8 @@ function buildModel() {
           reach: {
             key: id,
             with: e.chains,
-            segments: closure(onStretch(e))
+            segments: closure(src),
+            from: src
           }
         };
         return t;
@@ -1677,7 +1700,8 @@ function buildModel() {
           const waiting = here.some((w) => w.trip === undefined);
           const parts = [waiting ? "waiting" : null, ...trains.map((tr) => `standing: ${item(D.trips, tr)}`)].filter((x) => x !== null);
           const key = moment(s, t);
-          const r = reach2?.key === key ? reach2 : { key, segments: closure({ at: [[s, t]] }) };
+          const src = { at: [[s, t]] };
+          const r = reach2?.key === key ? reach2 : { key, segments: closure(src) };
           reach2 = r;
           const trip = trains.length === 1 && !waiting ? trains[0] : undefined;
           return {
@@ -1685,7 +1709,7 @@ function buildModel() {
             info: `at ${item(D.names, s)} · ${timeFmt.format(t)} · ${parts.join(" · ")}`,
             ...trip === undefined ? {} : { trip },
             chains: chainsAt(s, t),
-            reach: r,
+            reach: { ...r, from: src },
             pts,
             spot: { station: s, t },
             need: { kind: "stay", station: s, at: t }
@@ -1711,6 +1735,7 @@ function buildModel() {
   const stationTargets = new Map;
   const stationTarget = (s) => entry(stationTargets, s, () => {
     const chains = touching.get(s) ?? new Set;
+    const src = { at: [], fwd: [[s, -Infinity]], back: [[s, Infinity]] };
     const h = heightOf(s);
     if (h === null)
       throw new Error(`station ${String(s)} has no height`);
@@ -1726,7 +1751,8 @@ function buildModel() {
       reach: {
         key: `station:${String(s)}`,
         with: chains,
-        segments: closure({ at: [], fwd: [[s, -Infinity]], back: [[s, Infinity]] })
+        segments: closure(src),
+        from: src
       }
     };
   });
@@ -2091,7 +2117,7 @@ function previewOf(h) {
   if (h === null || !("id" in h) || typeof h.id !== "string" || picks.length === 0)
     return null;
   const target = asPick({ ...h, id: h.id });
-  const key = JSON.stringify([target.id, target.reach?.key, picks.map((p) => p.id), [...hidden]]);
+  const key = JSON.stringify([target.id, target.reach?.key, picks.map((p) => p.id), [...hidden], metricIndex]);
   if (hoverPick?.key !== key)
     hoverPick = { key, result: withBest(narrow(toggle(picks, target))) };
   return hoverPick.result;

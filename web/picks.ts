@@ -3,7 +3,7 @@
 
 import type { Need } from "./best";
 import type { Pt, XY } from "./geometry";
-import { type Reach, type Spot, intersectReach } from "./reach";
+import { type Network, type Reach, type Spot, intersectReach, onStretch } from "./reach";
 import { item } from "./util";
 
 export interface Picked {
@@ -92,6 +92,45 @@ export function atHeights(
         const h = heights[s] ?? null;
         return h === null ? [] : [[t, h, s]];
       }),
+    };
+  });
+}
+
+/**
+ * The picks' highlights over the network at another metric's heights: what
+ * picking them there reaches, from where each started. A station without a
+ * height there is on no line, so nothing changes trains at it, and a train
+ * picked from a stop of it without one lies on the stretch of `net` across
+ * it: as picking that stretch (its own start stays, for heights it has one
+ * at again). A highlight from one moment at a station (a stay) is named again
+ * as `net` names it: moments alike over one network can reach otherwise over
+ * another.
+ */
+export function reachedOver(picks: readonly Picked[], net: Pick<Network, "reach" | "moment" | "rides">): Picked[] {
+  return picks.map((p) => {
+    if (p.reach?.from === undefined) return p;
+    const { from } = p.reach;
+    const { ride } = from;
+    // The stretch of its train under way at its boarding time, if it starts
+    // earlier (a stop between without a height).
+    const across =
+      ride &&
+      net.rides.find(
+        (r) =>
+          r.trip === ride.trip &&
+          // Stryker disable next-line EqualityOperator: one starting then is the stretch it was picked on, whose onStretch is its own start.
+          r.pts[0][0] < ride.from &&
+          ride.from < r.pts[1][0],
+      );
+    const [at, ...more] = from.at;
+    const one = at !== undefined && more.length === 0 && from.fwd === undefined && from.back === undefined && !ride;
+    return {
+      ...p,
+      reach: {
+        ...p.reach,
+        key: one ? net.moment(...at) : p.reach.key,
+        segments: net.reach(across ? onStretch(across) : from),
+      },
     };
   });
 }
