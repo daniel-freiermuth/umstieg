@@ -987,6 +987,25 @@ describe("the best connections", () => {
     expect(bestThrough(net, [0, 1, 2], 10, limits(), [], 2).complete).toBe(false);
     expect(bestThrough(net, [0, 1, 2], 10, limits(), []).complete).toBe(true);
   });
+
+  test("a search cut short has ridden on before changing early: no early change it finds is all it shows", () => {
+    // Göteborg → Mannheim through SJ 481: leaving it at its first stop first
+    // spent the step limit on everything from there, listing only changes at Halmstad.
+    const pieces = [
+      ride(1, [
+        [0, 0],
+        [1, 10, 11],
+        [9, 60],
+      ]),
+      ride(2, [
+        [1, 15],
+        [9, 50],
+      ]),
+    ];
+    const { found, complete } = bestThrough(pieces, [0, 1], 10, limits(), [], 2);
+    expect([found.map(show), complete]).toEqual([["1:0>9@0"], false]);
+    expect(search(pieces)).toEqual(["1:0>1@0 2:1>9@15", "1:0>9@0"]);
+  });
 });
 
 describe("detourUnless", () => {
