@@ -3,7 +3,7 @@
 
 use std::collections::HashSet;
 use std::fmt::Write as _;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
@@ -71,12 +71,31 @@ fn time_zone(s: &str) -> Result<TimeZone, String> {
 
 /// This machine's time zone: TZ ("Europe/Berlin", ":Europe/Berlin" or a
 /// zoneinfo path) if set, else /etc/localtime; one the plot page can show.
+/// A name the system's tzdb lacks comes from the bundled copy, as for
+/// `--time-zone`.
 fn machine_zone() -> Result<TimeZone> {
-    let zone = TimeZone::try_system().context("cannot tell this machine's time zone; give --time-zone")?;
+    let zone = TimeZone::try_system()
+        .or_else(|err| bundled_zone(Path::new("/etc/localtime")).ok_or(err))
+        .context("cannot tell this machine's time zone; give --time-zone")?;
     if !showable(&zone) {
         bail!("this machine's time zone has no IANA name such as Europe/Berlin; give --time-zone");
     }
     Ok(zone)
+}
+
+/// The zone TZ names, else the one the `localtime` symlink points to, from
+/// the bundled tzdb: jiff looks either name up in the system's only, and a
+/// link to a name the system lacks dangles. A leading ':' and a path up to
+/// "zoneinfo/" are left off.
+fn bundled_zone(localtime: &Path) -> Option<TimeZone> {
+    let tz = match std::env::var_os("TZ") {
+        Some(tz) => tz,
+        None => std::fs::read_link(localtime).ok()?.into_os_string(),
+    };
+    let tz = tz.to_str()?;
+    let tz = tz.strip_prefix(':').unwrap_or(tz);
+    let name = tz.rsplit_once("zoneinfo/").map_or(tz, |(_, name)| name);
+    TimeZoneDatabase::bundled().get(name).ok()
 }
 
 /// Stations, time and every limit of a search. The web form is generated from
