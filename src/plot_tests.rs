@@ -648,15 +648,20 @@ fn a_missed_walked_changes_fallbacks_wait_from_when_the_traveller_is_where_they_
 }
 
 #[test]
-fn connections_are_listed_by_departure_not_by_group() {
+fn connections_are_listed_feasible_first_then_missed_each_by_departure() {
     let mut b = testkit::Builder::new();
     let tram = b.trip("STR 4", &[("A", "", "08:50"), ("B", "09:00", "")]);
+    let late = b.trip("STR 5", &[("A", "", "08:40"), ("B", "09:35", "")]);
     let ice = b.trip("ICE 578", &[("B", "", "09:30"), ("C", "10:30", "")]);
     let direct = b.trip("RE 1", &[("A", "", "09:00"), ("C", "10:00", "")]);
     let tt = b.build("A", "C");
     let net = Network::new(&tt).unwrap();
-    let chains =
-        vec![Chain { steps: vec![ride(tram, 0, 1), ride(ice, 0, 1)] }, Chain { steps: vec![ride(direct, 0, 1)] }];
+    let chains = vec![
+        Chain { steps: vec![ride(tram, 0, 1), ride(ice, 0, 1)] },
+        Chain { steps: vec![ride(direct, 0, 1)] },
+        // Leaves first, but misses ICE 578 by 5 minutes.
+        Chain { steps: vec![ride(late, 0, 1), ride(ice, 0, 1)] },
+    ];
     // Grouped, the direct one comes first: it arrives earlier.
     let groups = enumerate::group(&tt, chains).unwrap();
     assert_eq!(groups[0].first, direct);
@@ -675,9 +680,12 @@ fn connections_are_listed_by_departure_not_by_group() {
         progress: &|_, _| {},
     };
     let data = embedded_json(&render(&net, &mut fallbacks, &plot).unwrap().html, "data");
-    let headers: Vec<&str> = data["chains"].as_array().unwrap().iter().map(|c| c["header"].as_str().unwrap()).collect();
-    let departs: Vec<&str> = headers.iter().map(|h| h.split(" →").next().unwrap()).collect();
-    assert_eq!(departs, ["10:50 CEST", "11:00 CEST"], "{headers:?}");
+    let chains = data["chains"].as_array().unwrap();
+    let listed: Vec<(&str, bool)> = chains
+        .iter()
+        .map(|c| (c["header"].as_str().unwrap().split(" →").next().unwrap(), c["missed"].as_bool().unwrap()))
+        .collect();
+    assert_eq!(listed, [("10:50 CEST", false), ("11:00 CEST", false), ("10:40 CEST", true)], "{chains:?}");
 }
 
 #[test]
