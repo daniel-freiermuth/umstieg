@@ -235,8 +235,11 @@ fn with_tz_unset_etc_timezone_names_the_zone_of_the_localtime_copy() {
     const DIR: &str = "UMSTIEG_TEST_DIR";
     if testkit::in_child() {
         let dir = std::path::PathBuf::from(std::env::var_os(DIR).unwrap());
-        let got = etc_timezone_zone(&dir.join("timezone"), &dir.join("localtime"))
-            .map_or_else(|| "none".to_owned(), |zone| zone.iana_name().unwrap().to_owned());
+        // A walk of the transitions that never ends fails rather than hangs.
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || tx.send(etc_timezone_zone(&dir.join("timezone"), &dir.join("localtime"))));
+        let got = rx.recv_timeout(std::time::Duration::from_secs(10)).expect("etc_timezone_zone hangs");
+        let got = got.map_or_else(|| "none".to_owned(), |zone| zone.iana_name().unwrap().to_owned());
         assert_eq!(got, std::env::var(EXPECT).unwrap());
         return;
     }
@@ -272,13 +275,26 @@ fn with_tz_unset_etc_timezone_names_the_zone_of_the_localtime_copy() {
     with(Some("UTC\n"), None, "UTC");
     with(Some("Etc/UTC\n"), None, "Etc/UTC");
     with(Some("Europe/Stockholm\n"), None, "none");
+    // GMT has UTC's offset, not its abbreviation: times would show as "GMT".
+    with(Some("GMT\n"), None, "none");
+    // Paris and Berlin agree in 1970 and differ from 1976, when Paris started
+    // summer time four years before Berlin.
+    std::fs::copy("/usr/share/zoneinfo/Europe/Paris", tmp.path().join("localtime")).unwrap();
+    with(Some("Europe/Berlin\n"), None, "none");
+    with(Some("Europe/Paris\n"), None, "Europe/Paris");
     // A TZif copy without rules for after its last transition (a version 1
-    // file, or an empty footer): jiff repeats that transition forever.
-    let kolkata = std::fs::read("/usr/share/zoneinfo/Asia/Kolkata").unwrap();
-    let footer = kolkata[..kolkata.len() - 1].iter().rposition(|&b| b == b'\n').unwrap();
-    std::fs::write(tmp.path().join("localtime"), [&kolkata[..=footer], b"\n"].concat()).unwrap();
+    // file, or an empty footer): jiff repeats that transition forever, before
+    // 1970 (Kolkata's in 1945) or after it (Shanghai's in 1991).
+    let without_footer = |zone: &str| {
+        let tzif = std::fs::read(format!("/usr/share/zoneinfo/{zone}")).unwrap();
+        let footer = tzif[..tzif.len() - 1].iter().rposition(|&b| b == b'\n').unwrap();
+        std::fs::write(tmp.path().join("localtime"), [&tzif[..=footer], b"\n"].concat()).unwrap();
+    };
+    without_footer("Asia/Kolkata");
     with(Some("Asia/Kolkata\n"), None, "Asia/Kolkata");
     with(Some("Asia/Tokyo\n"), None, "none");
+    without_footer("Asia/Shanghai");
+    with(Some("Asia/Shanghai\n"), None, "Asia/Shanghai");
     // Debian's and Ubuntu's files keep a zone's own history before 1970
     // (backzone) where other tzdbs, the bundled one too, share another's:
     // a Berlin whose history before 1970 differs (zic of the .zi beside it).
