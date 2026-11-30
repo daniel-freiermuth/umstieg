@@ -2,7 +2,7 @@
 
 use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
-use std::process::Command;
+use std::process::{Child, Command};
 
 /// A server answering every request with 500; returns its base URL.
 #[expect(clippy::unwrap_used, reason = "test setup: failing is the point")]
@@ -24,6 +24,17 @@ fn failing_server() -> String {
     base
 }
 
+/// A child killed when dropped: a failing check panics before its test's end,
+/// and the child would otherwise outlive the test, holding its stdout open.
+struct KillOnDrop(Child);
+
+impl Drop for KillOnDrop {
+    fn drop(&mut self) {
+        self.0.kill().ok();
+        self.0.wait().ok();
+    }
+}
+
 #[test]
 fn a_failing_search_exits_with_its_error() {
     let api = failing_server();
@@ -42,14 +53,16 @@ fn a_failing_search_exits_with_its_error() {
 fn serve_listens_until_stopped() {
     // Port 0: the server picks a free port and logs it; a port picked here and
     // freed for it could be taken by a parallel test in between.
-    let mut server = Command::new(env!("CARGO_BIN_EXE_umstieg"))
-        .args(["serve", "--addr", "127.0.0.1:0", "--api", &failing_server()])
-        .env_clear()
-        .stderr(std::process::Stdio::piped())
-        .spawn()
-        .unwrap();
+    let mut server = KillOnDrop(
+        Command::new(env!("CARGO_BIN_EXE_umstieg"))
+            .args(["serve", "--addr", "127.0.0.1:0", "--api", &failing_server()])
+            .env_clear()
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .unwrap(),
+    );
     let mut started = String::new();
-    BufReader::new(server.stderr.take().unwrap()).read_line(&mut started).unwrap();
+    BufReader::new(server.0.stderr.take().unwrap()).read_line(&mut started).unwrap();
     // The startup line is logged at info, which the server shows without RUST_LOG.
     assert!(started.contains(" INFO "), "{started}");
     let addr: std::net::SocketAddr = started
@@ -64,7 +77,5 @@ fn serve_listens_until_stopped() {
     let mut response = String::new();
     std::io::Read::read_to_string(&mut socket, &mut response).unwrap();
     assert!(response.starts_with("HTTP/1.1 200 OK"), "{response}");
-    assert!(server.try_wait().unwrap().is_none(), "still serving");
-    server.kill().unwrap();
-    server.wait().unwrap();
+    assert!(server.0.try_wait().unwrap().is_none(), "still serving");
 }
