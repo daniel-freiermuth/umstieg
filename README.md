@@ -92,6 +92,10 @@ within the window, travel time, changes and changes missed by a little. No
 path rules beyond those: the criteria rule out loops and detours, except a
 connection coming back to its start (the origin, or where its first train is
 boarded), which would leave within the window though it really starts later.
+And missed changes don't add up: a train is caught at most `--missed-by`
+before the latest time the connection has reached, not its last arrival
+(else changing from one S1 to the one before it, station by station, missed
+each change by 5 minutes and ended up 20 behind).
 So it also lists walking to the same train's next stop, or riding ahead to
 catch it further on, where that leaves later. Of connections alike in all four
 criteria (the same trains, changing at another station) it lists one; a pick
