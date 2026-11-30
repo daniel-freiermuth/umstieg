@@ -4,6 +4,7 @@
 //! riding goes down, waiting is horizontal, and later departures of the same
 //! line are parallel lines.
 
+use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
@@ -599,19 +600,21 @@ pub fn render(net: &Network<'_>, fallbacks: &mut Fallbacks<'_>, plot: &Plot<'_>)
     let mut chains = Vec::new();
     let mut details = Vec::new();
     // Feasible ones first, then the missed ones, each by departure (then
-    // arrival): the page shows them in this order.
+    // arrival, fewer changes, bigger worst buffer, and the steps, so that the
+    // order never depends on the order found): the page shows them in this order.
     let mut listed = plot
         .chains
         .iter()
         .map(|c| {
-            let missed = c.min_slack(tt)?.is_some_and(|s| s.is_negative());
-            Ok(((missed, c.departure(tt)?, c.arrival(tt)?), c))
+            let slack = c.min_slack(tt)?;
+            let missed = slack.is_some_and(|s| s.is_negative());
+            Ok(((missed, c.departure(tt)?, c.arrival(tt)?, c.changes(), Reverse(slack), &c.steps), c))
         })
         .collect::<Result<Vec<_>>>()?;
     listed.sort_by_key(|(key, _)| *key);
     let total = listed.len();
     let mut report_at = enumerate::next_report();
-    for ((missed, _, arrival), chain) in listed {
+    for ((missed, _, arrival, ..), chain) in listed {
         if Instant::now() >= report_at {
             report_at = enumerate::next_report();
             (plot.progress)(chains.len(), total);

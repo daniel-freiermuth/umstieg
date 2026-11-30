@@ -635,7 +635,7 @@ fn connections_alike_in_departure_and_arrival_come_fewer_changes_first_whatever_
     let net = Network::new(&tt).unwrap();
     let direct = Chain { steps: vec![ride(s1, 0, 1), ride(ice, 0, 1)] };
     let detour = Chain { steps: vec![ride(s1, 0, 1), ride(out, 0, 1), ride(back, 0, 1), ride(ice, 0, 1)] };
-    for listed in [[direct.clone(), detour.clone()], [detour.clone(), direct.clone()]] {
+    for listed in [[direct.clone(), detour.clone()], [detour, direct]] {
         let mut fallbacks = Fallbacks::new(&net, MIN, &berlin());
         let data =
             embedded_json(&render(&net, &mut fallbacks, &plot(&listed, &Usable::default())).unwrap().html, "data");

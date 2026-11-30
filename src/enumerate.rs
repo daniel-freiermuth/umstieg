@@ -34,7 +34,7 @@ pub struct Limits {
     pub max_nodes: usize,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Step {
     Ride { trip: TripIdx, board: CallIdx, alight: CallIdx },
     Walk { footpath: FootpathIdx },
