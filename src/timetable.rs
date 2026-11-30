@@ -1897,13 +1897,39 @@ fn merge(
             // their boards they may part, each to its own end: there only a
             // portion the copy names takes its stops, or, where it names none
             // that runs, one whose own route goes there (a station DB doesn't
-            // know by MOTIS' name for it). Two portions parting may both end
-            // at one station: each takes its own copy's time there.
+            // know by MOTIS' name for it) and goes to most of its stops past
+            // the boards: a copy of neither's number going by one's stops
+            // only is that one's. Two portions parting may both end at one
+            // station: each takes its own copy's time there.
             let coupled = copies.get(twin).filter(|c| !c.is_empty());
             let into = coupled.map_or_else(|| std::slice::from_ref(&twin), Vec::as_slice);
             let in_copy = |t: &Trip| t.numbers.iter().any(|n| motis.numbers.contains(n));
             let owned = coupled.is_some_and(|c| c.iter().any(|&i| trips.get(i).is_some_and(in_copy)));
-            for &i in into {
+            let on_route = |route: &HashSet<String>, at: StationIdx| {
+                stations.get(at.0).is_some_and(|s| {
+                    s.board_name.as_ref().map_or_else(
+                        || route.iter().any(|n| db::station_key(n) == db::station_key(&s.name)),
+                        |n| route.contains(n),
+                    )
+                })
+            };
+            let span_of = |trip: &Trip| {
+                let db_times = trip.calls.iter().filter(|c| c.from_board).filter_map(Call::planned);
+                db_times.clone().min().zip(db_times.max())
+            };
+            let within = |span: Option<(Timestamp, Timestamp)>, call: &Call| {
+                span.zip(call.planned()).is_some_and(|((lo, hi), t)| lo <= t && t <= hi)
+            };
+            let reach: Vec<usize> = into
+                .iter()
+                .map(|&i| {
+                    let Some((trip, route)) = trips.get(i).zip(routes.get(i)) else { return 0 };
+                    let span = span_of(trip);
+                    motis.calls.iter().filter(|c| !within(span, c) && on_route(route, c.station)).count()
+                })
+                .collect();
+            let most = reach.iter().copied().max();
+            for (&i, &reach) in into.iter().zip(&reach) {
                 let Some((trip, route)) = trips.get_mut(i).zip(routes.get(i)) else { continue };
                 let whole = coupled.is_none() || in_copy(trip);
                 trip.transitous = true;
@@ -1917,8 +1943,7 @@ fn merge(
                 // ("Frankfurt (Main) Flughafen Fernbahnhof") or not a stop at all.
                 // So is one at the very time of the first or last call: a train
                 // can't be at two stations at once.
-                let db_times = trip.calls.iter().filter(|c| c.from_board).filter_map(Call::planned);
-                let span = db_times.clone().min().zip(db_times.max());
+                let span = span_of(trip);
                 // Into another feed's copy, a stop is only taken where the copies
                 // agree on the stops around it: Transitous' ICE 273 is 10 minutes
                 // off at Karlsruhe, so its Mannheim time would be too.
@@ -1934,17 +1959,9 @@ fn merge(
                 for call in &motis.calls {
                     let name = stations.get(call.station.0).and_then(|s| s.board_name.as_ref());
                     let off_route = name.is_some_and(|n| !route.is_empty() && !route.contains(n));
-                    let inside = span.zip(call.planned()).is_some_and(|((lo, hi), t)| lo <= t && t <= hi);
+                    let inside = within(span, call);
                     let unknown_inside = name.is_none() && !route.is_empty() && inside;
-                    let on_route = || {
-                        stations.get(call.station.0).is_some_and(|s| {
-                            s.board_name.as_ref().map_or_else(
-                                || route.iter().any(|n| db::station_key(n) == db::station_key(&s.name)),
-                                |n| route.contains(n),
-                            )
-                        })
-                    };
-                    let parted = !whole && !inside && (owned || !on_route());
+                    let parted = !whole && !inside && (owned || Some(reach) < most || !on_route(route, call.station));
                     let unanchored = from_feed && !anchored(&anchors, call.planned());
                     // Where the base's ride ends or starts, the copy passing
                     // through gives the half it lacks (`absorbs` checked they agree).
