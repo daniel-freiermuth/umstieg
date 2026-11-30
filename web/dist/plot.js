@@ -2042,7 +2042,10 @@ var asPick = (t) => ({
 });
 function applyPicks() {
   candidates = withBest(narrow(picks));
-  pinned = candidates === null ? null : pinAfter(candidates.chains, pinned);
+  if (candidates)
+    pinned = pinAfter(candidates.chains, pinned);
+  else if (pinned !== null && pinned >= LISTED)
+    pinned = null;
 }
 var searched = new Map;
 function withBest(n) {

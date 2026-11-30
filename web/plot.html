@@ -138,18 +138,25 @@
       #tip b {
         display: block;
       }
-      /* How to read and use the plot: a button in the corner, opening on hover (or tap). */
+      /* How to read and use the plot: a button in the corner, opening on hover (or tap).
+         It spans the plot's height so the card can scroll within it, but only the
+         button and the open card take the pointer: closed, the plot is all the plot's. */
       .info {
         position: absolute;
         top: 10px;
         right: 12px;
+        bottom: 10px;
         display: flex;
         flex-direction: column;
         align-items: flex-end;
         cursor: default;
         user-select: text;
+        pointer-events: none;
       }
       .info-btn {
+        position: relative;
+        flex-shrink: 0;
+        pointer-events: auto;
         width: 28px;
         height: 28px;
         padding: 0;
@@ -175,7 +182,7 @@
       }
       .info-body {
         width: min(380px, calc(100vw - 48px));
-        max-height: calc(100% - 60px);
+        min-height: 0;
         overflow: auto;
         margin-top: 6px;
         padding: 12px 14px;
@@ -194,12 +201,23 @@
           transform 0.15s,
           visibility 0.15s;
       }
+      /* While open, across the gap below the button, so moving onto the card keeps it open. */
+      .info:hover .info-btn::after,
+      .info.open .info-btn::after {
+        content: "";
+        position: absolute;
+        top: 100%;
+        right: -1px;
+        width: min(380px, calc(100vw - 48px));
+        height: 8px;
+      }
       .info:hover .info-body,
       .info:focus-within .info-body,
       .info.open .info-body {
         opacity: 1;
         visibility: visible;
         transform: none;
+        pointer-events: auto;
       }
       .info h3 {
         font-size: 11px;

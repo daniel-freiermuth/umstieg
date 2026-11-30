@@ -781,7 +781,9 @@ const asPick = (t: Target | Picked): Picked => ({
 });
 function applyPicks(): void {
   candidates = withBest(narrow(picks));
-  pinned = candidates === null ? null : pinAfter(candidates.chains, pinned);
+  // Without picks the list is the server's: a selection from it stays while listed.
+  if (candidates) pinned = pinAfter(candidates.chains, pinned);
+  else if (pinned !== null && pinned >= LISTED) pinned = null;
 }
 
 /**
