@@ -78,7 +78,6 @@ impl Builder {
                 station: self.station(name),
                 arrival: time(arrival),
                 departure: time(departure),
-                platform: None,
                 cancelled: false,
                 from_board: true,
             })
@@ -366,7 +365,6 @@ pub fn timetable(spec: &Spec) -> Timetable {
                 station: StationIdx(stop.station),
                 arrival: arrival.filter(|_| !(middle && stop.missing == 0)),
                 departure: departure.filter(|_| !(middle && stop.missing == 1)),
-                platform: None,
                 cancelled: stop.cancelled,
                 from_board: true,
             });
@@ -499,7 +497,7 @@ async fn tv_answer(axum::extract::State(world): axum::extract::State<std::sync::
                 "AdvertisedTrainIdent": run.ident, "ScheduledDepartureDateTime": TV_DATE,
                 "LocationSignature": sig, "ActivityType": activity,
                 "AdvertisedTimeAtLocation": t.planned.to_string(),
-                "Canceled": false, "TrackAtLocation": "1",
+                "Canceled": false,
                 "TypeOfTraffic": [{ "Code": "x", "Description": run.traffic }],
             });
             if !run.product.is_empty() {

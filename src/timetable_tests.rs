@@ -105,7 +105,6 @@ fn call(station: usize, from_board: bool, arrival: &str, departure: &str) -> Cal
         station: StationIdx(station),
         arrival: time(arrival),
         departure: time(departure),
-        platform: None,
         cancelled: false,
         from_board,
     }
@@ -157,7 +156,6 @@ fn place(name: &str, stop_id: Option<&str>, arrival: &str, departure: &str) -> P
         stop_id: stop_id.map(str::to_owned),
         parent_id: None,
         tz: None,
-        track: None,
         lat: None,
         lon: None,
         arrival: arrival.map(|t| t.actual),
@@ -375,7 +373,6 @@ fn absurd_delays_make_later_stops_unreachable_instead_of_panicking() {
             station: StationIdx(0),
             arrival: None,
             departure: Some(Time { planned: min, actual: max }),
-            platform: None,
             cancelled: false,
             from_board: true,
         },
@@ -425,7 +422,6 @@ proptest! {
                 station: StationIdx(0),
                 arrival,
                 departure,
-                platform: None,
                 cancelled: false,
                 from_board,
             });
@@ -968,7 +964,6 @@ fn motis_itinerary_becomes_trips_keyed_by_trip_id() {
     let first = &ice.calls[0];
     let last = &ice.calls[4];
     assert_eq!((first.arrival, first.departure.map(|t| t.planned)), (None, Some(at("06:03"))));
-    assert_eq!(first.platform.as_deref(), Some("2"));
     assert_eq!((last.arrival, last.departure), (time("10:28+8"), None));
     assert_eq!(ice.calls[1].departure, time("06:39+12"));
     assert!(ice.calls.iter().all(|c| !c.from_board));
@@ -1109,18 +1104,17 @@ fn walks_become_footpaths_between_their_stations() {
 #[test]
 fn legs_of_one_trip_from_different_itineraries_unite() {
     // The RJ ridden to a hub in one itinerary and on from there in another.
-    let mut itineraries = [
+    let itineraries = [
         Itinerary { legs: vec![ride("rj", vec![stop("A", "", "08:00"), stop("B", "09:00", "")])] },
         Itinerary { legs: vec![ride("rj", vec![stop("B", "", "09:05"), stop("C", "10:00", "")])] },
     ];
-    itineraries[1].legs[0].from.track = Some("2".to_owned());
     let (stations, rough) = rough(&itineraries, false);
     assert_eq!(rough.trips.len(), 1);
     let rj = &rough.trips["rj"];
     let names: Vec<&str> = rj.calls.iter().map(|c| stations.list[c.station.0].name.as_str()).collect();
     assert_eq!(names, ["A", "B", "C"]);
     let b = &rj.calls[1];
-    assert_eq!((b.arrival, b.departure, b.platform.as_deref()), (time("09:00"), time("09:05"), Some("2")));
+    assert_eq!((b.arrival, b.departure), (time("09:00"), time("09:05")));
 }
 
 // ---------------------------------------------------------------- merge: DB runs
@@ -1139,17 +1133,12 @@ fn db_run_joins_visits_across_boards_in_sequence_order() {
     ];
     {
         let (_, frankfurt) = &mut visits[1];
-        let arrival = frankfurt.arrival.as_mut().expect("arrives");
-        arrival.planned_platform = Some("5".to_owned());
         let departure = frankfurt.departure.as_mut().expect("departs");
-        departure.planned_platform = Some("5".to_owned());
-        departure.changed_platform = Some("6".to_owned());
         departure.planned_path = vec!["Fulda".to_owned(), "Kassel-Wilhelmshöhe".to_owned(), "Hamburg Hbf".to_owned()];
         let (_, fulda) = &mut visits[2];
         fulda.departure.as_mut().expect("departs").planned_path = vec!["Kiel Hbf".to_owned()];
         let (_, last) = &mut visits[3];
         last.arrival.as_mut().expect("arrives").cancelled = true;
-        last.arrival.as_mut().expect("arrives").planned_platform = Some("12".to_owned());
     }
     let trips = merge(&stations, &boards(visits), HashMap::new(), Vec::new(), false);
     assert_eq!(labels(&trips), ["ICE 378", "RE 7"]);
@@ -1160,11 +1149,6 @@ fn db_run_joins_visits_across_boards_in_sequence_order() {
     assert_eq!(ice.headsign.as_deref(), Some("Kiel Hbf"));
     assert_eq!(ice.calls[1].arrival, time("07:15+2"));
     assert_eq!(ice.calls[1].departure, time("07:17+2"));
-    // The departure's platform, its change first; else the arrival's.
-    assert_eq!(
-        ice.calls.iter().map(|c| c.platform.as_deref()).collect::<Vec<_>>(),
-        [None, Some("6"), None, Some("12")]
-    );
     assert_eq!(ice.calls.iter().map(|c| c.cancelled).collect::<Vec<_>>(), [false, false, false, true]);
 }
 
@@ -2914,7 +2898,7 @@ async fn sweden_comes_from_trafikverket_runs_and_junction_boards() {
     let sj = trip("SJ Regional 319");
     assert_eq!(names(sj), ["Göteborg Centralstation", "Lessebo", "Emmaboda", "Nybro"]);
     assert_eq!((sj.class, &sj.numbers, sj.headsign.as_deref()), (Some(LongDistance), &vec![319], Some("Nybro")));
-    assert!(sj.calls.iter().all(|c| c.from_board && !c.cancelled && c.platform.as_deref() == Some("1")));
+    assert!(sj.calls.iter().all(|c| c.from_board && !c.cancelled));
     assert_eq!(sj.calls[2].arrival, Some(Time { planned: at("09:27"), actual: at("09:30") }));
     let route = &found.trips.iter().find(|(t, ..)| t.label == "SJ Regional 319").unwrap().1;
     assert_eq!(route, &HashSet::from(["Göteborg C", "Lessebo", "Emmaboda", "Nybro"].map(str::to_owned)));
@@ -3312,7 +3296,6 @@ fn tv_run(ident: &str, class: ProductClass, stops: &[&str]) -> crate::trafikverk
                 signature: (*sig).to_owned(),
                 arrival: moment(k),
                 departure: moment(k),
-                track: None,
             })
             .collect(),
     }

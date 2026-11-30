@@ -93,7 +93,6 @@ pub struct Stop {
     pub signature: String,
     pub arrival: Option<Moment>,
     pub departure: Option<Moment>,
-    pub track: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -181,7 +180,6 @@ struct Announcement {
     canceled: bool,
     #[serde(default)]
     deleted: bool,
-    track_at_location: Option<String>,
     #[serde(default)]
     product_information: Vec<Described>,
     #[serde(default)]
@@ -222,7 +220,7 @@ impl Announcement {
 }
 
 /// Fields asked for: everything announcements are turned into.
-const ANNOUNCEMENT_FIELDS: [&str; 12] = [
+const ANNOUNCEMENT_FIELDS: [&str; 11] = [
     "AdvertisedTrainIdent",
     "ScheduledDepartureDateTime",
     "LocationSignature",
@@ -232,7 +230,6 @@ const ANNOUNCEMENT_FIELDS: [&str; 12] = [
     "TimeAtLocation",
     "Canceled",
     "Deleted",
-    "TrackAtLocation",
     "ProductInformation",
     "TypeOfTraffic",
 ];
@@ -438,21 +435,13 @@ fn group_runs(announcements: Vec<Announcement>) -> Vec<Run> {
                     .last()
                     .is_some_and(|s| s.signature == a.location_signature && departs && s.departure.is_none());
                 if !completes {
-                    stops.push(Stop {
-                        signature: a.location_signature.clone(),
-                        arrival: None,
-                        departure: None,
-                        track: None,
-                    });
+                    stops.push(Stop { signature: a.location_signature.clone(), arrival: None, departure: None });
                 }
                 let Some(stop) = stops.last_mut() else { continue };
                 if departs {
                     stop.departure = Some(a.moment());
                 } else {
                     stop.arrival = Some(a.moment());
-                }
-                if stop.track.is_none() {
-                    stop.track.clone_from(&a.track_at_location);
                 }
             }
             Some(Run { key, product, class, stops })
