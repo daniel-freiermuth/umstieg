@@ -2,7 +2,10 @@
 // buffer) meeting every need, by McRAPTOR over the drawn network: round k
 // boards the k-th train. Unlike `bestThrough` it keeps no path rules (no
 // station twice, no detours): the four criteria rule out what those rules
-// would, except where only such a path passes a pick.
+// would, except where only such a path passes a pick. Two rules take their
+// place: never back to the start, and a change is missed by at most
+// `missedBy` from the latest time reached, so that short loops can't add up
+// missed changes into catching a train long gone.
 
 import {
   type Call,
@@ -30,6 +33,8 @@ interface Label {
   dep: number;
   /** When it is here, ready to go on. */
   arr: number;
+  /** The latest time reached so far: a train leaving more than `missedBy` before it is gone. */
+  now: number;
   rides: number;
   /** Worst change buffer so far, null before a change. */
   slack: number | null;
@@ -50,8 +55,9 @@ interface Aboard {
   /** Position of the boarding call in the run, and the train's departure there. */
   board: number;
   boarded: number;
-  /** The connection's departure from the origin. */
+  /** The connection's departure from the origin, and the latest time reached when boarding. */
   dep: number;
+  now: number;
   slack: number | null;
   met: number;
   /** With forward only, the least remaining time where boarded. */
@@ -63,9 +69,11 @@ const covers = (a: number, b: number): boolean => (a & b) === b;
 
 /**
  * `a` is no worse than `b` in anything that matters from here on, and better
- * in one, or equal. While a picked walk (`timed`) is still to come, only the
- * same arrival will do: a walk starts when the train is left. And `a` may go
- * on wherever `b` may: it isn't kept from a station `b` may come back to.
+ * in one, or equal. While a picked walk or stay (`timed`) is still to come,
+ * only the same arrival will do: a walk starts when the train is left, and a
+ * missed change's wait reaches back from the arrival. And `a` may go on
+ * wherever `b` may: it isn't kept from a station `b` may come back to, nor
+ * further behind (`now`).
  */
 function dominates(a: Label, b: Label, timed: number, origin: number): boolean {
   return (
@@ -73,6 +81,8 @@ function dominates(a: Label, b: Label, timed: number, origin: number): boolean {
     a.dep >= b.dep &&
     // Stryker disable next-line ConditionalExpression,EqualityOperator: pruning only where weaker (`false`, `<`), as above; stronger (`true`, `>`, `!==`) is tested.
     (covers(b.met, timed) ? a.arr <= b.arr : a.arr === b.arr) &&
+    // Stryker disable next-line ConditionalExpression,EqualityOperator: pruning only where weaker (`false`, `<`), as above; stronger (`true`, `>`) is tested.
+    a.now <= b.now &&
     // Stryker disable next-line EqualityOperator: pruning only where weaker (`<`), as above; stronger (`>`) is tested.
     a.rides <= b.rides &&
     // Stryker disable next-line EqualityOperator: pruning only where weaker (`>`), as above; stronger (`<`) is tested.
@@ -88,6 +98,7 @@ function dominates(a: Label, b: Label, timed: number, origin: number): boolean {
 const same = (a: Label, b: Label): boolean =>
   a.dep === b.dep &&
   a.arr === b.arr &&
+  a.now === b.now &&
   a.rides === b.rides &&
   capped(a.slack) === capped(b.slack) &&
   a.met === b.met &&
@@ -187,7 +198,7 @@ export function bestConnections(
       0,
     );
   // Stryker disable next-line ConditionalExpression: pruning only where weaker (`true`: every pick timed, so more labels need the same arrival to be beaten); `false` is tested.
-  const timed = needs.reduce((m, n, k) => (n.kind === "walk" ? m | bit(k) : m), 0);
+  const timed = needs.reduce((m, n, k) => (n.kind === "walk" || n.kind === "stay" ? m | bit(k) : m), 0);
 
   // Every label kept per station, none dominating another.
   const bags = new Map<number, Label[]>();
@@ -209,6 +220,7 @@ export function bestConnections(
   const start: Label = {
     dep: 0,
     arr: 0,
+    now: 0,
     rides: 0,
     slack: null,
     met: atStation(origin),
@@ -275,6 +287,7 @@ export function bestConnections(
             const label: Label = {
               dep: a.dep,
               arr,
+              now: Math.max(a.now, arr),
               rides: round,
               slack: a.slack,
               met: a.met,
@@ -296,23 +309,25 @@ export function bestConnections(
         const boarded = c.dep;
         if (boarded === null || run.skips.has(j) || run.setdowns.has(j)) return;
         for (const l of boarding.get(c.station) ?? []) {
-          let dep: number, slack: number | null, met: number;
+          let dep: number, now: number, slack: number | null, met: number;
           if (l.rides === 0) {
             // From the origin, or where a walk from it leads (`arr` is its length).
             const out = boarded - (l.walked ? l.arr : 0);
             if (out < limits.from || out > limits.until) continue;
             dep = out;
+            now = boarded;
             slack = null;
             met = l.walked ? l.met | walking(origin, l.station, out) | staying(l.station, boarded, boarded) : l.met;
           } else {
-            if (boarded < l.arr - missedBy) continue;
+            if (boarded < l.now - missedBy) continue;
             dep = l.dep;
+            now = l.now;
             slack = Math.min(l.slack ?? Infinity, boarded - l.arr);
             met = l.met | staying(l.station, Math.min(l.arr, boarded), Math.max(l.arr, boarded));
           }
           met |= atStation(c.station);
           const bound = lb === null ? Infinity : (lb[c.station] ?? -Infinity);
-          aboard.push({ from: l, board: j, boarded, dep, slack, met, bound });
+          aboard.push({ from: l, board: j, boarded, dep, now, slack, met, bound });
         }
       });
     }
@@ -325,6 +340,7 @@ export function bestConnections(
         const label: Label = {
           dep: l.dep,
           arr: end,
+          now: Math.max(l.now, end),
           rides: l.rides,
           slack: l.slack,
           met: l.met | staying(l.station, l.arr, l.arr) | walking(l.station, to, l.arr) | atStation(to),

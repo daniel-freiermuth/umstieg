@@ -1395,7 +1395,7 @@ function looseValid(path: Step[], l: Limits): boolean {
     arrival - leave <= l.maxDuration &&
     rides.length - 1 <= l.maxChanges &&
     !later.some((s) => start.has(s)) &&
-    slackOf(path) >= -l.missedBy
+    behindOf(path) <= l.missedBy
   );
 }
 
@@ -1431,8 +1431,8 @@ const beaten = (a: Key, b: Key): boolean =>
 function randomNeeds(rnd: (n: number) => number, all: Step[][]): Need[] {
   const some = all[rnd(Math.max(all.length, 1))];
   const needs: Need[] = [];
-  for (const s of some ?? []) {
-    if (rnd(3) > 0) continue;
+  some?.forEach((s, i) => {
+    if (rnd(3) > 0) return;
     if (s.kind === "walk") needs.push({ kind: "walk", from: s.from, to: s.to, at: s.start });
     else {
       const [a, b] = s.calls;
@@ -1441,8 +1441,17 @@ function randomNeeds(rnd: (n: number) => number, all: Step[][]): Need[] {
       if (rnd(2) === 0 && b) needs.push({ kind: "station", station: b.station });
       const [stand, leave] = [b?.arr ?? null, b?.dep ?? null];
       if (b && stand !== null && leave !== null) needs.push({ kind: "stay", station: b.station, at: stand });
+      // A point of the wait where the connection changes, missed (the next train left before) or not.
+      const end = s.calls[s.calls.length - 1];
+      const next = some[i + 1];
+      const board = next?.kind === "ride" ? next.calls[0] : undefined;
+      const [came, out] = [end?.arr ?? null, board?.dep ?? null];
+      if (end && board?.station === end.station && came !== null && out !== null) {
+        const [lo, hi] = [Math.min(came, out), Math.max(came, out)];
+        needs.push({ kind: "stay", station: end.station, at: lo + rnd(hi - lo + 1) });
+      }
     }
-  }
+  });
   return needs;
 }
 
@@ -1456,6 +1465,24 @@ function slackOf(path: Step[]): number {
     }
     if (ready !== null) worst = Math.min(worst, (s.calls[0]?.dep ?? 0) - ready);
     ready = s.calls[s.calls.length - 1]?.arr ?? 0;
+  }
+  return worst;
+}
+
+/** How far behind a train's departure the connection is at most when it boards it: the latest time reached before minus that departure. */
+function behindOf(path: Step[]): number {
+  let worst = -Infinity,
+    ready: number | null = null,
+    now = -Infinity;
+  for (const s of path) {
+    if (s.kind === "walk") {
+      if (ready !== null) ready += s.end - s.start;
+      now = Math.max(now, ready ?? now);
+      continue;
+    }
+    if (ready !== null) worst = Math.max(worst, now - (s.calls[0]?.dep ?? 0));
+    ready = s.calls[s.calls.length - 1]?.arr ?? 0;
+    now = Math.max(now, ready);
   }
   return worst;
 }

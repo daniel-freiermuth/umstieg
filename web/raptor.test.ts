@@ -419,6 +419,66 @@ describe("bestConnections: picks", () => {
     }
   });
 
+  test("a stay picked on a missed change's wait: only the later arrival stands there then", () => {
+    // Train 2 reaches 1 at 15, train 1 at 20; train 3 leaves at 18, so train 1 misses
+    // it by 2 (a train waits) and stands at 1 from 18 to 20. Arriving at 15 waits 15 to 18.
+    const net = [
+      ride(2, [
+        [0, 10],
+        [1, 15],
+      ]),
+      ride(1, [
+        [0, 10],
+        [1, 20],
+      ]),
+      ride(3, [
+        [1, 18],
+        [9, 40],
+      ]),
+    ];
+    expect(search(net)).toEqual(["2:0>1@10 3:1>9@18"]);
+    expect(search(net, [{ kind: "stay", station: 1, at: 19 * M }])).toEqual(["1:0>1@10 3:1>9@18"]);
+  });
+
+  test("missed changes don't add up: a train is caught at most missedBy before the latest time reached", () => {
+    // Train 1 reaches 1 at 20. Out and back on shuttles 2 (1 at 16 to 2 at 18) and 3 (2 at
+    // 14 to 1 at 16) misses each change by 4, within 5, but would be back at 1 "at 16" to
+    // catch train 4 at 12, 8 before arriving. Only train 5 at 25 is caught.
+    const net = [
+      ride(1, [
+        [0, 10],
+        [1, 20],
+      ]),
+      ride(2, [
+        [1, 16],
+        [2, 18],
+      ]),
+      ride(3, [
+        [2, 14],
+        [1, 16],
+      ]),
+      ride(4, [
+        [1, 12],
+        [9, 30],
+      ]),
+      ride(5, [
+        [1, 25],
+        [9, 40],
+      ]),
+    ];
+    expect(search(net)).toEqual(["1:0>1@10 5:1>9@25"]);
+    // Within the limit after the loop, the shuttles still do: train 4 at 16 is 4 behind.
+    expect(
+      search([
+        ...net.slice(0, 3),
+        ride(4, [
+          [1, 16],
+          [9, 30],
+        ]),
+      ]),
+    ).toContain("1:0>1@10 4:1>9@16");
+  });
+
   test("standing at the origin before the first train is no stay there", () => {
     const net = [
       ride(1, [
