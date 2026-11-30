@@ -71,11 +71,16 @@ fn time_zone(s: &str) -> Result<TimeZone, String> {
 
 /// This machine's time zone: TZ ("Europe/Berlin", ":Europe/Berlin" or a
 /// zoneinfo path) if set, else /etc/localtime, named by /etc/timezone where
-/// it is a copy rather than a link; one the plot page can show. A name the
-/// system's tzdb lacks comes from the bundled copy, as for `--time-zone`.
+/// it is a copy rather than a link, else /etc/timezone's where there is no
+/// /etc/localtime; one the plot page can show. A name the system's tzdb lacks
+/// comes from the bundled copy, as for `--time-zone`.
 fn machine_zone() -> Result<TimeZone> {
     let zone = TimeZone::try_system()
-        .or_else(|err| bundled_zone(Path::new("/etc/localtime")).ok_or(err))
+        .or_else(|err| {
+            bundled_zone(Path::new("/etc/localtime"))
+                .or_else(|| etc_timezone_zone(Path::new("/etc/timezone"), Path::new("/etc/localtime")))
+                .ok_or(err)
+        })
         .context("cannot tell this machine's time zone; give --time-zone")?;
     let zone = match zone.iana_name() {
         Some(_) => zone,
@@ -92,13 +97,18 @@ fn machine_zone() -> Result<TimeZone> {
 /// is a copy, not a link (a container's bind mount of the host's), without a
 /// name, and Debian and its containers name it there. That name goes stale
 /// (a Debian image's "Etc/UTC" under a host's localtime), so one whose rules
-/// differ is not taken.
+/// differ is not taken. Where there is no `localtime` at all (an image
+/// without one that gets only /etc/timezone), the name is taken, as
+/// iana-time-zone took it before the move to jiff.
 fn etc_timezone_zone(etc_timezone: &Path, localtime: &Path) -> Option<TimeZone> {
     if std::env::var_os("TZ").is_some() {
         return None;
     }
     let name = std::fs::read_to_string(etc_timezone).ok()?;
     let zone = time_zone(name.trim()).ok()?;
+    if localtime.symlink_metadata().is_err_and(|err| err.kind() == std::io::ErrorKind::NotFound) {
+        return Some(zone);
+    }
     let local = TimeZone::tzif(name.trim(), &std::fs::read(localtime).ok()?).ok()?;
     same_rules(&zone, &local).then_some(zone)
 }

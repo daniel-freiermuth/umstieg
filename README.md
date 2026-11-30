@@ -32,7 +32,8 @@ group, and their fallbacks show what still works. `umstieg --help` lists all opt
 
 Times are in `--time-zone` (e.g. `Europe/Berlin`; default: this machine's, from
 `TZ` or `/etc/localtime`, named by `/etc/timezone` where it is a copy rather
-than a link and that name's rules are the copy's), both `--at` as given and
+than a link and that name's rules are the copy's, or from `/etc/timezone` where
+there is no `/etc/localtime`), both `--at` as given and
 every time shown, and each shown time names its zone (`06:39 CEST`). Zone
 rules come from the system's tzdb (`/usr/share/zoneinfo`), so a tzdata update
 applies without a rebuild.

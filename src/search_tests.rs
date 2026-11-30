@@ -313,6 +313,18 @@ fn with_tz_unset_etc_timezone_names_the_zone_of_the_localtime_copy() {
         let env = [("TZDIR", tzdir.as_os_str()), (DIR, tmp.path().as_os_str()), (EXPECT, expect.as_ref())];
         testkit::rerun_with_env(test, &env);
     }
+    // No /etc/localtime at all (an image without one that gets only
+    // /etc/timezone): no rules to check the name against, so it is taken, as
+    // iana-time-zone took it before the move to jiff.
+    std::fs::remove_file(tmp.path().join("localtime")).unwrap();
+    with(Some("Europe/Stockholm\n"), None, "Europe/Stockholm");
+    with(Some("Factory\n"), None, "none");
+    with(Some("Europe/Stockholm\n"), Some("Europe/Berlin"), "none");
+    with(None, None, "none");
+    // A dangling link is a localtime whose rules can't be read, not a
+    // missing one: the name is not taken.
+    std::os::unix::fs::symlink(tmp.path().join("nowhere"), tmp.path().join("localtime")).unwrap();
+    with(Some("Europe/Stockholm\n"), None, "none");
 }
 
 /// The report for `tt`, departing 08:00–09:00, changes taking no time at all.
