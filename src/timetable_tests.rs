@@ -2686,10 +2686,12 @@ async fn trafikverket_boards_and_runs_are_drawn_as_they_come() {
     }
     assert!(rest.is_empty(), "{rest:?}");
 
+    // Göteborg's board lists 319's departure only, as its run has it: an
+    // arrival there would stand in the picture for the run's (none).
     let goteborg = Item::Asked {
         place: Place { name: "Göteborg C".to_owned(), at: GOTEBORG },
         span: Some((at("05:00").as_second(), at("08:00").as_second())),
-        seen: vec![Seen(id("319"), Some(at("06:04").as_second()), Some(at("06:04").as_second()))],
+        seen: vec![Seen(id("319"), None, Some(at("06:04").as_second()))],
     };
     assert!(drawn.contains(&goteborg), "{drawn:?}");
     let s = |hhmm: &str| Some(at(hhmm).as_second());

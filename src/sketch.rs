@@ -157,7 +157,8 @@ fn run_id(key: &trafikverket::RunKey) -> String {
     format!("tv:{}/{}", key.ident, key.date)
 }
 
-/// A Trafikverket board at `station`, if it has a position.
+/// A Trafikverket board at `station`, if it has a position: each run's
+/// earliest announcement there, its arrival or departure only.
 pub fn tv_board(
     station: &trafikverket::Station,
     (from, until): (Timestamp, Timestamp),
@@ -168,7 +169,11 @@ pub fn tv_board(
         span: Some((from.as_second(), until.as_second())),
         seen: seen
             .iter()
-            .map(|s| Seen(run_id(&s.run), Some(s.planned.as_second()), Some(s.planned.as_second())))
+            .map(|s| {
+                let time = Some(s.live.unwrap_or(s.planned).as_second());
+                let (arrival, departure) = if s.departs { (None, time) } else { (time, None) };
+                Seen(run_id(&s.run), arrival, departure)
+            })
             .collect(),
     })
 }

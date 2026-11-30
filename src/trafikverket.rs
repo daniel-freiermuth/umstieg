@@ -67,11 +67,15 @@ pub struct RunKey {
     pub date: String,
 }
 
-/// A train seen on a station's board.
+/// A train seen on a station's board: its earliest announcement there.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Seen {
     pub run: RunKey,
     pub planned: Timestamp,
+    /// Actual time once passed, else the forecast, if there is one.
+    pub live: Option<Timestamp>,
+    /// A departure, else an arrival.
+    pub departs: bool,
     pub class: ProductClass,
 }
 
@@ -322,9 +326,15 @@ impl Trafikverket {
         let mut seen: Vec<Seen> = announcements
             .iter()
             .filter(|a| a.is_train())
-            .map(|a| Seen { run: a.run(), planned: a.advertised_time_at_location, class: a.class() })
+            .map(|a| Seen {
+                run: a.run(),
+                planned: a.advertised_time_at_location,
+                live: a.moment().live,
+                departs: a.activity_type == "Avgang",
+                class: a.class(),
+            })
             .collect();
-        seen.sort_by(|a, b| a.run.cmp(&b.run).then(a.planned.cmp(&b.planned)));
+        seen.sort_by(|a, b| a.run.cmp(&b.run).then(a.planned.cmp(&b.planned)).then(a.departs.cmp(&b.departs)));
         seen.dedup_by(|a, b| a.run == b.run);
         Ok(seen)
     }
