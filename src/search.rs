@@ -349,26 +349,10 @@ pub async fn run(
         missed_by,
         forward_only: args.forward_only,
     };
-    let (mut built, found, limits, lower_bound) = blocking(events, move |_| {
-        let net = Network::new(&built.timetable)?;
-        let found = match reach::connections(&net, &limits)? {
-            Some(found) => Some((found.fastest, drawn(&net, found.pieces, limits.missed_by)?)),
-            None => None,
-        };
-        // The bounds forward-only kept to: completing stops below can lower them.
-        let lower_bound = limits.forward_only.then(|| net.lower_bound.clone());
-        Ok((built, found, limits, lower_bound))
-    })
-    .await?;
-    let (fastest, network) = match found {
-        Some((fastest, (connections, mut network))) => {
-            let wanted = complete::wanted(&built.timetable, &connections.rides);
-            let completing = complete_stops(&motis, &mut built.timetable, &wanted, &mut network, events, &sketch);
-            ticking(completing, events, asked).await;
-            (Some(fastest), network)
-        }
-        None => (None, Usable::default()),
+    let completing = async |tt: &mut timetable::Timetable, wanted: &[timetable::TripIdx], network: &mut Usable| {
+        ticking(complete_stops(&motis, tt, wanted, network, events, &sketch), events, asked).await;
     };
+    let (built, limits, Found { fastest, network, lower_bound }) = searched(built, limits, events, completing).await?;
     let requests = feeds.summary(&motis);
     // What the search cost the services, for the operator (Transitous asks to keep the load light).
     tracing::info!(
@@ -407,6 +391,46 @@ fn timetable_sketch(tt: &timetable::Timetable) -> sketch::Item {
     let heights: Vec<Option<i32>> =
         plot::remaining_ride_minutes(tt).map(|h| h.into_iter().collect()).unwrap_or_default();
     sketch::timetable(tt, &heights)
+}
+
+/// What a search found: the fastest connection, what the connections and
+/// their changes' fallbacks use, and with `--forward-only` the lower bounds
+/// the search kept to.
+struct Found {
+    fastest: Option<SignedDuration>,
+    network: Usable,
+    lower_bound: Option<timetable::PerStation<Option<SignedDuration>>>,
+}
+
+/// What the connections within `limits` use, and the fallbacks of their
+/// changes, with `complete` filling in the stops of the trains they ride
+/// that only DB boards know.
+async fn searched(
+    built: timetable::Build,
+    limits: Limits,
+    events: &(dyn Fn(Event<'_>) + Sync),
+    complete: impl AsyncFnOnce(&mut timetable::Timetable, &[timetable::TripIdx], &mut Usable),
+) -> Result<(timetable::Build, Limits, Found)> {
+    let (mut built, found, limits, lower_bound) = blocking(events, move |_| {
+        let net = Network::new(&built.timetable)?;
+        let found = match reach::connections(&net, &limits)? {
+            Some(found) => Some((found.fastest, drawn(&net, found.pieces, limits.missed_by)?)),
+            None => None,
+        };
+        // The bounds forward-only kept to: completing stops below can lower them.
+        let lower_bound = limits.forward_only.then(|| net.lower_bound.clone());
+        Ok((built, found, limits, lower_bound))
+    })
+    .await?;
+    let (fastest, network) = match found {
+        Some((fastest, (connections, mut network))) => {
+            let wanted = complete::wanted(&built.timetable, &connections.rides);
+            complete(&mut built.timetable, &wanted, &mut network).await;
+            (Some(fastest), network)
+        }
+        None => (None, Usable::default()),
+    };
+    Ok((built, limits, Found { fastest, network, lower_bound }))
 }
 
 /// What the connections use, and also what the fallbacks of every change on
