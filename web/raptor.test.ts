@@ -444,6 +444,20 @@ describe("bestConnections: walks on from walks", () => {
     ];
     expect(search(net)).toEqual(["1:0>1@10 2:1>9@25"]);
     expect(search(net, [{ kind: "station", station: 2 }])).toEqual(["1:0>1@10 walk 1>2@20 walk 2>1@20 2:1>9@25"]);
+    // Among labels the loop's don't beat (train 3 leaves later): coming back equal, a label
+    // is still dropped, not kept as a tie (train 4 after train 1: a longer buffer).
+    const among = [
+      ...net,
+      ride(3, [
+        [0, 15],
+        [1, 40],
+      ]),
+      ride(4, [
+        [1, 45],
+        [9, 60],
+      ]),
+    ];
+    expect(search(among)).toEqual(["3:0>1@15 4:1>9@45", "1:0>1@10 2:1>9@25", "1:0>1@10 4:1>9@45"]);
     // Before the first train, with a picked walk on the loop.
     const lead = [
       walk(0, 1, 2),
