@@ -10,39 +10,41 @@ additional_cargo_test_args = ["--profile=mutants"]
 minimum_test_timeout = 60
 # Equivalent mutants: same results, at most slower. Each with why.
 exclude_re = [
-  # Re-offering an equal value never settles the scan (earliest_arrival,
-  # lower_bounds, fastest_journeys share improve): hangs, wasting the timeout.
+  # Re-offering an equal value never settles the scan (lower_bounds,
+  # fastest_journeys share improve): hangs, wasting the timeout.
   'replace improve -> bool with true$',
   'replace < with (==|<=) in improve$',
   # At pop time d >= best, so this only stops skipping stale heap entries, which
-  # can't improve anything. (The Dijkstra lives in shortest_paths since ccf9503.)
+  # can't improve anything (shortest_paths, and shortest_walks the same way).
   'replace > with < in shortest_paths$',
+  'replace > with < in shortest_walks$',
+  # Re-pushing a walk as short as the best known: the same distances, more work.
+  'replace < with <= in shortest_walks$',
   # Pushes a second entry with the same departure instead of overwriting; lookups take the last one.
   'replace match guard last\.0 == r\.departure with false in fastest_journeys',
   # settle with `||` repeats a pass that reports changes forever (a chunk with a
   # zero-time ride in fastest_journeys), and otherwise until a pass changes
   # nothing, which leaves the same profiles: an equal goal is no improvement and
   # an equal profile entry returns early. The mutant only hangs.
-  'enumerate\.rs:\d+:\d+: replace && with \|\| in settle$',
-  # Recomputes fastest_with(missed_by <= 0), or the search for the fastest with
-  # it: the same or a stricter search that already found nothing.
-  'replace match guard limits\.missed_by > SignedDuration::ZERO with true in enumerate_reporting$',
-  'replace > with >= in enumerate_reporting$',
-  # Lists again with the limit just used: the same list.
-  'replace match guard f == fastest_duration with false in enumerate_reporting$',
-  # Of connections equally fast, keeps the last found instead of the first:
-  # the same fastest, and either one on the page's network bounds it the same.
-  'replace < with <= in fastest_listed$',
-  # Riding a train past the deadline stops at its first stop: no node, no chain.
-  "replace match guard departure > d with false in Search<'_>::explore",
-  # presence is empty exactly when no ride was taken, so this arm can't match then.
-  "replace match guard !first with true in Search<'_>::explore",
-  # Defers to `record` what `detour` prunes at boarding: with --forward-only,
-  # every such alternative; without, those from an earlier stop closer by the
-  # best case. `record` prunes every chain using one all the same (it arrives
-  # by the deadline and, with --forward-only, leaves the train where less
-  # remains than where it boards, so than at the earlier stop): same results, slower.
-  "replace \\|\\| with && in Search<'_>::detour$",
+  'reach\.rs:\d+:\d+: replace && with \|\| in settle$',
+  # Recomputes the fastest with missed_by <= 0: the same or a stricter search
+  # that already found nothing.
+  'replace match guard limits\.missed_by > SignedDuration::ZERO with true in connections$',
+  'replace > with >= in connections$',
+  # Pruning only: keeping every way (never beaten) decides the same, slower.
+  'replace (Head|Tail)::beats -> bool with false$',
+  # A node with no way there or no way on draws nothing either way: the
+  # walks and the wait from it need a fitting pair. Only more work.
+  "replace \\|\\| with && in Graph<'n>::draw$",
+  # The rounds: going on while one is left with nothing fresh hangs (the
+  # fallbacks' fastest allows any number of trains); one round more rides
+  # nothing new (no fresh boardings after the last), and boarding one train
+  # more than allowed gives ways with too many trains to fit any way on.
+  "replace && with \\|\\| in Graph<'n>::forward$",
+  "replace < with <= in Graph<'n>::forward$",
+  # A tail leaving at the node's time is either among the later ones (taken
+  # at the node's time) or among the earlier ones (taken as is): the same.
+  "replace < with <= in Graph<'n>::board_backward$",
   # A cache file exactly ttl old to the nanosecond can't be produced.
   'replace < with <= in DiskCache::get_or_fetch',
   # Bearings from coordinates are never exactly SAME_DIRECTION_DEGREES apart.
@@ -52,11 +54,6 @@ exclude_re = [
   # A stop of the other copy at the very time of the first or last known call
   # is at another station: a train isn't at two at once.
   'replace < with <= in add_stops',
-  # Progress reports: tests report at every state (stride 1, no interval), so
-  # the production stride and the clock check can't change what tests see.
-  'enumerate\.rs:\d+:\d+: replace << with >>',
-  "replace && with \\|\\| in Search<'_>::report_due",
-  "replace Search<'_>::report_due -> bool with true",
   # A stop missing from one copy at the very time of a stop both have: a train
   # isn't at two stations at once, so the anchors around it don't change.
   'replace < with <= in anchored$',
