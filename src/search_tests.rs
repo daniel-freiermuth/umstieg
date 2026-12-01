@@ -418,6 +418,44 @@ fn no_connection(outcome: Outcome) -> String {
     report
 }
 
+/// The rides the plot draws, as their tooltips' first line ("RE 1 · 08:00 UTC A → 08:20 UTC Y"), sorted.
+fn drawn_rides(outcome: &Outcome) -> Vec<String> {
+    let Outcome::Plot(plot) = outcome else { panic!("no plot") };
+    let data = testkit::embedded_json(plot, "data");
+    let mut rides: Vec<String> = data["network"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| &data["pieces"][usize::try_from(i.as_u64().unwrap()).unwrap()])
+        .filter(|p| p["kind"] == "ride")
+        .map(|p| p["info"].as_str().unwrap().to_owned())
+        .collect();
+    rides.sort();
+    rides
+}
+
+/// The fastest connection rides through X, where RE 1's stop is cancelled,
+/// and comes back there for RE 3: a station passed without stopping isn't
+/// one visited, so it counts, and the travel time limit is an hour above it.
+/// IC 4, the fastest connection never passing a station twice, is slower
+/// than that and isn't drawn.
+#[test]
+fn the_fastest_connection_may_come_back_to_a_stop_it_passed_cancelled() {
+    let mut b = Builder::new();
+    let re1 = b.trip("RE 1", &[("A", "", "08:00"), ("X", "08:10", "08:11"), ("Y", "08:20", "")]);
+    b.cancel(re1, "X");
+    b.trip("RB 2", &[("Y", "", "08:25"), ("X", "08:35", "")]);
+    b.trip("RE 3", &[("X", "", "08:40"), ("C", "09:00", "")]);
+    b.trip("IC 4", &[("A", "", "08:00"), ("C", "10:30", "")]);
+    let outcome = report(b.build("A", "C"));
+    assert_eq!(
+        drawn_rides(&outcome),
+        ["RB 2 · 08:25 UTC Y → 08:35 UTC X", "RE 1 · 08:00 UTC A → 08:20 UTC Y", "RE 3 · 08:40 UTC X → 09:00 UTC C",]
+    );
+    let summary = subtitle(outcome);
+    assert!(summary.contains(" · fastest 1h00 · limits: ≤ 2h00 travel time, "), "{summary}");
+}
+
 #[test]
 fn a_change_without_slack_is_made_not_missed() {
     let mut b = Builder::new();
