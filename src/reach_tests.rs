@@ -405,6 +405,19 @@ fn same_trains_changing_at_different_stations_are_all_drawn() {
     assert_eq!(found(&tt, &limits(&tt, "08:00", "08:00")).1, expected);
 }
 
+/// RE 2 gets to C at 08:30 too, as RE 1 does: changing onto it there is a
+/// change like any other, its wait drawn, though for those on RE 2 it is
+/// staying on.
+#[test]
+fn changing_onto_a_train_arriving_with_the_one_left_draws_the_wait() {
+    let mut b = Builder::new();
+    b.trip("RE 1", &[("A", "", "08:00"), ("C", "08:30", "")]);
+    b.trip("RE 2", &[("B", "", "08:05"), ("C", "08:30", "08:35"), ("D", "09:00", "")]);
+    let tt = b.build("A", "D");
+    let expected = ["RE 1 A-C", "RE 2 C-D", "wait C 08:30-08:35"];
+    assert_eq!(found(&tt, &limits(&tt, "08:00", "08:00")), (Some(60), strings(&expected)));
+}
+
 /// Staying on RE 2 at C is no change, so no wait is drawn there, although
 /// RE 3 gets to C at the same time: only after stopping at the destination,
 /// where every connection on it ends.
