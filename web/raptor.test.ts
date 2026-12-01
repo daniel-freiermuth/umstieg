@@ -440,6 +440,34 @@ describe("bestConnections: picks", () => {
     expect(search(net, [{ kind: "stay", station: 1, at: 19 * M }])).toEqual(["1:0>1@10 3:1>9@18"]);
   });
 
+  test("a stay picked where a walk leads: the later arrival walked there stands there then", () => {
+    // Trains 1 and 2 reach 1 at 20 and 24, a 2-minute walk leads to 2, train 3 leaves
+    // there at 24: walked from train 2 it is missed by 2 (a train waits), standing at 2
+    // from 24 to 26; walked from train 1 one stands there from 22 to 24. The walks back
+    // and to 3 make loops among the stations walked to 2 from (3 too far away to lead to
+    // anything): finding them ends.
+    const net = [
+      ride(1, [
+        [0, 10],
+        [1, 20],
+      ]),
+      ride(2, [
+        [0, 10],
+        [1, 24],
+      ]),
+      walk(1, 2, 2),
+      walk(2, 1, 2),
+      walk(1, 3, 200),
+      walk(3, 1, 200),
+      ride(3, [
+        [2, 24],
+        [9, 40],
+      ]),
+    ];
+    expect(search(net)).toEqual(["1:0>1@10 walk 1>2@20 3:2>9@24"]);
+    expect(search(net, [{ kind: "stay", station: 2, at: 25 * M }])).toEqual(["2:0>1@10 walk 1>2@24 3:2>9@24"]);
+  });
+
   test("missed changes don't add up: a train is caught at most missedBy before the latest time reached", () => {
     // Train 1 reaches 1 at 20. Out and back on shuttles 2 (1 at 16 to 2 at 18) and 3 (2 at
     // 14 to 1 at 16) misses each change by 4, within 5, but would be back at 1 "at 16" to

@@ -1508,13 +1508,35 @@ function bestConnections(pieces, network2, limits, needs) {
   const staying = (s, from, to) => needs.reduce((m, n, k) => n.kind === "stay" && n.station === s && from <= n.at && n.at <= to ? m | bit(k) : m, 0);
   const stretch2 = (trip, a, b) => needs.reduce((m, n, k) => n.kind === "ride" && n.trip === trip && n.from === a.station && n.at === a.dep && n.to === b.station && n.until === b.arr ? m | bit(k) : m, 0);
   const walking = (from, to, start2) => needs.reduce((m, n, k) => n.kind === "walk" && n.from === from && n.to === to && n.at === start2 ? m | bit(k) : m, 0);
-  const timed = needs.reduce((m, n, k) => n.kind === "walk" || n.kind === "stay" ? m | bit(k) : m, 0);
+  const timedAt = new Map;
+  const walkedFrom = new Map;
+  for (const [from, tos] of walks)
+    for (const to of tos.keys())
+      entry(walkedFrom, to, () => []).push(from);
+  needs.forEach((n, k) => {
+    if (n.kind !== "walk" && n.kind !== "stay")
+      return;
+    const at = n.kind === "walk" ? n.from : n.station;
+    const seen = new Set([at]);
+    for (const queue = [at];queue.length > 0; ) {
+      const s = item(queue, queue.length - 1);
+      queue.pop();
+      timedAt.set(s, (timedAt.get(s) ?? 0) | bit(k));
+      for (const f of walkedFrom.get(s) ?? []) {
+        if (seen.has(f))
+          continue;
+        seen.add(f);
+        queue.push(f);
+      }
+    }
+  });
+  const timedFor = (l) => timedAt.get(l.station) ?? 0;
   const bags = new Map;
   const keep = (l) => {
     const bag = bags.get(l.station) ?? [];
-    if (bag.some((o) => dominates(o, l, timed, origin) && !same(o, l)))
+    if (bag.some((o) => dominates(o, l, timedFor(l), origin) && !same(o, l)))
       return false;
-    bags.set(l.station, bag.filter((o) => !(dominates(l, o, timed, origin) && !same(l, o))));
+    bags.set(l.station, bag.filter((o) => !(dominates(l, o, timedFor(o), origin) && !same(l, o))));
     bags.get(l.station)?.push(l);
     return true;
   };

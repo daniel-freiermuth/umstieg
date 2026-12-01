@@ -17,7 +17,7 @@ import {
   type Stretch,
   callsOf,
 } from "./best";
-import { item } from "./util";
+import { entry, item } from "./util";
 
 /** A train's run: its calls, the stops it only passes and those it is never boarded at. */
 interface Run {
@@ -69,11 +69,13 @@ const covers = (a: number, b: number): boolean => (a & b) === b;
 
 /**
  * `a` is no worse than `b` in anything that matters from here on, and better
- * in one, or equal. While a picked walk or stay (`timed`) is still to come,
- * only the same arrival will do: a walk starts when the train is left, and a
- * missed change's wait reaches back from the arrival. And `a` may go on
- * wherever `b` may: it isn't kept from a station `b` may come back to, nor
- * further behind (`now`).
+ * in one, or equal. Where a picked walk or stay still to come starts or is
+ * stood (or is walked to from here: a walk carries the arrival on), only the
+ * same arrival will do (`timed`, its bits): a walk starts when the train is
+ * left, and a missed change's wait reaches back from the arrival. Elsewhere
+ * the earlier arrival does all the later one does: whatever it goes on with
+ * gets both there at the same time. And `a` may go on wherever `b` may: it
+ * isn't kept from a station `b` may come back to, nor further behind (`now`).
  */
 function dominates(a: Label, b: Label, timed: number, origin: number): boolean {
   return (
@@ -197,19 +199,40 @@ export function bestConnections(
       (m, n, k) => (n.kind === "walk" && n.from === from && n.to === to && n.at === start ? m | bit(k) : m),
       0,
     );
-  // Stryker disable next-line ConditionalExpression: pruning only where weaker (`true`: every pick timed, so more labels need the same arrival to be beaten); `false` is tested.
-  const timed = needs.reduce((m, n, k) => (n.kind === "walk" || n.kind === "stay" ? m | bit(k) : m), 0);
+  // Per station, the timed picks starting or stood there or at a station walked to from it
+  // (walks one after another included): only there does the arrival decide whether they are met.
+  const timedAt = new Map<number, number>();
+  const walkedFrom = new Map<number, number[]>();
+  for (const [from, tos] of walks) for (const to of tos.keys()) entry(walkedFrom, to, () => []).push(from);
+  needs.forEach((n, k) => {
+    if (n.kind !== "walk" && n.kind !== "stay") return;
+    const at = n.kind === "walk" ? n.from : n.station;
+    const seen = new Set([at]);
+    for (const queue = [at]; queue.length > 0;) {
+      const s = item(queue, queue.length - 1);
+      queue.pop();
+      timedAt.set(s, (timedAt.get(s) ?? 0) | bit(k));
+      for (const f of walkedFrom.get(s) ?? []) {
+        if (seen.has(f)) continue;
+        seen.add(f);
+        queue.push(f);
+      }
+    }
+  });
+  // Before the first train a station has one label at most (the origin's, or the one walk from
+  // it there), so none is beaten there by arrival.
+  const timedFor = (l: Label): number => timedAt.get(l.station) ?? 0;
 
   // Every label kept per station, none dominating another.
   const bags = new Map<number, Label[]>();
   const keep = (l: Label): boolean => {
     const bag = bags.get(l.station) ?? [];
     // Stryker disable next-line ConditionalExpression,ArrowFunction,BooleanLiteral: pruning only where weaker (a beaten label kept, or uncounted but walked on from; only equal ones dropped): the same keys found; `true` is tested.
-    if (bag.some((o) => dominates(o, l, timed, origin) && !same(o, l))) return false;
+    if (bag.some((o) => dominates(o, l, timedFor(l), origin) && !same(o, l))) return false;
     bags.set(
       l.station,
       // Stryker disable next-line MethodExpression,ConditionalExpression,BooleanLiteral: pruning only where weaker (beaten labels left in the bag, or only equal ones dropped): the same keys found; dropping the others (`true`, no `!`) is tested.
-      bag.filter((o) => !(dominates(l, o, timed, origin) && !same(l, o))),
+      bag.filter((o) => !(dominates(l, o, timedFor(o), origin) && !same(l, o))),
     );
     bags.get(l.station)?.push(l);
     return true;
