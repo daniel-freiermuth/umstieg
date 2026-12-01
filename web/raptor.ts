@@ -107,7 +107,6 @@ function dominates(a: Label, b: Label, timed: number, origin: number): boolean {
     // Stryker disable next-line EqualityOperator: pruning only where weaker (`>`), as above; stronger (`<`) is tested.
     capped(a.slack) >= capped(b.slack) &&
     covers(a.met, b.met) &&
-    // Stryker disable next-line ConditionalExpression: pruning only where weaker (`false`), as above; stronger (`true`, `!==`) is tested.
     a.cues === b.cues &&
     // Stryker disable next-line ConditionalExpression,LogicalOperator: pruning only where weaker (`false`, `&&`), as above; stronger (`true`) is tested.
     (a.first === origin || a.first === b.first)
