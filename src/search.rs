@@ -349,8 +349,8 @@ pub async fn run(
         missed_by,
         forward_only: args.forward_only,
     };
-    let completing = async |tt: &mut timetable::Timetable, wanted: &[timetable::TripIdx], network: &mut Usable| {
-        ticking(complete_stops(&motis, tt, wanted, network, events, &sketch), events, asked).await;
+    let completing = async |tt: &mut timetable::Timetable, wanted: &[timetable::TripIdx]| {
+        ticking(complete_stops(&motis, tt, wanted, events, &sketch), events, asked).await;
     };
     let (built, limits, Found { fastest, network, lower_bound }) = searched(built, limits, events, completing).await?;
     let requests = feeds.summary(&motis);
@@ -403,44 +403,49 @@ struct Found {
 }
 
 /// What the connections within `limits` use, and the fallbacks of their
-/// changes, with `complete` filling in the stops of the trains they ride
-/// that only DB boards know.
+/// changes, with `complete` first filling in the stops of the trains they
+/// ride that only DB boards know. The network is then found again on the
+/// completed timetable, the one the page searches: changes at the stops
+/// filled in count like any other.
 async fn searched(
     built: timetable::Build,
     limits: Limits,
     events: &(dyn Fn(Event<'_>) + Sync),
-    complete: impl AsyncFnOnce(&mut timetable::Timetable, &[timetable::TripIdx], &mut Usable),
+    complete: impl AsyncFnOnce(&mut timetable::Timetable, &[timetable::TripIdx]),
 ) -> Result<(timetable::Build, Limits, Found)> {
-    let (mut built, found, limits, lower_bound) = blocking(events, move |_| {
+    let (mut built, wanted, limits) = blocking(events, move |_| {
         let net = Network::new(&built.timetable)?;
-        let found = match reach::connections(&net, &limits)? {
-            Some(found) => Some((found.fastest, drawn(&net, found.pieces, limits.missed_by)?)),
-            None => None,
+        let wanted = match reach::connections(&net, &limits)? {
+            Some(found) => complete::wanted(&built.timetable, &found.pieces.usable().rides),
+            None => Vec::new(),
         };
-        // The bounds forward-only kept to: completing stops below can lower them.
-        let lower_bound = limits.forward_only.then(|| net.lower_bound.clone());
-        Ok((built, found, limits, lower_bound))
+        Ok((built, wanted, limits))
     })
     .await?;
-    let (fastest, network) = match found {
-        Some((fastest, (connections, mut network))) => {
-            let wanted = complete::wanted(&built.timetable, &connections.rides);
-            complete(&mut built.timetable, &wanted, &mut network).await;
-            (Some(fastest), network)
-        }
-        None => (None, Usable::default()),
-    };
-    Ok((built, limits, Found { fastest, network, lower_bound }))
+    complete(&mut built.timetable, &wanted).await;
+    blocking(events, move |_| {
+        let net = Network::new(&built.timetable)?;
+        let lower_bound = limits.forward_only.then(|| net.lower_bound.clone());
+        let found = match reach::connections(&net, &limits)? {
+            Some(found) => {
+                let network = drawn(&net, found.pieces, limits.missed_by)?;
+                Found { fastest: Some(found.fastest), network, lower_bound }
+            }
+            None => Found { fastest: None, network: Usable::default(), lower_bound },
+        };
+        Ok((built, limits, found))
+    })
+    .await
 }
 
 /// What the connections use, and also what the fallbacks of every change on
 /// them use, drawn: so the page finds the fallbacks of connections it finds
-/// itself. The connections' own first, without the fallbacks.
-fn drawn(net: &Network<'_>, pieces: Pieces, missed_by: SignedDuration) -> Result<(Usable, Usable)> {
-    let connections = pieces.clone().usable();
+/// itself.
+fn drawn(net: &Network<'_>, pieces: Pieces, missed_by: SignedDuration) -> Result<Usable> {
+    let fallbacks = fallback::drawn(net, &pieces.clone().usable(), missed_by)?;
     let mut all = pieces;
-    all.extend(fallback::drawn(net, &connections, missed_by)?);
-    Ok((connections, all.usable()))
+    all.extend(fallbacks);
+    Ok(all.usable())
 }
 
 /// What the search kept to, for the page's own search through picks.
@@ -497,14 +502,12 @@ async fn station(motis: &Motis, name: &str, id: Option<&str>) -> Result<Stop> {
 }
 
 /// Fills in the stops of the `wanted` trains, known only from DB boards,
-/// from Transitous (see `complete`), and points the `network`'s rides of them
-/// at their calls' new places. Failures only cost those stops. Each train
-/// asked about is drawn as its answer comes.
+/// from Transitous (see `complete`). Failures only cost those stops. Each
+/// train asked about is drawn as its answer comes.
 async fn complete_stops(
     motis: &Motis,
     tt: &mut timetable::Timetable,
     wanted: &[timetable::TripIdx],
-    network: &mut Usable,
     events: &(dyn Fn(Event<'_>) + Sync),
     sketch: &Sketch,
 ) {
@@ -523,7 +526,6 @@ async fn complete_stops(
         match found {
             Ok(Some(leg)) => {
                 if let Some(moved) = timetable::add_stops(tt, trip, &leg) {
-                    complete::remap(network, trip, &moved);
                     let (before, label) = (moved.len(), tt.trip(trip).map(|t| (t.calls.len(), t.label.as_str())));
                     if let Ok((after, label)) = label {
                         tracing::debug!(train = label, before, after, "stops from Transitous");

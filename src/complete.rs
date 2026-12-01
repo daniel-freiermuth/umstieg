@@ -4,14 +4,14 @@
 //! no Transitous answer rode (FLX 1236: Frankfurt Süd → Hamburg via Berlin) has
 //! calls only where boards were fetched and looks like a slow nonstop train.
 //! For the trains the connections ride, Transitous' copy fills in the stops
-//! in between: for the display; the search has run already.
+//! in between; the connections are then found again on the completed timetable.
 
 use anyhow::{Context, Result};
 use jiff::SignedDuration;
 
 use crate::motis::{Leg, Motis};
-use crate::timetable::{CallIdx, Timetable, TripIdx};
-use crate::usable::{RideRun, Usable};
+use crate::timetable::{Timetable, TripIdx};
+use crate::usable::RideRun;
 
 /// Trains looked up per search: two requests each, Transitous is volunteer-run.
 pub const MAX_TRAINS: usize = 20;
@@ -78,15 +78,6 @@ pub async fn lookup(motis: &Motis, tt: &Timetable, trip: TripIdx) -> Result<Opti
 /// "…_FLX10-1236-0515…", "011174").
 fn mentions(text: &str, number: u32) -> bool {
     text.split(|c: char| !c.is_ascii_digit()).any(|digits| digits.parse::<u32>().ok() == Some(number))
-}
-
-/// Points the drawn rides of `trip` at its calls' new places after stops
-/// were added (`remap[old] = new`).
-pub fn remap(usable: &mut Usable, trip: TripIdx, remap: &[CallIdx]) {
-    for run in usable.rides.iter_mut().filter(|r| r.trip == trip) {
-        run.from = remap.get(run.from.0).copied().unwrap_or(run.from);
-        run.to = remap.get(run.to.0).copied().unwrap_or(run.to);
-    }
 }
 
 #[cfg(test)]

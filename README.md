@@ -276,14 +276,15 @@ and cache hits; `RUST_LOG=debug` also every request to the server itself.
    too), found by the same passes from every change station at once. The
    page finds the best connections over that network (above).
 
-4. **Stops for the display**: a train only DB boards know (no Transitous
+4. **Stops of trains only DB boards know**: such a train (no Transitous
    answer rode it) has times only where boards were fetched, and looks like a
    slow nonstop train: FLX 1236 Frankfurt Süd → Hamburg Hbf via Fulda, Erfurt
-   and Berlin. For up to 20 such trains in the connections found, widest gaps
-   first, Transitous' departures at a known stop and then the trip fill in the
-   stops between (two requests each, cached for 10 minutes). Only where both
-   agree on the times; the search has run already, so changes there aren't
-   offered.
+   and Berlin. For up to 20 such trains the connections ride (found by the
+   passes first), widest gaps first, Transitous' departures at a known stop
+   and then the trip fill in the stops between (two requests each, cached for
+   10 minutes), only where both agree on the times. Step 3 then runs again on
+   the completed timetable, the one the page searches: changes at the stops
+   filled in count like any other.
 
 Without DB credentials or a Trafikverket key, that part of step 2 is skipped;
 without both, the timetable consists of the MOTIS trains only, copies from
