@@ -1201,8 +1201,8 @@ function random(seed: number): (n: number) => number {
   };
 }
 
-/** Trains and walks among stations 0 (origin) to 6 (destination 9 is renamed 6). */
-function randomNet(rnd: (n: number) => number): Stretch[] {
+/** Trains and walks among stations 0 (origin) to 6 (destination 9 is renamed 6); more `footpaths`, more walks in a row. */
+function randomNet(rnd: (n: number) => number, footpaths = 4): Stretch[] {
   const pieces: Stretch[] = [];
   for (let trip = 0; trip < 6 + rnd(10); trip++) {
     const stops = 2 + rnd(4);
@@ -1229,7 +1229,7 @@ function randomNet(rnd: (n: number) => number): Stretch[] {
   }
   // Footpaths: one length per pair of stations.
   const paths = new Set<string>();
-  for (let w = 0; w < rnd(4); w++) {
+  for (let w = 0; w < rnd(footpaths); w++) {
     const a = rnd(7),
       b = rnd(7);
     if (a !== b && !paths.has(`${String(a)}>${String(b)}`)) pieces.push(walk(a, b, 1 + rnd(6)));
@@ -1241,8 +1241,8 @@ function randomNet(rnd: (n: number) => number): Stretch[] {
 /**
  * Every connection by the rules, built without pruning and checked as a
  * whole; `loose`: by the four criteria's rules only (no detour rule, stations
- * again, but never back to the start: the origin, or where the first train
- * is boarded).
+ * again, walks after walks, but never back to the start: the origin, or where
+ * the first train is boarded).
  */
 function everyConnection(pieces: Stretch[], l: Limits, loose = false): Step[][] {
   const runs = pieces.flatMap((p) =>
@@ -1260,18 +1260,14 @@ function everyConnection(pieces: Stretch[], l: Limits, loose = false): Step[][] 
     const rides = path.filter((s) => s.kind === "ride").length;
     if (at === l.destination || path.length > (loose ? 8 : 6)) return;
     const last = path[path.length - 1];
-    if (last?.kind !== "walk")
+    if (loose || last?.kind !== "walk")
       for (const w of walks.filter((w) => w.from === at))
-        // Before the first train the time is open: the walk's own (0 to its length).
-        grow(
-          [...path, { kind: "walk", from: at, to: w.to, start: Math.max(time, 0), end: Math.max(time, 0) + w.d }],
-          w.to,
-          time + w.d,
-        );
+        // Before the first train the time is open: from 0 on.
+        grow([...path, { kind: "walk", from: at, to: w.to, start: time, end: time + w.d }], w.to, time + w.d);
     if (rides <= l.maxChanges)
       for (const run of runs)
         run.calls.forEach((b, i) => {
-          if (b.station !== at || b.dep === null || (path.length > 0 && b.dep < time - l.missedBy)) return;
+          if (b.station !== at || b.dep === null || (rides > 0 && b.dep < time - l.missedBy)) return;
           for (let j = i + 1; j < run.calls.length; j++) {
             const a = run.calls[j];
             if (a === undefined || a.arr === null) break;
@@ -1283,7 +1279,7 @@ function everyConnection(pieces: Stretch[], l: Limits, loose = false): Step[][] 
           }
         });
   };
-  grow([], l.origin, -Infinity);
+  grow([], l.origin, 0);
   return out.flatMap((path) => {
     // A walk to the first train starts when the connection leaves.
     const firstRide = path.findIndex((s) => s.kind === "ride");
@@ -1292,7 +1288,7 @@ function everyConnection(pieces: Stretch[], l: Limits, loose = false): Step[][] 
     const dep = ride.calls[0]?.dep ?? 0;
     const lead = path.slice(0, firstRide).reduce((d, s) => d + (s.kind === "walk" ? s.end - s.start : 0), 0);
     const fixed = path.map((s, i) =>
-      i < firstRide && s.kind === "walk" ? { ...s, start: dep - lead, end: dep - lead + s.end - s.start } : s,
+      i < firstRide && s.kind === "walk" ? { ...s, start: dep - lead + s.start, end: dep - lead + s.end } : s,
     );
     if (loose) return looseValid(fixed, l) ? [fixed] : [];
     return valid(fixed, l) && (l.keepDetours || !detour(fixed, pieces, l)) ? [fixed] : [];
@@ -1373,7 +1369,7 @@ function valid(path: Step[], l: Limits): boolean {
   );
 }
 
-/** `valid`, but stations again, except the start; trains again too. */
+/** `valid`, but stations again, except the start; trains again too; walks after walks, never to the origin. */
 function looseValid(path: Step[], l: Limits): boolean {
   const rides = path.filter((s) => s.kind === "ride");
   const first = rides[0];
@@ -1382,8 +1378,13 @@ function looseValid(path: Step[], l: Limits): boolean {
   const leave = (first.calls[0]?.dep ?? 0) - lead;
   const lastStep = path[path.length - 1];
   const arrival = lastStep?.kind === "walk" ? lastStep.end : (lastStep?.calls[lastStep.calls.length - 1]?.arr ?? 0);
-  if (path.some((s, i) => s.kind === "walk" && path[i + 1]?.kind === "walk")) return false;
-  if (path[0]?.kind === "walk" && path[0].to === l.destination) return false;
+  // Walks before the first train one after another from when it leaves, none to the destination.
+  let ready = leave;
+  for (const s of path.slice(0, path.indexOf(first))) {
+    if (s.kind !== "walk" || s.start !== ready || s.to === l.destination) return false;
+    ready = s.end;
+  }
+  if (path.some((s) => s.kind === "walk" && s.to === l.origin)) return false;
   const start = new Set([l.origin, item(first.calls, 0).station]);
   // After the first train is boarded, nothing comes back to the start, passing or stopping.
   const later = path
@@ -1525,7 +1526,7 @@ describe("bestConnections on random networks", () => {
     let withPicks = 0;
     for (let seed = 1; seed <= 2000; seed++) {
       const rnd = random(seed);
-      const pieces = randomNet(rnd);
+      const pieces = randomNet(rnd, 8);
       const all = everyConnection(pieces, l, true);
       const needs = randomNeeds(rnd, all);
       if (needs.length && all.length > 1) withPicks++;
