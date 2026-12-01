@@ -582,6 +582,57 @@ async fn sj_adds_rough_routes_only_through_sweden_and_its_failures_are_warnings(
     assert!(!super::with_sj(&off, &sweden, &mut empty(), &events, asked).await);
 }
 
+/// A change at a stop filled in from Transitous counts like any other: FLX 1,
+/// known from DB boards at A and C only, gets its stop at B (09:00), and
+/// changing there to RB 3 (09:10) is drawn, as the page offers it: the network
+/// is found on the completed timetable.
+#[tokio::test]
+async fn changes_at_stops_filled_in_after_the_search_count() {
+    let mut b = Builder::new();
+    let flx = b.trip("FLX 1", &[("A", "", "08:00"), ("C", "10:00", "")]);
+    let re2 = b.trip("RE 2", &[("A", "", "08:00"), ("B", "09:05", "")]);
+    let rb3 = b.trip("RB 3", &[("B", "", "09:10"), ("C", "09:30", "")]);
+    let mut tt = b.build("A", "C");
+    for known in [re2, rb3] {
+        tt.trips[known.0].transitous = true;
+    }
+    let built = crate::timetable::Build {
+        timetable: tt,
+        discovered: Vec::new(),
+        warnings: Vec::new(),
+        trafikverket: false,
+        sweden_from_transitous: false,
+    };
+    let limits = Limits {
+        origin: built.timetable.origin,
+        depart_from: at("08:00"),
+        depart_until: at("09:00"),
+        max_changes: 15,
+        extra_time: SignedDuration::from_hours(1),
+        missed_by: SignedDuration::from_mins(5),
+        forward_only: false,
+    };
+    let asked = std::sync::Mutex::new(Vec::new());
+    let complete =
+        async |tt: &mut crate::timetable::Timetable, wanted: &[TripIdx], network: &mut crate::usable::Usable| {
+            asked.lock().unwrap().extend_from_slice(wanted);
+            let station = crate::timetable::StationIdx(tt.stations.iter().position(|s| s.name == "B").unwrap());
+            let stop = crate::timetable::Call {
+                station,
+                arrival: testkit::time("09:00"),
+                departure: testkit::time("09:01"),
+                cancelled: false,
+                from_board: false,
+            };
+            tt.trips[flx.0].calls.insert(1, stop);
+            crate::complete::remap(network, flx, &[CallIdx(0), CallIdx(2)]);
+        };
+    let (built, _, found) = super::searched(built, limits, &|_| {}, complete).await.unwrap();
+    assert_eq!(*asked.lock().unwrap(), [flx]);
+    let drawn = testkit::drawn(&built.timetable, &found.network);
+    assert!(drawn.contains(&"wait B 09:00-09:10".to_owned()), "{drawn:?}");
+}
+
 /// The network drawn holds the connections and their changes' fallbacks.
 #[test]
 fn the_drawn_network_holds_the_fallbacks_too() {
