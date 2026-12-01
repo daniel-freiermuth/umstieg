@@ -38,6 +38,8 @@ import { entry, item } from "./util";
 // What the mouse is over: a line, a station, a fallback.
 interface Hover {
   info: string;
+  /** A ride's tooltip: the train and where it goes, then the stretch on its own line. */
+  lines?: [string, string];
   chains: number[];
   pts: XY[];
   trip?: number;
@@ -53,6 +55,7 @@ interface Target extends Hover {
 }
 interface Edge extends Ride {
   info: string;
+  lines: [string, string];
 }
 interface HitTarget {
   pts: XY[];
@@ -318,8 +321,11 @@ function buildModel(): void {
   picks = reachedOver(picks, net);
   const edges = net.rides.map((r): Edge => {
     const [a, b] = r.pts;
-    const info = `${item(D.trips, r.trip)} · ${timeFmt.format(a[0])} ${item(D.names, a[2])} → ${timeFmt.format(b[0])} ${item(D.names, b[2])}`;
-    return { ...r, info };
+    const lines: [string, string] = [
+      item(D.trips, r.trip),
+      `${timeFmt.format(a[0])} ${item(D.names, a[2])} → ${timeFmt.format(b[0])} ${item(D.names, b[2])}`,
+    ];
+    return { ...r, info: lines.join(" · "), lines };
   });
   // Hover targets, looked up by index from a single set of event listeners.
   const targets: HitTarget[] = [];
@@ -337,6 +343,7 @@ function buildModel(): void {
         t ??= {
           id,
           info: e.info,
+          lines: e.lines,
           trip: e.trip,
           chains: [...e.chains],
           pts: e.pts,
@@ -959,8 +966,11 @@ function refresh(): void {
         el("polyline", { points: pts({ pts: points }), class: "hit", "data-f": fbTargets.length - 1 }, fbLayer);
       };
       for (const [p, fs] of byPiece) {
+        // A ride's info is "train · stretch" (`piecesOf`).
+        const cut = p.kind === "ride" ? p.info.indexOf(" · ") : -1;
         const t: Hover = {
           info: p.info,
+          ...(cut < 0 ? {} : { lines: [p.info.slice(0, cut), p.info.slice(cut + 3)] }),
           ...(p.trip === null ? {} : { trip: p.trip }),
           chains: [],
           fallbacks: [...fs],
@@ -1002,14 +1012,10 @@ function refresh(): void {
   }
 
   if (hoverTarget) {
-    const { info, trip } = hoverTarget;
+    const { info, lines, trip } = hoverTarget;
     const swatch = trip === undefined ? "" : `<span style="color:${trainColor(trip)}">■</span> `;
-    // A train's name and where it goes, then the stretch hovered on its own line (`b` is a block).
-    const cut = trip === undefined ? -1 : info.indexOf(" · ");
-    const name =
-      cut < 0
-        ? `<b>${swatch}${esc(info)}</b>`
-        : `<b>${swatch}${esc(info.slice(0, cut))}</b>${esc(info.slice(cut + 3))}`;
+    // A ride: the train and where it goes, then the stretch on its own line (`b` is a block).
+    const name = lines ? `<b>${swatch}${esc(lines[0])}</b>${esc(lines[1])}` : `<b>${swatch}${esc(info)}</b>`;
     tip.innerHTML = name + whoAt(hoverTarget, pv);
     tip.style.display = "block";
   } else {

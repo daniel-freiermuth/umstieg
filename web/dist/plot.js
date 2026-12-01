@@ -1876,8 +1876,11 @@ function buildModel() {
   picks = reachedOver(picks, net);
   const edges = net.rides.map((r) => {
     const [a, b] = r.pts;
-    const info2 = `${item(D.trips, r.trip)} · ${timeFmt.format(a[0])} ${item(D.names, a[2])} → ${timeFmt.format(b[0])} ${item(D.names, b[2])}`;
-    return { ...r, info: info2 };
+    const lines = [
+      item(D.trips, r.trip),
+      `${timeFmt.format(a[0])} ${item(D.names, a[2])} → ${timeFmt.format(b[0])} ${item(D.names, b[2])}`
+    ];
+    return { ...r, info: lines.join(" · "), lines };
   });
   const targets = [];
   for (const e of edges) {
@@ -1893,6 +1896,7 @@ function buildModel() {
         t ??= {
           id,
           info: e.info,
+          lines: e.lines,
           trip: e.trip,
           chains: [...e.chains],
           pts: e.pts,
@@ -2439,8 +2443,10 @@ function refresh() {
         el("polyline", { points: pts({ pts: points }), class: "hit", "data-f": fbTargets.length - 1 }, fbLayer);
       };
       for (const [p, fs] of byPiece) {
+        const cut = p.kind === "ride" ? p.info.indexOf(" · ") : -1;
         const t = {
           info: p.info,
+          ...cut < 0 ? {} : { lines: [p.info.slice(0, cut), p.info.slice(cut + 3)] },
           ...p.trip === null ? {} : { trip: p.trip },
           chains: [],
           fallbacks: [...fs],
@@ -2476,10 +2482,9 @@ function refresh() {
     }
   }
   if (hoverTarget) {
-    const { info: info2, trip } = hoverTarget;
+    const { info: info2, lines, trip } = hoverTarget;
     const swatch2 = trip === undefined ? "" : `<span style="color:${trainColor(trip)}">■</span> `;
-    const cut = trip === undefined ? -1 : info2.indexOf(" · ");
-    const name = cut < 0 ? `<b>${swatch2}${esc(info2)}</b>` : `<b>${swatch2}${esc(info2.slice(0, cut))}</b>${esc(info2.slice(cut + 3))}`;
+    const name = lines ? `<b>${swatch2}${esc(lines[0])}</b>${esc(lines[1])}` : `<b>${swatch2}${esc(info2)}</b>`;
     tip.innerHTML = name + whoAt(hoverTarget, pv);
     tip.style.display = "block";
   } else {
