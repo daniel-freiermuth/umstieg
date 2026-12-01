@@ -310,11 +310,6 @@ impl Timetable {
         self.stations.iter().map(|_| value.clone()).collect()
     }
 
-    /// `value` for every trip.
-    pub fn per_trip<T: Clone>(&self, value: T) -> PerTrip<T> {
-        self.trips.iter().map(|_| value.clone()).collect()
-    }
-
     /// Planned times everywhere: delays are dropped, while the latest schedule
     /// (cancellations, diversions, extra trains from DB's changes) stays.
     pub fn ignore_delays(&mut self) {

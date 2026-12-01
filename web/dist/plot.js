@@ -112,7 +112,6 @@ var decodeData = (v, path) => {
         max_changes: n("max_changes"),
         missed_by: n("missed_by"),
         min_transfer: n("min_transfer"),
-        keep_detours: field(ol, "keep_detours", boolean, p),
         lower_bound: field(ol, "lower_bound", nullable(array(nullable(number))), p)
       };
     }, path)
@@ -129,7 +128,7 @@ function load(data) {
     maxChanges: l.max_changes,
     missedBy: l.missed_by * 60000,
     minTransfer: l.min_transfer * 60000,
-    keepDetours: l.keep_detours,
+    keepDetours: false,
     lowerBound: l.lower_bound?.map((s) => s === null ? -Infinity : s * 1000) ?? null
   };
   const pieces = rawPieces.map(({ kind, info, warn, trip, pts, skips, setdowns, span }) => ({

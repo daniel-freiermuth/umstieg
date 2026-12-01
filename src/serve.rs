@@ -36,7 +36,7 @@ const SKETCH_KEPT: std::time::Duration = std::time::Duration::from_secs(60);
 /// `fresh` is the form's second submit button, not a field.
 const NOT_IN_FORM: [&str; 6] = ["help", "version", "from_id", "to_id", "via_id", "fresh"];
 /// Options shown folded under "Advanced".
-const ADVANCED: [&str; 5] = ["hubs", "max_nodes", "no_db", "no_trafikverket", "all_stops"];
+const ADVANCED: [&str; 4] = ["hubs", "no_db", "no_trafikverket", "all_stops"];
 
 /// The search options as a command line, for validation and defaults.
 #[derive(Parser)]

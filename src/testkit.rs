@@ -216,28 +216,52 @@ pub async fn serve_faulty(
     (format!("http://{addr}"), accepted)
 }
 
-/// A chain's steps as "ICE 1 A-B / walk B-C / RE 2 C-D" (labels and station names).
-pub fn show(tt: &Timetable, steps: &[crate::enumerate::Step]) -> String {
-    use crate::enumerate::Step;
+/// What `usable` draws, sorted: "RE 1 A-C" per run of a train (labels and
+/// station names), "walk C-D 08:40" per walk (when it starts), "wait B
+/// 08:30-08:40" per wait.
+pub fn drawn(tt: &Timetable, usable: &crate::usable::Usable) -> Vec<String> {
     let name = |s: StationIdx| tt.stations[s.0].name.as_str();
-    steps
+    let hm = |t: Timestamp| t.strftime("%H:%M").to_string();
+    let mut out: Vec<String> = usable
+        .rides
         .iter()
-        .map(|step| match *step {
-            Step::Ride { trip, board, alight } => {
-                let t = &tt.trips[trip.0];
-                format!("{} {}-{}", t.label, name(t.calls[board.0].station), name(t.calls[alight.0].station))
-            }
-            Step::Walk { footpath } => {
-                let fp = &tt.footpaths[footpath.0];
-                format!("walk {}-{}", name(fp.from), name(fp.to))
-            }
+        .map(|r| {
+            let t = &tt.trips[r.trip.0];
+            format!("{} {}-{}", t.label, name(t.calls[r.from.0].station), name(t.calls[r.to.0].station))
         })
-        .collect::<Vec<_>>()
-        .join(" / ")
+        .collect();
+    out.extend(usable.walks.iter().map(|w| {
+        let fp = &tt.footpaths[w.footpath.0];
+        format!("walk {}-{} {}", name(fp.from), name(fp.to), hm(w.start))
+    }));
+    out.extend(usable.waits.iter().map(|w| format!("wait {} {}-{}", name(w.station), hm(w.from), hm(w.to))));
+    out.sort();
+    out
 }
 
-/// Riding the trip labelled `label` from station `from` to station `to`.
-pub fn ride(tt: &Timetable, label: &str, from: &str, to: &str) -> crate::enumerate::Step {
+/// The trains every connection leaving `from`–`until` rides, within
+/// generous limits (five changes, twelve hours above the fastest), as
+/// "RE 1 A-C" per run.
+pub fn ridden(tt: &Timetable, from: &str, until: &str) -> Vec<String> {
+    use crate::reach::{Limits, Network, connections};
+    let limits = Limits {
+        origin: tt.origin,
+        depart_from: at(from),
+        depart_until: at(until),
+        max_changes: 5,
+        extra_time: SignedDuration::from_hours(12),
+        missed_by: SignedDuration::ZERO,
+        forward_only: false,
+    };
+    let Some(found) = connections(&Network::new(tt).unwrap(), &limits).unwrap() else { return Vec::new() };
+    drawn(tt, &found.pieces.usable())
+        .into_iter()
+        .filter(|d| !d.starts_with("walk ") && !d.starts_with("wait "))
+        .collect()
+}
+
+/// The train labelled `label` ridden from station `from` to station `to`.
+pub fn run(tt: &Timetable, label: &str, from: &str, to: &str) -> crate::usable::RideRun {
     let trip = tt.trips.iter().position(|t| t.label == label).unwrap_or_else(|| panic!("no trip {label}"));
     let call = |name: &str| {
         let k = tt.trips[trip]
@@ -247,7 +271,7 @@ pub fn ride(tt: &Timetable, label: &str, from: &str, to: &str) -> crate::enumera
             .unwrap_or_else(|| panic!("{label} doesn't call at {name}"));
         CallIdx(k)
     };
-    crate::enumerate::Step::Ride { trip: TripIdx(trip), board: call(from), alight: call(to) }
+    crate::usable::RideRun { trip: TripIdx(trip), from: call(from), to: call(to) }
 }
 
 /// Set in the child process of [`rerun_with_env`].
@@ -301,7 +325,7 @@ pub struct Spec {
     pub walks: Vec<(usize, usize, i64)>,
 }
 
-/// 3–5 stations, origin `S0`, destination the last; 2–10 trains of 2–5 stops
+/// 3–5 stations, origin `S0`, destination the last; 2–14 trains of 2–5 stops
 /// with delays (catching up too, but never running backwards) and up to 4
 /// walks. `gaps`: stops may be cancelled or lack a time; `origin_mid_trip`:
 /// trains may call at the origin after their first stop.
@@ -319,7 +343,7 @@ pub fn spec(gaps: bool, origin_mid_trip: bool) -> impl Strategy<Value = Spec> {
                 },
             );
             let trip = (0i64..=90, prop::collection::vec(stop, 2..=5));
-            (Just(n), prop::collection::vec(trip, 2..=10), prop::collection::vec((0..n, 0..n, 1i64..=15), 0..=4))
+            (Just(n), prop::collection::vec(trip, 2..=14), prop::collection::vec((0..n, 0..n, 1i64..=15), 0..=4))
         })
         .prop_map(move |(stations, trips, walks)| {
             let trips = trips

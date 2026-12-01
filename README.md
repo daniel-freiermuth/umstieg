@@ -8,8 +8,8 @@ Planners return only the Pareto set (departure, arrival, changes) and drop
 everything else, e.g. a trip that waits longer at a change for the same final
 train. Open timetables can also be wrong: DELFI, the source behind Transitous
 and gtfs.de, routes ICE 378 via Frankfurt Hbf, while DB runs it via Frankfurt
-Süd. `umstieg` builds its own small timetable, enumerates every connection
-within the limits and draws them all; the page lists the connections no other
+Süd. `umstieg` builds its own small timetable, finds everything any connection
+within the limits uses and draws it; the page lists the connections no other
 one beats on departure, arrival, changes *and* worst buffer at a change (up to
 90 minutes: more counts as enough) — so leaving earlier for the same train with
 40 minutes to change instead of 4 stays.
@@ -96,7 +96,7 @@ And missed changes don't add up: a train is caught at most `--missed-by`
 before the latest time the connection has reached, not its last arrival, and
 a change's buffer counts from there too (else changing from one S1 to the one
 before it, station by station, missed each change by 5 minutes and ended up 20
-behind). The server's enumeration keeps to the same rule.
+behind). The server's passes keep to the same rule.
 So it also lists walking to the same train's next stop, or riding ahead to
 catch it further on, where that leaves later. Of connections alike in all four
 criteria (the same trains, changing at another station) it lists one; a pick
@@ -153,8 +153,7 @@ zone is the browser's, filled in next to the time (changeable): the search and
 its plot are in the user's time, whatever zone the server runs in.
 Submitting opens the search's own link (`/search?from=…&to=…&at=…`), which
 shows its progress, updated at least every few seconds (requests sent so far,
-DB's per-minute limit being waited for, states explored, connections drawn),
-then the plot, whose "← Change search" link returns to the form with the same
+DB's per-minute limit being waited for), then the plot, whose "← Change search" link returns to the form with the same
 settings. Behind the progress, blurred, the page draws what the search has
 seen so far, time across and the distance left along the line from start to
 goal down (the plot's `axis` heights): every train an answer names (Transitous
@@ -176,7 +175,7 @@ the link's search still runs, it shows that one instead of starting another. The
 page carries the drawing; the page finds the connections in it (a night
 search can have 190 000). The plot's ⓘ also says
 what the search did (the timetable built, the rough routes' change stations,
-the requests sent, states explored) and where the data comes from. Searches
+the requests sent) and where the data comes from. Searches
 beyond `--parallel` wait their turn: each loads
 Transitous and the DB quota. The last 20 results stay available. There is no
 login; put it behind an authenticating proxy before exposing it.
@@ -236,40 +235,46 @@ and cache hits; `RUST_LOG=debug` also every request to the server itself.
    same two rounds use Transitous's departures with their following stops
    (`stoptimes` with `fetchStops`, one request per station) and the report
    says so.
-3. **Enumeration**: depth-first over that timetable, deepening by number of
-   changes, within these limits:
-   - departure inside `--window`, travel time ≤ fastest + `--extra-hours`;
-     a connection may start with a walk to a nearby stop (Göteborg Central to
-     the bus terminal next door) and then leaves when the walk starts,
+3. **What the connections use**: every ride, wait and walk some connection
+   within these limits uses, found without listing the connections:
+   - departure inside `--window`, travel time ≤ fastest + `--extra-hours`
+     (the fastest leaving in the window with at most `--max-changes` changes;
+     only if none makes every change, the fastest missing one by up to
+     `--missed-by`); a connection may start with a walk to a nearby stop
+     (Göteborg Central to the bus terminal next door) and then leaves when the
+     walk starts,
    - at most `--max-changes` changes, any transfer time (short ones flagged;
-     missed by up to `--missed-by` listed as ✗, counted from the latest time
-     the chain has reached, so that missed changes don't add up),
-   - no station twice (also not passing through). Riding away from the
-     destination is allowed: S-Bahn Mannheim → Heidelberg for an ECE that skips
-     Mannheim can be worth it. `--forward-only` requires every train to reduce
-     the best-case remaining travel time (fewer results, ~8× less search),
-   - no pointless detours: a train is not boarded if the chain already stopped
-     at an earlier station where it could have been caught comfortably
-     (≥ `--min-transfer`) with at least the smallest buffer the detour's changes
-     leave, and from where the connection boarding it there would still pass
-     no station twice and be listed (leaving the origin within the window;
-     after a walk from the origin, boarding there or where the walk led may
-     leave the origin earlier, but then must still keep to the travel time;
-     with `--forward-only`, its ride from there must reduce the best case too)
-     — and never after leaving the origin before the same train
-     (`--keep-detours` disables). Arriving at Hamburg Hbf 11:51 and
-     taking the RE7 to Schleswig (11 min change) for the RJ that leaves Hamburg
-     Hbf at 12:38 is pruned; arriving 12:36 and taking the S1 to Altona (16
-     and 18 min changes) instead of a 14 min change to the same RJ stays, as it
-     raises the worst buffer.
+     missed by up to `--missed-by` counted too, from the latest time the
+     connection has reached, so that missed changes don't add up),
+   - a walk (to the first train, between trains, into the destination) may
+     take several footpaths in a row, the shortest way,
+   - no other path rules: a connection may pass a station twice (a stop its
+     train doesn't make is no station visited), take a detour (ICE 774 to
+     Kassel, then ICE 772, which also left the origin) or ride away from the
+     destination (S-Bahn Mannheim → Heidelberg for an ECE that skips Mannheim
+     can be worth it). It never comes back to the origin, and arrives where
+     a train first stops at the destination. `--forward-only` requires every
+     train to reduce the best-case remaining travel time (fewer results).
 
-   Variants riding the same trains but changing at different stations are all
-   kept (RNV 4 → S1 changing at Ludwigshafen Hbf or at Ludwigshafen Mitte).
-   If the effort cap (`--max-nodes`) is hit, the plot's subtitle says up to
-   how many changes the enumeration is complete.
+   Round-based passes over the timetable (as RAPTOR's rounds, `src/reach.rs`)
+   find that exactly. Forward from the origin: per train boarded and per
+   place a connection stands ready to go on (a train's arrival, where a walk
+   after it leads), how it can have got there: trains taken, by when it must
+   arrive (its departure plus the travel time limit), the latest time it has
+   reached. Backward from the destination: how it can go on from there:
+   trains still to take, the earliest of them, the latest arrival on the way.
+   A step is drawn iff a way there and a way on fit together (changes, a
+   train not missed by more than allowed, arriving by the deadline). Each
+   place keeps only the ways no other is at least as good as in every
+   respect, so that decision is exact; the property tests check it against
+   every connection found one by one.
 
-   The plot draws what all of them use, and the stretches of every change's
-   fallbacks; the page finds the best connections over that network (above).
+   The plot draws what they use, and what the fallbacks of every change on
+   it use: from the change station, leaving within two hours after the
+   missed train, at most three changes, none missed, at most an hour above
+   the fastest from there (with any number of changes, and that fastest
+   too), found by the same passes from every change station at once. The
+   page finds the best connections over that network (above).
 
 4. **Stops for the display**: a train only DB boards know (no Transitous
    answer rode it) has times only where boards were fetched, and looks like a
