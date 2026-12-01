@@ -7,9 +7,10 @@ use super::{
     Endpoints, Event, Outcome, PlotPage, Report, SearchArgs, bundled_zone, check_via_ids, dated_at, etc_timezone_zone,
     extra_time, machine_zone, parse_time_in, time_zone,
 };
-use crate::enumerate::{self, Limits, Network};
+use crate::reach::{self, Limits, Network};
 use crate::testkit::{self, Builder, at};
 use crate::timetable::{CallIdx, TripIdx};
+use crate::usable::Pieces;
 use crate::zone::berlin;
 
 const UTC: &TimeZone = &TimeZone::UTC;
@@ -139,7 +140,6 @@ fn out_of_range_options_are_rejected_instead_of_overflowing() {
         ("--min-transfer", "-5"),
         ("--missed-by", "99999999999999"),
         ("--max-changes", "101"),
-        ("--max-nodes", "-1"),
     ];
     for (option, value) in cases {
         let Err(error) = parsed(&["A", "B", &format!("{option}={value}")]) else {
@@ -372,13 +372,14 @@ fn report_with(tt: crate::timetable::Timetable, planner_first: Option<(Timestamp
         depart_until: at("09:00"),
         max_changes: args.max_changes,
         extra_time: SignedDuration::from_hours(1),
-        min_transfer: SignedDuration::ZERO,
         missed_by: SignedDuration::from_mins(5),
-        keep_detours: false,
         forward_only: false,
-        max_nodes: args.max_nodes,
     };
-    let enumeration = enumerate::enumerate(&Network::new(&tt).unwrap(), &limits).unwrap();
+    let net = Network::new(&tt).unwrap();
+    let (fastest, network) = match reach::connections(&net, &limits).unwrap() {
+        Some(found) => (Some(found.fastest), super::drawn(&net, found.pieces, limits.missed_by).unwrap().1),
+        None => (None, crate::usable::Usable::default()),
+    };
     let report = Report {
         args,
         lower_bound: None,
@@ -389,7 +390,8 @@ fn report_with(tt: crate::timetable::Timetable, planner_first: Option<(Timestamp
             trafikverket: false,
             sweden_from_transitous: false,
         },
-        enumeration,
+        fastest,
+        network,
         limits,
         hubs: Vec::new(),
         planner_first,
@@ -456,20 +458,17 @@ fn the_fastest_connection_may_come_back_to_a_stop_it_passed_cancelled() {
     assert!(summary.contains(" · fastest 1h00 · limits: ≤ 2h00 travel time, "), "{summary}");
 }
 
+/// The subtitle names the fastest and the limits: how many connections there
+/// are, or miss a change, the page finds itself. The fastest misses none
+/// where one such connection exists (RE 3, not RE 2 missed by a minute).
 #[test]
-fn a_change_without_slack_is_made_not_missed() {
-    let mut b = Builder::new();
-    b.trip("RE 1", &[("A", "", "08:00"), ("B", "09:00", "")]);
-    b.trip("RE 2", &[("B", "", "09:00"), ("C", "10:00", "")]);
-    let summary = subtitle(report(b.build("A", "C")));
-    assert!(summary.ends_with(" · 1 connections"), "{summary}");
-    assert!(!summary.contains("missed"), "{summary}");
-
+fn the_subtitle_names_the_fastest_and_the_limits() {
     let mut b = Builder::new();
     b.trip("RE 1", &[("A", "", "08:00"), ("B", "09:00+1", "")]);
     b.trip("RE 2", &[("B", "", "09:00"), ("C", "10:00", "")]);
+    b.trip("RE 3", &[("B", "", "09:30"), ("C", "10:10", "")]);
     let summary = subtitle(report(b.build("A", "C")));
-    assert!(summary.contains(" · 1 connections, 1 with a change missed by ≤ 5m"), "{summary}");
+    assert!(summary.ends_with(" · fastest 2h10 · limits: ≤ 3h10 travel time, ≤ 15 changes"), "{summary}");
 }
 
 #[test]
@@ -592,14 +591,9 @@ fn the_drawn_network_holds_the_fallbacks_too() {
     let re3 = b.trip("RE 3", &[("B", "", "09:30"), ("C", "10:30", "")]);
     let tt = b.build("A", "C");
     let net = Network::new(&tt).unwrap();
-    let mut fallbacks = crate::fallback::Fallbacks::new(&net, SignedDuration::from_mins(5));
-    let chain = enumerate::Chain {
-        steps: vec![
-            enumerate::Step::Ride { trip: re1, board: CallIdx(0), alight: CallIdx(1) },
-            enumerate::Step::Ride { trip: re2, board: CallIdx(0), alight: CallIdx(1) },
-        ],
-    };
-    let drawn = super::drawn(&tt, &[chain], &mut fallbacks, SignedDuration::from_mins(5)).unwrap();
-    let trips: Vec<TripIdx> = drawn.rides.iter().map(|r| r.trip).collect();
-    assert_eq!(trips, [re1, re2, re3]);
+    let mut pieces = Pieces::default();
+    pieces.stretches.extend([(re1, CallIdx(0)), (re2, CallIdx(0))]);
+    let (connections, drawn) = super::drawn(&net, pieces, SignedDuration::from_mins(5)).unwrap();
+    let trips = |rides: &[crate::usable::RideRun]| rides.iter().map(|r| r.trip).collect::<Vec<TripIdx>>();
+    assert_eq!((trips(&connections.rides), trips(&drawn.rides)), (vec![re1, re2], vec![re1, re2, re3]));
 }

@@ -10,15 +10,15 @@ use jiff::tz::{TimeZone, TimeZoneDatabase};
 use jiff::{SignedDuration, Timestamp};
 use tokio::sync::mpsc::UnboundedSender;
 
-use crate::enumerate::{self, Chain, Limits, Network, REPORT_EVERY};
-use crate::fallback::Fallbacks;
 use crate::keys::Keys;
 use crate::motis::{Motis, Stop};
+use crate::reach::{self, Limits, Network};
 use crate::sj::{self, Sj};
 use crate::sketch::{self, Sketch};
 use crate::text::{clock, duration, window};
 use crate::trafikverket::{self, Trafikverket};
-use crate::{checked, complete, db, efa, plot, rough, timetable, usable, zone};
+use crate::usable::{Pieces, Usable};
+use crate::{checked, complete, db, efa, fallback, plot, rough, timetable, zone};
 
 /// Upper limit of the options in minutes (`--window`, `--min-transfer`,
 /// `--missed-by`): a week, far beyond any search the timetable covers.
@@ -202,16 +202,10 @@ pub struct SearchArgs {
     /// Transfer stations of the planner's answers used to widen the rough search.
     #[arg(long, default_value_t = 6)]
     pub hubs: usize,
-    /// Also list connections that change to a train they could have boarded at an earlier stop.
-    #[arg(long)]
-    pub keep_detours: bool,
     /// Only rides that reduce the best-case remaining travel time (no riding away
-    /// from the destination): fewer, more direct connections, much faster search.
+    /// from the destination): fewer, more direct connections.
     #[arg(long)]
     pub forward_only: bool,
-    /// Search effort cap (explored states; ~1 s per million).
-    #[arg(long, default_value_t = 20_000_000)]
-    pub max_nodes: usize,
     /// Don't use DB's station boards even if credentials are configured.
     #[arg(long)]
     pub no_db: bool,
@@ -345,34 +339,36 @@ pub async fn run(
         events(Event::Warning(warning));
     }
 
-    events(Event::Stage("Enumerating connections"));
+    events(Event::Stage("Finding what the connections use"));
     let limits = Limits {
         origin: built.timetable.origin,
         depart_from: time,
         depart_until,
         max_changes: args.max_changes,
         extra_time,
-        min_transfer,
         missed_by,
-        keep_detours: args.keep_detours,
         forward_only: args.forward_only,
-        max_nodes: args.max_nodes,
     };
-    let (mut built, mut enumeration, limits, lower_bound) = blocking(events, move |updates| {
-        let report = |p: enumerate::Progress| {
-            let found = format!("{} connections found", p.found);
-            let line = format!("up to {} changes: {} states explored, {found}", p.changes, p.nodes);
-            updates.send(Update::Progress(line)).ok();
-        };
+    let (mut built, found, limits, lower_bound) = blocking(events, move |_| {
         let net = Network::new(&built.timetable)?;
-        let enumeration = enumerate::enumerate_reporting(&net, &limits, &report)?;
+        let found = match reach::connections(&net, &limits)? {
+            Some(found) => Some((found.fastest, drawn(&net, found.pieces, limits.missed_by)?)),
+            None => None,
+        };
         // The bounds forward-only kept to: completing stops below can lower them.
         let lower_bound = limits.forward_only.then(|| net.lower_bound.clone());
-        Ok((built, enumeration, limits, lower_bound))
+        Ok((built, found, limits, lower_bound))
     })
     .await?;
-    let completing = complete_stops(&motis, &mut built.timetable, &mut enumeration.chains, events, &sketch);
-    ticking(completing, events, asked).await;
+    let (fastest, network) = match found {
+        Some((fastest, (connections, mut network))) => {
+            let wanted = complete::wanted(&built.timetable, &connections.rides);
+            let completing = complete_stops(&motis, &mut built.timetable, &wanted, &mut network, events, &sketch);
+            ticking(completing, events, asked).await;
+            (Some(fastest), network)
+        }
+        None => (None, Usable::default()),
+    };
     let requests = feeds.summary(&motis);
     // What the search cost the services, for the operator (Transitous asks to keep the load light).
     tracing::info!(
@@ -387,7 +383,8 @@ pub async fn run(
     let report = Report {
         args: args.clone(),
         built,
-        enumeration,
+        fastest,
+        network,
         limits,
         lower_bound,
         hubs: rough.hubs,
@@ -412,17 +409,14 @@ fn timetable_sketch(tt: &timetable::Timetable) -> sketch::Item {
     sketch::timetable(tt, &heights)
 }
 
-/// What all `chains` use, drawn whether listed or not, and what the fallbacks
-/// of every change on it use: so the page finds the fallbacks of connections
-/// it finds itself.
-fn drawn(
-    tt: &timetable::Timetable,
-    chains: &[Chain],
-    fallbacks: &mut Fallbacks<'_>,
-    missed_by: SignedDuration,
-) -> Result<usable::Usable> {
-    let extra = fallbacks.for_network(&usable::of_chains(tt, chains), missed_by)?;
-    Ok(usable::of_chains(tt, chains.iter().chain(&extra)))
+/// What the connections use, and also what the fallbacks of every change on
+/// them use, drawn: so the page finds the fallbacks of connections it finds
+/// itself. The connections' own first, without the fallbacks.
+fn drawn(net: &Network<'_>, pieces: Pieces, missed_by: SignedDuration) -> Result<(Usable, Usable)> {
+    let connections = pieces.clone().usable();
+    let mut all = pieces;
+    all.extend(fallback::drawn(net, &connections, missed_by)?);
+    Ok((connections, all.usable()))
 }
 
 /// What the search kept to, for the page's own search through picks.
@@ -437,7 +431,6 @@ const fn bounds(
         max_duration: fastest.saturating_add(limits.extra_time),
         max_changes: limits.max_changes,
         missed_by: limits.missed_by,
-        keep_detours: limits.keep_detours,
         lower_bound,
     }
 }
@@ -479,17 +472,18 @@ async fn station(motis: &Motis, name: &str, id: Option<&str>) -> Result<Stop> {
     }
 }
 
-/// Fills in the stops of trains in `chains` known only from DB boards, from
-/// Transitous (see `complete`). Failures only cost those stops. Each train
+/// Fills in the stops of the `wanted` trains, known only from DB boards,
+/// from Transitous (see `complete`), and points the `network`'s rides of them
+/// at their calls' new places. Failures only cost those stops. Each train
 /// asked about is drawn as its answer comes.
 async fn complete_stops(
     motis: &Motis,
     tt: &mut timetable::Timetable,
-    chains: &mut [Chain],
+    wanted: &[timetable::TripIdx],
+    network: &mut Usable,
     events: &(dyn Fn(Event<'_>) + Sync),
     sketch: &Sketch,
 ) {
-    let wanted = complete::wanted(tt, chains);
     if wanted.is_empty() {
         return;
     }
@@ -505,7 +499,7 @@ async fn complete_stops(
         match found {
             Ok(Some(leg)) => {
                 if let Some(moved) = timetable::add_stops(tt, trip, &leg) {
-                    complete::remap(chains, trip, &moved);
+                    complete::remap(network, trip, &moved);
                     let (before, label) = (moved.len(), tt.trip(trip).map(|t| (t.calls.len(), t.label.as_str())));
                     if let Ok((after, label)) = label {
                         tracing::debug!(train = label, before, after, "stops from Transitous");
@@ -523,30 +517,24 @@ async fn complete_stops(
     }
 }
 
-/// What a blocking job tells the search's events.
-enum Update {
-    Stage(&'static str),
-    Progress(String),
-}
-
 /// Runs `job` on a blocking thread (CPU-bound work, keeping the runtime's
-/// other tasks, e.g. a web server, responsive on any runtime), passing its
-/// updates on to `events` as they come.
+/// other tasks, e.g. a web server, responsive on any runtime), passing the
+/// stages it reaches on to `events` as they come.
 async fn blocking<T: Send + 'static>(
     events: &(dyn Fn(Event<'_>) + Sync),
-    job: impl FnOnce(&UnboundedSender<Update>) -> Result<T> + Send + 'static,
+    job: impl FnOnce(&UnboundedSender<&'static str>) -> Result<T> + Send + 'static,
 ) -> Result<T> {
-    let (updates, mut received) = tokio::sync::mpsc::unbounded_channel();
-    let handle = tokio::task::spawn_blocking(move || job(&updates));
+    let (stages, mut received) = tokio::sync::mpsc::unbounded_channel();
+    let handle = tokio::task::spawn_blocking(move || job(&stages));
     // Ends when the job drops its sender: finished, failed or panicked.
-    while let Some(update) = received.recv().await {
-        match update {
-            Update::Stage(stage) => events(Event::Stage(stage)),
-            Update::Progress(line) => events(Event::Progress(&line)),
-        }
+    while let Some(stage) = received.recv().await {
+        events(Event::Stage(stage));
     }
     handle.await.context("the search thread failed")?
 }
+
+/// How often slow work reports how it is getting on (tests: every 10 ms).
+const REPORT_EVERY: Duration = if cfg!(test) { Duration::from_millis(10) } else { Duration::from_secs(1) };
 
 /// `work`, with what `status` says passed on as progress about every `REPORT_EVERY`.
 async fn ticking<T>(
@@ -554,7 +542,7 @@ async fn ticking<T>(
     events: &(dyn Fn(Event<'_>) + Sync),
     status: impl Fn() -> String,
 ) -> T {
-    let mut every = tokio::time::interval(REPORT_EVERY.max(Duration::from_millis(10)));
+    let mut every = tokio::time::interval(REPORT_EVERY);
     every.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     // The first tick is at once: nothing to say yet.
     every.tick().await;
@@ -690,9 +678,12 @@ fn extra_time(hours: f64) -> Result<SignedDuration> {
 struct Report {
     args: SearchArgs,
     built: timetable::Build,
-    enumeration: enumerate::Enumeration,
+    /// The fastest connection's travel time; `None` if there is no connection.
+    fastest: Option<SignedDuration>,
+    /// What the connections and their changes' fallbacks use.
+    network: Usable,
     limits: Limits,
-    /// With `--forward-only`, the lower bounds the enumeration kept to.
+    /// With `--forward-only`, the lower bounds the search kept to.
     lower_bound: Option<timetable::PerStation<Option<SignedDuration>>>,
     hubs: Vec<String>,
     /// When the planner's earliest answer leaves and arrives.
@@ -711,13 +702,14 @@ struct Report {
 }
 
 impl Report {
-    /// Renders the plot of the enumerated connections, sending the stages
-    /// that follow, and progress, to `updates`.
-    fn write(self, updates: &UnboundedSender<Update>) -> Result<Outcome> {
+    /// Renders the plot of the network found, sending the stages that
+    /// follow to `stages`.
+    fn write(self, stages: &UnboundedSender<&'static str>) -> Result<Outcome> {
         let Self {
             args,
             built,
-            enumeration: result,
+            fastest,
+            network,
             limits,
             lower_bound,
             hubs,
@@ -756,12 +748,11 @@ impl Report {
             about
                 .push("Trafikverket announces trains about two weeks ahead: in Sweden, Transitous's departures".into());
         }
-        let Some(fastest) = result.fastest else {
+        let Some(fastest) = fastest else {
             let later = later(planner_first, zone);
             let report = format!("{title}, {departing}\n{}\n\nNo connection found.{later}\n", about.join("\n"));
             return Ok(Outcome::NoConnection { report });
         };
-        about.push(format!("{} states explored", result.nodes));
         let times = if args.planned { "planned times" } else { "live data where available" };
         about.push(format!("Data: Transitous, https://transitous.org/sources/ — {times}."));
         if with_db {
@@ -775,24 +766,20 @@ impl Report {
         }
 
         let net = Network::new(tt)?;
-        let total = result.chains.len();
-        let mut missed = 0_usize;
-        for chain in &result.chains {
-            if chain.min_slack(tt)?.is_some_and(|s| s < SignedDuration::ZERO) {
-                missed = missed.saturating_add(1);
-            }
-        }
-        let mut fallbacks = Fallbacks::new(&net, min_transfer);
-        let network = drawn(tt, &result.chains, &mut fallbacks, limits.missed_by)?;
-        let (summary, completeness) = summarize(fastest, result.complete_up_to, &limits, total, missed);
+        let summary = format!(
+            "fastest {} · limits: ≤ {} travel time, ≤ {} changes",
+            duration(fastest),
+            duration(fastest.saturating_add(limits.extra_time)),
+            limits.max_changes,
+        );
 
         // Only fails once `run` has stopped listening.
-        updates.send(Update::Stage("Drawing the plot")).ok();
+        stages.send("Drawing the plot").ok();
         let plot = plot::Plot {
             title,
             bounds: bounds(&limits, fastest, lower_bound),
             usable: &network,
-            subtitle: format!("{departing} · {summary}{completeness}"),
+            subtitle: format!("{departing} · {summary}"),
             about,
             metric: plot::Metric::RemainingTime,
             min_transfer,
@@ -801,35 +788,6 @@ impl Report {
         };
         Ok(Outcome::Plot(plot::render(&net, &plot)?))
     }
-}
-
-/// The summary line, and how complete the enumeration is (", complete up to
-/// 2 changes; raise --max-nodes for more", or nothing when it is).
-fn summarize(
-    fastest: SignedDuration,
-    complete_up_to: Option<usize>,
-    limits: &Limits,
-    total: usize,
-    missed: usize,
-) -> (String, String) {
-    let completeness = match complete_up_to {
-        Some(n) if n >= limits.max_changes => String::new(),
-        Some(n) => format!(", complete up to {n} changes; raise --max-nodes for more"),
-        None => ", incomplete even without changes; raise --max-nodes".to_owned(),
-    };
-    let listing = format!("{total} connections");
-    let summary = format!(
-        "fastest {} · limits: ≤ {} travel time, ≤ {} changes · {listing}{}",
-        duration(fastest),
-        duration(fastest.saturating_add(limits.extra_time)),
-        limits.max_changes,
-        if missed > 0 {
-            format!(", {missed} with a change missed by ≤ {}", duration(limits.missed_by))
-        } else {
-            String::new()
-        },
-    );
-    (summary, completeness)
 }
 
 /// For `at` relative to `now` (nothing, "HH:MM"): the date and time it stands

@@ -32,7 +32,6 @@ interface LimitsData {
   max_changes: number;
   missed_by: number;
   min_transfer: number;
-  keep_detours: boolean;
   lower_bound: (number | null)[] | null;
 }
 export interface Metric {
@@ -107,7 +106,6 @@ export const decodeData: Decoder<Data> = (v, path) => {
           max_changes: n("max_changes"),
           missed_by: n("missed_by"),
           min_transfer: n("min_transfer"),
-          keep_detours: field(ol, "keep_detours", boolean, p),
           lower_bound: field(ol, "lower_bound", nullable(array(nullable(number))), p),
         };
       },
@@ -173,7 +171,8 @@ export function load(data: Data): Plot {
     maxChanges: l.max_changes,
     missedBy: l.missed_by * 60e3,
     minTransfer: l.min_transfer * 60e3,
-    keepDetours: l.keep_detours,
+    // The server keeps no detour rule; the page's fallback search sets its own.
+    keepDetours: false,
     lowerBound: l.lower_bound?.map((s) => (s === null ? -Infinity : s * 1e3)) ?? null,
   };
   const pieces = rawPieces.map(({ kind, info, warn, trip, pts, skips, setdowns, span }): Piece => ({

@@ -5,18 +5,14 @@ use jiff::tz::TimeZone;
 use serde_json::Value;
 
 use super::{Builder, Metric, Plot, heights, render};
-use crate::enumerate::{self, Chain, Limits, Network, Step};
+use crate::reach::{self, Limits, Network};
 use crate::testkit::{self, at, embedded_json};
-use crate::timetable::{CallIdx, FootpathIdx, StationIdx, Timetable, TripIdx, meters};
-use crate::usable::Usable;
+use crate::timetable::{CallIdx, FootpathIdx, StationIdx, Timetable, meters};
+use crate::usable::{RideRun, Usable, Wait, Walk};
 use crate::zone::berlin;
 
 const MIN: SignedDuration = SignedDuration::from_mins(5);
 const UTC: &TimeZone = &TimeZone::UTC;
-
-fn ride(trip: TripIdx, board: usize, alight: usize) -> Step {
-    Step::Ride { trip, board: CallIdx(board), alight: CallIdx(alight) }
-}
 
 fn station(tt: &Timetable, name: &str) -> StationIdx {
     StationIdx(tt.stations.iter().position(|s| s.name == name).unwrap())
@@ -126,10 +122,7 @@ fn a_ride_has_a_point_per_arrival_and_departure_between_its_ends() {
     let mut tt = b.build("A", "D");
     tt.trips[ice.0].headsign = Some("D".to_owned());
     let mut plot = builder(&tt);
-    let usable = Usable {
-        rides: vec![crate::usable::RideRun { trip: ice, from: CallIdx(0), to: CallIdx(2) }],
-        ..Default::default()
-    };
+    let usable = Usable { rides: vec![RideRun { trip: ice, from: CallIdx(0), to: CallIdx(2) }], ..Default::default() };
     let pieces = super::network_pieces(&mut plot, &usable).unwrap();
     assert_eq!(pieces, [0]);
     let piece = &plot.pieces[0];
@@ -155,10 +148,7 @@ fn rides_name_the_cancelled_calls_they_only_pass() {
     // Passed without a time, so without a point to name.
     tt.trips[ice.0].calls[3].cancelled = true;
     let mut network = builder(&tt);
-    let usable = Usable {
-        rides: vec![crate::usable::RideRun { trip: ice, from: CallIdx(0), to: CallIdx(4) }],
-        ..Default::default()
-    };
+    let usable = Usable { rides: vec![RideRun { trip: ice, from: CallIdx(0), to: CallIdx(4) }], ..Default::default() };
     let pieces = super::network_pieces(&mut network, &usable).unwrap();
     let piece = &network.pieces[pieces[0]];
     // Drawn through X, but the page's search must neither board nor alight
@@ -180,10 +170,7 @@ fn rides_name_the_calls_they_have_no_departure_at() {
     );
     let tt = b.build("X", "C");
     let mut network = builder(&tt);
-    let usable = Usable {
-        rides: vec![crate::usable::RideRun { trip: ice, from: CallIdx(0), to: CallIdx(4) }],
-        ..Default::default()
-    };
+    let usable = Usable { rides: vec![RideRun { trip: ice, from: CallIdx(0), to: CallIdx(4) }], ..Default::default() };
     let pieces = super::network_pieces(&mut network, &usable).unwrap();
     let piece = &network.pieces[pieces[0]];
     // Drawn through B, but the page's search must not board there: named by its first point.
@@ -207,11 +194,7 @@ fn rides_name_their_first_and_last_call_where_runs_of_the_train_meet() {
     );
     let tt = b.build("X", "C");
     let mut network = builder(&tt);
-    let runs = [(0, 1), (1, 2), (3, 4)].map(|(from, to)| crate::usable::RideRun {
-        trip: ice,
-        from: CallIdx(from),
-        to: CallIdx(to),
-    });
+    let runs = [(0, 1), (1, 2), (3, 4)].map(|(from, to)| RideRun { trip: ice, from: CallIdx(from), to: CallIdx(to) });
     let usable = Usable { rides: runs.to_vec(), ..Default::default() };
     let pieces = super::network_pieces(&mut network, &usable).unwrap();
     let spans: Vec<_> = pieces.iter().map(|&i| network.pieces[i].span).collect();
@@ -227,7 +210,6 @@ fn bounds() -> super::Bounds {
         max_duration: SignedDuration::from_hours(5),
         max_changes: 3,
         missed_by: SignedDuration::from_mins(5),
-        keep_detours: false,
         lower_bound: None,
     }
 }
@@ -245,21 +227,18 @@ fn located() -> Timetable {
     tt
 }
 
-/// Every connection the enumeration finds from 07:00 to 09:00.
-fn chains(net: &Network<'_>) -> Vec<Chain> {
+/// What every connection from 07:00 to 09:00 uses.
+fn drawn(net: &Network<'_>) -> Usable {
     let limits = Limits {
         origin: net.tt.origin,
         depart_from: at("07:00"),
         depart_until: at("09:00"),
         max_changes: 3,
         extra_time: SignedDuration::from_hours(5),
-        min_transfer: MIN,
         missed_by: SignedDuration::ZERO,
-        keep_detours: false,
         forward_only: false,
-        max_nodes: 1_000_000,
     };
-    enumerate::enumerate(net, &limits).unwrap().chains
+    reach::connections(net, &limits).unwrap().map(|found| found.pieces.usable()).unwrap_or_default()
 }
 
 /// The plot of `usable`, shown in Berlin; tests set what they vary.
@@ -280,7 +259,7 @@ fn plot(usable: &Usable) -> Plot<'_> {
 /// The page's data, drawing every connection of `tt`.
 fn render_data(tt: &Timetable, metric: Metric) -> anyhow::Result<Value> {
     let net = Network::new(tt)?;
-    let usable = crate::usable::of_chains(tt, &chains(&net));
+    let usable = drawn(&net);
     // Shown in Berlin, whatever the stations' zones (here none).
     let plot = Plot { title: "A → C".to_owned(), back: Some("/?from=A&to=C".to_owned()), metric, ..plot(&usable) };
     Ok(embedded_json(&render(&net, &plot)?, "data"))
@@ -329,7 +308,7 @@ fn rendered_data_is_consistent() {
         serde_json::json!({
             "origin": tt.origin, "destination": tt.destination,
             "depart_from": minutes("07:00"), "depart_until": minutes("09:00"),
-            "max_duration": 300, "max_changes": 3, "missed_by": 5, "min_transfer": 5, "keep_detours": false,
+            "max_duration": 300, "max_changes": 3, "missed_by": 5, "min_transfer": 5,
             "lower_bound": null,
         })
     );
@@ -432,13 +411,14 @@ fn the_network_is_drawn_from_what_the_connections_use() {
     let s = b.trip("S 3", &[("B2", "", "09:20"), ("C", "10:10", "")]);
     b.walk("B", "B2", 5);
     let tt = b.build("A", "C");
-    let used = crate::usable::of_chains(
-        &tt,
-        &[
-            Chain { steps: vec![ride(ice, 0, 2), ride(re, 0, 1)] },
-            Chain { steps: vec![ride(ice, 0, 2), Step::Walk { footpath: FootpathIdx(0) }, ride(s, 0, 1)] },
-        ],
-    );
+    let run = |trip, from, to| RideRun { trip, from: CallIdx(from), to: CallIdx(to) };
+    let wait =
+        |hhmm: &str, until: &str, name: &str| Wait { station: station(&tt, name), from: at(hhmm), to: at(until) };
+    let used = Usable {
+        rides: vec![run(ice, 0, 2), run(re, 0, 1), run(s, 0, 1)],
+        waits: vec![wait("09:00", "09:10", "B"), wait("09:05", "09:20", "B2")],
+        walks: vec![Walk { footpath: FootpathIdx(0), start: at("09:00") }],
+    };
     let net = Network::new(&tt).unwrap();
     let data = embedded_json(&render(&net, &plot(&used)).unwrap(), "data");
     let drawn: Vec<(String, Vec<(i64, usize)>)> = indexes(&data["network"])
