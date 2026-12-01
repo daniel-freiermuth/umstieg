@@ -102,30 +102,36 @@ impl Chain {
         Ok(self.arrival(tt)?.duration_since(self.departure(tt)?))
     }
 
-    /// The smallest waiting time left after walking at any change; `None`
-    /// for a direct connection.
+    /// The smallest waiting time left after walking at any change, counted
+    /// from the latest time the chain has reached (after a missed change, the
+    /// next train arrives earlier than the one before); `None` for a direct connection.
     pub fn min_slack(&self, tt: &Timetable) -> Result<Option<SignedDuration>> {
         let mut min: Option<SignedDuration> = None;
-        let mut previous: Option<Timestamp> = None;
-        let mut walk = SignedDuration::ZERO;
+        // When the traveller was last ready (an arrival, plus any walk after it), and the latest such time.
+        let mut ready: Option<Timestamp> = None;
+        let mut now: Option<Timestamp> = None;
         for step in &self.steps {
             match *step {
-                Step::Walk { footpath } => walk = walk.saturating_add(tt.footpath(footpath)?.duration),
+                Step::Walk { footpath } => {
+                    let duration = tt.footpath(footpath)?.duration;
+                    ready = ready.map(|r| checked::later_or_max(r, duration));
+                    now = now.max(ready);
+                }
                 Step::Ride { trip, board, alight } => {
                     let departure = tt
                         .call(trip, board)?
                         .departure_time()
                         .with_context(|| format!("trip {} doesn't depart at call {}", trip.0, board.0))?;
-                    if let Some(arrival) = previous {
-                        let slack = departure.duration_since(arrival).saturating_sub(walk);
+                    if let Some(now) = now {
+                        let slack = departure.duration_since(now);
                         min = Some(min.map_or(slack, |m| m.min(slack)));
                     }
-                    previous = Some(
+                    ready = Some(
                         tt.call(trip, alight)?
                             .arrival_time()
                             .with_context(|| format!("trip {} doesn't arrive at call {}", trip.0, alight.0))?,
                     );
-                    walk = SignedDuration::ZERO;
+                    now = now.max(ready);
                 }
             }
         }
@@ -481,6 +487,9 @@ struct Search<'a> {
     steps: Vec<Step>,
     /// The walk from the origin before the first train, if the chain starts with one.
     lead: SignedDuration,
+    /// The latest time the chain has reached (after a missed change, a train
+    /// arrives earlier than the one before): trains leave at most `missed_by` before it.
+    now: Timestamp,
     rides: usize,
     /// Rides allowed in the current deepening round.
     max_rides: usize,
@@ -715,6 +724,7 @@ impl<'a> Search<'a> {
             used: tt.per_trip(false),
             steps: Vec::new(),
             lead: SignedDuration::ZERO,
+            now: Timestamp::MIN,
             rides: 0,
             max_rides: 0,
             presence: Vec::new(),
@@ -827,7 +837,10 @@ impl Search<'_> {
                     latest: Some(arrive),
                 });
                 self.steps.push(Step::Walk { footpath });
+                let before = self.now;
+                self.now = self.now.max(arrive);
                 self.explore(to, arrive, Some(deadline), true)?;
+                self.now = before;
                 self.steps.pop();
                 self.presence.pop();
                 *self.visited.get_mut(to)? = None;
@@ -837,9 +850,10 @@ impl Search<'_> {
             return Ok(());
         }
 
-        // Trains may leave up to `missed_by` before the chain gets here; before
-        // the earliest time there is, that's any train.
-        let catchable_from = checked::earlier_or_min(ready, self.limits.missed_by);
+        // Trains may leave up to `missed_by` before the latest time the chain has
+        // reached (not only before it gets here: missed changes don't add up);
+        // before the earliest time there is, that's any train.
+        let catchable_from = checked::earlier_or_min(ready.max(self.now), self.limits.missed_by);
         for &(trip, board, departure) in departures.get(station)? {
             if *self.used.get(trip)? {
                 continue;
@@ -934,7 +948,10 @@ impl Search<'_> {
                     };
                     self.presence.push(at);
                     self.steps.push(Step::Ride { trip, board, alight });
+                    let before = self.now;
+                    self.now = self.now.max(arrival);
                     self.explore(call.station, arrival, Some(deadline), false)?;
+                    self.now = before;
                     self.steps.pop();
                     self.presence.pop();
                 }

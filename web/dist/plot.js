@@ -1622,7 +1622,7 @@ function bestConnections(pieces, network2, limits, needs) {
               continue;
             dep = l.dep;
             now = l.now;
-            slack = Math.min(l.slack ?? Infinity, boarded - l.arr);
+            slack = Math.min(l.slack ?? Infinity, boarded - l.now);
             met = l.met | staying(l.station, Math.min(l.arr, boarded), Math.max(l.arr, boarded));
           }
           met |= atStation(c.station);

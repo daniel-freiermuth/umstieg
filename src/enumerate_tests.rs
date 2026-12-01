@@ -1166,14 +1166,15 @@ impl Oracle<'_> {
             found: HashSet::new(),
         };
         o.visited[limits.origin.0] = true;
-        o.go(limits.origin, limits.depart_from, None, 0, false, SignedDuration::ZERO);
+        o.go(limits.origin, (limits.depart_from, Timestamp::MIN), None, 0, false, SignedDuration::ZERO);
         o.found
     }
 
     fn go(
         &mut self,
         station: StationIdx,
-        ready: Timestamp,
+        // When ready to leave here, and the latest time reached: trains leave at most `missed_by` before it.
+        (ready, now): (Timestamp, Timestamp),
         deadline: Option<Timestamp>,
         rides: usize,
         walked: bool,
@@ -1192,7 +1193,7 @@ impl Oracle<'_> {
                 }
                 self.visited[fp.to.0] = true;
                 self.steps.push(Step::Walk { footpath: FootpathIdx(i) });
-                self.go(fp.to, ready + fp.duration, None, rides, true, fp.duration);
+                self.go(fp.to, (ready + fp.duration, now), None, rides, true, fp.duration);
                 self.steps.pop();
                 self.visited[fp.to.0] = false;
             }
@@ -1204,7 +1205,7 @@ impl Oracle<'_> {
                 }
                 self.visited[fp.to.0] = true;
                 self.steps.push(Step::Walk { footpath: FootpathIdx(i) });
-                self.go(fp.to, ready + fp.duration, Some(deadline), rides, true, lead);
+                self.go(fp.to, (ready + fp.duration, now.max(ready + fp.duration)), Some(deadline), rides, true, lead);
                 self.steps.pop();
                 self.visited[fp.to.0] = false;
             }
@@ -1225,7 +1226,7 @@ impl Oracle<'_> {
                     None if (self.limits.depart_from..=self.limits.depart_until).contains(&(departure - lead)) => {
                         departure - lead + self.max_duration
                     }
-                    Some(d) if departure >= ready - self.limits.missed_by => d,
+                    Some(d) if departure >= ready.max(now) - self.limits.missed_by => d,
                     _ => continue,
                 };
                 self.used[trip] = true;
@@ -1244,7 +1245,7 @@ impl Oracle<'_> {
                             board: CallIdx(board),
                             alight: CallIdx(alight),
                         });
-                        self.go(c.station, arrival, Some(deadline), rides + 1, false, lead);
+                        self.go(c.station, (arrival, now.max(arrival)), Some(deadline), rides + 1, false, lead);
                         self.steps.pop();
                     }
                 }
