@@ -799,8 +799,10 @@ impl<'n> Graph<'n> {
             // Walks on after a train.
             for &(w, d) in self.walks_on.get(n).context("no such node")? {
                 let at = checked::later_or_max(node.time, d);
-                let walked: Vec<Head> =
-                    hs.iter().filter(|h| at <= h.deadline).map(|h| Head { now: h.now.max(at), ..*h }).collect();
+                // The latest time reached needn't move up to the walk's end:
+                // every way on from there catches its train at most
+                // `missed_by` before that anyway.
+                let walked: Vec<Head> = hs.iter().filter(|h| at <= h.deadline).copied().collect();
                 if fit(&walked, tails.nodes.get(w).context("no such node")?) {
                     let to = self.node(w)?.station;
                     for (footpath, after) in self.walks.between(node.station, to)? {

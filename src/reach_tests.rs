@@ -218,6 +218,23 @@ fn missed_changes_dont_add_up_a_train_is_caught_at_most_missed_by_before_the_lat
     assert_eq!(rides(&tt, &limits), ["ICE 1 A-B", "RB 2 B-C", "RE 4 C-D"]);
 }
 
+/// RB 2 and RB 5 both get to C at 08:38 on the second train, but over B the
+/// connection has been at 08:40 already (ICE 1, then RB 2 missed by 4): RE 6
+/// at 08:34 is gone for it. Over E it hasn't, and catches RE 6, missed by 4.
+/// Having reached an earlier time is better, so that way to C is kept.
+#[test]
+fn of_two_ways_to_a_place_with_the_same_trains_the_one_that_reached_an_earlier_time_catches_more() {
+    let mut b = Builder::new();
+    b.trip("ICE 1", &[("A", "", "08:00"), ("B", "08:40", "")]);
+    b.trip("RB 2", &[("B", "", "08:36"), ("C", "08:38", "")]);
+    b.trip("RE 4", &[("A", "", "08:00"), ("E", "08:10", "")]);
+    b.trip("RB 5", &[("E", "", "08:12"), ("C", "08:38", "")]);
+    b.trip("RE 6", &[("C", "", "08:34"), ("D", "09:00", "")]);
+    let tt = b.build("A", "D");
+    let limits = Limits { missed_by: min(5), ..limits(&tt, "08:00", "08:00") };
+    assert_eq!(rides(&tt, &limits), ["RB 5 E-C", "RE 4 A-E", "RE 6 C-D"]);
+}
+
 /// A connection may pass a station twice (RB 2 back through B, which RB 1
 /// passed), but never comes back to the origin (RB 3).
 #[test]
@@ -388,6 +405,20 @@ fn same_trains_changing_at_different_stations_are_all_drawn() {
     assert_eq!(found(&tt, &limits(&tt, "08:00", "08:00")).1, expected);
 }
 
+/// Staying on RE 2 at C is no change, so no wait is drawn there, although
+/// RE 3 gets to C at the same time: only after stopping at the destination,
+/// where every connection on it ends.
+#[test]
+fn staying_on_a_train_is_no_change_even_where_a_train_past_the_destination_arrives() {
+    let mut b = Builder::new();
+    b.trip("RE 1", &[("A", "", "08:00"), ("B", "08:05", "")]);
+    b.trip("RE 2", &[("B", "", "08:10"), ("C", "08:50", "08:52"), ("D", "09:20", "")]);
+    b.trip("RE 3", &[("A", "", "08:00"), ("D", "08:30", "08:31"), ("C", "08:50", "")]);
+    let tt = b.build("A", "D");
+    let expected = ["RE 1 A-B", "RE 2 B-D", "RE 3 A-D", "wait B 08:05-08:10"];
+    assert_eq!(found(&tt, &limits(&tt, "08:00", "08:00")), (Some(30), strings(&expected)));
+}
+
 /// Missed connections count even when nothing else gets there.
 #[test]
 fn missed_connections_count_when_they_are_all_there_is() {
@@ -530,6 +561,21 @@ fn a_train_leaving_at_the_deadline_still_counts() {
     let tt = b.build("A", "D");
     let limits = Limits { extra_time: SignedDuration::ZERO, ..limits(&tt, "08:00", "08:00") };
     assert_eq!(found(&tt, &limits), (Some(30), strings(&["RE 1 A-B", "RE 2 B-D", "wait B 08:30-08:30"])));
+}
+
+/// The walk to W ends right at the deadline (ICE 1's 30 min and 30 extra):
+/// RB 3, left 3 minutes before, still gets to D by then, missed by 3.
+#[test]
+fn a_walk_ending_at_the_deadline_still_counts() {
+    let mut b = Builder::new();
+    b.trip("ICE 1", &[("A", "", "08:00"), ("D", "08:30", "")]);
+    b.trip("RE 2", &[("A", "", "08:00"), ("B", "08:50", "")]);
+    b.walk("B", "W", 10);
+    b.trip("RB 3", &[("W", "", "08:57"), ("D", "09:00", "")]);
+    let tt = b.build("A", "D");
+    let limits = Limits { missed_by: min(5), extra_time: min(30), ..limits(&tt, "08:00", "08:00") };
+    let expected = ["ICE 1 A-D", "RB 3 W-D", "RE 2 A-B", "wait W 08:57-09:00", "walk B-W 08:50"];
+    assert_eq!(found(&tt, &limits), (Some(30), strings(&expected)));
 }
 
 /// From Q, RB 4 at 09:00 arrives after ICE 3 at 09:10: waiting is faster,
