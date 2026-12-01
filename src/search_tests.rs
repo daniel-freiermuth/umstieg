@@ -377,7 +377,7 @@ fn report_with(tt: crate::timetable::Timetable, planner_first: Option<(Timestamp
     };
     let net = Network::new(&tt).unwrap();
     let (fastest, network) = match reach::connections(&net, &limits).unwrap() {
-        Some(found) => (Some(found.fastest), super::drawn(&net, found.pieces, limits.missed_by).unwrap().1),
+        Some(found) => (Some(found.fastest), super::drawn(&net, found.pieces, limits.missed_by).unwrap()),
         None => (None, crate::usable::Usable::default()),
     };
     let report = Report {
@@ -613,20 +613,18 @@ async fn changes_at_stops_filled_in_after_the_search_count() {
         forward_only: false,
     };
     let asked = std::sync::Mutex::new(Vec::new());
-    let complete =
-        async |tt: &mut crate::timetable::Timetable, wanted: &[TripIdx], network: &mut crate::usable::Usable| {
-            asked.lock().unwrap().extend_from_slice(wanted);
-            let station = crate::timetable::StationIdx(tt.stations.iter().position(|s| s.name == "B").unwrap());
-            let stop = crate::timetable::Call {
-                station,
-                arrival: testkit::time("09:00"),
-                departure: testkit::time("09:01"),
-                cancelled: false,
-                from_board: false,
-            };
-            tt.trips[flx.0].calls.insert(1, stop);
-            crate::complete::remap(network, flx, &[CallIdx(0), CallIdx(2)]);
+    let complete = async |tt: &mut crate::timetable::Timetable, wanted: &[TripIdx]| {
+        asked.lock().unwrap().extend_from_slice(wanted);
+        let station = crate::timetable::StationIdx(tt.stations.iter().position(|s| s.name == "B").unwrap());
+        let stop = crate::timetable::Call {
+            station,
+            arrival: testkit::time("09:00"),
+            departure: testkit::time("09:01"),
+            cancelled: false,
+            from_board: false,
         };
+        tt.trips[flx.0].calls.insert(1, stop);
+    };
     let (built, _, found) = super::searched(built, limits, &|_| {}, complete).await.unwrap();
     assert_eq!(*asked.lock().unwrap(), [flx]);
     let drawn = testkit::drawn(&built.timetable, &found.network);
@@ -644,7 +642,6 @@ fn the_drawn_network_holds_the_fallbacks_too() {
     let net = Network::new(&tt).unwrap();
     let mut pieces = Pieces::default();
     pieces.stretches.extend([(re1, CallIdx(0)), (re2, CallIdx(0))]);
-    let (connections, drawn) = super::drawn(&net, pieces, SignedDuration::from_mins(5)).unwrap();
-    let trips = |rides: &[crate::usable::RideRun]| rides.iter().map(|r| r.trip).collect::<Vec<TripIdx>>();
-    assert_eq!((trips(&connections.rides), trips(&drawn.rides)), (vec![re1, re2], vec![re1, re2, re3]));
+    let drawn = super::drawn(&net, pieces, SignedDuration::from_mins(5)).unwrap();
+    assert_eq!(drawn.rides.iter().map(|r| r.trip).collect::<Vec<TripIdx>>(), [re1, re2, re3]);
 }

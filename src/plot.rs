@@ -244,7 +244,7 @@ pub struct Bounds {
     pub max_changes: usize,
     pub missed_by: SignedDuration,
     /// With `--forward-only`, each station's least remaining time as the
-    /// search saw it (before stops were completed on the found trains).
+    /// search saw it, on the timetable with the stops it filled in.
     pub lower_bound: Option<PerStation<Option<SignedDuration>>>,
 }
 

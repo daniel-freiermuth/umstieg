@@ -9,8 +9,8 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::testkit::{Builder, at, run};
-use crate::timetable::{CallIdx, StationIdx, TripIdx, add_stops};
-use crate::usable::{RideRun, Usable};
+use crate::timetable::{CallIdx, TripIdx, add_stops};
+use crate::usable::RideRun;
 
 /// FLX 1236 as DB boards know it: Frankfurt Süd and Hamburg Hbf only.
 fn flx() -> Timetable {
@@ -143,27 +143,16 @@ async fn lookup_needs_a_station_transitous_knows_and_the_train_there() {
 }
 
 #[tokio::test]
-async fn found_stops_fill_the_gap_and_the_drawn_rides_keep_their_stretch() {
+async fn found_stops_fill_the_gap() {
     let fake = Arc::new(Fake::default());
     let motis = transitous(&fake, "complete-fill").await;
     let mut tt = flx();
-    let other = RideRun { trip: TripIdx(1), from: CallIdx(0), to: CallIdx(1) };
-    let mut drawn =
-        Usable { rides: vec![run(&tt, "FLX 1236", "Frankfurt Süd", "Hamburg Hbf"), other], ..Usable::default() };
     let leg = lookup(&motis, &tt, TripIdx(0)).await.unwrap().unwrap();
     let moved = add_stops(&mut tt, TripIdx(0), &leg).unwrap();
-    remap(&mut drawn, TripIdx(0), &moved);
     let names: Vec<&str> = tt.trips[0].calls.iter().map(|c| tt.stations[c.station.0].name.as_str()).collect();
     // Only between the known calls; Stuttgart is before Frankfurt Süd.
     assert_eq!(names, ["Frankfurt Süd", "Fulda (FlixTrain)", "Berlin Hbf (FlixTrain)", "Hamburg Hbf"]);
     assert_eq!(moved, [CallIdx(0), CallIdx(3)]);
-    let ride = drawn.rides[0];
-    assert_eq!(
-        (tt.trips[0].calls[ride.from.0].station, tt.trips[0].calls[ride.to.0].station),
-        (StationIdx(0), StationIdx(1))
-    );
-    // Other trains' rides are untouched.
-    assert_eq!(drawn.rides[1], other);
 }
 
 #[test]
