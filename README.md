@@ -107,10 +107,11 @@ the server's rules), over the network, which holds every fallback's
 stretches. The
 highlight is what is reachable through every pick; it and the other listed
 connections fade to 30 % once one is selected or previewed. Picks stay marked
-with an orange band. With picks, hovering previews the click: the highlight
-through the picks and the hovered line together, the best connections passing
-both ("1 best connection passes your picks and this"), the others faded; on a
-pick, what removing it leaves. What the picks' highlight leaves grey can be
+with an orange band. With picks, hovering shows the highlight through the
+picks and the hovered line together, and counts the listed connections passing
+it as without picks ("2 of the listed connections"), the others faded; the
+click finds the best connections through it. On a pick, hovering shows what
+removing it leaves. What the picks' highlight leaves grey can be
 neither hovered nor picked; station names it doesn't touch fade and are blocked alike.
 `Esc` or clicking the background clears picks and selection. The selection gets its changes
 labelled and its fallbacks drawn dashed in train colours, starting with a
