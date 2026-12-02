@@ -26,8 +26,12 @@ fn plotted(html: &str) -> JobOutcome {
     JobOutcome::Plot(Rendered {
         html: html.to_owned(),
         details: vec![
-            Detail { route: "08:00 ICE 1 → 09:00 B".to_owned(), fallbacks: vec![(0, "10:00 (+1h)".to_owned())] },
-            Detail { route: "08:30 RE 2 → 10:00 B".to_owned(), fallbacks: Vec::new() },
+            Detail {
+                route: "08:00 ICE 1 → 09:00 B".to_owned(),
+                fallbacks: vec![(0, "10:00 (+1h)".to_owned())],
+                changes: vec![("B".to_owned(), 1)],
+            },
+            Detail { route: "08:30 RE 2 → 10:00 B".to_owned(), fallbacks: Vec::new(), changes: Vec::new() },
         ],
     })
 }
@@ -604,13 +608,14 @@ async fn connection_details_are_handed_out_by_index() {
     let (code, headers, body) = get_page(&app, "/job/3/chains?ids=1,0,1").await;
     assert_eq!(code, StatusCode::OK);
     assert_eq!(headers[header::CACHE_CONTROL.as_str()], "private, max-age=3600");
-    let route = |r: &str, fallbacks: Value| json!({"route": r, "fallbacks": fallbacks});
+    let route =
+        |r: &str, fallbacks: Value, changes: Value| json!({"route": r, "fallbacks": fallbacks, "changes": changes});
     assert_eq!(
         serde_json::from_str::<Value>(&body).unwrap(),
         json!([
-            route("08:30 RE 2 → 10:00 B", json!([])),
-            route("08:00 ICE 1 → 09:00 B", json!([[0, "10:00 (+1h)"]])),
-            route("08:30 RE 2 → 10:00 B", json!([]))
+            route("08:30 RE 2 → 10:00 B", json!([]), json!([])),
+            route("08:00 ICE 1 → 09:00 B", json!([[0, "10:00 (+1h)"]]), json!([["B", 1]])),
+            route("08:30 RE 2 → 10:00 B", json!([]), json!([]))
         ])
     );
     for (uri, code) in [

@@ -566,6 +566,25 @@ fn a_missed_changes_fallback_waits_from_the_arrival() {
 }
 
 #[test]
+fn a_connections_detail_names_every_change_also_one_without_fallbacks() {
+    // ICE 1 A → B, RE 2 B → C, S 3 C → D: if RE 2 is missed at B, RE 6 takes over;
+    // if S 3 is missed at C, nothing goes on within the window.
+    let mut b = testkit::Builder::new();
+    let ice = b.trip("ICE 1", &[("A", "", "08:00"), ("B", "08:50", "")]);
+    let re = b.trip("RE 2", &[("B", "", "09:00"), ("C", "10:00", "")]);
+    let s = b.trip("S 3", &[("C", "", "10:10"), ("D", "10:30", "")]);
+    b.trip("RE 6", &[("B", "", "09:30"), ("D", "11:00", "")]);
+    let tt = b.build("A", "D");
+    let net = Network::new(&tt).unwrap();
+    let listed = [Chain { steps: vec![ride(ice, 0, 1), ride(re, 0, 1), ride(s, 0, 1)] }];
+    let mut fallbacks = Fallbacks::new(&net, MIN, &berlin());
+    let details = render(&net, &mut fallbacks, &plot(&listed, &Usable::default())).unwrap().details;
+    let [detail] = &details[..] else { panic!("one connection: {details:?}") };
+    assert_eq!(detail.changes, [("B".to_owned(), 1), ("C".to_owned(), 0)]);
+    assert_eq!(detail.fallbacks.len(), 1);
+}
+
+#[test]
 fn a_missed_walked_changes_fallbacks_wait_from_when_the_traveller_is_where_they_start() {
     let mut b = testkit::Builder::new();
     let tram = b.trip("STR 4", &[("A", "", "08:00"), ("B", "08:55+10", "")]); // 09:05, at H 09:13

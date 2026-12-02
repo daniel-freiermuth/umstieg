@@ -17,6 +17,10 @@ const DETAILS = JSON.stringify([
       [0, "10:29 (+14m)"],
       [1, "10:35 (+20m)"],
     ],
+    changes: [
+      ["Frankfurt (Main) Südbahnhof", 2],
+      ["Frankfurt (Main) Willy-Brandt-Platz", 0],
+    ],
   },
 ]);
 const MIN = 60e3;
@@ -142,15 +146,29 @@ describe("load", () => {
       ["10:35 (+20m)", [7, 8, 9, 10]],
     ]);
     expect(() => {
-      addDetails(plot, [[1, { route: "x", fallbacks: [[9, "y"]] }]]);
+      addDetails(plot, [[1, { route: "x", fallbacks: [[9, "y"]], changes: [] }]]);
     }).toThrow("index 9 out of range");
   });
 
-  test("details as the server hands them out", () => {
-    expect(decodeDetails(parseJson('[{"route": "r", "fallbacks": [[1, "10:00"]]}]'), "details")).toEqual([
-      { route: "r", fallbacks: [[1, "10:00"]] },
+  test("every change is kept with how many fallbacks it has, also one with none", () => {
+    const plot = load(fresh());
+    const [detail] = decodeDetails(parseJson(DETAILS), "details");
+    if (!detail) throw new Error("no detail");
+    addDetails(plot, [[0, detail]]);
+    expect(plot.details.get(0)?.changes).toEqual([
+      { at: "Frankfurt (Main) Südbahnhof", fallbacks: 2 },
+      { at: "Frankfurt (Main) Willy-Brandt-Platz", fallbacks: 0 },
     ]);
+  });
+
+  test("details as the server hands them out", () => {
+    expect(
+      decodeDetails(parseJson('[{"route": "r", "fallbacks": [[1, "10:00"]], "changes": [["B", 1]]}]'), "details"),
+    ).toEqual([{ route: "r", fallbacks: [[1, "10:00"]], changes: [["B", 1]] }]);
     expect(() => decodeDetails(parseJson('[{"route": "r"}]'), "details")).toThrow("details[0].fallbacks");
+    expect(() => decodeDetails(parseJson('[{"route": "r", "fallbacks": []}]'), "details")).toThrow(
+      "details[0].changes",
+    );
   });
 
   test("an out-of-range piece index fails", () => {
