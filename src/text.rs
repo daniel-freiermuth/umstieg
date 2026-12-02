@@ -10,17 +10,20 @@ pub fn clock(t: Timestamp, zone: &TimeZone) -> String {
     t.to_zoned_datetime(zone.clone()).strftime("%H:%M %Z").to_string()
 }
 
-/// A departure window with its date in `zone`: "Thu 29 Oct 2026, 06:00 CET–08:00 CET",
-/// the end's date too if it falls on another day.
-pub fn window(from: Timestamp, until: Timestamp, zone: &TimeZone) -> String {
-    let (a, b) = (from.to_zoned_datetime(zone.clone()), until.to_zoned_datetime(zone.clone()));
-    // Spaced when the end has its own date, so the dash doesn't read as part of a date.
-    let end = if a.date() == b.date() {
-        format!("–{}", clock(until, zone))
+/// A moment with its date in `zone`: "Thu 29 Oct 2026, 06:00 CET".
+pub fn moment(t: Timestamp, zone: &TimeZone) -> String {
+    format!("{}, {}", t.to_zoned_datetime(zone.clone()).strftime("%a %-d %b %Y"), clock(t, zone))
+}
+
+/// `t` as [`clock`] shows it, with its date ("Fri 30 Oct, 05:57 CET") if it
+/// falls on another day than `day` in `zone`.
+pub fn clock_from(t: Timestamp, day: Timestamp, zone: &TimeZone) -> String {
+    let at = t.to_zoned_datetime(zone.clone());
+    if at.date() == day.to_zoned_datetime(zone.clone()).date() {
+        clock(t, zone)
     } else {
-        format!(" – {}, {}", b.strftime("%a %-d %b"), clock(until, zone))
-    };
-    format!("{}, {}{end}", a.strftime("%a %-d %b %Y"), clock(from, zone))
+        format!("{}, {}", at.strftime("%a %-d %b"), clock(t, zone))
+    }
 }
 
 pub fn duration(d: SignedDuration) -> String {

@@ -331,6 +331,11 @@ fn first_departure(trains: &[&Train]) -> Timestamp {
     planned_actual(trains[0].stops[0].2).unwrap().0
 }
 
+fn last_arrival(trains: &[&Train]) -> Timestamp {
+    let stops = trains[trains.len() - 1].stops;
+    planned_actual(stops[stops.len() - 1].1).unwrap().0
+}
+
 // ---------------------------------------------------------------------------
 // EFA
 
@@ -545,15 +550,24 @@ async fn geocode(State(world): State<Arc<World>>, Query(q): Params) -> Response 
     axum::Json(matches).into_response()
 }
 
-/// Itineraries whose first train leaves in `[time, time + searchWindow]`.
+/// Itineraries whose first train leaves in `[time, time + searchWindow]`, or
+/// with `arriveBy` whose last one arrives in `[time − searchWindow, time]`.
 async fn plan(State(world): State<Arc<World>>, Query(q): Params) -> Response {
     let (from, to) = (&q["fromPlace"], &q["toPlace"]);
     let time: Timestamp = q["time"].parse().unwrap();
     let window = SignedDuration::from_secs(q["searchWindow"].parse().unwrap());
-    world.note(format!("motis plan {from} {to} {} {}", q["time"], q["searchWindow"]));
+    let arrive_by = q.get("arriveBy").is_some_and(|a| a == "true");
+    let by = if arrive_by { " arriving" } else { "" };
+    world.note(format!("motis plan{by} {from} {to} {} {}", q["time"], q["searchWindow"]));
     let itineraries: Vec<Value> = motis_itineraries(from, to, world.regional)
         .iter()
-        .filter(|trains| (time..=time + window).contains(&first_departure(trains)))
+        .filter(|trains| {
+            if arrive_by {
+                (time - window..=time).contains(&last_arrival(trains))
+            } else {
+                (time..=time + window).contains(&first_departure(trains))
+            }
+        })
         .map(|trains| motis_itinerary(trains))
         .collect();
     axum::Json(json!({"itineraries": itineraries})).into_response()
@@ -687,12 +701,12 @@ fn at(hhmm: &str) -> String {
     format!("{} {hhmm}", day())
 }
 
-/// Amsel → Zielhafen Hbf from 08:00 Berlin time for an hour, unless `extra`
-/// says otherwise.
+/// Amsel → Zielhafen Hbf leaving from 08:00 Berlin time, arriving up to an
+/// hour after the earliest arrival, unless `extra` says otherwise.
 fn args(extra: &[&str]) -> SearchArgs {
     let start = start_at();
     let mut argv = vec!["umstieg", "Amsel", "Zielhafen Hbf"];
-    let defaults = [("--at", start.as_str()), ("--time-zone", "Europe/Berlin"), ("--window", "60")];
+    let defaults = [("--at", start.as_str()), ("--time-zone", "Europe/Berlin"), ("--extra-hours", "1")];
     for (option, default) in defaults {
         if !extra.contains(&option) {
             argv.extend([option, default]);
@@ -786,10 +800,11 @@ fn searched(outcome: search::Outcome, warnings: Vec<String>) -> Searched {
     }
 }
 
-/// What was found: "fastest 2h01 · limits: ≤ 5h01 travel time, ≤ 15 changes".
+/// What the box is built on: "earliest arrival 10:49 CET · up to 1h00 later".
 fn summary(text: &str) -> &str {
     let first = text.lines().next().unwrap_or_default();
-    first.find("fastest ").and_then(|at| first.get(at..)).unwrap_or_else(|| panic!("no summary in\n{text}"))
+    let at = first.find("earliest arrival ").or_else(|| first.find("latest departure "));
+    at.and_then(|at| first.get(at..)).unwrap_or_else(|| panic!("no summary in\n{text}"))
 }
 
 // ---------------------------------------------------------------------------
@@ -806,7 +821,7 @@ async fn live_search_draws_every_train_ridden_with_its_delays() {
     assert!(text.starts_with("Amsel → Zielhafen Hbf, departing "), "{text}");
     assert!(text.contains("rough routes via Bergstadt Hbf ·"), "{text}");
     assert!(text.contains("\nstations found along trains' routes: Kreuzhausen\n"), "{text}");
-    assert_eq!(summary(text), "fastest 2h01 · limits: ≤ 5h01 travel time, ≤ 15 changes");
+    assert_eq!(summary(text), "earliest arrival 10:30 CET · up to 1h00 later");
     // Every train some connection rides, with live times: ICE 203 reaches
     // Zielhafen 4 minutes late, S1 31103 leaves 8 minutes late.
     let mut rides = found.rides();
@@ -900,7 +915,7 @@ async fn a_search_draws_its_ends_answers_timetable_and_the_trains_it_asks_about_
         from: place(&AMSEL),
         to: place(&ZIELHAFEN),
         depart_from: berlin("08:00").as_second(),
-        depart_until: berlin("09:00").as_second(),
+        depart_until: berlin("08:00").as_second(),
     };
     assert_eq!(drawn[0], ends);
     let timetable = kinds.iter().position(|&k| k == "timetable").unwrap();
@@ -934,7 +949,7 @@ async fn the_progress_page_gets_the_sketch_in_pieces_until_the_search_is_done() 
         ("to", "Zielhafen Hbf"),
         ("at", at.as_str()),
         ("time_zone", "Europe/Berlin"),
-        ("window", "60"),
+        ("extra_hours", "1"),
     ];
     let Started { status: status_url, .. } = start_search(&http, &site, &form).await;
 
@@ -987,7 +1002,7 @@ async fn missed_by_goes_to_the_page() {
     for missed_by in [0, 2, 5] {
         let found = search(&stand_in, &["--missed-by", &missed_by.to_string()], true).await.unwrap();
         let text = &found.text;
-        assert_eq!(summary(text), "fastest 2h01 · limits: ≤ 5h01 travel time, ≤ 15 changes", "--missed-by {missed_by}");
+        assert_eq!(summary(text), "earliest arrival 10:30 CET · up to 1h00 later", "--missed-by {missed_by}");
         assert_eq!(found.data["limits"]["missed_by"], missed_by, "--missed-by {missed_by}");
         drawn.push((found.data["network"].clone(), found.data["pieces"].clone()));
     }
@@ -1001,7 +1016,7 @@ async fn planned_ignores_delays_but_keeps_cancellations() {
     let found = search(&stand_in, &["--planned"], true).await.unwrap();
     let text = &found.text;
     assert!(text.lines().next().unwrap().contains(" · planned times, delays ignored · "), "{text}");
-    assert!(summary(text).starts_with("fastest 1h50 · "), "{text}");
+    assert!(summary(text).starts_with("earliest arrival 10:30 CET · "), "{text}");
     let rides = found.rides();
     for ride in [
         "S1 (31103) → Bergstadt Hbf · 08:40 CET Amsel → 09:06 CET Bergstadt Hbf",
@@ -1050,7 +1065,7 @@ async fn efa_trouble_costs_its_trams_but_not_the_search() {
         let text = &found.text;
         let drawn = found.drawn();
         assert!(!drawn.contains("STR 4") && !drawn.contains("Bergstadt Zentrum"), "{drawn}");
-        assert!(summary(text).starts_with("fastest 2h01 · "), "{text}");
+        assert!(summary(text).starts_with("earliest arrival 10:30 CET · "), "{text}");
         assert!(found.rides_with("S1 (31103) → Bergstadt Hbf · 08:48 CET (+8) Amsel"), "{drawn}");
         assert!(found.rides_with("ICE 203 → Zielhafen Hbf · 09:30 CET Bergstadt Hbf"), "{drawn}");
         let efa_warnings: Vec<&String> = found.warnings.iter().filter(|w| w.starts_with("EFA ")).collect();
@@ -1070,25 +1085,54 @@ async fn efa_trouble_costs_its_trams_but_not_the_search() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn transitous_is_asked_for_the_window_in_slices() {
+async fn transitous_is_asked_for_the_departures_the_box_can_hold_in_slices() {
     let _serial = SERIAL.lock().await;
     let stand_in = StandIn::start(Efa::Working).await;
-    search(&stand_in, &["--window", "120"], true).await.unwrap();
+    search(&stand_in, &["--extra-hours", "0"], true).await.unwrap();
     let plans = stand_in.requests("motis plan");
     // Sent in parallel: in any order.
     let asked = |from: &str, to: &str| -> Vec<String> {
         let prefix = format!("motis plan {from} {to} ");
         let mut asked: Vec<String> = plans.iter().filter_map(|p| p.strip_prefix(&prefix)).map(str::to_owned).collect();
         asked.sort();
+        asked.dedup();
         asked
     };
     let slices = |hours: &[&str]| -> Vec<String> { hours.iter().map(|h| format!("{} 3600", iso(berlin(h)))).collect() };
-    // The window, an hour per request: each slice keeps its own best departures.
+    // The planner's earliest arrival is 10:30, its shortest trip 2h05: with
+    // no tolerance and the hour's margin, nothing leaving after 09:25 can be
+    // in the box. Asked an hour per request: each slice keeps its own best departures.
     assert_eq!(asked(AMSEL.id, ZIELHAFEN.id), slices(&["08:00", "09:00"]), "{plans:#?}");
     // Onward from the hub: from 08:00 (two hours before the earliest arrival
     // there, 08:40, but not before the search) to three hours after the latest
     // (09:06 → 12:06).
     assert_eq!(asked(BERGSTADT.id, ZIELHAFEN.id), slices(&["08:00", "09:00", "10:00", "11:00", "12:00"]), "{plans:#?}");
+}
+
+/// Arriving by a time, the planner is asked for what arrives by then; the
+/// departures searched run from its latest departure (08:40 for 10:45) less
+/// the tolerance and the hour's margin until the time less its shortest trip.
+#[tokio::test(flavor = "multi_thread")]
+async fn arriving_by_a_time_transitous_is_asked_what_arrives_by_then() {
+    let _serial = SERIAL.lock().await;
+    let stand_in = StandIn::start(Efa::Working).await;
+    let by = at("10:50");
+    let found = search(&stand_in, &["--at", &by, "--arrive-by", "--extra-hours", "0"], true).await.unwrap();
+    let plans = stand_in.requests("motis plan");
+    let arriving = format!("motis plan arriving {} {} {} 3600", AMSEL.id, ZIELHAFEN.id, iso(berlin("10:50")));
+    assert!(plans.contains(&arriving), "{plans:#?}");
+    let prefix = format!("motis plan {} {} ", AMSEL.id, ZIELHAFEN.id);
+    let mut slices: Vec<&str> = plans.iter().filter_map(|p| p.strip_prefix(&prefix)).collect();
+    slices.sort_unstable();
+    slices.dedup();
+    let expected: Vec<String> = ["07:40", "08:40"].iter().map(|h| format!("{} 3600", iso(berlin(h)))).collect();
+    assert_eq!(slices, expected, "{plans:#?}");
+    // S1 31103 leaves 8 minutes late and still makes ICE 203, arriving 10:49.
+    assert!(
+        found.text.contains("arriving by Tue 3 Nov 2026, 10:50 CET · latest departure 08:48 CET"),
+        "{}",
+        found.text
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -1129,11 +1173,11 @@ async fn search_runs_on_a_current_thread_runtime() {
 async fn out_of_range_limits_set_in_code_fail_the_search_before_asking() {
     let _serial = SERIAL.lock().await;
     let stand_in = StandIn::start(Efa::Working).await;
-    let mut window = args(&[]);
-    window.window = i64::MAX;
+    let mut missed = args(&[]);
+    missed.missed_by = i64::MAX;
     let mut extra = args(&[]);
     extra.extra_hours = f64::INFINITY;
-    for (args, option) in [(window, "--window"), (extra, "--extra-hours")] {
+    for (args, option) in [(missed, "--missed-by"), (extra, "--extra-hours")] {
         let error = search::run(&args, &stand_in.endpoints(), keys(false), plot_page(Sketch::default()), &|_| {})
             .await
             .err()
@@ -1239,7 +1283,7 @@ async fn web_front_end_runs_a_search_to_its_plot() {
             ("to", "Zielhafen Hbf"),
             ("at", &format!("{}T02:00", day())),
             ("time_zone", "America/New_York"),
-            ("window", "60"),
+            ("extra_hours", "1"),
         ],
     )
     .await;
@@ -1266,8 +1310,8 @@ async fn web_front_end_runs_a_search_to_its_plot() {
     assert_eq!(data["back"], back.as_str());
     assert_eq!(data["tz"], "America/New_York", "the plot's time axis");
     let subtitle = data["subtitle"].as_str().unwrap();
-    assert!(subtitle.starts_with("departing Tue 3 Nov 2026, 02:00 EST–03:00 EST · "), "{data}");
-    assert!(subtitle.ends_with(" · fastest 2h01 · limits: ≤ 5h01 travel time, ≤ 15 changes"), "{subtitle}");
+    assert!(subtitle.starts_with("departing after Tue 3 Nov 2026, 02:00 EST · "), "{data}");
+    assert!(subtitle.ends_with(" · earliest arrival 04:30 EST · up to 1h00 later"), "{subtitle}");
     // Times in the user's zone: ICE 203 at 10:49 in Berlin.
     let pieces = data["pieces"].as_array().unwrap();
     assert!(pieces.iter().any(|p| p["info"].as_str().unwrap().ends_with("04:49 EST (+4) Zielhafen Hbf")), "{data}");
@@ -1288,13 +1332,13 @@ async fn web_front_end_reports_bad_input() {
 
     // Invalid options: the form again, with the error naming the field and the values entered.
     let mut url = reqwest::Url::parse(&format!("{site}/search")).unwrap();
-    url.query_pairs_mut().extend_pairs([("from", "Amsel"), ("to", "Zielhafen Hbf"), ("window", "soon")]);
+    url.query_pairs_mut().extend_pairs([("from", "Amsel"), ("to", "Zielhafen Hbf"), ("extra_hours", "soon")]);
     let response = http.get(url).send().await.unwrap();
     assert_eq!(response.status(), StatusCode::OK);
     let spec = testkit::embedded_json(&response.text().await.unwrap(), "spec");
     let error = spec["error"].as_str().unwrap_or_else(|| panic!("no error in {spec}"));
-    assert!(error.contains("'soon'") && error.contains("\"Window\""), "{error}");
-    assert_eq!(spec["values"]["window"], "soon");
+    assert!(error.contains("'soon'") && error.contains("\"Extra hours\""), "{error}");
+    assert_eq!(spec["values"]["extra_hours"], "soon");
 
     // An unknown station fails the search; the status says why and there is no plot.
     let start = start_at();
@@ -1333,11 +1377,12 @@ async fn web_front_end_reports_bad_input() {
 async fn the_fallbacks_of_missed_changes_are_drawn() {
     let _serial = SERIAL.lock().await;
     let stand_in = StandIn::with_regional().await;
-    // No extra time: only the fastest connections, S1 31103 to ICE 203 or, missed, ICE 101.
-    let found = search(&stand_in, &["--extra-hours", "0"], true).await.unwrap();
-    assert_eq!(summary(&found.text), "fastest 2h01 · limits: ≤ 2h01 travel time, ≤ 15 changes", "{}", found.text);
-    // RE 4711 arrives too late for any connection, but is what is left at
-    // Bergstadt once ICE 101 is missed: drawn for the page to offer it.
+    // Half an hour: S1 31101 or S1 31103 (missing it by 2) to ICE 101 (10:30), or to ICE 203 (10:49).
+    let found = search(&stand_in, &["--extra-hours", "0.5"], true).await.unwrap();
+    assert_eq!(summary(&found.text), "earliest arrival 10:30 CET · up to 30m later", "{}", found.text);
+    // RE 4711 arrives too late for any connection (11:10), but is what is
+    // left at Bergstadt once ICE 101 is missed, within half an hour of ICE 203
+    // from there: drawn for the page to offer it.
     assert!(
         found.rides().contains(&"RE 4711 → Zielhafen Hbf · 09:15 CET Bergstadt Hbf → 11:10 CET Zielhafen Hbf"),
         "{}",
@@ -1345,7 +1390,7 @@ async fn the_fallbacks_of_missed_changes_are_drawn() {
     );
     // Without the regional train, nothing else is drawn.
     let without = StandIn::start(Efa::Working).await;
-    let found = search(&without, &["--extra-hours", "0"], true).await.unwrap();
+    let found = search(&without, &["--extra-hours", "0.5"], true).await.unwrap();
     let mut rides = found.rides();
     rides.sort_unstable();
     assert_eq!(
@@ -1353,7 +1398,9 @@ async fn the_fallbacks_of_missed_changes_are_drawn() {
         [
             "ICE 101 → Zielhafen Hbf · 09:10 CET Bergstadt Hbf → 10:30 CET Zielhafen Hbf",
             "ICE 203 → Zielhafen Hbf · 09:30 CET Bergstadt Hbf → 10:49 CET (+4) Zielhafen Hbf",
+            "S1 (31101) → Bergstadt Hbf · 08:10 CET Amsel → 08:40 CET Bergstadt Hbf",
             "S1 (31103) → Bergstadt Hbf · 08:48 CET (+8) Amsel → 09:12 CET (+6) Bergstadt Hbf",
+            "STR 4 → Bergstadt Zentrum · 08:05 CET Amsel → 08:41 CET Bergstadt Zentrum",
         ]
     );
 }
@@ -1366,10 +1413,10 @@ async fn nothing_running_is_reported_without_a_plot() {
     let found = search(&stand_in, &["--at", &afternoon], true).await.unwrap();
     let text = &found.text;
     assert!(found.data.is_null(), "plot of nothing");
-    // The window is printed in --time-zone.
-    assert!(text.starts_with("Amsel → Zielhafen Hbf, departing Tue 3 Nov 2026, 14:00 CET–15:00 CET\n"), "{text}");
+    // The time given is printed in --time-zone.
+    assert!(text.starts_with("Amsel → Zielhafen Hbf, departing after Tue 3 Nov 2026, 14:00 CET\n"), "{text}");
     assert!(text.ends_with("\n\nNo connection found.\n"), "{text}");
-    assert!(!text.contains("fastest") && !text.contains("Data:"), "{text}");
+    assert!(!text.contains("earliest arrival") && !text.contains("Data:"), "{text}");
 }
 
 #[tokio::test(flavor = "multi_thread")]

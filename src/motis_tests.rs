@@ -607,11 +607,22 @@ async fn plans_are_asked_once_then_cached_on_disk() {
     motis.plan("from", "to", at("07:00"), window).await.unwrap();
     motis.plan("from", "to", at("06:00"), SignedDuration::from_hours(2)).await.unwrap();
     assert_eq!(fake.requests(), 3, "other times and windows are other queries");
+    assert!(!fake.log.lock().unwrap().iter().any(|(_, q)| q.contains_key("arriveBy")), "leaving after a time");
+
+    // Arriving by a time is another query, asked with arriveBy.
+    motis.plan_arriving("from", "to", at("06:00"), window).await.unwrap();
+    motis.plan_arriving("from", "to", at("06:00"), window).await.unwrap();
+    assert_eq!(fake.requests(), 4);
+    let (_, query) = fake.log.lock().unwrap()[3].clone();
+    assert_eq!(
+        (query.get("arriveBy").map(String::as_str), query.get("time").map(String::as_str)),
+        (Some("true"), Some("2026-10-24T06:00:00Z"))
+    );
 
     // A new client (another run) against the same server reads the disk cache.
     let again = Motis::new(&format!("{}/", motis.base), "umstieg-test").unwrap();
     assert_eq!(again.plan("from", "to", at("06:00"), window).await.unwrap().len(), 6);
-    assert_eq!((fake.requests(), again.request_count()), (3, 0));
+    assert_eq!((fake.requests(), again.request_count()), (4, 0));
 
     // Another server is asked itself: cache keys include the base URL.
     let other = Arc::new(Fake::default());

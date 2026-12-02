@@ -45,15 +45,13 @@ fn form_fields_are_the_search_options_minus_text_only_ones() {
             "from",
             "to",
             "at",
+            "arrive_by",
             "time_zone",
-            "window",
-            "max_changes",
             "extra_hours",
             "min_transfer",
             "missed_by",
             "via",
             "hubs",
-            "forward_only",
             "no_db",
             "no_trafikverket",
             "all_stops",
@@ -67,10 +65,9 @@ fn form_fields_are_the_search_options_minus_text_only_ones() {
         ("via", FieldKind::Stations, ""),
         ("at", FieldKind::Time, ""),
         ("time_zone", FieldKind::Zone, ""),
-        ("window", FieldKind::Number, "120"),
+        ("arrive_by", FieldKind::Flag, ""),
         ("extra_hours", FieldKind::Number, "3"),
         ("hubs", FieldKind::Number, "6"),
-        ("forward_only", FieldKind::Flag, ""),
         ("no_db", FieldKind::Flag, ""),
     ];
     for (name, kind, default) in cases {
@@ -78,7 +75,7 @@ fn form_fields_are_the_search_options_minus_text_only_ones() {
     }
     // Switches are checkboxes, not true/false choices.
     assert!(fields.iter().all(|f| f.choices.is_empty()), "no option with choices is left in the form");
-    assert!(field("window").help.contains("window"));
+    assert!(field("extra_hours").help.contains("earliest possible arrival"));
     let advanced: BTreeSet<&str> = fields.iter().filter(|f| f.advanced).map(|f| f.name.as_str()).collect();
     assert_eq!(advanced, BTreeSet::from(ADVANCED));
 }
@@ -126,9 +123,8 @@ fn parse_builds_the_search_from_form_values() {
         ("to", "København H"),
         ("via", "Hamburg Hbf; Fulda ;; "),
         ("at", "2026-10-24T06:30"),
-        ("window", "60"),
+        ("arrive_by", "on"),
         ("extra_hours", "1.5"),
-        ("forward_only", "on"),
         ("all_stops", ""), // empty: unchecked
         ("hubs", " "),     // blank: the default
     ]))
@@ -136,9 +132,9 @@ fn parse_builds_the_search_from_form_values() {
     assert_eq!((args.from.as_str(), args.to.as_str()), ("Mannheim Hbf", "København H"));
     assert_eq!(args.via, ["Hamburg Hbf", "Fulda"]);
     assert_eq!(args.at.as_deref(), Some("2026-10-24T06:30"));
-    assert_eq!((args.window, args.extra_hours), (60, 1.5));
-    assert!(args.forward_only && !args.all_stops && !args.planned);
-    assert_eq!((args.hubs, args.max_changes, args.min_transfer), (6, 15, 5));
+    assert_eq!(args.extra_hours, 1.5);
+    assert!(args.arrive_by && !args.all_stops && !args.planned);
+    assert_eq!((args.hubs, args.missed_by, args.min_transfer), (6, 5, 5));
 }
 
 #[test]
@@ -161,11 +157,11 @@ fn picked_stations_carry_their_transitous_ids() {
 #[test]
 fn parse_takes_values_literally_even_if_they_look_like_options() {
     let args =
-        parse(&params(&[("from", "-Nord"), ("to", "--window=5"), ("via", "--all;-x"), ("at", "--planned")])).unwrap();
-    assert_eq!((args.from.as_str(), args.to.as_str()), ("-Nord", "--window=5"));
+        parse(&params(&[("from", "-Nord"), ("to", "--arrive-by"), ("via", "--all;-x"), ("at", "--planned")])).unwrap();
+    assert_eq!((args.from.as_str(), args.to.as_str()), ("-Nord", "--arrive-by"));
     assert_eq!(args.via, ["--all", "-x"]);
     assert_eq!(args.at.as_deref(), Some("--planned"));
-    assert!(args.window == 120 && !args.planned);
+    assert!(!args.arrive_by && !args.planned);
 }
 
 #[test]
@@ -185,8 +181,11 @@ fn parse_ignores_options_the_form_does_not_offer() {
 
 #[test]
 fn parse_reports_invalid_values_in_one_paragraph_naming_the_field() {
-    let cases =
-        [("window", "abc", "Window"), ("max_changes", "-1", "Max changes"), ("extra_hours", "lots", "Extra hours")];
+    let cases = [
+        ("min_transfer", "abc", "Min transfer"),
+        ("missed_by", "-1", "Missed by"),
+        ("extra_hours", "lots", "Extra hours"),
+    ];
     for (name, value, label) in cases {
         let Err(err) = parse(&params(&[("from", "A"), ("to", "B"), (name, value)])) else { panic!("{name} accepted") };
         assert!(err.contains(&format!("\"{label}\"")) && err.contains(value), "{name}: {err}");
@@ -275,10 +274,10 @@ async fn get_page(app: &Arc<App>, uri: &str) -> (StatusCode, HashMap<String, Str
 #[tokio::test]
 async fn form_page_embeds_fields_and_given_values() {
     let app = app("http://127.0.0.1:9");
-    let (status, _, html) = get_page(&app, "/?from=Mannheim%20Hbf&window=60&metric=ratio").await;
+    let (status, _, html) = get_page(&app, "/?from=Mannheim%20Hbf&extra_hours=1&metric=ratio").await;
     assert_eq!(status, StatusCode::OK);
     let spec = embedded_json(&html, "spec");
-    assert_eq!(spec["values"], json!({"from": "Mannheim Hbf", "window": "60", "metric": "ratio"}));
+    assert_eq!(spec["values"], json!({"from": "Mannheim Hbf", "extra_hours": "1", "metric": "ratio"}));
     assert_eq!(spec["error"], Value::Null);
     let names: Vec<&str> = spec["fields"].as_array().unwrap().iter().map(|f| f["name"].as_str().unwrap()).collect();
     assert_eq!(names.len(), fields().len());
@@ -289,11 +288,11 @@ async fn form_page_embeds_fields_and_given_values() {
 async fn invalid_search_shows_the_form_again_with_the_error() {
     let (api, transitous) = stand_in(json!([])).await;
     let app = app(&api);
-    let (status, _, html) = get_page(&app, "/search?from=A&to=B&window=soon").await;
+    let (status, _, html) = get_page(&app, "/search?from=A&to=B&extra_hours=soon").await;
     assert_eq!(status, StatusCode::OK);
     let spec = embedded_json(&html, "spec");
-    assert!(spec["error"].as_str().unwrap().contains("\"Window\""), "{}", spec["error"]);
-    assert_eq!(spec["values"]["window"], "soon");
+    assert!(spec["error"].as_str().unwrap().contains("\"Extra hours\""), "{}", spec["error"]);
+    assert_eq!(spec["values"]["extra_hours"], "soon");
     assert!(lock(&app.jobs).is_empty());
     assert_eq!(transitous.requests.load(Ordering::SeqCst), 0);
 }
@@ -303,7 +302,7 @@ async fn out_of_range_values_show_the_form_again_with_the_error() {
     let (api, transitous) = stand_in(json!([])).await;
     let app = app(&api);
     for (name, value, label) in [
-        ("window", "99999999999999", "Window"),
+        ("missed_by", "99999999999999", "Missed by"),
         ("extra_hours", "1e300", "Extra hours"),
         ("min_transfer", "-1", "Min transfer"),
     ] {
@@ -406,8 +405,8 @@ async fn a_search_link_finds_its_search_again_and_shows_its_plot_once_done() {
         super::search_key(&params(&query.split('&').map(|kv| kv.split_once('=').unwrap()).collect::<Vec<_>>()))
     };
     // Order and blank values don't make another search; other values do.
-    assert_eq!(key("from=A&to=B&window=60"), key("window=60&to=B&hubs=&from=A"));
-    assert_ne!(key("from=A&to=B&window=60"), key("from=A&to=B&window=61"));
+    assert_eq!(key("from=A&to=B&extra_hours=2"), key("extra_hours=2&to=B&hubs=&from=A"));
+    assert_ne!(key("from=A&to=B&extra_hours=2"), key("from=A&to=B&extra_hours=3"));
     let mut running = job(None);
     running.key = key("from=A&to=B&at=2026-11-03T08:00");
     let mut done = job(Some(plotted("<html>plot</html>")));

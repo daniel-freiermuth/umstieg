@@ -393,7 +393,7 @@ var USER_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 var LOADED = new Date;
 function row(f, control, id, help = true) {
   const box = element("div", { className: `field ${f.kind}` });
-  const l = element("label", { htmlFor: id, textContent: f.kind === "time" ? "Departure" : label(f.name) });
+  const l = element("label", { htmlFor: id, textContent: f.kind === "time" ? "Time" : label(f.name) });
   if (f.kind === "flag")
     box.append(control, l);
   else if (f.kind === "stations")

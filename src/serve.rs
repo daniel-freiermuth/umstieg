@@ -260,8 +260,8 @@ fn parse(params: &[(String, String)]) -> Result<SearchArgs, String> {
     })
 }
 
-/// `message` with clap's option names (`'--window <WINDOW>'`, `'--forward-only'`)
-/// as the form labels its fields ("Window", "Forward only"): the form has no command line.
+/// `message` with clap's option names (`'--extra-hours <EXTRA_HOURS>'`, `'--arrive-by'`)
+/// as the form labels its fields ("Extra hours", "Arrive by"): the form has no command line.
 fn named_as_in_form(message: &str) -> String {
     let mut out = message.to_owned();
     for f in fields() {
@@ -274,11 +274,11 @@ fn named_as_in_form(message: &str) -> String {
     out
 }
 
-/// A field's name as the form shows it (`web/fields.ts::label`): `max_changes` → "Max changes";
-/// the time field is "Departure".
+/// A field's name as the form shows it (`web/fields.ts::label`): `extra_hours` → "Extra hours";
+/// the time field is "Time" (a departure, or an arrival when arriving by it).
 fn label(name: &str) -> String {
     if name == "at" {
-        return "Departure".to_owned();
+        return "Time".to_owned();
     }
     let spaced = name.replace('_', " ");
     let mut chars = spaced.chars();

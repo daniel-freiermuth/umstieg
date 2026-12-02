@@ -260,7 +260,7 @@ const LOADED = new Date();
 /** A row: the label (unless the fold says it), the control, and the option's help below if `help`. */
 function row(f: Field, control: HTMLElement, id: string, help = true): HTMLDivElement {
   const box = element("div", { className: `field ${f.kind}` });
-  const l = element("label", { htmlFor: id, textContent: f.kind === "time" ? "Departure" : label(f.name) });
+  const l = element("label", { htmlFor: id, textContent: f.kind === "time" ? "Time" : label(f.name) });
   if (f.kind === "flag") box.append(control, l);
   else if (f.kind === "stations") box.append(control);
   else box.append(l, control);
