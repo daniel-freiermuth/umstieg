@@ -176,3 +176,24 @@ fn fallbacks_are_bounded_by_the_fastest_with_any_number_of_changes() {
     let expected = ["H 1 B-C", "H 2 C-E", "H 3 E-F", "H 4 F-G", "H 5 G-D", "RB 6 B-D"];
     assert_eq!(fallback_rides(&tt, &plan, SignedDuration::ZERO), expected);
 }
+
+/// A change with a walk over two footpaths (Zentrum to Mitte to Hbf) gets its
+/// fallbacks too: from both ends of the walk, as with one footpath.
+#[test]
+fn a_change_with_a_two_footpath_walk_gets_its_fallbacks() {
+    let mut b = Builder::new();
+    b.trip("STR 4", &[("Dorf", "", "08:00"), ("Zentrum", "08:30", "")]);
+    b.walk("Zentrum", "Mitte", 3);
+    b.walk("Mitte", "Hbf", 5);
+    b.trip("ICE 1", &[("Hbf", "", "09:00"), ("Ziel", "10:00", "")]);
+    b.trip("ICE 2", &[("Hbf", "", "09:05"), ("Ziel", "10:05", "")]);
+    let tt = b.build("Dorf", "Ziel");
+    let walks = [
+        Walk { footpath: FootpathIdx(0), start: at("08:30") },
+        Walk { footpath: FootpathIdx(1), start: at("08:33") },
+    ];
+    let plan = network(&[run(&tt, "STR 4", "Dorf", "Zentrum"), run(&tt, "ICE 1", "Hbf", "Ziel")], &walks);
+    let expected = [(station(&tt, "Zentrum"), at("09:01")), (station(&tt, "Hbf"), at("09:01"))];
+    assert_eq!(sources(&tt, &plan, SignedDuration::from_mins(5)).unwrap(), expected);
+    assert_eq!(fallback_rides(&tt, &plan, SignedDuration::from_mins(5)), ["ICE 2 Hbf-Ziel"]);
+}
