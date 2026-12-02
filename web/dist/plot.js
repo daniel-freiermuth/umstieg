@@ -417,7 +417,7 @@ function piecesOf(c, names, trips, minTransfer, clock, fallback = null) {
   return out;
 }
 
-// best.ts
+// model.ts
 function boardAt(s) {
   const t = item(s.calls, 0).dep;
   if (t === null)

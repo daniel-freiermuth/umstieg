@@ -1,7 +1,7 @@
-// Connections the page found itself (best.ts), described the way the server
+// Connections the page found itself (raptor.ts), described the way the server
 // describes its listed ones: header, route line, and pieces to draw.
 
-import type { Connection, Step } from "./best";
+import type { Connection, Step } from "./model";
 import type { Kind } from "./data";
 import { item } from "./util";
 

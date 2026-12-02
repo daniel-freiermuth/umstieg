@@ -106,7 +106,7 @@ there, where that leaves later and so is not beaten.
 **Buffer.** At a change, the time between being ready for the next train and
 its departure. Negative for a missed change. A connection's *worst buffer* is
 its smallest; the page compares it capped at 90 minutes
-(`best.ts::ENOUGH_BUFFER`). The page counts a buffer from the latest time
+(`model.ts::ENOUGH_BUFFER`). The page counts a buffer from the latest time
 reached (below), not from the last arrival (`raptor.ts`, boarding:
 `slack = boarded - l.now`).
 
@@ -413,7 +413,7 @@ finds that one.
 ### Picks
 
 A click on a line or station toggles a pick (`picks.ts::toggle`); each pick
-carries a *need* the listed connections must meet (`best.ts::Need`) and a
+carries a *need* the listed connections must meet (`model.ts::Need`) and a
 highlight (below). How McRAPTOR meets each need:
 
 | Need | Picked | Met when |

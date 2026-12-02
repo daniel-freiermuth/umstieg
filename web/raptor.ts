@@ -20,7 +20,7 @@ import {
   type Step,
   type Stretch,
   callsOf,
-} from "./best";
+} from "./model";
 import { entry, item } from "./util";
 
 /** A train's run: its calls, the stops it only passes and those it is never boarded at. */

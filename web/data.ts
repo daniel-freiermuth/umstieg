@@ -1,6 +1,6 @@
 // The plot's data as serialized by src/plot.rs, decoded and linked up.
 
-import type { Limits } from "./best";
+import type { Limits } from "./model";
 import { type Decoder, array, boolean, field, nullable, number, object, oneOf, pair, string } from "./decode";
 import type { Domain, Pt } from "./geometry";
 import { item } from "./util";

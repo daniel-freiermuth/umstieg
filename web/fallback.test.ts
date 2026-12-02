@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { type Connection, type Step, type Stretch, callsOf } from "./best";
+import { type Connection, type Step, type Stretch, callsOf } from "./model";
 import { Fallbacks, arrive, byText, rejoins, standing, transfers } from "./fallback";
 
 // The server's test timetables (src/fallback_tests.rs), times "HH:MM" in ms.
