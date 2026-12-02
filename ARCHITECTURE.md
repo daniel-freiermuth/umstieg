@@ -184,10 +184,11 @@ isn't drawn).
 **The rules that remain:**
 
 - Never back to the origin: no train is ridden to it, no walk ends there
-  (`ride_end`, `Walks::new`, the `alight` table). The page also never comes
-  back to where the first train is boarded (`Label::first`): riding out and
-  back would make a connection leave within the window though it really
-  starts later. The server has only the origin rule (section 6).
+  (`ride_end`, `Walks::new`, the `alight` table; in the page, `raptor.ts`):
+  riding out and back would make a connection leave within the window
+  though it really starts later. After a walk from the origin, coming back
+  to where the first train is boarded is allowed on both sides: such loops
+  are rare and almost always beaten (decided in review of #144).
 - On the server, a ride ends where the train first stops at the destination
   (`ride_end`: the call after it is the end). Nothing leaves the
   destination.
@@ -274,8 +275,9 @@ practice a place holds a handful of ways per number of trains.
 For every change some connection on the network can make, the plot also
 draws the stretches of that change's fallbacks, so the page can find any
 connection's fallbacks itself. `fallback::sources` lists, per train
-arrival on the network (and per walk on from it) and per departure at that
-station or where the walk leads, caught or missed by at most `missed_by`:
+arrival on the network (and every station a walk chain leads to from it, by
+the shortest way, as the passes walk) and per departure at that station or
+where the walk leads, caught or missed by at most `missed_by`:
 
 - the change station, from one minute after the missed departure or from
   when the traveller is ready, whichever is later;
@@ -354,21 +356,19 @@ A **label** (`Label`) holds:
 - `met`: the needs met so far, a bit each;
 - `cues`: before the first train, which picked walks and stays the walks
   meet for which departure;
-- `first`: where the first train is boarded (never come back to);
 - `step`, `prev`: how it got here, to rebuild the connection.
 
 Round 0 is the origin and every walk chain from it. Each round scans every
 run once: labels from the last round board at its calls (window, missed-by
 and buffer as in section 2), riders are dropped at a call without arrival,
-at the origin, at `first`, past the travel time limit or where the arrival
+at the origin, past the travel time limit or where the arrival
 is before boarding, and each call that isn't passed gives a new label.
 Walks follow (`walkOn`), chains included. Labels at the destination go to
 `arrived` and go no further.
 
 **Dominance** (`dominates(a, b)`): `a` leaves no earlier, has no later
 `now`, no more rides, no smaller capped buffer, meets every need `b` meets,
-has the same `cues`, and may go wherever `b` may (`a.first` is the origin or
-the same as `b.first`). On arrival:
+and has the same `cues`. On arrival:
 
 - before the first train, only the same `arr` (walk length) will do: a
   longer walk leaves earlier, maybe within the window where the shorter is
@@ -406,7 +406,7 @@ at most 200 (`MAX_LISTED`).
 **Ties.** Connections with the same key usually come as one: the bags drop a
 label beaten by or equal to one kept, unless the two are equal in every
 field (`same`). Two can survive where their labels differ in what dominance
-compares but the key doesn't (`now`, `first`). README's example: the same
+compares but the key doesn't (`now`). README's example: the same
 trains changing at another station list once; picking the other station
 finds that one.
 
@@ -544,9 +544,6 @@ scripts in a browser; `web/*.test.ts` test the modules without the DOM.
   it. Over the network this only matters where pieces past the destination
   are drawn for other connections. Not checked whether the page can list a
   connection the server's rules exclude this way.
-- **Back to where the first train is boarded.** The page forbids it, the
-  server doesn't, so the network may hold pieces only such connections use.
-  They are drawn but never listed.
 - **Completion budget.** At most 20 DB-only trains get their stops, widest
   gaps first, and only those the first pass rides (section 3).
 - **One connection per key.** Ties on all four criteria mostly list one;
@@ -556,11 +553,11 @@ scripts in a browser; `web/*.test.ts` test the modules without the DOM.
   follow missed changes, though McRAPTOR lists connections making them.
   Not checked in the browser whether this greys out lines a listed
   connection with a missed change passes.
-- **Two buffers.** The header's worst buffer ("min 14m") is McRAPTOR's
-  `slack`, counted from the latest time reached; the route line's buffers
-  (`connections.ts::route`) count from the last arrival. They differ only
-  after a loop that came back earlier than it had been; not checked whether
-  a listed connection shows that.
+- **Buffers count alike everywhere.** The header's worst buffer, the route
+  line's buffers (`connections.ts::route`) and the drawn waits all count
+  from the latest time reached; before review of #142 the route line and
+  the waits counted from each arrival, so after a loop the header could show
+  a miss no change showed. Fixed, listed here as it was a known gap.
 - **Minutes and seconds.** The server compares exact timestamps; the plot
   data and the page work in whole minutes (`plot.rs::point`,
   `max_duration.as_mins()`). Not checked where timetables carry seconds.
@@ -612,7 +609,7 @@ server (`src/reach.rs`), P page (`web/raptor.ts`).
 | No "no station twice", no detour rule | S, P | principle 4: the criteria already beat what these rules removed, except where a pick needs it; the rules hid best connections (walking to the train's next stop) and depended on a capped search | decided in discussion (McRAPTOR `bcd0055`, server `95f1d02`) | the property tests compare with brute forces without these rules |
 | A cancelled stop is ridden through, not boarded or left, and is no visit | S, P | the train runs through it; "visited" only mattered for "no station twice" | decided in discussion; `95f1d02` | `the_fastest_connection_may_come_back_to_a_stop_it_passed_cancelled` (failed before `95f1d02`) |
 | Never back to the origin | S, P | riding out and back would make a connection leave within the window though it really starts later | principle (closes a window loophole); `bcd0055`, `95f1d02` | `raptor.test.ts` "walking back to the origin is cut" |
-| Never back to where the first train is boarded | P only | the same loophole after a walk from the origin | implementer's choice, `bcd0055`; the server lacks it (section 6) | `raptor.test.ts` "walking back to where the first train was boarded … is cut" |
+| Back to where the first train is boarded is allowed | S, P | the page forbade it (the window loophole after a walk from the origin), the server didn't; such loops are rare and almost always beaten, and the rule cost a label field and a dominance condition | page rule from `bcd0055`, removed after review of #144 (decided in discussion) | `raptor.test.ts` "walking back to where the first train was boarded … is allowed, as on the server" |
 | Walks may follow walks | S, P | a walk of several footpaths is still a walk; the old "one footpath" limit had no reason | decided in discussion; server `95f1d02`, page `7c15f6a` | `walks_may_follow_walks_the_shortest_way`; `raptor.test.ts` walk tests (`91e1da1`) |
 | …along the shortest way only | S | any chain would also draw walking back and forth at every minute the limits allow | implementer's choice, `95f1d02`; the page follows any chain but only over the walks drawn, so both use the same | `walks_may_follow_walks_the_shortest_way` |
 | Staying on a train is no change | S, P | otherwise leaving and boarding the same train at a stop draws a wait at every stop | implementer's choice, `95f1d02`; page: runs joined (`bcd0055`) | `staying_on_a_train_is_no_change_…`; `raptor.test.ts` "riding through where they meet is staying on" |
@@ -658,8 +655,8 @@ Stated as claims, with their evidence, so they can be checked again later.
   as invisible to the result: the 3–34 s per search with picks (`8eae3de`)
   was correct. Only timing it on real searches shows it.
 - **The network can hold more than any listed connection uses.** Where the
-  server's rules are looser than the page's (first boarding station, rides
-  past the destination, fallbacks returning to their station) and the
+  server's rules are looser than the page's (rides past the destination,
+  fallbacks returning to their station) and the
   fallback sources pair every arrival with every departure, some pieces are
   drawn that no search in the page will use. They are drawn faintly as part
   of the network and never listed.
