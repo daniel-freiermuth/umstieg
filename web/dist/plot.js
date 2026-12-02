@@ -509,7 +509,7 @@ function joinedRuns(pieces, network) {
   }
   return runs;
 }
-function bestConnections(pieces, network, limits, needs) {
+function bestConnections(pieces, network, limits, needs, { rideFirst = false } = {}) {
   const runs = joinedRuns(pieces, network);
   const walks = new Map;
   for (const p of network.map((pi) => item(pieces, pi))) {
@@ -614,7 +614,7 @@ function bestConnections(pieces, network, limits, needs) {
     step: null,
     prev: null
   };
-  let fresh = [start, ...walkOn([start])];
+  let fresh = rideFirst ? [start] : [start, ...walkOn([start])];
   for (let round = 1;round <= maxChanges + 1 && fresh.length > 0; round++) {
     const boarding = new Map;
     for (const l of fresh)
@@ -750,9 +750,9 @@ class Fallbacks {
   constructor(ground) {
     this.ground = ground;
   }
-  candidates(station, missed, ready) {
+  candidates(station, missed, ready, rideFirst = false) {
     const after = Math.max(missed + 60000, ready);
-    const key = `${String(station)}@${String(after)}`;
+    const key = `${String(station)}@${String(after)}${rideFirst ? " ride" : ""}`;
     const known = this.cache.get(key);
     if (known)
       return known;
@@ -768,7 +768,7 @@ class Fallbacks {
       lowerBound: null
     };
     const fastest = Math.min(...bestConnections(g.pieces, g.network, { ...limits, maxChanges: Infinity }, []).map((c) => c.arrival - c.departure));
-    const found = bestConnections(g.pieces, g.network, { ...limits, maxDuration: fastest + EXTRA }, []);
+    const found = bestConnections(g.pieces, g.network, { ...limits, maxDuration: fastest + EXTRA }, [], { rideFirst });
     this.cache.set(key, found);
     return found;
   }
@@ -781,7 +781,7 @@ class Fallbacks {
     const boardsAt = item(item(rides, change + 1).calls, 0).station;
     if (boardsAt !== t.station) {
       const listed = new Set(found.map((c) => way(c.steps)));
-      const fromBoarding = this.candidates(boardsAt, t.departure, t.ready).filter((c) => c.steps[0]?.kind === "ride" && !ridesBack(c, listed));
+      const fromBoarding = this.candidates(boardsAt, t.departure, t.ready, true).filter((c) => !ridesBack(c, listed));
       found = once([...found, ...fromBoarding]);
     }
     const ranked = found.map((c) => {

@@ -465,6 +465,21 @@ from the first (`ridesBack`); each train boarded where it calls first, a
 copy walked to dropped where it is also boarded at that call without the
 walk (`once`).
 
+Boarding right there is part of that search, not a filter on its result:
+`bestConnections(…, { rideFirst: true })` starts round 0 with the origin
+only, no walks from it, so the best of those boarding there are found
+among themselves. Filtered afterwards, one beaten only by a walk first is
+lost with it, though the walk first is never shown: walking Hbf → W for
+BUS 5 (09:02 → 10:00) beat RB 6 from Hbf (09:02 → 10:05), and the change
+had no fallback (`fallback.test.ts` "a train boarded right there stays when
+only a walk from there beats it"). The bound stays the fastest from there
+with walks first, as the server's (`src/fallback.rs::sources`).
+`ridesBack`, applied after the search, has no such flaw: a connection it
+drops comes back to where the train arrived and goes on as one listed from
+there, so that one leaves no earlier, lands at the same time, with no more
+changes and no smaller buffer (its changes are the dropped one's last ones);
+whatever the dropped one beats, the listed one, shown, beats too.
+
 All are shown, by when they land (the plan's arrival once back on a train
 of the plan, "back on plan"), then changes and buffer until then, then the
 text; the same line once. Measured on 90 changes of three real searches,
@@ -637,6 +652,7 @@ server (`src/reach.rs`), P page (`web/raptor.ts`).
 | Fallbacks: leave within 2 h, at most 3 changes, none missed, at most 1 h above the fastest from there | S, P | what to do when a change is missed: soon, simple, not much later | kept from the old fallbacks | `fallback_tests.rs`, `from_each_draws_what_every_connection_uses`; `fallback.test.ts` |
 | Fallbacks are the best from the change by the four criteria (McRAPTOR), all shown, by landing | P | the old first three by landing were mostly variants of the best one, which who just missed a train easily misses too; the best give the next good train and the latest that still works | decided in discussion, `a7aa5cc` (tests, four failed before), `bfda39b` | `fallback.test.ts` "every one no other beats …" |
 | After a walk, fallbacks from both places, neither beating the other's; joined by `once` and `ridesBack` | P | two travellers: a later departure from where the next train leaves may be out of reach from where the train arrived (BUS 5 at W 09:04, at Hbf 09:06) | decided in discussion, `bfda39b`; the join rules kept from the old fallbacks | `fallback.test.ts` "two travellers, neither beats the other", "riding or walking back …", "boarded where it calls first" |
+| From where the next train leaves, the search itself boards a train right there (`rideFirst`), not a filter on its result | P | filtered afterwards, a train beaten only by a walk first from there was lost with it (RB 6 beaten by walk + BUS 5), and the change had no fallback | bug found in review of PR #146 | `fallback.test.ts` "a train boarded right there stays …"; `raptor.test.ts` random networks (brute force restricted to a train first) |
 | Fallbacks may come back to their change station | S only | one pass from all change stations at once can't keep a rule per source; it only draws more | implementer's choice, `95f1d02`; the page's don't (McRAPTOR's never back to the origin) | `from_each_…` |
 | Stop completion between two passes | S | waits at stops filled in later weren't drawn (Wabern, Gießen, Marburg) | bug found comparing real searches: `18e2525` | `changes_at_stops_filled_in_after_the_search_count` (`7bbea34`) |
 | At most 20 trains completed, widest gaps first | S | two Transitous requests each; Transitous is volunteer-run | kept from before (`complete::MAX_TRAINS`); risk of crowding out (section 6) | `complete_tests.rs` |

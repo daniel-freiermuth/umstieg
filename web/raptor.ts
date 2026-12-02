@@ -169,11 +169,17 @@ function joinedRuns(pieces: readonly Stretch[], network: readonly number[]): Run
   return runs;
 }
 
+/** How the search starts: `rideFirst` boards a train right at the origin, no walk to it. */
+export interface Start {
+  rideFirst?: boolean;
+}
+
 export function bestConnections(
   pieces: readonly Stretch[],
   network: readonly number[],
   limits: Limits,
   needs: readonly Need[],
+  { rideFirst = false }: Start = {},
 ): Connection[] {
   const runs = joinedRuns(pieces, network);
   const walks = new Map<number, Map<number, number>>();
@@ -300,7 +306,9 @@ export function bestConnections(
     return walked;
   };
 
-  // Round 0: at the origin, and walked from it, the departure set by the first train.
+  // Round 0: at the origin, and walked from it (unless the first train is boarded right there),
+  // the departure set by the first train. Only so are those boarding there the best among
+  // themselves: one walking first never beats them away.
   const start: Label = {
     dep: 0,
     arr: 0,
@@ -313,7 +321,7 @@ export function bestConnections(
     step: null,
     prev: null,
   };
-  let fresh: Label[] = [start, ...walkOn([start])];
+  let fresh: Label[] = rideFirst ? [start] : [start, ...walkOn([start])];
 
   // Stryker disable next-line ConditionalExpression,EqualityOperator: with nothing fresh a round finds nothing, going on (`true`, `>= 0`) only takes longer; the rounds limit is tested.
   for (let round = 1; round <= maxChanges + 1 && fresh.length > 0; round++) {
