@@ -1,0 +1,4038 @@
+{
+ "journeys": [
+  {
+   "rating": 0,
+   "isAdditional": false,
+   "interchanges": 1,
+   "legs": [
+    {
+     "duration": 240,
+     "origin": {
+      "isGlobalId": true,
+      "id": "de:08222:2475:1:TrRiO",
+      "name": "Mannheim, Wasserturm",
+      "disassembledName": "B",
+      "type": "platform",
+      "pointType": "PLATFORM",
+      "coord": [
+       49.484714,
+       8.473844
+      ],
+      "niveau": 0,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:08222:2475",
+       "name": "Mannheim, Wasserturm",
+       "disassembledName": "Wasserturm",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:8222000:18",
+        "name": "Mannheim",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "6002475"
+       },
+       "coord": [
+        49.48465,
+        8.474096
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       4,
+       5
+      ],
+      "departureTimeBaseTimetable": "2026-12-07T16:08:00Z",
+      "departureTimePlanned": "2026-12-07T16:08:00Z",
+      "departureTimeEstimated": "2026-12-07T16:08:00Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B13FCD039_0ORIG_MannheimWasserturm.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "stoppingPointPlanned": "B",
+       "areaGid": "de:08222:2475:1",
+       "area": "1",
+       "platform": "B",
+       "platformName": "B",
+       "plannedPlatformName": "B",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "equipment": 0,
+          "maxWeight": 0,
+          "lengthAvail": 0,
+          "widthAvail": 0,
+          "attributes": 0,
+          "stepFromStreet": 0
+         }
+        }
+       ]
+      }
+     },
+     "destination": {
+      "isGlobalId": true,
+      "id": "de:08222:2417:3:RiW",
+      "name": "Mannheim, Hauptbahnhof",
+      "disassembledName": "C",
+      "type": "platform",
+      "pointType": "PLATFORM",
+      "coord": [
+       49.480313,
+       8.47061
+      ],
+      "niveau": 0,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:08222:2417",
+       "name": "Mannheim, Hauptbahnhof",
+       "disassembledName": "Hauptbahnhof",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:8222000:18",
+        "name": "Mannheim",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "6002417"
+       },
+       "coord": [
+        49.479747,
+        8.469936
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       0,
+       1,
+       4,
+       5,
+       6,
+       13,
+       17
+      ],
+      "arrivalTimeBaseTimetable": "2026-12-07T16:12:00Z",
+      "arrivalTimePlanned": "2026-12-07T16:12:00Z",
+      "arrivalTimeEstimated": "2026-12-07T16:12:00Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B13FCD040_1ORIG_MannheimHauptbahnhof.pdf"
+        },
+        {
+         "type": "SM",
+         "url": "vrn/Mannheim hbf.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "stoppingPointPlanned": "C",
+       "areaGid": "de:08222:2417:3",
+       "area": "3",
+       "platform": "C",
+       "platformName": "C",
+       "plannedPlatformName": "C",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "equipment": 0,
+          "maxWeight": 0,
+          "distanceTrack": 0,
+          "lengthAvail": 0,
+          "widthAvail": 0,
+          "attributes": 0,
+          "stepFromStreet": 0
+         }
+        }
+       ]
+      }
+     },
+     "transportation": {
+      "id": "vrn:08003:s:R:j26",
+      "name": "Straßenbahn RNV 3",
+      "disassembledName": "3",
+      "number": "RNV 3",
+      "description": "MA Sandhofen - Luzenberg - Paradeplatz - Wasserturm - MA Hbf - Lindenhof - Neckarau West - MA Rheingoldhalle",
+      "product": {
+       "id": 2,
+       "class": 4,
+       "name": "Straßenbahn",
+       "iconId": 4
+      },
+      "operator": {
+       "code": "RNV",
+       "id": "05",
+       "name": "RNV Rhein-Neckar-Verkehr GmbH"
+      },
+      "destination": {
+       "id": "6002501",
+       "name": "Neckarau, Rheingoldhalle",
+       "type": "stop"
+      },
+      "properties": {
+       "isTTB": true,
+       "isSTT": true,
+       "isROP": true,
+       "tripCode": 72,
+       "timetablePeriod": "Jahresfahrplan 2025/2026 (14.12.2025-12.12.2026)",
+       "lineDisplay": "LINE",
+       "globalId": "de:vrn:02003:s",
+       "OperatorURL": "www.rnv-online.de"
+      }
+     },
+     "stopSequence": [
+      {
+       "isGlobalId": true,
+       "id": "de:08222:2475:1:TrRiO",
+       "name": "Mannheim, Wasserturm",
+       "disassembledName": "B",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.484714,
+        8.473844
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:08222:2475",
+        "name": "Mannheim, Wasserturm",
+        "disassembledName": "Wasserturm",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:8222000:18",
+         "name": "Mannheim",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6002475"
+        },
+        "coord": [
+         49.48465,
+         8.474096
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4,
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "B",
+        "areaGid": "de:08222:2475:1",
+        "area": "1",
+        "platform": "B",
+        "platformName": "B",
+        "plannedPlatformName": "B",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:94"
+       },
+       "departureTimePlanned": "2026-12-07T16:08:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08222:5542:1:TrRiS",
+       "name": "Mannheim, Kunsthalle",
+       "disassembledName": "A",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.483068,
+        8.47317
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:08222:5542",
+        "name": "Mannheim, Kunsthalle",
+        "disassembledName": "Kunsthalle",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:8222000:18",
+         "name": "Mannheim",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6005542"
+        },
+        "coord": [
+         49.482893,
+         8.473053
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4,
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "A",
+        "areaGid": "de:08222:5542:1",
+        "area": "1",
+        "platform": "A",
+        "platformName": "A",
+        "plannedPlatformName": "A",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:94"
+       },
+       "arrivalTimePlanned": "2026-12-07T16:10:00Z",
+       "departureTimePlanned": "2026-12-07T16:10:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08222:2417:3:RiW",
+       "name": "Mannheim, Hauptbahnhof",
+       "disassembledName": "C",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.480313,
+        8.47061
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:08222:2417",
+        "name": "Mannheim, Hauptbahnhof",
+        "disassembledName": "Hauptbahnhof",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:8222000:18",
+         "name": "Mannheim",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6002417"
+        },
+        "coord": [
+         49.479747,
+         8.469936
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        0,
+        1,
+        4,
+        5,
+        6,
+        13,
+        17
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "C",
+        "areaGid": "de:08222:2417:3",
+        "area": "3",
+        "platform": "C",
+        "platformName": "C",
+        "plannedPlatformName": "C",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:94"
+       },
+       "arrivalTimePlanned": "2026-12-07T16:12:00Z"
+      }
+     ],
+     "footPathInfo": [
+      {
+       "position": "AFTER",
+       "duration": 180
+      }
+     ],
+     "infos": [],
+     "coords": [
+      [
+       49.484705,
+       8.473847
+      ],
+      [
+       49.484673,
+       8.473932
+      ],
+      [
+       49.484652,
+       8.473977
+      ],
+      [
+       49.484622,
+       8.47404
+      ],
+      [
+       49.484591,
+       8.474091
+      ],
+      [
+       49.484556,
+       8.474139
+      ],
+      [
+       49.484471,
+       8.474233
+      ],
+      [
+       49.48439,
+       8.47431
+      ],
+      [
+       49.484354,
+       8.474334
+      ],
+      [
+       49.484308,
+       8.474351
+      ],
+      [
+       49.484269,
+       8.474353
+      ],
+      [
+       49.484223,
+       8.474349
+      ],
+      [
+       49.484182,
+       8.474331
+      ],
+      [
+       49.484148,
+       8.474308
+      ],
+      [
+       49.484093,
+       8.474264
+      ],
+      [
+       49.484025,
+       8.474196
+      ],
+      [
+       49.483958,
+       8.474123
+      ],
+      [
+       49.483825,
+       8.473972
+      ],
+      [
+       49.483756,
+       8.473899
+      ],
+      [
+       49.483436,
+       8.473547
+      ],
+      [
+       49.483313,
+       8.473418
+      ],
+      [
+       49.483064,
+       8.473168
+      ],
+      [
+       49.482831,
+       8.472934
+      ],
+      [
+       49.482385,
+       8.472496
+      ],
+      [
+       49.482279,
+       8.4724
+      ],
+      [
+       49.482056,
+       8.472221
+      ],
+      [
+       49.481902,
+       8.472086
+      ],
+      [
+       49.481766,
+       8.471955
+      ],
+      [
+       49.481644,
+       8.471833
+      ],
+      [
+       49.481442,
+       8.471627
+      ],
+      [
+       49.481401,
+       8.471592
+      ],
+      [
+       49.481356,
+       8.471577
+      ],
+      [
+       49.481245,
+       8.471496
+      ],
+      [
+       49.481177,
+       8.47145
+      ],
+      [
+       49.481005,
+       8.471311
+      ],
+      [
+       49.480955,
+       8.471265
+      ],
+      [
+       49.480308,
+       8.470613
+      ]
+     ],
+     "properties": {
+      "vehicleAccess": [
+       {
+        "height": 0,
+        "halfWidth": 0,
+        "doorWidth": 0,
+        "attributes": 536870912,
+        "areaToStay": 0,
+        "areaToMove": 0
+       }
+      ]
+     }
+    },
+    {
+     "duration": 1380,
+     "origin": {
+      "isGlobalId": true,
+      "id": "de:08222:2417:3:RiW",
+      "name": "Mannheim, Hauptbahnhof",
+      "disassembledName": "C",
+      "type": "platform",
+      "pointType": "PLATFORM",
+      "coord": [
+       49.480313,
+       8.47061
+      ],
+      "niveau": 0,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:08222:2417",
+       "name": "Mannheim, Hauptbahnhof",
+       "disassembledName": "Hauptbahnhof",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:8222000:18",
+        "name": "Mannheim",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "6002417"
+       },
+       "coord": [
+        49.479747,
+        8.469936
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       0,
+       1,
+       4,
+       5,
+       6,
+       13,
+       17
+      ],
+      "departureTimeBaseTimetable": "2026-12-07T16:15:00Z",
+      "departureTimePlanned": "2026-12-07T16:15:00Z",
+      "departureTimeEstimated": "2026-12-07T16:15:00Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B13FCD040_1ORIG_MannheimHauptbahnhof.pdf"
+        },
+        {
+         "type": "SM",
+         "url": "vrn/Mannheim hbf.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "stoppingPointPlanned": "C",
+       "areaGid": "de:08222:2417:3",
+       "area": "3",
+       "platform": "C",
+       "platformName": "C",
+       "plannedPlatformName": "C",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "equipment": 0,
+          "maxWeight": 0,
+          "distanceTrack": 0,
+          "lengthAvail": 0,
+          "widthAvail": 0,
+          "attributes": 0,
+          "stepFromStreet": 0
+         }
+        }
+       ]
+      }
+     },
+     "destination": {
+      "isGlobalId": true,
+      "id": "de:07314:5700:1:4",
+      "name": "Oggersheim, Comeniusstr.",
+      "disassembledName": "C",
+      "type": "platform",
+      "pointType": "PLATFORM",
+      "coord": [
+       49.488542,
+       8.364303
+      ],
+      "niveau": 0,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:07314:5700",
+       "name": "Oggersheim, Comeniusstr.",
+       "disassembledName": "Comeniusstr.",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:7314000:16",
+        "name": "Oggersheim",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "6005700"
+       },
+       "coord": [
+        49.488507,
+        8.364474
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       4
+      ],
+      "arrivalTimeBaseTimetable": "2026-12-07T16:38:00Z",
+      "arrivalTimePlanned": "2026-12-07T16:38:00Z",
+      "arrivalTimeEstimated": "2026-12-07T16:38:00Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B13FCD041_1DEST_OggersheimComeniusstr..pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "stoppingPointPlanned": "C",
+       "areaGid": "de:07314:5700",
+       "area": "0",
+       "platform": "C",
+       "platformName": "C",
+       "plannedPlatformName": "C",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "equipment": 0,
+          "maxWeight": 0,
+          "distanceTrack": 0,
+          "lengthAvail": 0,
+          "widthAvail": 0,
+          "attributes": 0,
+          "stepFromStreet": 0
+         }
+        }
+       ]
+      }
+     },
+     "transportation": {
+      "id": "vrn:08009:s:H:j26",
+      "name": "Straßenbahn RNV 9",
+      "disassembledName": "9",
+      "number": "RNV 9",
+      "description": "(RNV-Express Heidelberg - Edingen - Mannheim -) MA Neuostheim - MA Hauptbahnhof - Ludwigshafen - Bad Dürkheim",
+      "product": {
+       "id": 3,
+       "class": 4,
+       "name": "Straßenbahn",
+       "iconId": 4
+      },
+      "operator": {
+       "code": "RNV",
+       "id": "05",
+       "name": "RNV Rhein-Neckar-Verkehr GmbH"
+      },
+      "destination": {
+       "id": "6000116",
+       "name": "Bad Dürkheim, Bahnhof",
+       "type": "stop"
+      },
+      "properties": {
+       "isTTB": true,
+       "isSTT": true,
+       "isROP": true,
+       "tripCode": 45,
+       "timetablePeriod": "Jahresfahrplan 2025/2026 (14.12.2025-12.12.2026)",
+       "lineDisplay": "LINE",
+       "globalId": "de:vrn:02009:s",
+       "OperatorURL": "www.rnv-online.de"
+      }
+     },
+     "stopSequence": [
+      {
+       "isGlobalId": true,
+       "id": "de:08222:2417:3:RiW",
+       "name": "Mannheim, Hauptbahnhof",
+       "disassembledName": "C",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.480313,
+        8.47061
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:08222:2417",
+        "name": "Mannheim, Hauptbahnhof",
+        "disassembledName": "Hauptbahnhof",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:8222000:18",
+         "name": "Mannheim",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6002417"
+        },
+        "coord": [
+         49.479747,
+         8.469936
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        0,
+        1,
+        4,
+        5,
+        6,
+        13,
+        17
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "C",
+        "areaGid": "de:08222:2417:3",
+        "area": "3",
+        "platform": "C",
+        "platformName": "C",
+        "plannedPlatformName": "C",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:94"
+       },
+       "departureTimePlanned": "2026-12-07T16:15:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08222:2471:1:3",
+       "name": "Mannheim, Universität",
+       "disassembledName": "C",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.482193,
+        8.463442
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:08222:2471",
+        "name": "Mannheim, Universität",
+        "disassembledName": "Universität",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:8222000:18",
+         "name": "Mannheim",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6002471"
+        },
+        "coord": [
+         49.482204,
+         8.464843
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4,
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "C",
+        "areaGid": "de:08222:2471:1",
+        "area": "1",
+        "platform": "C",
+        "platformName": "C",
+        "plannedPlatformName": "C",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:94"
+       },
+       "arrivalTimePlanned": "2026-12-07T16:17:00Z",
+       "departureTimePlanned": "2026-12-07T16:17:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07314:2204:0:2",
+       "name": "Ludwigsh.B.Pl. Süd Bf LU Mitte",
+       "disassembledName": "Berliner Platz Süd Bf LU Mitte",
+       "type": "platform",
+       "coord": [
+        49.47823,
+        8.450865
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07314:2204",
+        "name": "Ludwigsh.B.Pl. Süd Bf LU Mitte",
+        "disassembledName": "Berliner Platz Süd Bf LU Mitte",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7314000:10",
+         "name": "Ludwigshafen (Rhein)",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6002204"
+        },
+        "coord": [
+         49.478206,
+         8.450901
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "areaGid": "de:07314:2204",
+        "area": "0",
+        "platform": "B",
+        "zone": "vrn:94"
+       },
+       "arrivalTimePlanned": "2026-12-07T16:20:00Z",
+       "departureTimePlanned": "2026-12-07T16:20:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07314:2111:1:TrRiS",
+       "name": "Ludwigshafen, Wittelsbachplatz",
+       "disassembledName": "Wittelsbachplatz",
+       "type": "platform",
+       "coord": [
+        49.475726,
+        8.444065
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07314:2111",
+        "name": "Ludwigshafen, Wittelsbachplatz",
+        "disassembledName": "Wittelsbachplatz",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7314000:10",
+         "name": "Ludwigshafen (Rhein)",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6002111"
+        },
+        "coord": [
+         49.475626,
+         8.44393
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4,
+        5,
+        6
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "areaGid": "de:07314:2111:1",
+        "area": "1",
+        "platform": "A",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:94"
+       },
+       "arrivalTimePlanned": "2026-12-07T16:22:00Z",
+       "departureTimePlanned": "2026-12-07T16:22:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07314:2108:3:TrRiS",
+       "name": "Ludwigshafen, Südwest-Stadion",
+       "disassembledName": "Südwest-Stadion",
+       "type": "platform",
+       "coord": [
+        49.472369,
+        8.439843
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07314:2108",
+        "name": "Ludwigshafen, Südwest-Stadion",
+        "disassembledName": "Südwest-Stadion",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7314000:10",
+         "name": "Ludwigshafen (Rhein)",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6002108"
+        },
+        "coord": [
+         49.47234,
+         8.439816
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4,
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "areaGid": "de:07314:2108:3",
+        "area": "3",
+        "platform": "B",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:94"
+       },
+       "arrivalTimePlanned": "2026-12-07T16:23:00Z",
+       "departureTimePlanned": "2026-12-07T16:23:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07314:2080:1:TrRiS",
+       "name": "Ludwigshafen, Hauptbahnhof",
+       "disassembledName": "3",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.478679,
+        8.434866
+       ],
+       "niveau": -1,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07314:2080",
+        "name": "Ludwigshafen, Hauptbahnhof",
+        "disassembledName": "Hauptbahnhof",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7314000:10",
+         "name": "Ludwigshafen (Rhein)",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6002080"
+        },
+        "coord": [
+         49.476992,
+         8.433321
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        0,
+        1,
+        4,
+        5,
+        6,
+        13,
+        17
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "-1",
+        "stoppingPointPlanned": "3",
+        "areaGid": "de:07314:2080:1",
+        "area": "1",
+        "platform": "3",
+        "platformName": "3",
+        "plannedPlatformName": "3",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:94"
+       },
+       "arrivalTimePlanned": "2026-12-07T16:25:00Z",
+       "departureTimePlanned": "2026-12-07T16:25:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07314:2100:1:TrRiN",
+       "name": "Ludwigshafen, Rohrlachstraße",
+       "disassembledName": "Rohrlachstraße",
+       "type": "platform",
+       "coord": [
+        49.483179,
+        8.429324
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07314:2100",
+        "name": "Ludwigshafen, Rohrlachstraße",
+        "disassembledName": "Rohrlachstraße",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7314000:10",
+         "name": "Ludwigshafen (Rhein)",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6002100"
+        },
+        "coord": [
+         49.483051,
+         8.430222
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4,
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "areaGid": "de:07314:2100:1",
+        "area": "1",
+        "platform": "B",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:94"
+       },
+       "arrivalTimePlanned": "2026-12-07T16:28:00Z",
+       "departureTimePlanned": "2026-12-07T16:28:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07314:2081:0:TrRiW",
+       "name": "Ludwigshafen, Hauptfriedhof",
+       "disassembledName": "Hauptfriedhof",
+       "type": "platform",
+       "coord": [
+        49.484078,
+        8.423296
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07314:2081",
+        "name": "Ludwigshafen, Hauptfriedhof",
+        "disassembledName": "Hauptfriedhof",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7314000:10",
+         "name": "Ludwigshafen (Rhein)",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6002081"
+        },
+        "coord": [
+         49.484008,
+         8.423691
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "areaGid": "de:07314:2081",
+        "area": "0",
+        "platform": "B",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:94"
+       },
+       "arrivalTimePlanned": "2026-12-07T16:30:00Z",
+       "departureTimePlanned": "2026-12-07T16:30:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07314:2154:0:TrRiN",
+       "name": "Oggersheim, Hans-Warsch-Pl.",
+       "disassembledName": "Hans-Warsch-Platz",
+       "type": "platform",
+       "coord": [
+        49.492761,
+        8.376152
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07314:2154",
+        "name": "Oggersheim, Hans-Warsch-Pl.",
+        "disassembledName": "Hans-Warsch-Platz",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7314000:16",
+         "name": "Oggersheim",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6002154"
+        },
+        "coord": [
+         49.49265,
+         8.376332
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4,
+        5,
+        6,
+        10,
+        11,
+        17
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "areaGid": "de:07314:2154",
+        "area": "0",
+        "platform": "B",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:83"
+       },
+       "arrivalTimePlanned": "2026-12-07T16:36:00Z",
+       "departureTimePlanned": "2026-12-07T16:36:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07314:5700:1:4",
+       "name": "Oggersheim, Comeniusstr.",
+       "disassembledName": "C",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.488542,
+        8.364303
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07314:5700",
+        "name": "Oggersheim, Comeniusstr.",
+        "disassembledName": "Comeniusstr.",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7314000:16",
+         "name": "Oggersheim",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6005700"
+        },
+        "coord": [
+         49.488507,
+         8.364474
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "C",
+        "areaGid": "de:07314:5700",
+        "area": "0",
+        "platform": "C",
+        "platformName": "C",
+        "plannedPlatformName": "C",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:83"
+       },
+       "arrivalTimePlanned": "2026-12-07T16:38:00Z"
+      }
+     ],
+     "infos": [],
+     "coords": [
+      [
+       49.480308,
+       8.470613
+      ],
+      [
+       49.480242,
+       8.470539
+      ],
+      [
+       49.480216,
+       8.470503
+      ],
+      [
+       49.480175,
+       8.470437
+      ],
+      [
+       49.480158,
+       8.470399
+      ],
+      [
+       49.480148,
+       8.47037
+      ],
+      [
+       49.480142,
+       8.470346
+      ],
+      [
+       49.480139,
+       8.470316
+      ],
+      [
+       49.480138,
+       8.470291
+      ],
+      [
+       49.480137,
+       8.47022
+      ],
+      [
+       49.480138,
+       8.470194
+      ],
+      [
+       49.480141,
+       8.470158
+      ],
+      [
+       49.480157,
+       8.470079
+      ],
+      [
+       49.480342,
+       8.46927
+      ],
+      [
+       49.480359,
+       8.469177
+      ],
+      [
+       49.480369,
+       8.46909
+      ],
+      [
+       49.480382,
+       8.46886
+      ],
+      [
+       49.48039,
+       8.468778
+      ],
+      [
+       49.480406,
+       8.468644
+      ],
+      [
+       49.480429,
+       8.468483
+      ],
+      [
+       49.480451,
+       8.468369
+      ],
+      [
+       49.480466,
+       8.468307
+      ],
+      [
+       49.480483,
+       8.468244
+      ],
+      [
+       49.480517999999996,
+       8.468132
+      ],
+      [
+       49.480595,
+       8.467935
+      ],
+      [
+       49.480684,
+       8.46772
+      ],
+      [
+       49.480792,
+       8.467453
+      ],
+      [
+       49.480892,
+       8.467216
+      ],
+      [
+       49.480989,
+       8.46698
+      ],
+      [
+       49.481019,
+       8.466912
+      ],
+      [
+       49.481085,
+       8.466809
+      ],
+      [
+       49.481289,
+       8.46648
+      ],
+      [
+       49.481349,
+       8.466358
+      ],
+      [
+       49.481412,
+       8.466226
+      ],
+      [
+       49.481509,
+       8.465989
+      ],
+      [
+       49.481602,
+       8.465662
+      ],
+      [
+       49.481782,
+       8.465049
+      ],
+      [
+       49.481832,
+       8.464903
+      ],
+      [
+       49.481872,
+       8.464833
+      ],
+      [
+       49.481927,
+       8.464652
+      ],
+      [
+       49.481974,
+       8.464483
+      ],
+      [
+       49.482025,
+       8.46429
+      ],
+      [
+       49.482054,
+       8.464157
+      ],
+      [
+       49.48219,
+       8.463444
+      ],
+      [
+       49.482241,
+       8.46317
+      ],
+      [
+       49.482362,
+       8.462549
+      ],
+      [
+       49.482416,
+       8.462317
+      ],
+      [
+       49.482469,
+       8.462115
+      ],
+      [
+       49.482537,
+       8.461881
+      ],
+      [
+       49.482623,
+       8.461631
+      ],
+      [
+       49.482689,
+       8.461463
+      ],
+      [
+       49.482781,
+       8.461259
+      ],
+      [
+       49.482864,
+       8.461083
+      ],
+      [
+       49.483045,
+       8.460768
+      ],
+      [
+       49.483179,
+       8.460544
+      ],
+      [
+       49.483311,
+       8.460314
+      ],
+      [
+       49.483346,
+       8.460249
+      ],
+      [
+       49.483416,
+       8.460097
+      ],
+      [
+       49.483461,
+       8.459983
+      ],
+      [
+       49.483495,
+       8.459862
+      ],
+      [
+       49.483517,
+       8.45974
+      ],
+      [
+       49.483528,
+       8.459632
+      ],
+      [
+       49.483528,
+       8.459528
+      ],
+      [
+       49.483523,
+       8.45944
+      ],
+      [
+       49.48351,
+       8.459356
+      ],
+      [
+       49.483482,
+       8.459245
+      ],
+      [
+       49.483445,
+       8.459139
+      ],
+      [
+       49.483397,
+       8.459036
+      ],
+      [
+       49.48333,
+       8.458932
+      ],
+      [
+       49.483256,
+       8.45885
+      ],
+      [
+       49.483192,
+       8.458804
+      ],
+      [
+       49.483129,
+       8.458772
+      ],
+      [
+       49.483043,
+       8.458746
+      ],
+      [
+       49.482976,
+       8.458731
+      ],
+      [
+       49.482929,
+       8.458724
+      ],
+      [
+       49.482667,
+       8.458706
+      ],
+      [
+       49.482608,
+       8.458697
+      ],
+      [
+       49.482547,
+       8.458681
+      ],
+      [
+       49.4825,
+       8.458666
+      ],
+      [
+       49.482422,
+       8.458625
+      ],
+      [
+       49.482369,
+       8.458593
+      ],
+      [
+       49.482326,
+       8.458562
+      ],
+      [
+       49.482248,
+       8.458491
+      ],
+      [
+       49.482203,
+       8.458443
+      ],
+      [
+       49.48215,
+       8.458381
+      ],
+      [
+       49.482015,
+       8.458168
+      ],
+      [
+       49.481916,
+       8.457988
+      ],
+      [
+       49.481819,
+       8.457785
+      ],
+      [
+       49.481066,
+       8.456202
+      ],
+      [
+       49.48034,
+       8.454649
+      ],
+      [
+       49.48029,
+       8.454514
+      ],
+      [
+       49.480207,
+       8.454277
+      ],
+      [
+       49.480137,
+       8.454069
+      ],
+      [
+       49.479947,
+       8.453496
+      ],
+      [
+       49.47978,
+       8.452979
+      ],
+      [
+       49.479642,
+       8.45257
+      ],
+      [
+       49.479532,
+       8.452256
+      ],
+      [
+       49.479406,
+       8.451911
+      ],
+      [
+       49.479368,
+       8.451789
+      ],
+      [
+       49.479293,
+       8.451624
+      ],
+      [
+       49.479095,
+       8.451226
+      ],
+      [
+       49.479051,
+       8.451144
+      ],
+      [
+       49.47902,
+       8.451096
+      ],
+      [
+       49.478997,
+       8.451065
+      ],
+      [
+       49.478958,
+       8.451034
+      ],
+      [
+       49.478919,
+       8.451014
+      ],
+      [
+       49.478862,
+       8.450999
+      ],
+      [
+       49.478748,
+       8.450992
+      ],
+      [
+       49.478586,
+       8.450995
+      ],
+      [
+       49.478333,
+       8.450992
+      ],
+      [
+       49.478293,
+       8.450977
+      ],
+      [
+       49.478268,
+       8.450962
+      ],
+      [
+       49.478242,
+       8.450941
+      ],
+      [
+       49.47821,
+       8.450898
+      ],
+      [
+       49.478206,
+       8.45089
+      ],
+      [
+       49.47817,
+       8.450816
+      ],
+      [
+       49.477275,
+       8.44867
+      ],
+      [
+       49.47712,
+       8.448324
+      ],
+      [
+       49.477057,
+       8.448193
+      ],
+      [
+       49.477025,
+       8.448115
+      ],
+      [
+       49.47697,
+       8.447959
+      ],
+      [
+       49.47694,
+       8.447842
+      ],
+      [
+       49.476925,
+       8.447792
+      ],
+      [
+       49.476879,
+       8.447607
+      ],
+      [
+       49.476769,
+       8.447191
+      ],
+      [
+       49.476674,
+       8.446841
+      ],
+      [
+       49.476612,
+       8.446586
+      ],
+      [
+       49.476575,
+       8.44642
+      ],
+      [
+       49.476527,
+       8.44618
+      ],
+      [
+       49.47647,
+       8.445851
+      ],
+      [
+       49.476423,
+       8.445526
+      ],
+      [
+       49.476385,
+       8.44516
+      ],
+      [
+       49.476365,
+       8.445028
+      ],
+      [
+       49.476349,
+       8.444956
+      ],
+      [
+       49.476332,
+       8.444898
+      ],
+      [
+       49.476309,
+       8.444834
+      ],
+      [
+       49.476245,
+       8.444722
+      ],
+      [
+       49.476196,
+       8.444652
+      ],
+      [
+       49.476051,
+       8.444477
+      ],
+      [
+       49.475718,
+       8.444067
+      ],
+      [
+       49.475627,
+       8.443941
+      ],
+      [
+       49.475567,
+       8.44385
+      ],
+      [
+       49.475356,
+       8.443505
+      ],
+      [
+       49.475287,
+       8.443402
+      ],
+      [
+       49.47522,
+       8.443306
+      ],
+      [
+       49.47516,
+       8.443226
+      ],
+      [
+       49.475099,
+       8.443149
+      ],
+      [
+       49.474631,
+       8.442581
+      ],
+      [
+       49.474387,
+       8.442281
+      ],
+      [
+       49.474205,
+       8.442039
+      ],
+      [
+       49.47387,
+       8.44162
+      ],
+      [
+       49.472679,
+       8.440206
+      ],
+      [
+       49.472361,
+       8.439836
+      ],
+      [
+       49.472332,
+       8.439804
+      ],
+      [
+       49.472266,
+       8.439719
+      ],
+      [
+       49.472204,
+       8.439595
+      ],
+      [
+       49.472179,
+       8.439471
+      ],
+      [
+       49.472178,
+       8.43939
+      ],
+      [
+       49.472188,
+       8.439312
+      ],
+      [
+       49.472207,
+       8.439236
+      ],
+      [
+       49.472238,
+       8.439165
+      ],
+      [
+       49.472581,
+       8.4385
+      ],
+      [
+       49.473732,
+       8.436252
+      ],
+      [
+       49.473953,
+       8.435824
+      ],
+      [
+       49.474606,
+       8.434547
+      ],
+      [
+       49.474735,
+       8.434321
+      ],
+      [
+       49.474822,
+       8.434199
+      ],
+      [
+       49.474926,
+       8.434089
+      ],
+      [
+       49.475017,
+       8.43402
+      ],
+      [
+       49.475165,
+       8.433935
+      ],
+      [
+       49.475281,
+       8.433907
+      ],
+      [
+       49.475377,
+       8.433897
+      ],
+      [
+       49.475582,
+       8.433905
+      ],
+      [
+       49.475708,
+       8.433923
+      ],
+      [
+       49.475972,
+       8.433953
+      ],
+      [
+       49.476192,
+       8.433981
+      ],
+      [
+       49.476318,
+       8.433992
+      ],
+      [
+       49.476908,
+       8.434076
+      ],
+      [
+       49.477145,
+       8.434141
+      ],
+      [
+       49.477269,
+       8.434215
+      ],
+      [
+       49.477406,
+       8.434309
+      ],
+      [
+       49.477511,
+       8.434377
+      ],
+      [
+       49.477694,
+       8.434511
+      ],
+      [
+       49.477925,
+       8.434664
+      ],
+      [
+       49.478043,
+       8.434734
+      ],
+      [
+       49.478235,
+       8.434824
+      ],
+      [
+       49.478334,
+       8.434865
+      ],
+      [
+       49.478362,
+       8.434873
+      ],
+      [
+       49.478412,
+       8.434879
+      ],
+      [
+       49.478535,
+       8.43489
+      ],
+      [
+       49.478644,
+       8.43487
+      ],
+      [
+       49.478671,
+       8.434862
+      ],
+      [
+       49.479417,
+       8.434637
+      ],
+      [
+       49.479675,
+       8.434634
+      ],
+      [
+       49.479891,
+       8.434616
+      ],
+      [
+       49.480151,
+       8.434503
+      ],
+      [
+       49.480315,
+       8.434438
+      ],
+      [
+       49.480649,
+       8.434321
+      ],
+      [
+       49.480816,
+       8.434257
+      ],
+      [
+       49.480978,
+       8.434202
+      ],
+      [
+       49.48116,
+       8.434155
+      ],
+      [
+       49.481331,
+       8.434121
+      ],
+      [
+       49.481419,
+       8.434095
+      ],
+      [
+       49.48147,
+       8.434075
+      ],
+      [
+       49.481576,
+       8.434016
+      ],
+      [
+       49.481658,
+       8.433947
+      ],
+      [
+       49.481748,
+       8.433862
+      ],
+      [
+       49.481826,
+       8.433763
+      ],
+      [
+       49.481933,
+       8.433571
+      ],
+      [
+       49.481951,
+       8.433532
+      ],
+      [
+       49.482179,
+       8.433001
+      ],
+      [
+       49.482236,
+       8.432894
+      ],
+      [
+       49.482264,
+       8.432846
+      ],
+      [
+       49.482291,
+       8.432805
+      ],
+      [
+       49.482434,
+       8.432609
+      ],
+      [
+       49.482491,
+       8.432517
+      ],
+      [
+       49.482557,
+       8.432394
+      ],
+      [
+       49.482618,
+       8.432292
+      ],
+      [
+       49.482673,
+       8.43219
+      ],
+      [
+       49.482746,
+       8.432036
+      ],
+      [
+       49.482794,
+       8.431901
+      ],
+      [
+       49.482868,
+       8.43168
+      ],
+      [
+       49.482962,
+       8.431357
+      ],
+      [
+       49.482969,
+       8.431172
+      ],
+      [
+       49.482975,
+       8.431067
+      ],
+      [
+       49.483017,
+       8.430745
+      ],
+      [
+       49.483067,
+       8.430133
+      ],
+      [
+       49.483086,
+       8.429981
+      ],
+      [
+       49.483176,
+       8.429324
+      ],
+      [
+       49.483238,
+       8.428861
+      ],
+      [
+       49.483265,
+       8.4287
+      ],
+      [
+       49.483303,
+       8.428529
+      ],
+      [
+       49.483351,
+       8.428354
+      ],
+      [
+       49.483377,
+       8.42824
+      ],
+      [
+       49.483422,
+       8.427996
+      ],
+      [
+       49.483621,
+       8.42652
+      ],
+      [
+       49.483711,
+       8.425893
+      ],
+      [
+       49.483776,
+       8.425415
+      ],
+      [
+       49.48383,
+       8.425
+      ],
+      [
+       49.483956,
+       8.42407
+      ],
+      [
+       49.484074,
+       8.423289
+      ],
+      [
+       49.484177,
+       8.422622
+      ],
+      [
+       49.484244,
+       8.422143
+      ],
+      [
+       49.484341,
+       8.42134
+      ],
+      [
+       49.48443,
+       8.420622
+      ],
+      [
+       49.484503,
+       8.420047
+      ],
+      [
+       49.484573,
+       8.419513
+      ],
+      [
+       49.48459,
+       8.41937
+      ],
+      [
+       49.484595,
+       8.419307
+      ],
+      [
+       49.484594,
+       8.419215
+      ],
+      [
+       49.484591,
+       8.419156
+      ],
+      [
+       49.484585,
+       8.41911
+      ],
+      [
+       49.484578,
+       8.419064
+      ],
+      [
+       49.484568,
+       8.419012
+      ],
+      [
+       49.484556,
+       8.418963
+      ],
+      [
+       49.484486,
+       8.418729
+      ],
+      [
+       49.484351,
+       8.418288
+      ],
+      [
+       49.4843,
+       8.418096
+      ],
+      [
+       49.484277,
+       8.417984
+      ],
+      [
+       49.484262,
+       8.417898
+      ],
+      [
+       49.484251,
+       8.417808
+      ],
+      [
+       49.484243,
+       8.417691
+      ],
+      [
+       49.484236,
+       8.417501
+      ],
+      [
+       49.484228,
+       8.417139
+      ],
+      [
+       49.484217,
+       8.416967
+      ],
+      [
+       49.484203,
+       8.416848
+      ],
+      [
+       49.484182,
+       8.416726
+      ],
+      [
+       49.484164,
+       8.416646
+      ],
+      [
+       49.483971,
+       8.415873
+      ],
+      [
+       49.483939,
+       8.415739
+      ],
+      [
+       49.483884,
+       8.415485
+      ],
+      [
+       49.483838,
+       8.415253
+      ],
+      [
+       49.483778,
+       8.414869
+      ],
+      [
+       49.483739,
+       8.414568
+      ],
+      [
+       49.483708,
+       8.414278
+      ],
+      [
+       49.483682,
+       8.413988
+      ],
+      [
+       49.483619,
+       8.413186
+      ],
+      [
+       49.483601,
+       8.412952
+      ],
+      [
+       49.483542,
+       8.412314
+      ],
+      [
+       49.483499,
+       8.41179
+      ],
+      [
+       49.483466,
+       8.411348
+      ],
+      [
+       49.483442,
+       8.410964
+      ],
+      [
+       49.483421,
+       8.410515
+      ],
+      [
+       49.483409,
+       8.410202
+      ],
+      [
+       49.483399,
+       8.409682
+      ],
+      [
+       49.483399,
+       8.409012
+      ],
+      [
+       49.483406,
+       8.408374
+      ],
+      [
+       49.483416,
+       8.40774
+      ],
+      [
+       49.483436,
+       8.406819
+      ],
+      [
+       49.483465,
+       8.405682
+      ],
+      [
+       49.483481,
+       8.405166
+      ],
+      [
+       49.483505,
+       8.404178
+      ],
+      [
+       49.483516,
+       8.403876
+      ],
+      [
+       49.483535,
+       8.403481
+      ],
+      [
+       49.483563,
+       8.403042
+      ],
+      [
+       49.483595,
+       8.402704
+      ],
+      [
+       49.483634,
+       8.402406
+      ],
+      [
+       49.483667,
+       8.402161
+      ],
+      [
+       49.48371,
+       8.401907
+      ],
+      [
+       49.483735,
+       8.401769
+      ],
+      [
+       49.483772,
+       8.401585
+      ],
+      [
+       49.483827,
+       8.401327
+      ],
+      [
+       49.483902,
+       8.40103
+      ],
+      [
+       49.483972,
+       8.400777
+      ],
+      [
+       49.484062,
+       8.40048
+      ],
+      [
+       49.484157,
+       8.40019
+      ],
+      [
+       49.484249,
+       8.399942
+      ],
+      [
+       49.484329,
+       8.399737
+      ],
+      [
+       49.484429,
+       8.399503
+      ],
+      [
+       49.484569,
+       8.399193
+      ],
+      [
+       49.484682,
+       8.398973
+      ],
+      [
+       49.484824,
+       8.398712
+      ],
+      [
+       49.48495,
+       8.39849
+      ],
+      [
+       49.485148,
+       8.398153
+      ],
+      [
+       49.485648,
+       8.397341
+      ],
+      [
+       49.48591,
+       8.396934
+      ],
+      [
+       49.486093,
+       8.396631
+      ],
+      [
+       49.486377,
+       8.396142
+      ],
+      [
+       49.486523,
+       8.395863
+      ],
+      [
+       49.486651,
+       8.395612
+      ],
+      [
+       49.486803,
+       8.395285
+      ],
+      [
+       49.486901,
+       8.395058
+      ],
+      [
+       49.48705,
+       8.394683
+      ],
+      [
+       49.487138,
+       8.394452
+      ],
+      [
+       49.48724,
+       8.394163
+      ],
+      [
+       49.487526,
+       8.393224
+      ],
+      [
+       49.487575,
+       8.393022
+      ],
+      [
+       49.48765,
+       8.392667
+      ],
+      [
+       49.487717,
+       8.392314
+      ],
+      [
+       49.487755,
+       8.392059
+      ],
+      [
+       49.487795,
+       8.391771
+      ],
+      [
+       49.487824,
+       8.391531
+      ],
+      [
+       49.487841,
+       8.391322
+      ],
+      [
+       49.487845,
+       8.391257
+      ],
+      [
+       49.487851,
+       8.390937
+      ],
+      [
+       49.48785,
+       8.390662
+      ],
+      [
+       49.487854,
+       8.390486
+      ],
+      [
+       49.487857,
+       8.390387
+      ],
+      [
+       49.487863,
+       8.39028
+      ],
+      [
+       49.487877,
+       8.390136
+      ],
+      [
+       49.487899,
+       8.389959
+      ],
+      [
+       49.488068,
+       8.388803
+      ],
+      [
+       49.488146,
+       8.388289
+      ],
+      [
+       49.488364,
+       8.386807
+      ],
+      [
+       49.488388,
+       8.386656
+      ],
+      [
+       49.488412,
+       8.38655
+      ],
+      [
+       49.488459,
+       8.386372
+      ],
+      [
+       49.48849,
+       8.386266
+      ],
+      [
+       49.488602,
+       8.385923
+      ],
+      [
+       49.488644,
+       8.385772
+      ],
+      [
+       49.488678,
+       8.385619
+      ],
+      [
+       49.48869,
+       8.385555
+      ],
+      [
+       49.488701,
+       8.385485
+      ],
+      [
+       49.488762,
+       8.385031
+      ],
+      [
+       49.488796,
+       8.384795
+      ],
+      [
+       49.488858,
+       8.384417
+      ],
+      [
+       49.488958,
+       8.38388
+      ],
+      [
+       49.48901,
+       8.383633
+      ],
+      [
+       49.489057,
+       8.383397
+      ],
+      [
+       49.489106,
+       8.383138
+      ],
+      [
+       49.489153,
+       8.382823
+      ],
+      [
+       49.489194,
+       8.382493
+      ],
+      [
+       49.489233,
+       8.382112
+      ],
+      [
+       49.489281,
+       8.381616
+      ],
+      [
+       49.489333,
+       8.381103
+      ],
+      [
+       49.489343,
+       8.381037
+      ],
+      [
+       49.489355,
+       8.380975
+      ],
+      [
+       49.489369,
+       8.380906
+      ],
+      [
+       49.489384,
+       8.380849
+      ],
+      [
+       49.489429,
+       8.380725
+      ],
+      [
+       49.489468,
+       8.380641
+      ],
+      [
+       49.489512,
+       8.38056
+      ],
+      [
+       49.489551,
+       8.380502
+      ],
+      [
+       49.489596,
+       8.380441
+      ],
+      [
+       49.48965,
+       8.380375
+      ],
+      [
+       49.490592,
+       8.379313
+      ],
+      [
+       49.490838,
+       8.379043
+      ],
+      [
+       49.491104,
+       8.378775
+      ],
+      [
+       49.491302,
+       8.378581
+      ],
+      [
+       49.491658,
+       8.378218
+      ],
+      [
+       49.491729,
+       8.378127
+      ],
+      [
+       49.491805,
+       8.377999
+      ],
+      [
+       49.491904,
+       8.377802
+      ],
+      [
+       49.491996,
+       8.377607
+      ],
+      [
+       49.492402,
+       8.3768
+      ],
+      [
+       49.492763,
+       8.376152
+      ],
+      [
+       49.492878,
+       8.375946
+      ],
+      [
+       49.492891,
+       8.375917
+      ],
+      [
+       49.4929,
+       8.375897
+      ],
+      [
+       49.492923,
+       8.37583
+      ],
+      [
+       49.492935,
+       8.375781
+      ],
+      [
+       49.492946,
+       8.37573
+      ],
+      [
+       49.492952,
+       8.375672
+      ],
+      [
+       49.492954,
+       8.375609
+      ],
+      [
+       49.492953,
+       8.375519
+      ],
+      [
+       49.492948,
+       8.375439
+      ],
+      [
+       49.492939,
+       8.375354
+      ],
+      [
+       49.492933,
+       8.375306
+      ],
+      [
+       49.492911,
+       8.375196
+      ],
+      [
+       49.492902,
+       8.375155
+      ],
+      [
+       49.492884,
+       8.375091
+      ],
+      [
+       49.492857,
+       8.375014
+      ],
+      [
+       49.492767,
+       8.374805
+      ],
+      [
+       49.492525,
+       8.374248
+      ],
+      [
+       49.492409,
+       8.373993
+      ],
+      [
+       49.492279,
+       8.373743
+      ],
+      [
+       49.49221,
+       8.373627
+      ],
+      [
+       49.492109,
+       8.373471
+      ],
+      [
+       49.491952,
+       8.37326
+      ],
+      [
+       49.491677,
+       8.372918
+      ],
+      [
+       49.491254,
+       8.372383
+      ],
+      [
+       49.491174,
+       8.372254
+      ],
+      [
+       49.491085,
+       8.372094
+      ],
+      [
+       49.491023,
+       8.371961
+      ],
+      [
+       49.490965,
+       8.371816
+      ],
+      [
+       49.49089,
+       8.371591
+      ],
+      [
+       49.490686,
+       8.370875
+      ],
+      [
+       49.490512,
+       8.370308
+      ],
+      [
+       49.49032,
+       8.369693
+      ],
+      [
+       49.490262,
+       8.36952
+      ],
+      [
+       49.490134,
+       8.369156
+      ],
+      [
+       49.490019,
+       8.368796
+      ],
+      [
+       49.489689,
+       8.367729
+      ],
+      [
+       49.489511,
+       8.367161
+      ],
+      [
+       49.489474,
+       8.367046
+      ],
+      [
+       49.489239,
+       8.366284
+      ],
+      [
+       49.488917,
+       8.365244
+      ],
+      [
+       49.488807,
+       8.364897
+      ],
+      [
+       49.48871,
+       8.364638
+      ],
+      [
+       49.488672,
+       8.364546
+      ],
+      [
+       49.488604,
+       8.364414
+      ],
+      [
+       49.488542,
+       8.364311
+      ]
+     ],
+     "properties": {
+      "vehicleAccess": [
+       {
+        "height": 0,
+        "halfWidth": 0,
+        "doorWidth": 0,
+        "attributes": 536870912,
+        "areaToStay": 0,
+        "areaToMove": 0
+       }
+      ]
+     }
+    }
+   ],
+   "fare": {
+    "tickets": [
+     {
+      "id": "9996",
+      "name": "Deutschland-Semesterticket",
+      "comment": "(bundesweites ÖPNV-Ticket)",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "",
+      "priceLevelUnit": "",
+      "priceBrutto": 0.0,
+      "priceNetto": 0.0,
+      "taxPercent": 7.0,
+      "fromLeg": 0,
+      "toLeg": 1,
+      "net": "vrn",
+      "person": "ADULT",
+      "travellerClass": "SECOND",
+      "timeValidity": "MONTH",
+      "validMinutes": -1,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "YES",
+      "validForOneJourneyOnly": "NO",
+      "validForOneOperatorOnly": "UNKNOWN",
+      "isSupplement": "UNKNOWN",
+      "numberOfChanges": 1,
+      "nameValidityArea": "deutschlandweit",
+      "relationKeys": [
+       {
+        "id": "1",
+        "code": "1",
+        "name": "deutschlandweit"
+       }
+      ],
+      "validFrom": "2026-11-30T23:00:00Z",
+      "validTo": "2027-01-01T02:00:00Z",
+      "properties": {
+       "riderCategoryName": "Adult",
+       "priceTotalFare": "0.00",
+       "productID": "9996",
+       "validity_start_date": "20261201",
+       "validity_start_time": "0000",
+       "validity_end_date": "20270101",
+       "validity_end_time": "0300",
+       "tariffProductDefault": [],
+       "tariffProductOption": [],
+       "validityPeriodType": "CALENDARMONTH",
+       "validityDayType": "ANY",
+       "expiryRules": [
+        {
+         "expiryDayType": "ANY",
+         "expiryTimeAfterMidnight": "03:00:00"
+        }
+       ]
+      }
+     },
+     {
+      "id": "9999",
+      "name": "Deutschlandticket",
+      "comment": "Deutschlandweit Gültig",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "",
+      "priceLevelUnit": "",
+      "priceBrutto": 63.0,
+      "priceNetto": 58.88,
+      "taxPercent": 7.0,
+      "fromLeg": 0,
+      "toLeg": 1,
+      "net": "vrn",
+      "person": "ADULT",
+      "travellerClass": "SECOND",
+      "timeValidity": "MONTH",
+      "validMinutes": -1,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "YES",
+      "validForOneJourneyOnly": "NO",
+      "validForOneOperatorOnly": "UNKNOWN",
+      "isSupplement": "UNKNOWN",
+      "numberOfChanges": 1,
+      "nameValidityArea": "deutschlandweit",
+      "relationKeys": [
+       {
+        "id": "1",
+        "code": "1",
+        "name": "deutschlandweit"
+       }
+      ],
+      "validFrom": "2026-11-30T23:00:00Z",
+      "validTo": "2027-01-01T02:00:00Z",
+      "properties": {
+       "riderCategoryName": "Adult",
+       "priceTotalFare": "63.00",
+       "productID": "9999",
+       "validity_start_date": "20261201",
+       "validity_start_time": "0000",
+       "validity_end_date": "20270101",
+       "validity_end_time": "0300",
+       "tariffProductDefault": [],
+       "tariffProductOption": [],
+       "validityPeriodType": "CALENDARMONTH",
+       "validityDayType": "ANY",
+       "expiryRules": [
+        {
+         "expiryDayType": "ANY",
+         "expiryTimeAfterMidnight": "03:00:00"
+        }
+       ]
+      }
+     },
+     {
+      "id": "228",
+      "name": "VRN-Bestpreis",
+      "comment": "",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "",
+      "priceLevelUnit": "Preisstufe",
+      "priceBrutto": 3.16,
+      "priceNetto": 2.95,
+      "taxPercent": 7.0,
+      "fromLeg": 0,
+      "toLeg": 1,
+      "net": "vrn",
+      "person": "ADULT",
+      "travellerClass": "SECOND",
+      "timeValidity": "SINGLE",
+      "validMinutes": 0,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "NO",
+      "validForOneJourneyOnly": "YES",
+      "validForOneOperatorOnly": "NO",
+      "isSupplement": "NO",
+      "numberOfChanges": 1,
+      "nameValidityArea": "",
+      "properties": {
+       "Grundpreis": "1.74",
+       "km": "8",
+       "Arbeitspreis": "2.48",
+       "distExact": 7954,
+       "distRounded": 8000,
+       "pricePerKM": 0.31,
+       "priceBasic": 1.74,
+       "workingPrice": 2.48,
+       "tariffProductDefault": [],
+       "tariffProductOption": []
+      }
+     },
+     {
+      "id": "232",
+      "name": "VRN-Bestpreis Kind",
+      "comment": "",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "",
+      "priceLevelUnit": "Preisstufe",
+      "priceBrutto": 2.22,
+      "priceNetto": 2.07,
+      "taxPercent": 7.0,
+      "fromLeg": 0,
+      "toLeg": 1,
+      "net": "vrn",
+      "person": "CHILD",
+      "travellerClass": "SECOND",
+      "timeValidity": "SINGLE",
+      "validMinutes": 0,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "NO",
+      "validForOneJourneyOnly": "YES",
+      "validForOneOperatorOnly": "NO",
+      "isSupplement": "NO",
+      "numberOfChanges": 1,
+      "nameValidityArea": "",
+      "properties": {
+       "Grundpreis": "1.22",
+       "km": "8",
+       "Arbeitspreis": "1.76",
+       "distExact": 7954,
+       "distRounded": 8000,
+       "pricePerKM": 0.22,
+       "priceBasic": 1.22,
+       "workingPrice": 1.76,
+       "tariffProductDefault": [],
+       "tariffProductOption": []
+      }
+     },
+     {
+      "id": "E-MaLu",
+      "name": "Einzel-Ticket",
+      "comment": "",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "Stadttarif MA/LU",
+      "priceLevelUnit": "Preisstufe",
+      "priceBrutto": 3.5,
+      "priceNetto": 3.27,
+      "taxPercent": 7.0,
+      "fromLeg": 0,
+      "toLeg": 1,
+      "net": "vrn",
+      "person": "ADULT",
+      "travellerClass": "SECOND",
+      "timeValidity": "SINGLE",
+      "validMinutes": 90,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "NO",
+      "validForOneJourneyOnly": "YES",
+      "validForOneOperatorOnly": "NO",
+      "isSupplement": "NO",
+      "numberOfChanges": 1,
+      "nameValidityArea": "",
+      "validFrom": "2026-12-07T16:08:00Z",
+      "validTo": "2026-12-07T17:38:00Z",
+      "properties": {
+       "Zusatztext": "Ludwigshfn./Mannheim",
+       "productID": "9",
+       "validity_start_date": "20261207",
+       "validity_start_time": "1708",
+       "validity_end_date": "20261207",
+       "validity_end_time": "1838",
+       "priceLevelCode": "MaLu",
+       "priceLevelPrintText": "Stadttarif MA/LU",
+       "priceLevelPublished": "Stadttarif MA/LU",
+       "tariffProductDefault": [],
+       "tariffProductOption": []
+      }
+     },
+     {
+      "id": "EK-MaLu",
+      "name": "Einzel-Ticket Kind",
+      "comment": "",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "Stadttarif MA/LU",
+      "priceLevelUnit": "Preisstufe",
+      "priceBrutto": 2.5,
+      "priceNetto": 2.34,
+      "taxPercent": 7.0,
+      "fromLeg": 0,
+      "toLeg": 1,
+      "net": "vrn",
+      "person": "CHILD",
+      "travellerClass": "SECOND",
+      "timeValidity": "SINGLE",
+      "validMinutes": 90,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "NO",
+      "validForOneJourneyOnly": "YES",
+      "validForOneOperatorOnly": "NO",
+      "isSupplement": "NO",
+      "numberOfChanges": 1,
+      "nameValidityArea": "",
+      "validFrom": "2026-12-07T16:08:00Z",
+      "validTo": "2026-12-07T17:38:00Z",
+      "properties": {
+       "Zusatztext": "Ludwigshfn./Mannheim",
+       "productID": "32",
+       "validity_start_date": "20261207",
+       "validity_start_time": "1708",
+       "validity_end_date": "20261207",
+       "validity_end_time": "1838",
+       "priceLevelCode": "MaLu",
+       "priceLevelPrintText": "Stadttarif MA/LU",
+       "priceLevelPublished": "Stadttarif MA/LU",
+       "tariffProductDefault": [],
+       "tariffProductOption": []
+      }
+     },
+     {
+      "id": "5E-MaLu",
+      "name": "5-Fahrten-Ticket",
+      "comment": "",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "Stadttarif MA/LU",
+      "priceLevelUnit": "Preisstufe",
+      "priceBrutto": 15.8,
+      "priceNetto": 14.77,
+      "taxPercent": 7.0,
+      "fromLeg": 0,
+      "toLeg": 1,
+      "net": "vrn",
+      "person": "ADULT",
+      "travellerClass": "SECOND",
+      "timeValidity": "MULTIPLE",
+      "validMinutes": 180,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "NO",
+      "validForOneJourneyOnly": "NO",
+      "validForOneOperatorOnly": "NO",
+      "isSupplement": "NO",
+      "numberOfChanges": 1,
+      "nameValidityArea": "",
+      "validFrom": "2026-12-07T16:08:00Z",
+      "validTo": "2026-12-07T17:38:00Z",
+      "properties": {
+       "productID": "297",
+       "validity_start_date": "20261207",
+       "validity_start_time": "1708",
+       "validity_end_date": "20261207",
+       "validity_end_time": "1838",
+       "units_per_trip": "1",
+       "number_units": "5",
+       "priceLevelCode": "MaLu",
+       "priceLevelPrintText": "Stadttarif MA/LU",
+       "priceLevelPublished": "Stadttarif MA/LU",
+       "validityCondition": {
+        "type": "PRICELEVEL"
+       },
+       "numberOfUnits": 1,
+       "totalUnits": 5,
+       "tariffProductDefault": [],
+       "tariffProductOption": []
+      }
+     },
+     {
+      "id": "5EK-MaLu",
+      "name": "5-Fahrten-Ticket Kind",
+      "comment": "",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "Stadttarif MA/LU",
+      "priceLevelUnit": "Preisstufe",
+      "priceBrutto": 11.1,
+      "priceNetto": 10.37,
+      "taxPercent": 7.0,
+      "fromLeg": 0,
+      "toLeg": 1,
+      "net": "vrn",
+      "person": "CHILD",
+      "travellerClass": "SECOND",
+      "timeValidity": "MULTIPLE",
+      "validMinutes": 180,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "NO",
+      "validForOneJourneyOnly": "NO",
+      "validForOneOperatorOnly": "NO",
+      "isSupplement": "NO",
+      "numberOfChanges": 1,
+      "nameValidityArea": "",
+      "validFrom": "2026-12-07T16:08:00Z",
+      "validTo": "2026-12-07T17:38:00Z",
+      "properties": {
+       "productID": "306",
+       "validity_start_date": "20261207",
+       "validity_start_time": "1708",
+       "validity_end_date": "20261207",
+       "validity_end_time": "1838",
+       "units_per_trip": "1",
+       "number_units": "5",
+       "priceLevelCode": "MaLu",
+       "priceLevelPrintText": "Stadttarif MA/LU",
+       "priceLevelPublished": "Stadttarif MA/LU",
+       "validityCondition": {
+        "type": "PRICELEVEL"
+       },
+       "numberOfUnits": 1,
+       "totalUnits": 5,
+       "tariffProductDefault": [],
+       "tariffProductOption": []
+      }
+     },
+     {
+      "id": "E1K-3",
+      "name": "Zuschlag 1.Klasse Einzel-Ticket",
+      "comment": "",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "bis 3",
+      "priceLevelUnit": "Preisstufe",
+      "priceBrutto": 3.6,
+      "priceNetto": 3.36,
+      "taxPercent": 7.0,
+      "fromLeg": 0,
+      "toLeg": 1,
+      "net": "vrn",
+      "person": "ADULT",
+      "travellerClass": "FIRST",
+      "timeValidity": "SINGLE",
+      "validMinutes": 60,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "NO",
+      "validForOneJourneyOnly": "YES",
+      "validForOneOperatorOnly": "NO",
+      "isSupplement": "YES",
+      "numberOfChanges": 1,
+      "nameValidityArea": "",
+      "properties": {
+       "productID": "220",
+       "priceLevelCode": "3",
+       "priceLevelPrintText": "bis 3",
+       "priceLevelPublished": "bis 3",
+       "tariffProductDefault": [],
+       "tariffProductOption": []
+      }
+     },
+     {
+      "id": "224",
+      "name": "Zuschlag 1.Klasse Monat",
+      "comment": "",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "0-3/City/21",
+      "priceLevelUnit": "Preisstufe",
+      "priceBrutto": 61.0,
+      "priceNetto": 57.01,
+      "taxPercent": 7.0,
+      "fromLeg": 0,
+      "toLeg": 1,
+      "net": "vrn",
+      "person": "ADULT",
+      "travellerClass": "FIRST",
+      "timeValidity": "MONTH",
+      "validMinutes": 0,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "YES",
+      "validForOneJourneyOnly": "NO",
+      "validForOneOperatorOnly": "NO",
+      "isSupplement": "YES",
+      "numberOfChanges": 1,
+      "nameValidityArea": "",
+      "properties": {
+       "productID": "224",
+       "priceLevelPrintText": "0-3/City/21",
+       "priceLevelPublished": "0-3/City/21",
+       "tariffProductDefault": [],
+       "tariffProductOption": []
+      }
+     },
+     {
+      "id": "T-MaLu",
+      "name": "Tages-Ticket",
+      "comment": "",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "Stadttarif MA/LU",
+      "priceLevelUnit": "Preisstufe",
+      "priceBrutto": 9.3,
+      "priceNetto": 8.69,
+      "taxPercent": 7.0,
+      "fromLeg": 0,
+      "toLeg": 1,
+      "net": "vrn",
+      "person": "ADULT",
+      "travellerClass": "SECOND",
+      "timeValidity": "DAY",
+      "validMinutes": 0,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "YES",
+      "validForOneJourneyOnly": "NO",
+      "validForOneOperatorOnly": "NO",
+      "isSupplement": "NO",
+      "numberOfChanges": 1,
+      "nameValidityArea": "",
+      "validFrom": "2026-12-07T16:08:00Z",
+      "validTo": "2026-12-08T02:00:00Z",
+      "properties": {
+       "productID": "257",
+       "validity_start_date": "20261207",
+       "validity_start_time": "1708",
+       "validity_end_date": "20261208",
+       "validity_end_time": "0300",
+       "priceLevelCode": "MaLu",
+       "priceLevelPrintText": "Stadttarif MA/LU",
+       "priceLevelPublished": "Stadttarif MA/LU",
+       "tariffProductDefault": [],
+       "tariffProductOption": []
+      }
+     },
+     {
+      "id": "TF-MaLu",
+      "name": "Tages-Ticket Familie",
+      "comment": "",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "Stadttarif MA/LU",
+      "priceLevelUnit": "Preisstufe",
+      "priceBrutto": 12.7,
+      "priceNetto": 11.87,
+      "taxPercent": 7.0,
+      "fromLeg": 0,
+      "toLeg": 1,
+      "net": "vrn",
+      "person": "FAMILY",
+      "travellerClass": "SECOND",
+      "timeValidity": "DAY",
+      "validMinutes": 0,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "YES",
+      "validForOneJourneyOnly": "NO",
+      "validForOneOperatorOnly": "NO",
+      "isSupplement": "NO",
+      "numberOfChanges": 1,
+      "nameValidityArea": "",
+      "validFrom": "2026-12-07T16:08:00Z",
+      "validTo": "2026-12-08T02:00:00Z",
+      "properties": {
+       "productID": "266",
+       "validity_start_date": "20261207",
+       "validity_start_time": "1708",
+       "validity_end_date": "20261208",
+       "validity_end_time": "0300",
+       "priceLevelCode": "MaLu",
+       "priceLevelPrintText": "Stadttarif MA/LU",
+       "priceLevelPublished": "Stadttarif MA/LU",
+       "tariffProductDefault": [],
+       "tariffProductOption": []
+      }
+     },
+     {
+      "id": "TG-MaLu",
+      "name": "Tages-Ticket Gruppe",
+      "comment": "",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "Stadttarif MA/LU",
+      "priceLevelUnit": "Preisstufe",
+      "priceBrutto": 19.4,
+      "priceNetto": 18.13,
+      "taxPercent": 7.0,
+      "fromLeg": 0,
+      "toLeg": 1,
+      "net": "vrn",
+      "person": "MULTIPERSONS",
+      "travellerClass": "SECOND",
+      "timeValidity": "DAY",
+      "validMinutes": 0,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "YES",
+      "validForOneJourneyOnly": "NO",
+      "validForOneOperatorOnly": "NO",
+      "isSupplement": "NO",
+      "numberOfChanges": 1,
+      "nameValidityArea": "",
+      "validFrom": "2026-12-07T16:08:00Z",
+      "validTo": "2026-12-08T02:00:00Z",
+      "properties": {
+       "productID": "275",
+       "validity_start_date": "20261207",
+       "validity_start_time": "1708",
+       "validity_end_date": "20261208",
+       "validity_end_time": "0300",
+       "priceLevelCode": "MaLu",
+       "priceLevelPrintText": "Stadttarif MA/LU",
+       "priceLevelPublished": "Stadttarif MA/LU",
+       "tariffProductDefault": [],
+       "tariffProductOption": []
+      }
+     },
+     {
+      "id": "5T-MaLu",
+      "name": "5-Tage-Ticket",
+      "comment": "",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "Stadttarif MA/LU",
+      "priceLevelUnit": "Preisstufe",
+      "priceBrutto": 37.2,
+      "priceNetto": 34.77,
+      "taxPercent": 7.0,
+      "fromLeg": 0,
+      "toLeg": 1,
+      "net": "vrn",
+      "person": "ADULT",
+      "travellerClass": "SECOND",
+      "timeValidity": "MULTIDAY",
+      "validMinutes": 0,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "YES",
+      "validForOneJourneyOnly": "NO",
+      "validForOneOperatorOnly": "NO",
+      "isSupplement": "NO",
+      "numberOfChanges": 1,
+      "nameValidityArea": "",
+      "validFrom": "2026-12-07T16:08:00Z",
+      "validTo": "2026-12-08T02:00:00Z",
+      "properties": {
+       "productID": "284",
+       "validity_start_date": "20261207",
+       "validity_start_time": "1708",
+       "validity_end_date": "20261208",
+       "validity_end_time": "0300",
+       "priceLevelCode": "MaLu",
+       "priceLevelPrintText": "Stadttarif MA/LU",
+       "priceLevelPublished": "Stadttarif MA/LU",
+       "tariffProductDefault": [],
+       "tariffProductOption": []
+      }
+     },
+     {
+      "id": "310",
+      "name": "Monatskarte",
+      "comment": "",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "Stadttarif MA/LU",
+      "priceLevelUnit": "Preisstufe",
+      "priceBrutto": 103.9,
+      "priceNetto": 97.1,
+      "taxPercent": 7.0,
+      "fromLeg": 0,
+      "toLeg": 1,
+      "net": "vrn",
+      "person": "ADULT",
+      "travellerClass": "SECOND",
+      "timeValidity": "MONTH",
+      "validMinutes": 0,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "YES",
+      "validForOneJourneyOnly": "NO",
+      "validForOneOperatorOnly": "NO",
+      "isSupplement": "NO",
+      "numberOfChanges": 1,
+      "nameValidityArea": "",
+      "properties": {
+       "priceLevelPrintText": "Stadttarif MA/LU",
+       "priceLevelPublished": "Stadttarif MA/LU",
+       "tariffProductDefault": [],
+       "tariffProductOption": []
+      }
+     },
+     {
+      "id": "312",
+      "name": "Monatskarte Ausbildung",
+      "comment": "",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "Stadttarif MA/LU",
+      "priceLevelUnit": "Preisstufe",
+      "priceBrutto": 77.9,
+      "priceNetto": 72.8,
+      "taxPercent": 7.0,
+      "fromLeg": 0,
+      "toLeg": 1,
+      "net": "vrn",
+      "person": "SCHOLAR",
+      "travellerClass": "SECOND",
+      "timeValidity": "MONTH",
+      "validMinutes": 0,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "YES",
+      "validForOneJourneyOnly": "NO",
+      "validForOneOperatorOnly": "NO",
+      "isSupplement": "NO",
+      "numberOfChanges": 1,
+      "nameValidityArea": "",
+      "properties": {
+       "priceLevelPrintText": "Stadttarif MA/LU",
+       "priceLevelPublished": "Stadttarif MA/LU",
+       "tariffProductDefault": [],
+       "tariffProductOption": []
+      }
+     },
+     {
+      "id": "311",
+      "name": "Jahreskarte",
+      "comment": "",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "Stadttarif MA/LU",
+      "priceLevelUnit": "Preisstufe",
+      "priceBrutto": 1070.4,
+      "priceNetto": 1000.37,
+      "taxPercent": 7.0,
+      "fromLeg": 0,
+      "toLeg": 1,
+      "net": "vrn",
+      "person": "ADULT",
+      "travellerClass": "SECOND",
+      "timeValidity": "YEAR",
+      "validMinutes": 0,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "YES",
+      "validForOneJourneyOnly": "NO",
+      "validForOneOperatorOnly": "NO",
+      "isSupplement": "NO",
+      "numberOfChanges": 1,
+      "nameValidityArea": "",
+      "properties": {
+       "priceLevelPrintText": "Stadttarif MA/LU",
+       "priceLevelPublished": "Stadttarif MA/LU",
+       "tariffProductDefault": [],
+       "tariffProductOption": []
+      }
+     },
+     {
+      "id": "214",
+      "name": "Rhein-Neckar-Ticket",
+      "comment": "",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "Verbundgebiet",
+      "priceLevelUnit": "Preisstufe",
+      "priceBrutto": 1470.0,
+      "priceNetto": 1373.83,
+      "taxPercent": 7.0,
+      "fromLeg": 0,
+      "toLeg": 1,
+      "net": "vrn",
+      "person": "ADULT",
+      "travellerClass": "SECOND",
+      "timeValidity": "YEAR",
+      "validMinutes": 0,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "YES",
+      "validForOneJourneyOnly": "NO",
+      "validForOneOperatorOnly": "NO",
+      "isSupplement": "NO",
+      "numberOfChanges": 1,
+      "nameValidityArea": "Verbundgebiet",
+      "properties": {
+       "priceLevelPrintText": "Verbundgebiet",
+       "priceLevelPublished": "Verbundgebiet",
+       "tariffProductDefault": [],
+       "tariffProductOption": []
+      }
+     },
+     {
+      "id": "290",
+      "name": "Rhein-Neckar-Ticket Plus",
+      "comment": "",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "Verbundgebiet",
+      "priceLevelUnit": "Preisstufe",
+      "priceBrutto": 1730.4,
+      "priceNetto": 1617.2,
+      "taxPercent": 7.0,
+      "fromLeg": 0,
+      "toLeg": 1,
+      "net": "vrn",
+      "person": "ADULT",
+      "travellerClass": "SECOND",
+      "timeValidity": "YEAR",
+      "validMinutes": 0,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "YES",
+      "validForOneJourneyOnly": "NO",
+      "validForOneOperatorOnly": "NO",
+      "isSupplement": "NO",
+      "numberOfChanges": 1,
+      "nameValidityArea": "Verbundgebiet",
+      "properties": {
+       "priceLevelPrintText": "Verbundgebiet",
+       "priceLevelPublished": "Verbundgebiet",
+       "tariffProductDefault": [],
+       "tariffProductOption": []
+      }
+     },
+     {
+      "id": "215",
+      "name": "Karte ab 60",
+      "comment": "",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "Verbundgebiet",
+      "priceLevelUnit": "Preisstufe",
+      "priceBrutto": 750.0,
+      "priceNetto": 700.93,
+      "taxPercent": 7.0,
+      "fromLeg": 0,
+      "toLeg": 1,
+      "net": "vrn",
+      "person": "SENIOR",
+      "travellerClass": "SECOND",
+      "timeValidity": "YEAR",
+      "validMinutes": 0,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "YES",
+      "validForOneJourneyOnly": "NO",
+      "validForOneOperatorOnly": "NO",
+      "isSupplement": "NO",
+      "numberOfChanges": 1,
+      "nameValidityArea": "Verbundgebiet",
+      "properties": {
+       "priceLevelPrintText": "Verbundgebiet",
+       "priceLevelPublished": "Verbundgebiet",
+       "tariffProductDefault": [],
+       "tariffProductOption": []
+      }
+     },
+     {
+      "id": "JTBW-Verbund",
+      "name": "VRN JugendticketBW",
+      "comment": "",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "Verbundgebiet",
+      "priceLevelUnit": "Preisstufe",
+      "priceBrutto": 540.0,
+      "priceNetto": 504.67,
+      "taxPercent": 7.0,
+      "fromLeg": 0,
+      "toLeg": 1,
+      "net": "vrn",
+      "person": "OTHER",
+      "travellerClass": "SECOND",
+      "timeValidity": "YEAR",
+      "validMinutes": 0,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "YES",
+      "validForOneJourneyOnly": "NO",
+      "validForOneOperatorOnly": "NO",
+      "isSupplement": "NO",
+      "numberOfChanges": 1,
+      "nameValidityArea": "Verbundgebiet",
+      "properties": {
+       "priceLevelCode": "Verbund",
+       "priceLevelPrintText": "Verbundgebiet",
+       "priceLevelPublished": "Verbundgebiet",
+       "tariffProductDefault": [],
+       "tariffProductOption": []
+      }
+     },
+     {
+      "id": "212",
+      "name": "MAXX-Ticket",
+      "comment": "",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "Verbundgebiet",
+      "priceLevelUnit": "Preisstufe",
+      "priceBrutto": 756.0,
+      "priceNetto": 706.54,
+      "taxPercent": 7.0,
+      "fromLeg": 0,
+      "toLeg": 1,
+      "net": "vrn",
+      "person": "APPRENTICE",
+      "travellerClass": "SECOND",
+      "timeValidity": "YEAR",
+      "validMinutes": 0,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "YES",
+      "validForOneJourneyOnly": "NO",
+      "validForOneOperatorOnly": "NO",
+      "isSupplement": "NO",
+      "numberOfChanges": 1,
+      "nameValidityArea": "Verbundgebiet",
+      "properties": {
+       "priceLevelPrintText": "Verbundgebiet",
+       "priceLevelPublished": "Verbundgebiet",
+       "tariffProductDefault": [],
+       "tariffProductOption": []
+      }
+     },
+     {
+      "id": "A-Verbund",
+      "name": "Anschluss-Ticket Erwachsene",
+      "comment": "",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "Verbundgebiet",
+      "priceLevelUnit": "Preisstufe",
+      "priceBrutto": 3.6,
+      "priceNetto": 3.36,
+      "taxPercent": 7.0,
+      "fromLeg": 0,
+      "toLeg": 1,
+      "net": "vrn",
+      "person": "ADULT",
+      "travellerClass": "SECOND",
+      "timeValidity": "SINGLE",
+      "validMinutes": 0,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "YES",
+      "validForOneJourneyOnly": "NO",
+      "validForOneOperatorOnly": "NO",
+      "isSupplement": "YES",
+      "numberOfChanges": 1,
+      "nameValidityArea": "",
+      "validFrom": "2026-12-07T16:08:00Z",
+      "validTo": "2026-12-07T22:08:00Z",
+      "properties": {
+       "productID": "2001",
+       "validity_start_date": "20261207",
+       "validity_start_time": "1708",
+       "validity_end_date": "20261207",
+       "validity_end_time": "2308",
+       "priceLevelCode": "Verbund",
+       "priceLevelPrintText": "Verbundgebiet",
+       "priceLevelPublished": "Verbundgebiet",
+       "tariffProductDefault": [],
+       "tariffProductOption": []
+      }
+     },
+     {
+      "id": "AK-Verbund",
+      "name": "Anschluss-Ticket Kinder",
+      "comment": "",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "Verbundgebiet",
+      "priceLevelUnit": "Preisstufe",
+      "priceBrutto": 2.5,
+      "priceNetto": 2.34,
+      "taxPercent": 7.0,
+      "fromLeg": 0,
+      "toLeg": 1,
+      "net": "vrn",
+      "person": "CHILD",
+      "travellerClass": "SECOND",
+      "timeValidity": "SINGLE",
+      "validMinutes": 0,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "YES",
+      "validForOneJourneyOnly": "NO",
+      "validForOneOperatorOnly": "NO",
+      "isSupplement": "YES",
+      "numberOfChanges": 1,
+      "nameValidityArea": "",
+      "validFrom": "2026-12-07T16:08:00Z",
+      "validTo": "2026-12-07T22:08:00Z",
+      "properties": {
+       "productID": "2002",
+       "validity_start_date": "20261207",
+       "validity_start_time": "1708",
+       "validity_end_date": "20261207",
+       "validity_end_time": "2308",
+       "priceLevelCode": "Verbund",
+       "priceLevelPrintText": "Verbundgebiet",
+       "priceLevelPublished": "Verbundgebiet",
+       "tariffProductDefault": [],
+       "tariffProductOption": []
+      }
+     }
+    ],
+    "zones": [
+     {
+      "net": "vrn",
+      "toLeg": 1,
+      "fromLeg": 0,
+      "neutralZone": "",
+      "zones": [
+       [
+        "94"
+       ],
+       [
+        "83"
+       ]
+      ]
+     }
+    ]
+   },
+   "daysOfService": {
+    "rvb": "0000000027CF80003873E7CF1F3E7CD803E7CF9F61E7CF9F3E7CF9F34B9E3E5C000007CF"
+   }
+  }
+ ]
+}

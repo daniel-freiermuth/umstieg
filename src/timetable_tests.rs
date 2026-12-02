@@ -107,6 +107,7 @@ fn call(station: usize, from_board: bool, arrival: &str, departure: &str) -> Cal
         departure: time(departure),
         cancelled: false,
         from_board,
+        several_stops: false,
     }
 }
 
@@ -375,6 +376,7 @@ fn absurd_delays_make_later_stops_unreachable_instead_of_panicking() {
             departure: Some(Time { planned: min, actual: max }),
             cancelled: false,
             from_board: true,
+            several_stops: false,
         },
         call(1, false, "09:00", ""),
     ];
@@ -424,6 +426,7 @@ proptest! {
                 departure,
                 cancelled: false,
                 from_board,
+                several_stops: false,
             });
         }
         let before: Vec<(bool, Time)> = calls
@@ -2464,18 +2467,6 @@ fn unmerged_motis_trains_lose_calls_their_board_rules_out() {
     assert_eq!(labels(&trips), ["Bus 12", "RE 4711"]);
     assert_eq!(calls_of(&trips[0]), [(0, false), (2, false)]);
     assert_eq!(calls_of(&trips[1]), [(1, false), (2, false)]);
-}
-
-#[test]
-fn motis_trains_with_the_same_times_from_two_feeds_become_one() {
-    // EFA and Transitous both know the tram; DB has nothing.
-    let stations = vec![station("Bad Dürkheim", None), station("Mannheim", None)];
-    let efa = motis_trip("RNV 4", None, &[(0, "", "05:13"), (1, "06:10", "")]);
-    let transitous = motis_trip("4", None, &[(0, "", "05:14"), (1, "06:10", "")]);
-    let trips =
-        merge(&stations, &Boards::new(), raw(vec![("a-efa", efa), ("b-transitous", transitous)]), Vec::new(), false);
-    assert_eq!(labels(&trips), ["RNV 4"]);
-    assert_eq!(trips[0].calls.len(), 2);
 }
 
 #[test]

@@ -393,6 +393,8 @@ A search goes through these steps:
    Transitous and EFA become one by number; EFA's
    times win, and the other copy only adds stops where both agree on the
    stops around them (Transitous had ICE 273 22 minutes late at Mannheim).
+   Trams and buses join by their line ("RNV 4"; Transitous numbers each RNV
+   run, EFA none) where they keep the same minute at every shared stop.
    Copies are merged only where nothing of either is lost and they are of
    one run (they share two stations or more in one order and don't part).
 3. **What the connections use**: the server's passes find the network
