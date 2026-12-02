@@ -1,0 +1,10 @@
+{
+ "/station/Chemnitz%2C%20Roter%20Turm": {
+  "body": "<stations>\n</stations>\n",
+  "status": 200
+ },
+ "/station/Chemnitz%2C%20Theaterplatz": {
+  "body": "<stations>\n</stations>\n",
+  "status": 200
+ }
+}

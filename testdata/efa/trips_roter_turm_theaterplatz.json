@@ -1,0 +1,968 @@
+{
+ "journeys": [
+  {
+   "rating": 0,
+   "isAdditional": false,
+   "interchanges": 0,
+   "legs": [
+    {
+     "duration": 60,
+     "origin": {
+      "isGlobalId": true,
+      "id": "de:14511:30075:1:3B",
+      "name": "Chemnitz, Roter Turm",
+      "disassembledName": "3B",
+      "type": "platform",
+      "pointType": "PLATFORM",
+      "coord": [
+       50.834172,
+       12.922759
+      ],
+      "niveau": 0,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:14511:30075",
+       "name": "Chemnitz, Roter Turm",
+       "disassembledName": "Roter Turm",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:14511000:1",
+        "name": "Chemnitz",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "36030075"
+       },
+       "coord": [
+        50.834314,
+        12.922885
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       0,
+       4,
+       5,
+       13
+      ],
+      "departureTimeBaseTimetable": "2026-12-05T14:01:30Z",
+      "departureTimePlanned": "2026-12-05T14:01:30Z",
+      "departureTimeEstimated": "2026-12-05T14:01:30Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B13FFE54_0ORIG_ChemnitzRoterTurm.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "stoppingPointPlanned": "3B",
+       "areaGid": "de:14511:30075:1",
+       "area": "1",
+       "platform": "3B",
+       "platformName": "3B",
+       "plannedPlatformName": "3B",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "equipment": 0,
+          "maxWeight": 0,
+          "distanceTrack": 0,
+          "lengthAvail": 0,
+          "widthAvail": 0,
+          "attributes": 0,
+          "stepFromStreet": 0
+         }
+        }
+       ]
+      }
+     },
+     "destination": {
+      "isGlobalId": true,
+      "id": "de:14511:30004:1:GN",
+      "name": "Chemnitz, Theaterplatz",
+      "disassembledName": "Theaterplatz",
+      "type": "platform",
+      "coord": [
+       50.837559,
+       12.925984
+      ],
+      "niveau": 0,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:14511:30004",
+       "name": "Chemnitz, Theaterplatz",
+       "disassembledName": "Theaterplatz",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:14511000:1",
+        "name": "Chemnitz",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "36030004"
+       },
+       "coord": [
+        50.837338,
+        12.925814
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       0,
+       4,
+       5,
+       13
+      ],
+      "arrivalTimeBaseTimetable": "2026-12-05T14:02:30Z",
+      "arrivalTimePlanned": "2026-12-05T14:02:30Z",
+      "arrivalTimeEstimated": "2026-12-05T14:02:30Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B13FFE55_0DEST_ChemnitzTheaterplatz.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "areaGid": "de:14511:30004:1",
+       "area": "1",
+       "platform": "GN",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "equipment": 0,
+          "maxWeight": 0,
+          "distanceTrack": 0,
+          "lengthAvail": 0,
+          "widthAvail": 0,
+          "attributes": 0,
+          "stepFromStreet": 0
+         }
+        }
+       ]
+      }
+     },
+     "transportation": {
+      "id": "vms:31004: :H:j25",
+      "name": "Tram 4",
+      "disassembledName": "4",
+      "number": "4",
+      "description": "Stadtverkehr Chemnitz: UMLEITUNG Hutholz - Zentralhaltestelle -  Hauptbahnhof",
+      "product": {
+       "id": 1,
+       "class": 4,
+       "name": "Tram",
+       "iconId": 4
+      },
+      "operator": {
+       "code": "CVAG",
+       "id": "30",
+       "name": "CVAG"
+      },
+      "destination": {
+       "id": "36030062",
+       "name": "Chemnitz, Hauptbahnhof",
+       "type": "stop"
+      },
+      "properties": {
+       "tripCode": 585,
+       "timetablePeriod": "Fahrplan 2025/2026",
+       "lineDisplay": "LINE",
+       "globalId": "de:vms:31-4",
+       "OperatorURL": "https://www.cvag.de"
+      }
+     },
+     "stopSequence": [
+      {
+       "isGlobalId": true,
+       "id": "de:14511:30075:1:3B",
+       "name": "Chemnitz, Roter Turm",
+       "disassembledName": "3B",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        50.834172,
+        12.922759
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:14511:30075",
+        "name": "Chemnitz, Roter Turm",
+        "disassembledName": "Roter Turm",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:14511000:1",
+         "name": "Chemnitz",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "36030075"
+        },
+        "coord": [
+         50.834314,
+         12.922885
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        0,
+        4,
+        5,
+        13
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "3B",
+        "areaGid": "de:14511:30075:1",
+        "area": "1",
+        "platform": "3B",
+        "platformName": "3B",
+        "plannedPlatformName": "3B",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ]
+       },
+       "departureTimePlanned": "2026-12-05T14:01:30Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:14511:30004:1:GN",
+       "name": "Chemnitz, Theaterplatz",
+       "disassembledName": "Theaterplatz",
+       "type": "platform",
+       "coord": [
+        50.837559,
+        12.925984
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:14511:30004",
+        "name": "Chemnitz, Theaterplatz",
+        "disassembledName": "Theaterplatz",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:14511000:1",
+         "name": "Chemnitz",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "36030004"
+        },
+        "coord": [
+         50.837338,
+         12.925814
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        0,
+        4,
+        5,
+        13
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "areaGid": "de:14511:30004:1",
+        "area": "1",
+        "platform": "GN",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-05T14:02:30Z"
+      }
+     ],
+     "infos": [],
+     "coords": [
+      [
+       50.834177,
+       12.922758
+      ],
+      [
+       50.834543,
+       12.923192
+      ],
+      [
+       50.834903,
+       12.923613
+      ],
+      [
+       50.835025,
+       12.923746
+      ],
+      [
+       50.835079,
+       12.923811
+      ],
+      [
+       50.835187,
+       12.923935
+      ],
+      [
+       50.83531,
+       12.924061
+      ],
+      [
+       50.835402,
+       12.924147
+      ],
+      [
+       50.83578,
+       12.924528
+      ],
+      [
+       50.836307,
+       12.92501
+      ],
+      [
+       50.836769,
+       12.925392
+      ],
+      [
+       50.837056,
+       12.92561
+      ],
+      [
+       50.837573,
+       12.925961
+      ]
+     ],
+     "properties": {
+      "vehicleAccess": [
+       {
+        "height": 0,
+        "halfWidth": 0,
+        "doorWidth": 0,
+        "attributes": 536870912,
+        "areaToStay": 0,
+        "areaToMove": 0
+       }
+      ]
+     }
+    }
+   ],
+   "fare": {
+    "tickets": [
+     {
+      "id": "9996",
+      "name": "Deutschland-Semesterticket",
+      "comment": "(bundesweites ÖPNV-Ticket)",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "",
+      "priceLevelUnit": "",
+      "priceBrutto": 0.0,
+      "priceNetto": 0.0,
+      "taxPercent": 7.0,
+      "fromLeg": 0,
+      "toLeg": 0,
+      "net": "vrn",
+      "person": "ADULT",
+      "travellerClass": "SECOND",
+      "timeValidity": "MONTH",
+      "validMinutes": -1,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "YES",
+      "validForOneJourneyOnly": "NO",
+      "validForOneOperatorOnly": "UNKNOWN",
+      "isSupplement": "UNKNOWN",
+      "numberOfChanges": 0,
+      "nameValidityArea": "deutschlandweit",
+      "relationKeys": [
+       {
+        "id": "1",
+        "code": "1",
+        "name": "deutschlandweit"
+       }
+      ],
+      "validFrom": "2026-11-30T23:00:00Z",
+      "validTo": "2027-01-01T02:00:00Z",
+      "properties": {
+       "riderCategoryName": "Adult",
+       "priceTotalFare": "0.00",
+       "productID": "9996",
+       "validity_start_date": "20261201",
+       "validity_start_time": "0000",
+       "validity_end_date": "20270101",
+       "validity_end_time": "0300",
+       "tariffProductDefault": [],
+       "tariffProductOption": [],
+       "validityPeriodType": "CALENDARMONTH",
+       "validityDayType": "ANY",
+       "expiryRules": [
+        {
+         "expiryDayType": "ANY",
+         "expiryTimeAfterMidnight": "03:00:00"
+        }
+       ]
+      }
+     },
+     {
+      "id": "9999",
+      "name": "Deutschlandticket",
+      "comment": "Deutschlandweit Gültig",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "",
+      "priceLevelUnit": "",
+      "priceBrutto": 63.0,
+      "priceNetto": 58.88,
+      "taxPercent": 7.0,
+      "fromLeg": 0,
+      "toLeg": 0,
+      "net": "vrn",
+      "person": "ADULT",
+      "travellerClass": "SECOND",
+      "timeValidity": "MONTH",
+      "validMinutes": -1,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "YES",
+      "validForOneJourneyOnly": "NO",
+      "validForOneOperatorOnly": "UNKNOWN",
+      "isSupplement": "UNKNOWN",
+      "numberOfChanges": 0,
+      "nameValidityArea": "deutschlandweit",
+      "relationKeys": [
+       {
+        "id": "1",
+        "code": "1",
+        "name": "deutschlandweit"
+       }
+      ],
+      "validFrom": "2026-11-30T23:00:00Z",
+      "validTo": "2027-01-01T02:00:00Z",
+      "properties": {
+       "riderCategoryName": "Adult",
+       "priceTotalFare": "63.00",
+       "productID": "9999",
+       "validity_start_date": "20261201",
+       "validity_start_time": "0000",
+       "validity_end_date": "20270101",
+       "validity_end_time": "0300",
+       "tariffProductDefault": [],
+       "tariffProductOption": [],
+       "validityPeriodType": "CALENDARMONTH",
+       "validityDayType": "ANY",
+       "expiryRules": [
+        {
+         "expiryDayType": "ANY",
+         "expiryTimeAfterMidnight": "03:00:00"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "daysOfService": {
+    "rvb": "3E8000002FDDBF763877EFDF3F7EFDFA07EFDFBF65EFDFBF3EFDFBF75FBE7EDC00000FDF"
+   }
+  },
+  {
+   "rating": 0,
+   "isAdditional": false,
+   "interchanges": 0,
+   "legs": [
+    {
+     "duration": 60,
+     "origin": {
+      "isGlobalId": true,
+      "id": "de:14511:30075:1:3B",
+      "name": "Chemnitz, Roter Turm",
+      "disassembledName": "3B",
+      "type": "platform",
+      "pointType": "PLATFORM",
+      "coord": [
+       50.834172,
+       12.922759
+      ],
+      "niveau": 0,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:14511:30075",
+       "name": "Chemnitz, Roter Turm",
+       "disassembledName": "Roter Turm",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:14511000:1",
+        "name": "Chemnitz",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "36030075"
+       },
+       "coord": [
+        50.834314,
+        12.922885
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       0,
+       4,
+       5,
+       13
+      ],
+      "departureTimeBaseTimetable": "2026-12-05T14:11:30Z",
+      "departureTimePlanned": "2026-12-05T14:11:30Z",
+      "departureTimeEstimated": "2026-12-05T14:11:30Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B13FFE57_0ORIG_ChemnitzRoterTurm.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "stoppingPointPlanned": "3B",
+       "areaGid": "de:14511:30075:1",
+       "area": "1",
+       "platform": "3B",
+       "platformName": "3B",
+       "plannedPlatformName": "3B",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "equipment": 0,
+          "maxWeight": 0,
+          "distanceTrack": 0,
+          "lengthAvail": 0,
+          "widthAvail": 0,
+          "attributes": 0,
+          "stepFromStreet": 0
+         }
+        }
+       ]
+      }
+     },
+     "destination": {
+      "isGlobalId": true,
+      "id": "de:14511:30004:1:GN",
+      "name": "Chemnitz, Theaterplatz",
+      "disassembledName": "Theaterplatz",
+      "type": "platform",
+      "coord": [
+       50.837559,
+       12.925984
+      ],
+      "niveau": 0,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:14511:30004",
+       "name": "Chemnitz, Theaterplatz",
+       "disassembledName": "Theaterplatz",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:14511000:1",
+        "name": "Chemnitz",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "36030004"
+       },
+       "coord": [
+        50.837338,
+        12.925814
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       0,
+       4,
+       5,
+       13
+      ],
+      "arrivalTimeBaseTimetable": "2026-12-05T14:12:30Z",
+      "arrivalTimePlanned": "2026-12-05T14:12:30Z",
+      "arrivalTimeEstimated": "2026-12-05T14:12:30Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B13FFE58_0DEST_ChemnitzTheaterplatz.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "areaGid": "de:14511:30004:1",
+       "area": "1",
+       "platform": "GN",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "equipment": 0,
+          "maxWeight": 0,
+          "distanceTrack": 0,
+          "lengthAvail": 0,
+          "widthAvail": 0,
+          "attributes": 0,
+          "stepFromStreet": 0
+         }
+        }
+       ]
+      }
+     },
+     "transportation": {
+      "id": "vms:31003: :R:j25",
+      "name": "Tram 3",
+      "disassembledName": "3",
+      "number": "3",
+      "description": "Stadtverkehr Chemnitz: Technopark - Zentralhaltestelle - Hauptbahnhof",
+      "product": {
+       "id": 1,
+       "class": 4,
+       "name": "Tram",
+       "iconId": 4
+      },
+      "operator": {
+       "code": "CVAG",
+       "id": "30",
+       "name": "CVAG"
+      },
+      "destination": {
+       "id": "36030062",
+       "name": "Chemnitz, Hauptbahnhof",
+       "type": "stop"
+      },
+      "properties": {
+       "tripCode": 81,
+       "timetablePeriod": "Fahrplan 2025/2026",
+       "lineDisplay": "LINE",
+       "globalId": "de:vms:31-3",
+       "OperatorURL": "https://www.cvag.de"
+      }
+     },
+     "stopSequence": [
+      {
+       "isGlobalId": true,
+       "id": "de:14511:30075:1:3B",
+       "name": "Chemnitz, Roter Turm",
+       "disassembledName": "3B",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        50.834172,
+        12.922759
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:14511:30075",
+        "name": "Chemnitz, Roter Turm",
+        "disassembledName": "Roter Turm",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:14511000:1",
+         "name": "Chemnitz",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "36030075"
+        },
+        "coord": [
+         50.834314,
+         12.922885
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        0,
+        4,
+        5,
+        13
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "3B",
+        "areaGid": "de:14511:30075:1",
+        "area": "1",
+        "platform": "3B",
+        "platformName": "3B",
+        "plannedPlatformName": "3B",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ]
+       },
+       "departureTimePlanned": "2026-12-05T14:11:30Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:14511:30004:1:GN",
+       "name": "Chemnitz, Theaterplatz",
+       "disassembledName": "Theaterplatz",
+       "type": "platform",
+       "coord": [
+        50.837559,
+        12.925984
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:14511:30004",
+        "name": "Chemnitz, Theaterplatz",
+        "disassembledName": "Theaterplatz",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:14511000:1",
+         "name": "Chemnitz",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "36030004"
+        },
+        "coord": [
+         50.837338,
+         12.925814
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        0,
+        4,
+        5,
+        13
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "areaGid": "de:14511:30004:1",
+        "area": "1",
+        "platform": "GN",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-05T14:12:30Z"
+      }
+     ],
+     "infos": [],
+     "coords": [
+      [
+       50.834177,
+       12.922758
+      ],
+      [
+       50.834543,
+       12.923192
+      ],
+      [
+       50.834903,
+       12.923613
+      ],
+      [
+       50.835025,
+       12.923746
+      ],
+      [
+       50.835079,
+       12.923811
+      ],
+      [
+       50.835187,
+       12.923935
+      ],
+      [
+       50.83531,
+       12.924061
+      ],
+      [
+       50.835402,
+       12.924147
+      ],
+      [
+       50.83578,
+       12.924528
+      ],
+      [
+       50.836307,
+       12.92501
+      ],
+      [
+       50.836769,
+       12.925392
+      ],
+      [
+       50.837056,
+       12.92561
+      ],
+      [
+       50.837573,
+       12.925961
+      ]
+     ],
+     "properties": {
+      "vehicleAccess": [
+       {
+        "height": 0,
+        "halfWidth": 0,
+        "doorWidth": 0,
+        "attributes": 536870912,
+        "areaToStay": 0,
+        "areaToMove": 0
+       }
+      ]
+     }
+    }
+   ],
+   "fare": {
+    "tickets": [
+     {
+      "id": "9996",
+      "name": "Deutschland-Semesterticket",
+      "comment": "(bundesweites ÖPNV-Ticket)",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "",
+      "priceLevelUnit": "",
+      "priceBrutto": 0.0,
+      "priceNetto": 0.0,
+      "taxPercent": 7.0,
+      "fromLeg": 0,
+      "toLeg": 0,
+      "net": "vrn",
+      "person": "ADULT",
+      "travellerClass": "SECOND",
+      "timeValidity": "MONTH",
+      "validMinutes": -1,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "YES",
+      "validForOneJourneyOnly": "NO",
+      "validForOneOperatorOnly": "UNKNOWN",
+      "isSupplement": "UNKNOWN",
+      "numberOfChanges": 0,
+      "nameValidityArea": "deutschlandweit",
+      "relationKeys": [
+       {
+        "id": "1",
+        "code": "1",
+        "name": "deutschlandweit"
+       }
+      ],
+      "validFrom": "2026-11-30T23:00:00Z",
+      "validTo": "2027-01-01T02:00:00Z",
+      "properties": {
+       "riderCategoryName": "Adult",
+       "priceTotalFare": "0.00",
+       "productID": "9996",
+       "validity_start_date": "20261201",
+       "validity_start_time": "0000",
+       "validity_end_date": "20270101",
+       "validity_end_time": "0300",
+       "tariffProductDefault": [],
+       "tariffProductOption": [],
+       "validityPeriodType": "CALENDARMONTH",
+       "validityDayType": "ANY",
+       "expiryRules": [
+        {
+         "expiryDayType": "ANY",
+         "expiryTimeAfterMidnight": "03:00:00"
+        }
+       ]
+      }
+     },
+     {
+      "id": "9999",
+      "name": "Deutschlandticket",
+      "comment": "Deutschlandweit Gültig",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "",
+      "priceLevelUnit": "",
+      "priceBrutto": 63.0,
+      "priceNetto": 58.88,
+      "taxPercent": 7.0,
+      "fromLeg": 0,
+      "toLeg": 0,
+      "net": "vrn",
+      "person": "ADULT",
+      "travellerClass": "SECOND",
+      "timeValidity": "MONTH",
+      "validMinutes": -1,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "YES",
+      "validForOneJourneyOnly": "NO",
+      "validForOneOperatorOnly": "UNKNOWN",
+      "isSupplement": "UNKNOWN",
+      "numberOfChanges": 0,
+      "nameValidityArea": "deutschlandweit",
+      "relationKeys": [
+       {
+        "id": "1",
+        "code": "1",
+        "name": "deutschlandweit"
+       }
+      ],
+      "validFrom": "2026-11-30T23:00:00Z",
+      "validTo": "2027-01-01T02:00:00Z",
+      "properties": {
+       "riderCategoryName": "Adult",
+       "priceTotalFare": "63.00",
+       "productID": "9999",
+       "validity_start_date": "20261201",
+       "validity_start_time": "0000",
+       "validity_end_date": "20270101",
+       "validity_end_time": "0300",
+       "tariffProductDefault": [],
+       "tariffProductOption": [],
+       "validityPeriodType": "CALENDARMONTH",
+       "validityDayType": "ANY",
+       "expiryRules": [
+        {
+         "expiryDayType": "ANY",
+         "expiryTimeAfterMidnight": "03:00:00"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "daysOfService": {
+    "rvb": "008102000810204040840810204081020408102004081020008102041020408000000810"
+   }
+  }
+ ]
+}

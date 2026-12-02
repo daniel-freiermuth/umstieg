@@ -624,6 +624,7 @@ async fn changes_at_stops_filled_in_after_the_search_count() {
             departure: testkit::time("09:01"),
             cancelled: false,
             from_board: false,
+            several_stops: false,
         };
         tt.trips[flx.0].calls.insert(1, stop);
     };

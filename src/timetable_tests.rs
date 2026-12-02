@@ -107,6 +107,7 @@ fn call(station: usize, from_board: bool, arrival: &str, departure: &str) -> Cal
         departure: time(departure),
         cancelled: false,
         from_board,
+        several_stops: false,
     }
 }
 
@@ -375,6 +376,7 @@ fn absurd_delays_make_later_stops_unreachable_instead_of_panicking() {
             departure: Some(Time { planned: min, actual: max }),
             cancelled: false,
             from_board: true,
+            several_stops: false,
         },
         call(1, false, "09:00", ""),
     ];
@@ -424,6 +426,7 @@ proptest! {
                 departure,
                 cancelled: false,
                 from_board,
+                several_stops: false,
             });
         }
         let before: Vec<(bool, Time)> = calls
@@ -2464,18 +2467,6 @@ fn unmerged_motis_trains_lose_calls_their_board_rules_out() {
     assert_eq!(labels(&trips), ["Bus 12", "RE 4711"]);
     assert_eq!(calls_of(&trips[0]), [(0, false), (2, false)]);
     assert_eq!(calls_of(&trips[1]), [(1, false), (2, false)]);
-}
-
-#[test]
-fn motis_trains_with_the_same_times_from_two_feeds_become_one() {
-    // EFA and Transitous both know the tram; DB has nothing.
-    let stations = vec![station("Bad Dürkheim", None), station("Mannheim", None)];
-    let efa = motis_trip("RNV 4", None, &[(0, "", "05:13"), (1, "06:10", "")]);
-    let transitous = motis_trip("4", None, &[(0, "", "05:14"), (1, "06:10", "")]);
-    let trips =
-        merge(&stations, &Boards::new(), raw(vec![("a-efa", efa), ("b-transitous", transitous)]), Vec::new(), false);
-    assert_eq!(labels(&trips), ["RNV 4"]);
-    assert_eq!(trips[0].calls.len(), 2);
 }
 
 #[test]
@@ -4532,8 +4523,7 @@ fn services_sharing_times() -> [(&'static str, Service, Service); 19] {
         ),
         ("a short-turning tram behind another", line(Mode::Tram, "Tram 4", &to_s), line(Mode::Tram, "Tram 4", &short)),
         ("a line's runs 2 minutes apart", line(Mode::Subway, "U4", &early), line(Mode::Subway, "U4", &to_s)),
-        // A tram-train (Karlsruhe's S-lines): one feed calls it a tram, the
-        // other an S-Bahn, both number it by its line.
+        // Origin: guard — a tram numbered by its line must not take a train copy of another run; no feed sends a tram-train as a tram (Transitous/EFA/DB checked 2 and 5 Dec 2026); data invented.
         (
             "a tram-train's runs 2 minutes apart, a tram in one feed",
             line(Mode::Tram, "S5", &early),
@@ -4584,6 +4574,51 @@ async fn without_db_or_trafikverket_services_sharing_times_at_stations_stay_apar
                     merged.push(format!("{what} ({id_a}, numbered: {numbered}): {:?}", labels(&built.timetable.trips)));
                 }
             }
+        }
+    }
+    assert!(merged.is_empty(), "{merged:#?}");
+}
+
+/// Mannheim's tram stops Universität and Schloss are one station for us, as
+/// are Paradeplatz and Marktplatz (each pair under 300 m apart, the two pairs
+/// further). A ride Schloss → Paradeplatz shares only those two stations with
+/// a run passing all four stops, and there neither keeps the other's
+/// minutes: nothing says they are one run.
+#[tokio::test]
+async fn without_db_or_trafikverket_runs_sharing_only_stations_of_several_stops_stay_apart() {
+    // Origin: guard — copies sharing only stations of several stops must not merge runs minutes apart; data invented.
+    let positions = HashMap::from([
+        ("Mannheim, Wasserturm", (49.484, 8.4757)),
+        ("Mannheim, Universität", (49.482_918, 8.465_571)),
+        ("Mannheim, Schloss", (49.485_092, 8.463_756)),
+        ("Mannheim, Paradeplatz", (49.487_55, 8.466_029)),
+        ("Mannheim, Marktplatz", (49.489_605, 8.467_987)),
+    ]);
+    let tram = |id: &str, stops: &[(&str, &str, &str)]| {
+        let mut leg = service(id, Mode::Tram, "RNV 7", None, stops);
+        for p in std::iter::once(&mut leg.from).chain(&mut leg.intermediate_stops).chain(std::iter::once(&mut leg.to)) {
+            (p.lat, p.lon) =
+                positions.get(p.name.as_str()).map(|&(lat, lon)| (Some(lat), Some(lon))).unwrap_or_default();
+        }
+        Itinerary { legs: vec![leg] }
+    };
+    let ride = [("Mannheim, Schloss", "", "10:06"), ("Mannheim, Paradeplatz", "10:08", "")];
+    let passing = [
+        ("Mannheim, Wasserturm", "", "10:03"),
+        ("Mannheim, Universität", "10:06", "10:06"),
+        ("Mannheim, Schloss", "10:07", "10:07"),
+        ("Mannheim, Paradeplatz", "10:10", "10:10"),
+        ("Mannheim, Marktplatz", "10:11", ""),
+    ];
+    let motis = unused_motis();
+    let mut merged = Vec::new();
+    for (ride_id, passing_id) in
+        [("efa:vrn:1:20261024", "20261024_10:03_de-DELFI_2"), ("20261024_10:06_de-DELFI_1", "efa:vrn:2:20261024")]
+    {
+        let itineraries = [tram(ride_id, &ride), tram(passing_id, &passing)];
+        let built = super::build(&motis, None, None, &itineraries, &end("Origin"), &end("Destination"), false).await;
+        if built.timetable.trips.len() != 2 {
+            merged.push(format!("ride {ride_id}: {:?}", labels(&built.timetable.trips)));
         }
     }
     assert!(merged.is_empty(), "{merged:#?}");

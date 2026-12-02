@@ -1,0 +1,10 @@
+{
+ "/station/Mannheim%2C%20Wasserturm": {
+  "body": "<stations>\n</stations>\n",
+  "status": 200
+ },
+ "/station/Oggersheim%2C%20Comeniusstr.": {
+  "body": "<stations>\n</stations>\n",
+  "status": 200
+ }
+}
