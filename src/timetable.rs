@@ -1899,6 +1899,14 @@ fn merge(
                             || close(c.departure.map(|t| t.planned), d.departure.map(|t| t.planned))
                     })
                 });
+                // A U-Bahn's, tram's or bus's number may be its line's, shared
+                // by runs a minute or two apart: its copy goes in only
+                // `in_step`. A train's names its run, but only copies that
+                // are both trains skip it: a tram numbered by its line must
+                // not take another run's train copy. No feed was seen calling
+                // a tram-train a tram in one and a train in another
+                // (Karlsruhe's, Heilbronn's, Kassel's and Chemnitz's are
+                // trains in both, Saarbrücken's a tram in both).
                 let rail = base.class.is_some() && motis.class.is_some();
                 met && if planners_only {
                     absorbs(base, &motis) && (rail || in_step(base, &motis))
@@ -1924,12 +1932,14 @@ fn merge(
                 for &(i, other_arr, other_dep) in at_station.get(&c.station).into_iter().flatten() {
                     // An S-Bahn keeps an ICE's times between Hamburg Hbf and
                     // Altona; different product classes are different trains.
+                    // A train without one is of any: DB gives AVG's
+                    // tram-trains (Karlsruhe's S5) none, the feeds an S-Bahn's
+                    // or a regional train's.
                     let same_class =
                         !matches!((motis.class, trips.get(i).and_then(|t| t.class)), (Some(a), Some(b)) if a != b);
                     // A planner's trams and buses carry no train number and
                     // follow each other a minute or two apart: their copies
-                    // differ by rounding at most. So do a tram-train's, which
-                    // one feed may call a tram and the other an S-Bahn.
+                    // differ by rounding at most.
                     let local = i >= planned
                         && trips.get(i).is_some_and(|t| motis.class.is_none() || t.class.is_none());
                     let tolerance = if local { SignedDuration::from_mins(1) } else { SAME_TIME };

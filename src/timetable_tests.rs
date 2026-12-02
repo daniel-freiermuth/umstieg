@@ -4523,8 +4523,7 @@ fn services_sharing_times() -> [(&'static str, Service, Service); 19] {
         ),
         ("a short-turning tram behind another", line(Mode::Tram, "Tram 4", &to_s), line(Mode::Tram, "Tram 4", &short)),
         ("a line's runs 2 minutes apart", line(Mode::Subway, "U4", &early), line(Mode::Subway, "U4", &to_s)),
-        // A tram-train (Karlsruhe's S-lines): one feed calls it a tram, the
-        // other an S-Bahn, both number it by its line.
+        // Origin: guard — a tram numbered by its line must not take a train copy of another run; no feed sends a tram-train as a tram (Transitous/EFA/DB checked 2 and 5 Dec 2026); data invented.
         (
             "a tram-train's runs 2 minutes apart, a tram in one feed",
             line(Mode::Tram, "S5", &early),
