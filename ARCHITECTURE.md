@@ -1,10 +1,12 @@
 # How umstieg finds connections
 
 This document describes what umstieg computes and why it is right: the
-split between server and page, the rules both follow, how each part is
-computed, how that is checked, what is known not to agree yet, and where the
-time goes. Usage and the data sources (rough routes, the timetable, DB,
-Trafikverket, Transitous, EFA, SJ) are in the [README](README.md).
+split between server and page and the principles behind it, the rules both
+follow, how each part is computed, how that is checked, what is known not to
+agree yet, where the time goes, every rule with where it came from, and what
+the design costs. Usage and the data sources (rough routes, the timetable, DB,
+Trafikverket, Transitous, EFA, SJ) are in the [README](README.md); what
+earlier designs did is in the [changelog](CHANGELOG.md).
 
 Code is cited as `file` or `file::function`. "Not checked" marks what the
 code suggests but no test or measurement confirms.
@@ -33,6 +35,29 @@ passes that find it take milliseconds, and the page's search over it takes
 milliseconds to a few hundred milliseconds (section 7). The page can answer
 a pick without asking the server, because every connection through the pick
 is already on the network.
+
+**The principles** the design keeps to; every rule below should be
+justifiable by one of them (section 8 lists each rule with its reason):
+
+1. **Results are defined, not computed.** What is drawn and what is listed
+   each have a definition that doesn't mention how they are found ("every
+   step some connection within the limits uses"; "the connections no other
+   beats on the four criteria, meeting the picks"). The code may compute
+   them any way that gives exactly that.
+2. **No result depends on effort.** No cap, no step limit, no time limit
+   decides what is drawn or listed. Where something is cut off anyway, that
+   is a known gap (section 6).
+3. **The server and the page share one set of rules.** The network is
+   exactly what the page's searches can use: nothing they need is missing,
+   nothing is drawn that none of them could use. Where this isn't so yet,
+   section 6 says so.
+4. **Rules are about the connection, not the path.** The limits and the four
+   criteria decide; rules about a whole path (no station twice, no detours)
+   are not used, because the criteria already rule out what such a rule
+   would, except where a pick needs it. The few remaining rules close
+   specific loopholes (section 8).
+5. **Every exactness claim has a brute force.** Both searches are compared
+   with a search trying every path on random timetables (section 5).
 
 ```mermaid
 flowchart TD
@@ -567,3 +592,76 @@ Measured on 1–2 December 2026.
   Göteborg → Freiburg-Littenweiler 0.3 s, was 1.5 s.
 - **Hover:** at most 45 ms with one pick on Göteborg → Freiburg-Littenweiler,
   was 155 ms when hovering ran a search (commit 34a8c3b).
+
+## 8. Every rule and where it came from
+
+Each rule the searches apply, so that each can be challenged. *Origin*
+says whether it follows from a principle (section 1), was decided in
+discussion, was chosen by whoever implemented it, or was added to fix a bug,
+with the commit that brought it in (hashes of this history). *Side*: S
+server (`src/reach.rs`), P page (`web/raptor.ts`).
+
+| Rule | Side | Why | Origin | Test |
+|---|---|---|---|---|
+| Departure within the window, travel time ≤ fastest + extra hours, at most max changes | S, P | the search's limits, as the user sets them | principle; unchanged from the enumeration | `departure_window_includes_both_ends`; `raptor.test.ts` "no more trains than the changes allow" |
+| The fastest in two steps: with every change made; only if none, with missed ones | S | a missed change shouldn't set the time limit unless nothing else works | kept from the enumeration (`fastest_with`); `95f1d02` | `the_fastest_counts_connections_forward_only_leaves_out` and the property test |
+| A change may be missed by up to `missed_by`, counted from the **latest time reached** | S, P | counted from each arrival, missed changes added up: chains going back in time (one S1 to the one before it, station by station) were most of the old 220 000 connections | bug found in review of #142: page `3d44c27`, server `86cbe9b`, buffers `1a6f5c5` | `raptor.test.ts` "missed changes don't add up"; `missed_changes_dont_add_up_…` |
+| Buffers count from the latest time reached | P (header) | a loop out and back made the same missed change look less missed | bug found in review: `1a6f5c5` | `raptor.test.ts`, `best.test.ts` reference |
+| No "no station twice", no detour rule | S, P | principle 4: the criteria already beat what these rules removed, except where a pick needs it; the rules hid best connections (walking to the train's next stop) and depended on a capped search | decided in discussion (McRAPTOR `bcd0055`, server `95f1d02`) | the property tests compare with brute forces without these rules |
+| A cancelled stop is ridden through, not boarded or left, and is no visit | S, P | the train runs through it; "visited" only mattered for "no station twice" | decided in discussion; `95f1d02` | `the_fastest_connection_may_come_back_to_a_stop_it_passed_cancelled` (failed before `95f1d02`) |
+| Never back to the origin | S, P | riding out and back would make a connection leave within the window though it really starts later | principle (closes a window loophole); `bcd0055`, `95f1d02` | `raptor.test.ts` "walking back to the origin is cut" |
+| Never back to where the first train is boarded | P only | the same loophole after a walk from the origin | implementer's choice, `bcd0055`; the server lacks it (section 6) | `raptor.test.ts` "walking back to where the first train was boarded … is cut" |
+| Walks may follow walks | S, P | a walk of several footpaths is still a walk; the old "one footpath" limit had no reason | decided in discussion; server `95f1d02`, page `7c15f6a` | `walks_may_follow_walks_the_shortest_way`; `raptor.test.ts` walk tests (`91e1da1`) |
+| …along the shortest way only | S | any chain would also draw walking back and forth at every minute the limits allow | implementer's choice, `95f1d02`; the page follows any chain but only over the walks drawn, so both use the same | `walks_may_follow_walks_the_shortest_way` |
+| Staying on a train is no change | S, P | otherwise leaving and boarding the same train at a stop draws a wait at every stop | implementer's choice, `95f1d02`; page: runs joined (`bcd0055`) | `staying_on_a_train_is_no_change_…`; `raptor.test.ts` "riding through where they meet is staying on" |
+| Boarding the same train again further on is allowed | S, P | e.g. walk ahead to its next stop, leaving later; not beaten, so listed | follows from principle 4 | property tests |
+| A ride ends where the train first stops at the destination | S only | riding past and coming back after a missed change set the fastest "earlier" | implementer's choice, `95f1d02`, before the latest-time-reached rule reached the server; may be redundant since (not checked); the page rides on (section 6) | property test (brute force has the same rule) |
+| Fallbacks: leave within 2 h, at most 3 changes, none missed, at most 1 h above the fastest from there | S, P | what to do when a change is missed: soon, simple, not much later | kept from the old fallbacks | `fallback_tests.rs`, `from_each_draws_what_every_connection_uses` |
+| Fallbacks may come back to their change station | S only | one pass from all change stations at once can't keep a rule per source; it only draws more | implementer's choice, `95f1d02`; the page's fallbacks forbid it (section 6) | `from_each_…` |
+| Stop completion between two passes | S | waits at stops filled in later weren't drawn (Wabern, Gießen, Marburg) | bug found comparing real searches: `18e2525` | `changes_at_stops_filled_in_after_the_search_count` (`7bbea34`) |
+| At most 20 trains completed, widest gaps first | S | two Transitous requests each; Transitous is volunteer-run | kept from before (`complete::MAX_TRAINS`); risk of crowding out (section 6) | `complete_tests.rs` |
+| An earlier arrival beats a later one, except where a picked stay or walk still to come starts or is stood, or is walked to from there | P | a missed change's wait reaches back from the arrival: there a later arrival can meet a pick an earlier can't; elsewhere it can't | bug: picked stays on missed waits found nothing (`3d44c27`, then same arrival everywhere); that pruned nothing, 3–34 s per search (`8eae3de`, per station) | `raptor.test.ts` "a stay picked on a missed change's wait", "a stay picked where a walk leads" |
+| Before the first train, walks are compared only at the same length, with their "cues" | P | the departure isn't fixed yet: a longer walk leaves earlier, and which picked walk or stay it meets depends on the departure | implementer's choice with walk chains, `7c15f6a` | `raptor.test.ts` walk tests; mutation tests `e60894f` |
+| Worst buffer capped at 90 minutes | P | more is enough: a 3-hour wait isn't better than a 90-minute one | kept from before (`ENOUGH_BUFFER`) | `best.test.ts` |
+| One connection per key (ties collapse) | P | the bags keep one of equal labels; a pick finds the other | decided in discussion at #142 | `raptor.test.ts` result tests |
+| Hover counts the listed connections passing a line; no search on hover | P | one behaviour with and without picks; a search per hover was most of its cost | decided in discussion, `34a8c3b` | browser check (no DOM tests) |
+| The hover highlight follows any change with a buffer ≥ 0, no limits, no missed changes | P | inherited from before McRAPTOR (`web/reach.ts`) | not decided anew; differs from the searches (section 6) | `reach.test.ts` |
+
+## 9. Trade-offs: what the design costs
+
+Stated as claims, with their evidence, so they can be checked again later.
+
+- **The search code didn't get smaller.** `src/reach.rs` (1 209 lines)
+  replaced `src/enumerate.rs` (1 180); the 6 500 lines the change removed
+  were mostly the CLI, the server's list and its texts. What got simpler
+  are the definitions (principles 1–2), not the amount of code.
+- **The page has two searches.** McRAPTOR for the list and picks;
+  `best.ts`'s depth-first search, with the old path rules and a step limit,
+  for a selection's fallbacks. Until the fallbacks move to McRAPTOR,
+  principles 2 and 3 don't hold for them (section 6, next steps).
+- **The rules didn't disappear, they moved.** Section 8 has about twenty;
+  the old design's path rules are gone, but six of the new ones came from
+  bugs, and some are subtle (the latest time reached; the per-station
+  arrival rule for picks; cues). They are more local than the detour rule
+  was: each can be stated for one step.
+- **The brute forces caught none of the bugs review found** (section 5): the
+  random timetables were too small, or the bug lay outside the function
+  tested (the order of stop completion is in `search.rs`). A brute force
+  checks exactly what it is given; it is no proof for timetables unlike the
+  random ones.
+- **Pruning is hard to verify.** Weakening a pruning rule only makes a
+  search slower, so mutation testing can't tell it from the original: such
+  mutants are excluded as "pruning only" (in `web/*.ts` 47 Stryker disable
+  comments in December 2026, 36 before). A pruning rule too strict is just
+  as invisible to the result: the 3–34 s per search with picks (`8eae3de`)
+  was correct. Only timing it on real searches shows it.
+- **The network can hold more than any listed connection uses.** Where the
+  server's rules are looser than the page's (first boarding station, rides
+  past the destination, fallbacks returning to their station) and the
+  fallback sources pair every arrival with every departure, some pieces are
+  drawn that no search in the page will use. They are drawn faintly as part
+  of the network and never listed.
+- **Completeness of the timetable is bounded elsewhere.** The passes are
+  complete over the timetable they get, but the timetable is the corridor
+  the rough routes found, with at most 20 trains completed. A connection
+  outside it is not found, however exact the passes are.
