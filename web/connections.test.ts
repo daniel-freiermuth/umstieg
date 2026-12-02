@@ -90,6 +90,37 @@ describe("words", () => {
       "09:00 ICE 374 → 11:00 Mannheim, Hauptbahnhof ‖3m⚠‖ 11:03 ICE 593 → 14:00 Hamburg Hbf",
     );
   });
+
+  test("a change's buffer counts from the latest time reached, as the header's: a loop doesn't make a miss look less missed", () => {
+    // ICE 374 reaches Mannheim at 12:00; out and back (11:59 → 12:00 Hamburg, 11:58 → 11:59
+    // Mannheim) and ICE 593 at 11:56, missed by 4 after 12:00, not by 3 after 11:59.
+    const ride = (trip: number, from: number, dep: number, to: number, arr: number): Connection["steps"][number] => ({
+      kind: "ride",
+      trip,
+      passes: [],
+      calls: [
+        { station: from, arr: null, dep: dep * M },
+        { station: to, arr: arr * M, dep: null },
+      ],
+    });
+    const loop: Connection = {
+      steps: [ride(0, 1, 600, 2, 720), ride(1, 2, 719, 4, 720), ride(0, 4, 718, 2, 719), ride(1, 2, 716, 4, 840)],
+      departure: 600 * M,
+      arrival: 840 * M,
+      changes: 3,
+      slack: -4 * M,
+    };
+    expect(header(loop, 5 * M, clock)).toContain("min missed 4m✗");
+    expect(route(loop, names, trips, 5 * M, clock)).toBe(
+      "10:00 ICE 374 → 12:00 Mannheim, Hauptbahnhof ‖missed 1m✗‖ 11:59 ICE 593 → 12:00 Hamburg Hbf ‖missed 2m✗‖ 11:58 ICE 374 → 11:59 Mannheim, Hauptbahnhof ‖missed 4m✗‖ 11:56 ICE 593 → 14:00 Hamburg Hbf",
+    );
+    const waits = piecesOf(loop, names, trips, 5 * M, clock).filter((p) => p.kind === "wait");
+    expect(waits.map((p) => [p.info, p.warn])).toEqual([
+      ["missed 1m✗ at Mannheim, Hauptbahnhof", true],
+      ["missed 2m✗ at Hamburg Hbf", true],
+      ["missed 4m✗ at Mannheim, Hauptbahnhof", true],
+    ]);
+  });
 });
 
 describe("pieces", () => {
