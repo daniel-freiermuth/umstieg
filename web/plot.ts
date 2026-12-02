@@ -756,8 +756,9 @@ byId("reset", HTMLButtonElement).addEventListener("click", () => {
 // what is reachable through each. One connection left is selected directly.
 function choose(target: Target | Picked): void {
   picks = toggle(picks, asPick(target));
-  applyPicks();
-  refresh();
+  // A rebuilt model is drawn: the hover handlers use the drawn one.
+  if (applyPicks()) render();
+  else refresh();
 }
 const asPick = (t: Target | Picked): Picked => ({
   id: t.id,
@@ -768,14 +769,17 @@ const asPick = (t: Target | Picked): Picked => ({
   reach: t.reach ?? null,
   ...(t.spot === undefined ? {} : { spot: t.spot }),
 });
-function applyPicks(): void {
+/** Whether the model was rebuilt (the click's search found connections). */
+function applyPicks(): boolean {
   const known = D.chains.length;
   candidates = withBest(narrow(picks));
   // Connections found now are counted on hover too.
-  if (D.chains.length > known) buildModel();
+  const found = D.chains.length > known;
+  if (found) buildModel();
   // Without picks the list is the server's: a selection from it stays while listed.
   if (candidates) pinned = pinAfter(candidates.chains, pinned);
   else if (pinned !== null && pinned >= LISTED) pinned = null;
+  return found;
 }
 
 /**
