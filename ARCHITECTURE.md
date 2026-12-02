@@ -86,7 +86,7 @@ reached (below), not from the last arrival (`raptor.ts`, boarding:
 `slack = boarded - l.now`).
 
 **Missed change.** A change the times (planned or live) miss by up to
-`--missed-by` (default 5 minutes, 0 = off) counts too: a train may still
+`missed_by` (default 5 minutes, 0 = off) counts too: a train may still
 wait, delays may shift. The page lists such connections after the feasible
 ones, under "Only if a train waits". The rule: **a train is caught at most
 `missed_by` before the latest time the connection has reached**, not before
@@ -100,24 +100,25 @@ behind the arrival and is not caught. Server: `Head::now`,
 `reach.rs::fits` (`tail.boards >= head.now - missed_by`), test
 `missed_changes_dont_add_up_a_train_is_caught_at_most_missed_by_before_the_latest_time_reached`.
 
-**The limits** (`reach.rs::Limits`, from `--window`, `--extra-hours`,
-`--max-changes`, `--missed-by`, `--forward-only`):
+**The limits** (`reach.rs::Limits`, from the search options `window`,
+`extra_hours`, `max_changes`, `missed_by`, `forward_only`; the form's fields
+and the link's parameters, see the README):
 
-- *Window:* the connection leaves the origin between `--at` and `--at` +
-  `--window`, both ends included (test `departure_window_includes_both_ends`).
-- *Travel time:* at most the fastest + `--extra-hours`. Every arrival on the
+- *Window:* the connection leaves the origin between `at` and `at` +
+  `window`, both ends included (test `departure_window_includes_both_ends`).
+- *Travel time:* at most the fastest + `extra_hours`. Every arrival on the
   way counts, not only the last: a connection must be nowhere later than its
   departure plus that limit (`Latest::Any`; `raptor.ts` filters each call's
   arrival and each walk's end by `dep + maxDuration`).
-- *Changes:* at most `--max-changes`, so at most `--max-changes` + 1 trains.
+- *Changes:* at most `max_changes`, so at most `max_changes` + 1 trains.
 - *Forward only* (off by default): a train is left only where the best-case
   remaining travel time (`reach.rs::lower_bounds`: fastest planned ride per
   stretch, summed, waits ignored) is less than where it was boarded.
 
 **The fastest** (`reach.rs::connections`) is found in two steps: first over
 connections making every change (`missed_by` 0); only if there is none, over
-those missing one by up to `--missed-by`. It is the fastest leaving in the
-window with at most `--max-changes` changes, never forward-only (test
+those missing one by up to `missed_by`. It is the fastest leaving in the
+window with at most `max_changes` changes, never forward-only (test
 `the_fastest_counts_connections_forward_only_leaves_out`), and it may pass a
 station twice (test `the_fastest_may_pass_a_station_twice`).
 
@@ -300,7 +301,7 @@ through a stop filled in, is not completed. There is no warning for either.
   fallbacks alike; the page can't tell them apart and needn't).
 - `limits`: origin, destination, window, `max_duration` (fastest + extra,
   minutes), `max_changes`, `missed_by`, `min_transfer`, and with
-  `--forward-only` the `lower_bound` per station in seconds (`null` where
+  `forward_only` the `lower_bound` per station in seconds (`null` where
   the destination is out of reach; the page reads it as −∞, as Rust orders
   `None` below `Some`).
 - `metrics`: station heights per metric; `names`, `trips`, `stations`.
