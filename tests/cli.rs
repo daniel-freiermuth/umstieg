@@ -35,6 +35,7 @@ impl Drop for KillOnDrop {
     }
 }
 
+// Origin: mutant — kills surviving mutants in the binary's serve startup (runs the real binary), afbfda2 (no PR); data invented
 #[test]
 fn serve_listens_until_stopped() {
     // Port 0: the server picks a free port and logs it; a port picked here and

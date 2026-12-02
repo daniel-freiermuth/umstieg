@@ -5,6 +5,7 @@ import { type Status, decodeProgress, decodeStatus, next } from "./status";
 const status = (text: string): Status => decodeStatus(parseJson(text), "status");
 
 describe("decodeStatus", () => {
+  // Origin: unknown — aac781a (exhaustive Rust and web tests, no PR); data invented
   test("a running search", () => {
     expect(
       status(
@@ -21,6 +22,7 @@ describe("decodeStatus", () => {
     });
   });
 
+  // Origin: unknown — aac781a (exhaustive Rust and web tests, no PR); data invented
   test("rejects malformed status by path", () => {
     const cases: [string, string][] = [
       [
@@ -66,15 +68,18 @@ describe("next", () => {
     sketch: [],
     ...s,
   });
+  // Origin: unknown — aac781a (exhaustive Rust and web tests, no PR); data invented
   test("polls while running, even with an error already set", () => {
     expect(next(at({ done: false, error: null, no_connection: null }))).toEqual({ poll: true });
     expect(next(at({ done: false, error: "late", no_connection: null }))).toEqual({ poll: true });
   });
 
+  // Origin: unknown — aac781a (exhaustive Rust and web tests, no PR); data invented
   test("opens the plot when done without error", () => {
     expect(next(at({ done: true, error: null, no_connection: null }))).toEqual({ plot: true });
   });
 
+  // Origin: unknown — aac781a (exhaustive Rust and web tests, no PR); data invented
   test("shows why there is no plot, even an empty reason", () => {
     expect(next(at({ done: true, error: "no stop named like A", no_connection: null }))).toEqual({
       error: "no stop named like A",
@@ -82,6 +87,7 @@ describe("next", () => {
     expect(next(at({ done: true, error: "", no_connection: null }))).toEqual({ error: "" });
   });
 
+  // Origin: feature — a search that found no connection told apart from a failed one, 14e4e3f (PR #25, Flourish finding 6064); data invented
   test("shows the report of a search that found no connection, apart from failures", () => {
     const report = "rough routes via B\n\nNo connection found.\n";
     expect(next(at({ done: true, error: null, no_connection: report }))).toEqual({ noConnection: report });
@@ -89,6 +95,7 @@ describe("next", () => {
   });
 });
 
+// Origin: feature — the search's link is its permalink, bdaf82f (no PR); data invented
 test("the progress page is told where to poll", () => {
   expect(decodeProgress(parseJson('{"status": "/job/7/status"}'), "data")).toEqual({ status: "/job/7/status" });
   expect(() => decodeProgress(parseJson("{}"), "data")).toThrow("data.status");

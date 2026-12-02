@@ -23,6 +23,7 @@ fn names(places: &[Place]) -> Vec<&str> {
     places.iter().map(|p| p.name.as_str()).collect()
 }
 
+// Origin: feature — DHIDs from DELFI stop ids, aac781a; data real (stop ids from the recorded Transitous answers)
 #[test]
 fn dhids_from_delfi_stop_ids() {
     let cases = [
@@ -40,6 +41,7 @@ fn dhids_from_delfi_stop_ids() {
     }
 }
 
+// Origin: feature — EFA product classes map to MOTIS modes, aac781a; data invented
 #[test]
 fn product_classes_map_to_motis_modes() {
     let cases = [
@@ -68,6 +70,7 @@ fn product_classes_map_to_motis_modes() {
     }
 }
 
+// Origin: recorded — Bad Dürkheim → Mannheim Hbf, VRN EFA trip request, 2026-10-24 (testdata/efa/trips_bad_duerkheim.json, aac781a)
 #[test]
 fn journeys_become_itineraries() {
     let all = itineraries(TRIPS);
@@ -131,6 +134,7 @@ fn journey(legs: &[(i64, Option<&str>, Option<&str>, serde_json::Value)]) -> Str
     json!({ "journeys": [{ "legs": legs }] }).to_string()
 }
 
+// Origin: feature — walks without times follow the previous leg, aac781a; data invented
 #[test]
 fn walks_without_times_follow_the_previous_leg() {
     let text = journey(&[
@@ -146,6 +150,7 @@ fn walks_without_times_follow_the_previous_leg() {
     assert!(legs[1].trip_id.is_none() && legs[3].trip_id.is_none());
 }
 
+// Origin: feature — journeys without usable transit are dropped, aac781a; data invented
 #[test]
 fn journeys_without_usable_transit_are_dropped() {
     let cases = [
@@ -159,6 +164,7 @@ fn journeys_without_usable_transit_are_dropped() {
     }
 }
 
+// Origin: feature — no panic paths: overlong walks drop the journey, e51b80d; data invented
 #[test]
 fn walks_too_long_for_any_date_drop_the_journey() {
     for duration in [i64::MAX, 1_000_000_000_000_000] {
@@ -170,6 +176,7 @@ fn walks_too_long_for_any_date_drop_the_journey() {
     }
 }
 
+// Origin: feature — runs told apart by their scheduled day in Germany, aac781a; data invented
 #[test]
 fn runs_are_told_apart_by_scheduled_day_in_germany() {
     let at_time = |planned: &str, estimated: &str| {
@@ -187,6 +194,7 @@ fn runs_are_told_apart_by_scheduled_day_in_germany() {
     assert_eq!(at_time("2026-10-24T22:05:00Z", "2026-10-24T22:05:00Z"), "efa:line:7:20261025");
 }
 
+// Origin: bug — VRN files ICE 273 under class "Zug" with a bare number, 08a75d8; data invented (ICE 273 observed in VRN EFA, the other cases hand-made)
 #[test]
 fn trains_are_labelled_with_the_category_in_their_name() {
     // (product class, name, number) → (label, DB class).
@@ -213,6 +221,7 @@ fn trains_are_labelled_with_the_category_in_their_name() {
     }
 }
 
+// Origin: feature — unusable coordinates are dropped, aac781a (platforms dropped 1e0a57e, PR #140); data invented
 #[test]
 fn places_drop_unusable_coordinates() {
     let text = journey(&[(
@@ -253,6 +262,7 @@ async fn client(answers: &[(u16, &str)]) -> (Efa, Arc<Fake>) {
     (Efa::new(&format!("{base}/vrn/"), "umstieg-test").unwrap(), fake)
 }
 
+// Origin: feature — trips asked in German local time and cached, aac781a; data real (testdata/efa/trips_bad_duerkheim.json)
 #[tokio::test]
 async fn trips_are_asked_in_german_local_time_and_cached() {
     let (efa, fake) = client(&[(200, TRIPS)]).await;
@@ -279,6 +289,7 @@ async fn trips_are_asked_in_german_local_time_and_cached() {
     assert_eq!(efa.request_count(), 2);
 }
 
+// Origin: feature — failures are retried then reported, aac781a; data invented
 #[tokio::test]
 async fn failures_are_retried_then_reported() {
     let (efa, fake) = client(&[(500, "busy"), (503, "busy"), (200, r#"{"version":"10","systemMessages":[]}"#)]).await;
@@ -295,6 +306,7 @@ async fn failures_are_retried_then_reported() {
     assert!(format!("{error:#}").contains("decoding"), "{error:#}");
 }
 
+// Origin: feature — progress sketch draws EFA trains, d6caa8b (PR #115); data real (testdata/efa/trips_bad_duerkheim.json)
 #[tokio::test]
 async fn trips_draw_their_trains() {
     let (efa, _) = client(&[(200, TRIPS)]).await;

@@ -77,6 +77,7 @@ const rides = (c: Connection | undefined): Extract<Step, { kind: "ride" }>[] =>
   (c?.steps ?? []).flatMap((s) => (s.kind === "ride" ? [s] : []));
 
 describe("bestConnections: the rules", () => {
+  // Origin: feature — the page's search within a time box, not a window, 789b9d8e (PR #148); data invented
   test("any number of changes: the box bounds the time, not the trains", () => {
     // Seven trains from 0 through 1 to 6 on to 9, five minutes each, a minute to change.
     const stations = [0, 1, 2, 3, 4, 5, 6, 9];
@@ -93,6 +94,7 @@ describe("bestConnections: the rules", () => {
     expect(search(net, [], { end: 50 * M })).toEqual([]);
   });
 
+  // Origin: feature — the page's search within a time box, not a window, 789b9d8e (PR #148); data invented
   test("a late fast connection is listed when it arrives within the box: no window leaves it out", () => {
     // Train 1 leaves at 10 and arrives at 100; train 2 leaves at 90 and arrives at 95: it
     // beats train 1, however late after the box's start it leaves.
@@ -112,6 +114,7 @@ describe("bestConnections: the rules", () => {
     expect(search(net, [], { start: 91 * M })).toEqual([]);
   });
 
+  // Origin: feature — the page's search within a time box, not a window, 789b9d8e (PR #148); data invented
   test("a connection leaving long after the start counts when every arrival on the way is by the end", () => {
     // Train 1 at 10 by 30, train 2 at 200 by 230, train 3 at 300 by 330; train 4 at 205
     // to 1 by 220, then a 15-minute walk to 9 (by 235).
@@ -140,6 +143,7 @@ describe("bestConnections: the rules", () => {
     expect(search(net, [], { end: 29 * M })).toEqual([]);
   });
 
+  // Origin: feature — McRAPTOR's rules one by one, 5728f24e (PR #142); data invented
   test("a stop reached the minute the train is boarded is ridden to; one reached before it ends the ride", () => {
     // Train 1 calls at 9 the minute it leaves 0 (times to the minute).
     expect(
@@ -162,6 +166,7 @@ describe("bestConnections: the rules", () => {
     ).toEqual([]);
   });
 
+  // Origin: feature — McRAPTOR's rules one by one, 5728f24e (PR #142); data invented
   test("a walk's length is its end's time less its start's, whenever it was drawn", () => {
     // The walk from 1 to 9 is drawn at 30 to 35: five minutes after train 1 gets to 1.
     const [c] = found([
@@ -174,6 +179,7 @@ describe("bestConnections: the rules", () => {
     expect([c && show(c), (c?.arrival ?? 0) / M]).toEqual(["1:0>1@10 walk 1>9@20", 25]);
   });
 
+  // Origin: feature — McRAPTOR's rules one by one, 5728f24e (PR #142); data invented
   test("a walk from the origin starts when the connection leaves: the first train's departure less the walk", () => {
     const [c] = found([
       walk(0, 1, 5),
@@ -185,6 +191,7 @@ describe("bestConnections: the rules", () => {
     expect([c && show(c), (c?.departure ?? 0) / M]).toEqual(["walk 0>1@5 1:1>9@10", 5]);
   });
 
+  // Origin: feature — McRAPTOR's rules one by one, 5728f24e (PR #142); data invented
   test("walking back to the origin is cut, also when the first train was boarded after a walk from it", () => {
     // Walk 0 to 1, train 1 to 2 (the connection leaves at 8), walk back to 0 at 17
     // and train 2 from 0 at 20: leaving at 20 straight away beats it anyway, so the
@@ -205,6 +212,7 @@ describe("bestConnections: the rules", () => {
     expect(search(net, [{ kind: "station", station: 2 }])).toEqual([]);
   });
 
+  // Origin: feature — the page's search within a time box, not a window, 789b9d8e (PR #148); data invented
   test("a loop out and back to where the first train is boarded is beaten by leaving later straight there", () => {
     // Walk 0 to 1, train 1 to 2 (the connection leaves at 8), walk back to 1 at 17
     // and train 3 from 1 at 20, or walk straight to train 3 (leaving at 18, no change):
@@ -226,6 +234,7 @@ describe("bestConnections: the rules", () => {
     expect(search(net, [{ kind: "station", station: 2 }])).toEqual(["walk 0>1@8 1:1>2@10 walk 2>1@15 3:1>9@20"]);
   });
 
+  // Origin: feature — McRAPTOR follows a walk with a walk as the server draws them, 0453dea7 (PR #144); data invented
   test("arriving on foot beats arriving later by train: it walks on as well", () => {
     // At 2 on foot at 25 (train 1, walk) or by train at 30 (train 1, train 2): the
     // walk to 9 follows either, on foot sooner and without a change.
@@ -245,6 +254,7 @@ describe("bestConnections: the rules", () => {
     ).toEqual(["1:0>1@10 walk 1>2@20 walk 2>9@25"]);
   });
 
+  // Origin: feature — McRAPTOR's rules one by one, 5728f24e (PR #142); data invented
   test("latest departure first, then earliest arrival, whatever the order of the trains", () => {
     // Train 24 at 30 direct; at 5: train 21 direct by 60, or train 22 to 1 and on
     // with train 23 (by 50, 5 min to change) or train 26 (by 55, 20 min to change).
@@ -277,6 +287,7 @@ describe("bestConnections: the rules", () => {
 });
 
 describe("bestConnections: walks on from walks", () => {
+  // Origin: feature — McRAPTOR follows a walk with a walk as the server draws them, 0453dea7 (PR #144); data invented
   test("between two trains: several footpaths in a row", () => {
     expect(
       search([
@@ -294,6 +305,7 @@ describe("bestConnections: walks on from walks", () => {
     ).toEqual(["1:0>1@10 walk 1>2@20 walk 2>3@23 2:3>9@30"]);
   });
 
+  // Origin: feature — McRAPTOR follows a walk with a walk as the server draws them, 0453dea7 (PR #144); data invented
   test("from the origin: the connection leaves when the first walk starts, the first train's departure less both", () => {
     const [c] = found([
       walk(0, 1, 2),
@@ -307,6 +319,7 @@ describe("bestConnections: walks on from walks", () => {
     expect(c?.steps.map((s) => (s.kind === "walk" ? [s.start / M, s.end / M] : null))).toEqual([[5, 7], [7, 10], null]);
   });
 
+  // Origin: feature — McRAPTOR follows a walk with a walk as the server draws them, 0453dea7 (PR #144); data invented
   test("after the last train, into the destination", () => {
     const [c] = found([
       ride(1, [
@@ -319,11 +332,13 @@ describe("bestConnections: walks on from walks", () => {
     expect([c && show(c), (c?.arrival ?? 0) / M]).toEqual(["1:0>1@10 walk 1>2@20 walk 2>9@23", 27]);
   });
 
+  // Origin: feature — McRAPTOR follows a walk with a walk as the server draws them, 0453dea7 (PR #144); data invented
   test("walks only are no connection, over several footpaths too", () => {
     expect(search([walk(0, 9, 5)])).toEqual([]);
     expect(search([walk(0, 1, 2), walk(1, 2, 3), walk(2, 9, 4)])).toEqual([]);
   });
 
+  // Origin: feature — McRAPTOR follows a walk with a walk as the server draws them, 0453dea7 (PR #144); data invented
   test("walks never lead back to the origin, before the first train or after", () => {
     // Out to 1 and back would be the only way to be at 1.
     const before = [
@@ -354,6 +369,7 @@ describe("bestConnections: walks on from walks", () => {
     expect(search(after)).toEqual(["2:0>9@20"]);
   });
 
+  // Origin: feature — a connection may come back to where its first train is boarded after a walk from the origin, as the server does, 400bed15 (PR #144); data invented
   test("walks on after a train may lead back to where the first train was boarded, and a train through it", () => {
     // Walk 0 to 1, train 1 to 2 (the connection leaves at 8), walk to 3; back to 1 on foot
     // (train 3 from 1 at 20) or on train 2 through 1: with 3 picked both count.
@@ -384,6 +400,7 @@ describe("bestConnections: walks on from walks", () => {
     expect(search(net)).toEqual(["walk 0>1@23 2:1>9@25", "walk 0>1@18 3:1>9@20"]);
   });
 
+  // Origin: feature — McRAPTOR follows a walk with a walk as the server draws them, 0453dea7 (PR #144); data invented
   test("never on from the destination", () => {
     // On to 5 and back by train 2 would be the only way to be at 5.
     const net = [
@@ -402,6 +419,7 @@ describe("bestConnections: walks on from walks", () => {
     expect(search(net, [{ kind: "station", station: 5 }])).toEqual([]);
   });
 
+  // Origin: feature — McRAPTOR follows a walk with a walk as the server draws them, 0453dea7 (PR #144); data invented
   test("picked walks and stays before the first train: met when the connection leaves at the right time", () => {
     // It leaves at 5: walks 0 to 1 at 5, stands at 1 at 7 and walks on to 2, boards at 10.
     const net = [
@@ -433,6 +451,7 @@ describe("bestConnections: walks on from walks", () => {
     expect(search(net, [pick, { ...stay, station: 2, at: 10 * M }])).toEqual(all);
   });
 
+  // Origin: feature — the page's search within a time box, not a window, 789b9d8e (PR #148); data invented
   test("a longer way on foot to the first train is kept where it passes a pick", () => {
     // To 1 in 2 minutes, or in 4 via 2: for train 1 at 10, leaving at 8 or at 6.
     const net = [
@@ -448,6 +467,7 @@ describe("bestConnections: walks on from walks", () => {
     expect(search(net, [{ kind: "station", station: 2 }])).toEqual(["walk 0>2@6 walk 2>1@7 1:1>9@10"]);
   });
 
+  // Origin: feature — McRAPTOR follows a walk with a walk as the server draws them, 0453dea7 (PR #144); data invented
   test("of two walks as long to where the first train is boarded, the one meeting a picked walk is kept", () => {
     // To 3 in 5 minutes via 1 or via 2.
     const net = [
@@ -464,6 +484,7 @@ describe("bestConnections: walks on from walks", () => {
     expect(search(net, [{ kind: "walk", from: 0, to: 2, at: 5 * M }])).toEqual(["walk 0>2@5 walk 2>3@8 1:3>9@10"]);
   });
 
+  // Origin: feature — McRAPTOR follows a walk with a walk as the server draws them, 0453dea7 (PR #144); data invented
   test("a stay picked between two walks after a train", () => {
     const net = [
       ride(1, [
@@ -483,6 +504,7 @@ describe("bestConnections: walks on from walks", () => {
     expect(search(net, [{ kind: "stay", station: 2, at: 24 * M }])).toEqual([]);
   });
 
+  // Origin: feature — McRAPTOR follows a walk with a walk as the server draws them, 0453dea7 (PR #144); data invented
   test("loops of walks taking no time end: round one, only where they pass a pick", () => {
     const net = [
       ride(1, [
@@ -527,6 +549,7 @@ describe("bestConnections: walks on from walks", () => {
 });
 
 describe("bestConnections: passed stops and set-down-only stops", () => {
+  // Origin: feature — McRAPTOR's rules one by one, 5728f24e (PR #142); data invented
   test("passed stops are listed as positions in the ride, those before boarding and after leaving not", () => {
     // Train 1 boarded at 0 (third call) and left at 9 (seventh), passing 5 before,
     // 6 between and 8 after; the stops stand a minute, so they have two points each.
@@ -551,6 +574,7 @@ describe("bestConnections: passed stops and set-down-only stops", () => {
     expect(rides(c).map((r) => r.passes)).toEqual([[1]]);
   });
 
+  // Origin: feature — McRAPTOR's rules one by one, 5728f24e (PR #142); data invented
   test("passing a station is no being there", () => {
     // Train 1 passes 3 (cancelled there).
     const net = [
@@ -599,6 +623,7 @@ describe("bestConnections: runs of one train", () => {
     [2],
   );
 
+  // Origin: feature — McRAPTOR's rules one by one, 5728f24e (PR #142); data invented
   test("riding through where they meet is staying on: one ride, its calls and passed stops as the train's", () => {
     for (const net of [
       [first, second],
@@ -624,10 +649,12 @@ describe("bestConnections: runs of one train", () => {
     }
   });
 
+  // Origin: feature — McRAPTOR's rules one by one, 5728f24e (PR #142); data invented
   test("boarded where they meet, though the first run sets down only there", () => {
     expect(search([first, second], [], { origin: 3 })).toEqual(["7:3>9@22"]);
   });
 
+  // Origin: feature — McRAPTOR's rules one by one, 5728f24e (PR #142); data invented
   test("never boarded where either run sets down only or passes", () => {
     for (const origin of [2, 5, 6, 8]) expect([origin, search([first, second], [], { origin })]).toEqual([origin, []]);
     expect(search([first, second], [], { origin: 4 })).toEqual(["7:4>9@29"]);
@@ -635,6 +662,7 @@ describe("bestConnections: runs of one train", () => {
 });
 
 describe("bestConnections: picks", () => {
+  // Origin: feature — McRAPTOR's rules one by one, 5728f24e (PR #142); data invented
   test("a station picked: called at", () => {
     // Train 1 direct is better; train 2 calls at 3.
     const net = [
@@ -652,6 +680,7 @@ describe("bestConnections: picks", () => {
     expect(search(net, [{ kind: "station", station: 3 }])).toEqual(["2:0>9@5"]);
   });
 
+  // Origin: feature — McRAPTOR's rules one by one, 5728f24e (PR #142); data invented
   test("a stay picked: standing at that station over that time", () => {
     // Direct trains only. Train 2 stands at 3 from 10 to 12; each of trains 1 (at 4
     // from 10 to 12), 3 (at 3 from 12 to 14) and 4 (at 3 from 8 to 9) is better but
@@ -687,6 +716,7 @@ describe("bestConnections: picks", () => {
     }
   });
 
+  // Origin: bug — McRAPTOR dropped what a picked stay on a missed change's wait needs, and let missed changes add up, 81164b62 (PR #142); data invented
   test("a stay picked on a missed change's wait: only the later arrival stands there then", () => {
     // Train 2 reaches 1 at 15, train 1 at 20; train 3 leaves at 18, so train 1 misses
     // it by 2 (a train waits) and stands at 1 from 18 to 20. Arriving at 15 waits 15 to 18.
@@ -708,6 +738,7 @@ describe("bestConnections: picks", () => {
     expect(search(net, [{ kind: "stay", station: 1, at: 19 * M }])).toEqual(["1:0>1@10 3:1>9@18"]);
   });
 
+  // Origin: bug — McRAPTOR pruning while a picked stay/walk is to come (slow hovers seen on Göteborg → Freiburg-Littenweiler), 0a3a5b18 (PR #142); data invented
   test("a stay picked where a walk leads: the later arrival walked there stands there then", () => {
     // Trains 1 and 2 reach 1 at 20 and 24, a 2-minute walk leads to 2, train 3 leaves
     // there at 24: walked from train 2 it is missed by 2 (a train waits), standing at 2
@@ -736,6 +767,7 @@ describe("bestConnections: picks", () => {
     expect(search(net, [{ kind: "stay", station: 2, at: 25 * M }])).toEqual(["2:0>1@10 walk 1>2@24 3:2>9@24"]);
   });
 
+  // Origin: bug — McRAPTOR dropped what a picked stay on a missed change's wait needs, and let missed changes add up, 81164b62 (PR #142); data invented
   test("missed changes don't add up: a train is caught at most missedBy before the latest time reached", () => {
     // Train 1 reaches 1 at 20. Out and back on shuttles 2 (1 at 16 to 2 at 18) and 3 (2 at
     // 14 to 1 at 16) misses each change by 4, within 5, but would be back at 1 "at 16" to
@@ -775,6 +807,7 @@ describe("bestConnections: picks", () => {
     ).toContain("1:0>1@10 4:1>9@16");
   });
 
+  // Origin: feature — a change's buffer counts from the latest time reached, 6c12d8c0 (PR #142); data invented
   test("a change's buffer counts from the latest time reached: a loop doesn't make a missed change look less missed", () => {
     // Train 1 reaches 1 at 20; train 4 left at 16, missed by 4. Out and back on shuttles 2
     // (1 at 19 to 2 at 20) and 3 (2 at 18 to 1 at 19) is back "at 19", but train 4 is still
@@ -802,6 +835,7 @@ describe("bestConnections: picks", () => {
     expect(got[0]?.slack).toBe(-4 * M);
   });
 
+  // Origin: feature — McRAPTOR's rules one by one, 5728f24e (PR #142); data invented
   test("standing at the origin before the first train is no stay there", () => {
     const net = [
       ride(1, [
@@ -812,6 +846,7 @@ describe("bestConnections: picks", () => {
     expect(search(net, [{ kind: "stay", station: 0, at: 10 * M }])).toEqual([]);
   });
 
+  // Origin: feature — McRAPTOR's rules one by one, 5728f24e (PR #142); data invented
   test("a ride picked: that train between those two stops at those times", () => {
     const net = [
       ride(1, [
@@ -826,6 +861,7 @@ describe("bestConnections: picks", () => {
       expect([other, search(net, [{ ...pick, ...other }])]).toEqual([other, []]);
   });
 
+  // Origin: feature — McRAPTOR's rules one by one, 5728f24e (PR #142); data invented
   test("a walk picked: from that station to that one at that time", () => {
     const net = [
       ride(1, [
@@ -846,6 +882,7 @@ describe("bestConnections: picks", () => {
 });
 
 describe("callsOf", () => {
+  // Origin: feature — picks list the best connections through them, found in the page, b83b6dc0 (pre-PR, main); data invented
   test("a run's points become stops: departure only first, arrival only last", () => {
     expect(
       callsOf([
@@ -932,6 +969,7 @@ describe("meets", () => {
       ],
     },
   ];
+  // Origin: feature — a selection's fallbacks are the best connections from the change, b140f4cf (PR #146); data invented
   test("each kind of pick", () => {
     expect([
       meets(steps, { kind: "ride", trip: 7, from: 6, at: 22, to: 7, until: 30 }),
@@ -1215,6 +1253,7 @@ function randomBox(rnd: (n: number) => number): Limits {
 }
 
 describe("bestConnections on random networks", () => {
+  // Origin: property — McRAPTOR's best by the four criteria through picks against brute-force enumeration, 66080131 (PR #142)
   test("the best by the four criteria passing the picks: every such key, each by a connection that has it", () => {
     let withPicks = 0;
     for (let seed = 1; seed <= 2000; seed++) {
@@ -1261,6 +1300,7 @@ describe("bestConnections on random networks", () => {
     return [...new Set(best.map((p) => JSON.stringify(keyOfPath(p))))].sort();
   };
 
+  // Origin: feature — the page searches the time box (no change missed, never back to the origin), 022fd71a (PR #148); data invented
   test("with no change missed, never back to the origin only prunes: without picks, the same best keys without it", () => {
     for (let seed = 1; seed <= 2000; seed++) {
       const rnd = random(seed);
@@ -1270,6 +1310,7 @@ describe("bestConnections on random networks", () => {
     }
   });
 
+  // Origin: feature — the page searches the time box (no change missed, never back to the origin), 022fd71a (PR #148); data invented
   test("never back to the origin: a change missed there doesn't catch a train that left before the box's start", () => {
     // The box starts at 10: train 1 out to 1 by 11, a minute's walk back to 0 (at 12), train 2
     // left at 8, missed by 4.

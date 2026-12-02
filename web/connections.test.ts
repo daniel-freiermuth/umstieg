@@ -44,6 +44,7 @@ const trip: Connection = {
 const firstRide = trip.steps[1] ?? trip.steps[0] ?? { kind: "walk", from: 0, to: 0, start: 0, end: 0 };
 
 describe("words", () => {
+  // Origin: feature — connection words and pieces, b83b6dc (no PR); data invented
   test("durations and buffers as the server writes them", () => {
     expect([duration(5 * M), duration(59 * M), duration(60 * M), duration(308 * M)]).toEqual([
       "5m",
@@ -61,11 +62,13 @@ describe("words", () => {
     expect([trainName("ICE 593 → München Hbf"), trainName("RE 1")]).toEqual(["ICE 593", "RE 1"]);
   });
 
+  // Origin: feature — connection words and pieces, b83b6dc (no PR); data invented
   test("header: leaving, arriving, duration, changes, worst buffer", () => {
     expect(header(trip, 5 * M, clock)).toBe("08:55 → 14:03  5h08  1×  min 8m");
     expect(header({ ...trip, changes: 0, slack: null }, 5 * M, clock)).toBe("08:55 → 14:03  5h08  0×  direct");
   });
 
+  // Origin: feature — connection words and pieces, b83b6dc (no PR); data invented
   test("route: walks at the ends listed, a walk between trains part of the change", () => {
     expect(route(trip, names, trips, 5 * M, clock)).toBe(
       "walk 5m to Bus stop 09:00 ICE 374 → 11:00 Mannheim, Hauptbahnhof ‖8m walk 2m‖ 11:10 Mannheim Bahnsteig 9 ICE 593 → 14:00 Hamburg Hbf walk 3m to Hamburg Hbf",
@@ -91,6 +94,7 @@ describe("words", () => {
     );
   });
 
+  // Origin: bug — a change's buffer counted from the stop's own time, not the latest reached, ddaf68e (PR #142); data invented
   test("a change's buffer counts from the latest time reached, as the header's: a loop doesn't make a miss look less missed", () => {
     // ICE 374 reaches Mannheim at 12:00; out and back (11:59 → 12:00 Hamburg, 11:58 → 11:59
     // Mannheim) and ICE 593 at 11:56, missed by 4 after 12:00, not by 3 after 11:59.
@@ -160,6 +164,7 @@ describe("words", () => {
 });
 
 describe("pieces", () => {
+  // Origin: feature — connection words and pieces, b83b6dc (no PR); data invented
   test("rides from boarding to alighting, the wait after a walk, the walks", () => {
     const pieces = piecesOf(trip, names, trips, 5 * M, clock);
     expect(pieces.map((p) => [p.kind, p.info, p.warn, p.trip, p.raw.map(([t, s]) => [t / M, s])])).toEqual([
@@ -228,6 +233,7 @@ describe("pieces", () => {
     ]);
   });
 
+  // Origin: feature — connection words and pieces, b83b6dc (no PR); data invented
   test("a ride boarded and left where the train stands draws only the stretch ridden", () => {
     // ICE 374 boarded at its stop 4 (arrives 600, leaves 602) and left at 2,
     // where it stands until 665; a change of exactly the minimum is no warning.
@@ -262,6 +268,7 @@ describe("pieces", () => {
     expect([wait?.info, wait?.warn]).toEqual(["5m at Mannheim, Hauptbahnhof", false]);
   });
 
+  // Origin: feature — connection words and pieces, b83b6dc (no PR); data invented
   test("a missed change waits from the departure to the arrival, flagged", () => {
     const missed: Connection = {
       ...trip,
@@ -286,6 +293,7 @@ describe("pieces", () => {
     ]);
   });
 
+  // Origin: feature — connection words and pieces, b83b6dc (no PR); data invented
   test("a connection and its drawing have the same key, and no other has", () => {
     const drawn = piecesOf(trip, names, trips, 5 * M, clock);
     expect(signatureOfPieces(drawn)).toBe(signature(trip.steps));

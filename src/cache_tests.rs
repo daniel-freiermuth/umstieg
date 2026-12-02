@@ -23,6 +23,7 @@ fn age_files(name: &str, age: Duration) {
     }
 }
 
+// Origin: feature — disk cache TTL reuse and refetch, aac781a (exhaustive tests commit, no PR); data invented
 #[tokio::test]
 async fn fresh_answers_are_reused_stale_ones_fetched_again() {
     let cache = DiskCache::new("cache-test-ttl", TTL);
@@ -40,6 +41,7 @@ async fn fresh_answers_are_reused_stale_ones_fetched_again() {
     assert_eq!(runs.load(Ordering::SeqCst), 2);
 }
 
+// Origin: feature — --fresh refreshing cache stores its answer for others, 1a0936f (PR #127); data invented
 #[tokio::test]
 async fn a_refreshing_cache_asks_again_and_stores_the_answer_for_others() {
     let runs = AtomicUsize::new(0);
@@ -51,6 +53,7 @@ async fn a_refreshing_cache_asks_again_and_stores_the_answer_for_others() {
     assert_eq!(runs.load(Ordering::SeqCst), 2);
 }
 
+// Origin: feature — cache keys and directories kept apart, aac781a (exhaustive tests commit, no PR); data invented
 #[tokio::test]
 async fn keys_and_caches_are_kept_apart() {
     let runs = AtomicUsize::new(0);
@@ -67,6 +70,7 @@ async fn keys_and_caches_are_kept_apart() {
     assert_eq!(runs.load(Ordering::SeqCst), 3);
 }
 
+// Origin: feature — failed fetches are not cached, aac781a (exhaustive tests commit, no PR); data invented
 #[tokio::test]
 async fn failed_fetches_are_not_cached() {
     let cache = DiskCache::new("cache-test-errors", TTL);
@@ -77,6 +81,7 @@ async fn failed_fetches_are_not_cached() {
     assert_eq!(runs.load(Ordering::SeqCst), 1);
 }
 
+// Origin: bug — a failing cache write failed the fetched answer, a3b8371 (PR #3, Flourish finding 6007); data invented
 #[tokio::test]
 async fn an_unwritable_cache_still_answers() {
     // A file where the cache directory should be: storing the answer fails.
@@ -90,6 +95,7 @@ async fn an_unwritable_cache_still_answers() {
     assert_eq!(runs.load(Ordering::SeqCst), 2);
 }
 
+// Origin: feature — atomic cache writes, aac781a (exhaustive tests commit, no PR); data invented
 #[test]
 fn readers_never_see_half_written_files() {
     let dir = root().unwrap().join("cache-test-atomic");
@@ -122,6 +128,7 @@ fn readers_never_see_half_written_files() {
     let files: Vec<_> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name()).collect();
     assert_eq!(files, ["board.xml"], "no temporary files are left");
 }
+// Origin: feature — tests use a temporary cache root, aac781a (exhaustive tests commit, no PR); data invented
 #[test]
 fn tests_never_use_the_users_cache() {
     let root = root().unwrap();

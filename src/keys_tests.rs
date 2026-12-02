@@ -8,6 +8,7 @@ fn db(keys: &Keys) -> String {
     keys.db.as_ref().map_or_else(|| "-".to_owned(), |c| format!("{}/{}", c.client_id, c.api_key))
 }
 
+// Origin: feature — one keys file for every key, 24a1798 (no PR); data invented
 #[test]
 fn keys_from_the_file_and_the_environment() {
     let file = "# DB API\nexport DB_CLIENT_ID=\"abc\"\n  DB_API_KEY = k=ey  \n\nTRAFIKVERKET_KEY=\"t-key\"\n";
@@ -33,6 +34,7 @@ fn loaded() -> String {
     }
 }
 
+// Origin: feature — keys from the config directory or the environment, 8148ecc (Trafikverket commit, no PR); data invented
 #[test]
 fn keys_load_from_the_config_directory_or_the_environment() {
     const EXPECT: &str = "UMSTIEG_TEST_EXPECT";

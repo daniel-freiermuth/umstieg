@@ -78,6 +78,7 @@ fn boxed(tt: &Timetable, limits: &Limits) -> Option<(String, String, Vec<String>
 /// departure window held, but arrives first: the box ends an hour after it,
 /// and it is drawn, as is RE 1 arriving right at the box's end. RE 3 arrives
 /// after it.
+// Origin: feature — the time box replaces the departure window, 7e560a43 (PR #148); data invented
 #[test]
 fn a_late_fast_connection_sets_the_box_and_is_in_it() {
     let mut b = Builder::new();
@@ -92,6 +93,7 @@ fn a_late_fast_connection_sets_the_box_and_is_in_it() {
 /// No window: RE 2 leaves almost three hours after 08:00 and counts, as it
 /// arrives within three hours of the earliest arrival (ICE 1, 09:00); RE 3
 /// arrives a minute after that, and nothing leaving before 08:00 counts.
+// Origin: feature — the time box replaces the departure window, 7e560a43 (PR #148); data invented
 #[test]
 fn a_connection_leaving_long_after_the_time_given_counts_if_it_arrives_in_the_box() {
     let mut b = Builder::new();
@@ -107,6 +109,7 @@ fn a_connection_leaving_long_after_the_time_given_counts_if_it_arrives_in_the_bo
 /// Arriving by 12:00: RE 2 is the latest departure still getting there by
 /// then (10:30), so the box is 09:30–12:00: RE 4 leaves right at its start,
 /// RB 3 before it, RE 5 arrives after 12:00.
+// Origin: feature — the time box replaces the departure window, 7e560a43 (PR #148); data invented
 #[test]
 fn arriving_by_a_time_the_box_runs_from_the_latest_departure_less_the_tolerance() {
     let mut b = Builder::new();
@@ -123,6 +126,7 @@ fn arriving_by_a_time_the_box_runs_from_the_latest_departure_less_the_tolerance(
 /// The latest departure misses no change where one such connection gets
 /// there in time (RE 3 at 08:30, not RE 1 at 08:40 missing RE 2 by a
 /// minute); only where none does, the one missing a change counts.
+// Origin: feature — the time box replaces the departure window, 7e560a43 (PR #148); data invented
 #[test]
 fn arriving_by_a_time_the_latest_departure_misses_a_change_only_if_nothing_else_gets_there() {
     let mut b = Builder::new();
@@ -138,6 +142,7 @@ fn arriving_by_a_time_the_latest_departure_misses_a_change_only_if_nothing_else_
     assert_eq!(boxed(&tt, &limits), Some(expected));
 }
 
+// Origin: feature — connections bounded by a time box built from the time given, f19a1deb (PR #148); data invented
 #[test]
 fn the_box_includes_both_ends() {
     let mut b = Builder::new();
@@ -153,6 +158,7 @@ fn the_box_includes_both_ends() {
 /// Every arrival on the way counts, not only the last: RE 5 and RB 6 get to
 /// D at 10:15, so they need 75 minutes above the earliest arrival (RE 2 at
 /// 09:00). ICE 1, faster, leaves before 08:00 and sets nothing.
+// Origin: feature — connections bounded by a time box built from the time given, f19a1deb (PR #148); data invented
 #[test]
 fn arrivals_are_at_most_the_tolerance_after_the_earliest_arrival() {
     let mut b = Builder::new();
@@ -179,6 +185,7 @@ fn arrivals_are_at_most_the_tolerance_after_the_earliest_arrival() {
 /// The earliest arrival is over connections leaving at the time given or
 /// later, ICE 2 too, which leaves later than RE 1; a walk to a train first
 /// leaves when the walk starts, and walks may follow walks.
+// Origin: feature — connections bounded by a time box built from the time given, f19a1deb (PR #148); data invented
 #[test]
 fn the_earliest_arrival_counts_connections_leaving_at_the_time_given_or_later() {
     let mut wait_for_later_train = Builder::new();
@@ -211,6 +218,7 @@ fn the_earliest_arrival_counts_connections_leaving_at_the_time_given_or_later() 
 }
 
 /// ICE 2 leaves 10 min late and makes up 6: its live times count.
+// Origin: feature — round-based reachability passes replace the enumeration, 366e4171 (PR #144); data invented
 #[test]
 fn a_train_catching_up_its_delay_counts() {
     let mut b = Builder::new();
@@ -223,6 +231,7 @@ fn a_train_catching_up_its_delay_counts() {
 
 /// Merged data can lack a departure time at a stop in the middle: the train
 /// is ridden through it (and can be left there), but not boarded there.
+// Origin: unknown — aac781a5 (exhaustive Rust and web tests, pre-PR); data invented
 #[test]
 fn a_stop_without_departure_time_is_ridden_through() {
     let mut b = Builder::new();
@@ -237,6 +246,7 @@ fn a_stop_without_departure_time_is_ridden_through() {
 
 /// No limit on changes: the box bounds the time, the page compares changes.
 /// RB 1, RB 2 and RB 3 change twice and arrive within ten minutes of ICE 5.
+// Origin: feature — connections bounded by a time box built from the time given, f19a1deb (PR #148); data invented
 #[test]
 fn any_number_of_changes_counts() {
     let mut b = Builder::new();
@@ -250,6 +260,7 @@ fn any_number_of_changes_counts() {
     assert_eq!(rides(&tt, &departing(&tt, "08:00", 10)), expected);
 }
 
+// Origin: feature — round-based reachability passes replace the enumeration, 366e4171 (PR #144); data invented
 #[test]
 fn no_connection_means_nothing_found() {
     let mut b = Builder::new();
@@ -261,6 +272,7 @@ fn no_connection_means_nothing_found() {
 
 /// A change missed by up to `missed_by` counts: its wait runs back from the
 /// arrival to the departure.
+// Origin: feature — round-based reachability passes replace the enumeration, 366e4171 (PR #144); data invented
 #[test]
 fn changes_missed_by_up_to_missed_by_count() {
     let mut b = Builder::new();
@@ -283,6 +295,7 @@ fn changes_missed_by_up_to_missed_by_count() {
     }
 }
 
+// Origin: feature — missed changes don't add up on the server either, as in the page, 6152aefe (PR #142); data invented
 #[test]
 fn missed_changes_dont_add_up_a_train_is_caught_at_most_missed_by_before_the_latest_time_reached() {
     let mut b = Builder::new();
@@ -301,6 +314,7 @@ fn missed_changes_dont_add_up_a_train_is_caught_at_most_missed_by_before_the_lat
 /// connection has been at 08:40 already (ICE 1, then RB 2 missed by 4): RE 6
 /// at 08:34 is gone for it. Over E it hasn't, and catches RE 6, missed by 4.
 /// Having reached an earlier time is better, so that way to C is kept.
+// Origin: mutant — kills `Head::beats` survivor in reach, f822cf61 (PR #144); data invented
 #[test]
 fn of_two_ways_to_a_place_with_the_same_trains_the_one_that_reached_an_earlier_time_catches_more() {
     let mut b = Builder::new();
@@ -317,6 +331,7 @@ fn of_two_ways_to_a_place_with_the_same_trains_the_one_that_reached_an_earlier_t
 /// A connection may pass a station twice (RB 2 back through B, which RB 1
 /// passed), but never comes back to the origin (RB 3, which only sets down
 /// there).
+// Origin: feature — round-based reachability passes replace the enumeration, 366e4171 (PR #144); data invented
 #[test]
 fn a_connection_may_pass_a_station_twice_but_never_the_origin() {
     let mut b = Builder::new();
@@ -330,6 +345,7 @@ fn a_connection_may_pass_a_station_twice_but_never_the_origin() {
 
 /// A walk may take several footpaths in a row, the shortest way: B to B4
 /// over B3 (5 min), not over B2 (6 min). Never one taking less than no time.
+// Origin: feature — round-based reachability passes replace the enumeration, 366e4171 (PR #144); data invented
 #[test]
 fn walks_may_follow_walks_the_shortest_way() {
     let mut b = Builder::new();
@@ -369,6 +385,7 @@ fn direct_or_walk() -> Timetable {
     b.build("A", "D")
 }
 
+// Origin: feature — connections bounded by a time box built from the time given, f19a1deb (PR #148); data invented
 #[test]
 fn a_walk_into_the_destination_arrives_when_it_ends() {
     let tt = direct_or_walk();
@@ -377,6 +394,7 @@ fn a_walk_into_the_destination_arrives_when_it_ends() {
     }
 }
 
+// Origin: feature — no panic paths outside tests, e51b80dd (pre-PR); data invented
 #[test]
 fn extreme_limits_saturate_instead_of_overflowing() {
     let tt = direct_or_walk();
@@ -388,6 +406,7 @@ fn extreme_limits_saturate_instead_of_overflowing() {
     assert_eq!(found(&tt, &extreme(At::Arrival(Timestamp::MAX))), (some("08:00"), all));
 }
 
+// Origin: feature — round-based reachability passes replace the enumeration, 366e4171 (PR #144); data invented
 #[test]
 fn a_walk_too_long_to_end_is_never_taken() {
     let mut tt = direct_or_walk();
@@ -399,6 +418,7 @@ fn a_walk_too_long_to_end_is_never_taken() {
     assert_eq!(fastest_journeys(&tt).unwrap()[station(&tt, "C")], Some(SignedDuration::MAX));
 }
 
+// Origin: feature — no panic paths outside tests, e51b80dd (pre-PR); data invented
 #[test]
 fn a_timetable_referring_to_a_missing_station_is_an_error() {
     let mut b = Builder::new();
@@ -408,6 +428,7 @@ fn a_timetable_referring_to_a_missing_station_is_an_error() {
     assert_eq!(Network::new(&tt).err().map(|e| e.to_string()), Some("no station 99 in the timetable".to_owned()));
 }
 
+// Origin: unknown — aac781a5 (exhaustive Rust and web tests, pre-PR); data invented
 #[test]
 fn cancelled_stops_are_ridden_through_but_not_boarded_or_left() {
     let mut b = Builder::new();
@@ -425,6 +446,7 @@ fn cancelled_stops_are_ridden_through_but_not_boarded_or_left() {
 
 /// No detour rule: ICE 774 to Frankfurt or Kassel and on with ICE 772, which
 /// could have been boarded at the start, counts too.
+// Origin: feature — round-based reachability passes replace the enumeration, 366e4171 (PR #144); data invented (real line names Mannheim–Hamburg, hand-made times)
 #[test]
 fn detours_count() {
     type Stop = (&'static str, &'static str);
@@ -442,6 +464,7 @@ fn detours_count() {
 }
 
 /// RNV 4 → S 1 changing at Ludwigshafen Hbf or at Ludwigshafen Mitte: both drawn.
+// Origin: feature — round-based reachability passes replace the enumeration, 366e4171 (PR #144); data invented
 #[test]
 fn same_trains_changing_at_different_stations_are_all_drawn() {
     let mut b = Builder::new();
@@ -468,6 +491,7 @@ fn same_trains_changing_at_different_stations_are_all_drawn() {
 /// RE 2 gets to C at 08:30 too, as RE 1 does: changing onto it there is a
 /// change like any other, its wait drawn, though for those on RE 2 it is
 /// staying on.
+// Origin: mutant — kills `left_at -> Ok(vec![])`, 83cf6d15 (PR #144); data invented
 #[test]
 fn changing_onto_a_train_arriving_with_the_one_left_draws_the_wait() {
     let mut b = Builder::new();
@@ -481,6 +505,7 @@ fn changing_onto_a_train_arriving_with_the_one_left_draws_the_wait() {
 /// Staying on RE 2 at C is no change, so no wait is drawn there, although
 /// RE 3 gets to C at the same time: only after stopping at the destination,
 /// where every connection on it ends.
+// Origin: mutant — kills `left_at`'s ride-end mutant, f822cf61 (PR #144); data invented
 #[test]
 fn staying_on_a_train_is_no_change_even_where_a_train_past_the_destination_arrives() {
     let mut b = Builder::new();
@@ -493,6 +518,7 @@ fn staying_on_a_train_is_no_change_even_where_a_train_past_the_destination_arriv
 }
 
 /// Missed connections count even when nothing else gets there.
+// Origin: feature — round-based reachability passes replace the enumeration, 366e4171 (PR #144); data invented
 #[test]
 fn missed_connections_count_when_they_are_all_there_is() {
     let mut b = Builder::new();
@@ -510,6 +536,7 @@ fn missed_connections_count_when_they_are_all_there_is() {
 /// on another train) to C and comes back on RB 3, "earlier": nothing leaves
 /// the destination. Passing it where the train doesn't stop, it comes back
 /// for real (RB 4, at 09:20, no change missed).
+// Origin: feature — round-based reachability passes replace the enumeration, 366e4171 (PR #144); data invented
 #[test]
 fn nothing_leaves_the_destination() {
     for how in ["on through", "on foot", "on another train", "through a cancelled stop"] {
@@ -549,6 +576,7 @@ fn nothing_leaves_the_destination() {
 /// and a walk at 09:00. With missed changes going back in time, RB 6, RB 7
 /// and RB 5 would get to D at 08:41, back through C; but RB 5 leaves B 11 min
 /// before the latest time reached, more than the 7 a change may be missed by.
+// Origin: feature — connections bounded by a time box built from the time given, f19a1deb (PR #148); data invented
 #[test]
 fn the_earliest_arrival_may_pass_a_station_twice() {
     let back_through_a_cancelled_stop = || {
@@ -583,6 +611,7 @@ fn the_earliest_arrival_may_pass_a_station_twice() {
 
 /// The last train may leave right at the box's end when its live times are
 /// squeezed (+10/+6): RE 2 leaves and arrives 08:30, the earliest arrival.
+// Origin: feature — connections bounded by a time box built from the time given, f19a1deb (PR #148); data invented
 #[test]
 fn a_train_leaving_at_the_end_of_the_box_still_counts() {
     let mut b = Builder::new();
@@ -595,6 +624,7 @@ fn a_train_leaving_at_the_end_of_the_box_still_counts() {
 
 /// The walk to W ends right at the box's end (ICE 1 at 08:30, and 30
 /// minutes): RB 3, left 3 minutes before, still gets to D by then, missed by 3.
+// Origin: feature — connections bounded by a time box built from the time given, f19a1deb (PR #148); data invented
 #[test]
 fn a_walk_ending_at_the_end_of_the_box_still_counts() {
     let mut b = Builder::new();
@@ -610,6 +640,7 @@ fn a_walk_ending_at_the_end_of_the_box_still_counts() {
 
 /// From Q, RB 4 at 09:00 arrives after ICE 3 at 09:10: waiting is faster,
 /// so arriving at Q 08:50 (RE 5 from V) the best is 09:40.
+// Origin: mutant — kills a surviving reach mutant (not named in the commit), afbfda22 (pre-PR); data invented
 #[test]
 fn fastest_journeys_wait_for_a_later_faster_train() {
     let mut b = Builder::new();
@@ -624,6 +655,7 @@ fn fastest_journeys_wait_for_a_later_faster_train() {
 /// Rides taking no time at 09:00, scanned in an order where ICE 1 passing P
 /// → Q comes before RE 2 Q → D that it leads onto: a second pass finds that
 /// ICE 1 from V gets to D at 09:00, not by RB 3 at 09:40.
+// Origin: mutant — kills a surviving reach mutant (not named in the commit), afbfda22 (pre-PR); data invented
 #[test]
 fn fastest_journeys_settle_rides_taking_no_time() {
     let mut b = Builder::new();
@@ -640,6 +672,7 @@ fn fastest_journeys_settle_rides_taking_no_time() {
 /// Central to the bus terminal next door. It leaves when the walk starts,
 /// and counts in the box from then. Walks may follow walks from the origin
 /// too, but a walk straight to the destination is no connection.
+// Origin: feature — round-based reachability passes replace the enumeration, 366e4171 (PR #144); data invented
 #[test]
 fn connections_can_start_with_a_walk() {
     let mut b = Builder::new();
@@ -693,6 +726,7 @@ fn connections_can_start_with_a_walk() {
 /// through C, where RB 5 only sets down) arrive first (08:50), and RE 8 by
 /// 70 minutes after that, also after RB 4 and RB 5 back to C (a fallback
 /// may come back to where it started).
+// Origin: feature — connections bounded by a time box built from the time given, f19a1deb (PR #148); data invented
 #[test]
 fn from_each_bounds_each_source_by_its_own_earliest_arrival() {
     let mut b = Builder::new();
@@ -725,6 +759,7 @@ fn from_each_bounds_each_source_by_its_own_earliest_arrival() {
 /// leaving before it, the latest end of those. From A after 08:00 RE 1
 /// arrives first (09:00), so RE 3 (09:40) is out of that box; from A after
 /// 08:20 RE 2 does (09:30), and RE 3, leaving after 08:20, is in its box.
+// Origin: feature — connections bounded by a time box built from the time given, f19a1deb (PR #148); data invented
 #[test]
 fn from_each_holds_a_departure_in_the_boxes_of_the_sources_before_it() {
     let mut b = Builder::new();
@@ -1010,6 +1045,7 @@ proptest! {
     /// The passes find the box and draw exactly what the connections in it
     /// use, found one by one without path rules, leaving after a time or
     /// arriving by one.
+    // Origin: property — the passes draw what every connection uses, against brute-force enumeration, 366e4171 (PR #144)
     #[test]
     fn the_passes_draw_what_every_connection_uses(
         spec in spec(true, true),
@@ -1035,6 +1071,7 @@ proptest! {
     }
 
     /// The same for the connections from several places at once, each in its own box.
+    // Origin: property — from_each draws what every connection uses, against brute-force enumeration, 366e4171 (PR #144)
     #[test]
     fn from_each_draws_what_every_connection_uses(
         spec in spec(true, true),
@@ -1061,6 +1098,7 @@ proptest! {
     }
 
     /// `fastest_journeys` is the fastest real journey from each station.
+    // Origin: property — fastest journeys against brute force, f19a1deb (PR #148)
     #[test]
     fn fastest_journeys_match_brute_force(spec in spec(true, true)) {
         let tt = timetable(&spec);
