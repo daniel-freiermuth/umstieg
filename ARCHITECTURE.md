@@ -17,7 +17,7 @@ A search (`src/search.rs::run`) builds a small timetable of the corridor and
 then splits the work in two:
 
 - **The server finds the network** (`src/reach.rs`): every ride, wait and
-  walk that *some* connection within the limits uses, plus the stretches of
+  walk that *some* connection in the time box (section 2) uses, plus the stretches of
   every change's fallbacks (what to do when a change is missed). It lists no
   connections and compares none. A step is either on such a connection or
   not; the passes decide that exactly, with no effort cap.
@@ -81,7 +81,7 @@ flowchart TD
 
 Both halves follow the rules below. Where they differ, section 6 says so.
 
-**Connection.** Leaves the origin within the departure window, takes one or
+**Connection.** Leaves the origin in the time box (below), takes one or
 more trains, and arrives at the destination. Between trains it waits at a
 station or walks. It may start with a walk to a nearby stop (Göteborg Central
 to the bus terminal next door); it then leaves when the walk starts, the
@@ -125,27 +125,57 @@ behind the arrival and is not caught. Server: `Head::now`,
 `reach.rs::fits` (`tail.boards >= head.now - missed_by`), test
 `missed_changes_dont_add_up_a_train_is_caught_at_most_missed_by_before_the_latest_time_reached`.
 
-**The limits** (`reach.rs::Limits`, from the search options `window`,
-`extra_hours`, `max_changes`, `missed_by`, `forward_only`; the form's fields
-and the link's parameters, see the README):
+**The time box** (`reach.rs::connections`, from the search options `at`,
+`arrive_by`, `extra_hours`, `missed_by`; the form's fields and the link's
+parameters, see the README). The search gives a time and a tolerance X
+(`extra_hours`):
 
-- *Window:* the connection leaves the origin between `at` and `at` +
-  `window`, both ends included (test `departure_window_includes_both_ends`).
-- *Travel time:* at most the fastest + `extra_hours`. Every arrival on the
-  way counts, not only the last: a connection must be nowhere later than its
-  departure plus that limit (`Latest::Any`; `raptor.ts` filters each call's
-  arrival and each walk's end by `dep + maxDuration`).
-- *Changes:* at most `max_changes`, so at most `max_changes` + 1 trains.
-- *Forward only* (off by default): a train is left only where the best-case
-  remaining travel time (`reach.rs::lower_bounds`: fastest planned ride per
-  stretch, summed, waits ignored) is less than where it was boarded.
+- *Leaving after A* (the default): E is the earliest arrival at the
+  destination of the connections leaving the origin at A or later, with any
+  number of changes. The box is [A, E + X].
+- *Arriving by B* (`arrive_by`): L is the latest departure from the origin
+  of the connections arriving at the destination by B. The box is [L − X, B].
 
-**The fastest** (`reach.rs::connections`) is found in two steps: first over
-connections making every change (`missed_by` 0); only if there is none, over
-those missing one by up to `missed_by`. It is the fastest leaving in the
-window with at most `max_changes` changes, never forward-only (test
-`the_fastest_counts_connections_forward_only_leaves_out`), and it may pass a
-station twice (test `the_fastest_may_pass_a_station_twice`).
+A connection counts iff it leaves the origin at the box's start or later
+(both ends included: test `the_box_includes_both_ends`) and arrives
+everywhere on the way, not only at the destination, by its end
+(`Latest::Any`; `raptor.ts` filters each call's arrival and each walk's end
+by `limits.end`; test
+`arrivals_are_at_most_the_tolerance_after_the_earliest_arrival`). There is
+no limit on changes: the box bounds the time, and the page's criteria
+compare changes (test `any_number_of_changes_counts`).
+
+E and L are found in two steps (`pivot_with`): first over connections
+making every change (`missed_by` 0); only if there is none, over those
+missing one by up to `missed_by` (tests
+`missed_connections_count_when_they_are_all_there_is`,
+`arriving_by_a_time_the_latest_departure_misses_a_change_only_if_nothing_else_gets_there`).
+They may pass a station twice (test
+`the_earliest_arrival_may_pass_a_station_twice`). The page gets the box
+itself, as `limits.start` and `limits.end` (section 3), not how it was
+found.
+
+**Why a box and not a departure window.** The window bounded the departure
+(`at` to `at` + `window`) and the travel time by the fastest connection
+leaving in it plus `extra_hours`. Both ends depended on which connections
+leave in the window: a late fast connection just past the window's end was
+not in it, and moving the window to include it shrank the travel time limit
+so that it could exclude slower ones it had held; the limit depended on the
+connection that was fastest, so the set of connections was unstable. E
+depends only on A, so the box is stable: a later, faster connection is in
+the box exactly when it arrives by E + X (test
+`a_late_fast_connection_sets_the_box_and_is_in_it`), and one leaving long
+after A counts as long as it arrives in time (test
+`a_connection_leaving_long_after_the_time_given_counts_if_it_arrives_in_the_box`).
+With no upper wall on the departure, a loop that leaves early and comes
+back is beaten on the page's criteria by leaving later directly, which is
+in the box too: the loophole the window created (leave inside it, come
+back, go on) is gone (`raptor.test.ts` "a loop out and back to where the
+first train is boarded is beaten by leaving later straight there"). One
+knob, X, replaces the window, "fastest + extra hours", and the changes
+limit.
+Arriving by B is the mirror (test
+`arriving_by_a_time_the_box_runs_from_the_latest_departure_less_the_tolerance`).
 
 **Cancelled and set-down-only calls.** A cancelled call is ridden through
 but never boarded or left (`Boarding`, `Graph::new`); passing it is no visit
@@ -175,19 +205,30 @@ it unless a pick needs it. Why it is intended: the old path rules hid
 connections that are best on the four criteria, e.g. walking to the same
 train's next stop or riding ahead to catch it further on, where that leaves
 later; and the detour rule needed a train's earlier stops, which the page
-only knows where the network has them. The fastest connection through a
-cancelled stop and back there for a change sets the travel time limit
-(`search_tests.rs::the_fastest_connection_may_come_back_to_a_stop_it_passed_cancelled`:
-IC 4, the fastest never passing a station twice, is over an hour slower and
-isn't drawn).
+only knows where the network has them. The earliest arrival through a
+cancelled stop and back there for a change sets the box's end
+(`search_tests.rs::the_earliest_arrival_may_come_back_to_a_stop_it_passed_cancelled`:
+IC 4, the earliest arrival never passing a station twice, is over an hour
+later and isn't drawn).
 
 **The rules that remain:**
 
 - Never back to the origin: no train is ridden to it, no walk ends there
-  (`ride_end`, `Walks::new`, the `alight` table; in the page, `raptor.ts`):
-  riding out and back would make a connection leave within the window
-  though it really starts later. After a walk from the origin, coming back
-  to where the first train is boarded is allowed on both sides: such loops
+  (`ride_end`, `Walks::new`, the `alight` table; in the page, `raptor.ts`).
+  With the departure window, riding out and back made a connection leave
+  within the window though it really started later. With the box, the
+  connection leaving later directly is in the box too and beats the loop,
+  so without missed changes the rule only prunes the list: `raptor.test.ts`
+  "with no change missed, never back to the origin only prunes" compares
+  the best keys with and without it on random networks. With missed
+  changes it does more and is kept: out and back to the origin can catch a
+  train that left the origin before the box's start, missed by up to
+  `missed_by` from the latest time reached ("never back to the origin: a
+  change missed there doesn't catch a train that left before the box's
+  start"), and "out by train, back, then walk to the destination" would be
+  a walk-only connection in disguise. On the server it also keeps such
+  loops out of the drawing. After a walk from the origin, coming back to
+  where the first train is boarded is allowed on both sides: such loops
   are rare and almost always beaten (decided in review of #144).
 - On the server, a ride ends where the train first stops at the destination
   (`ride_end`: the call after it is the end). Nothing leaves the
@@ -208,31 +249,35 @@ The timetable becomes a graph (`Graph::new`):
   (`walked: true`). Walks lead on only from nodes reached by train, so walks
   never follow walks except as one chain.
 
-Two passes run over it in rounds, as RAPTOR's rounds (round *k* boards the
-*k*-th train):
+First the box (section 2): a backward pass with `Latest::Arrival` gives,
+per first train (`Graph::firsts`: leaving the origin at A or later, or any
+time up to B), the earliest arrival at the destination; E is the earliest
+of those (`Tails::earliest`), L the latest departure with one by B
+(`Tails::latest_departure`), with `missed_by` 0 first and only if that
+finds none with `missed_by`. Then two passes run over the graph in rounds,
+as RAPTOR's rounds (round *k* boards the *k*-th train), until a round finds
+nothing new: with no limit on changes, the rounds end because each place
+keeps a Pareto set over finitely many times (below).
 
-- **Forward** from the origin (`Graph::forward`) keeps, per boarding and
-  per node, the *ways there* (`Head`): `rides`, the trains taken;
-  `deadline`, by when it must arrive anywhere (its departure from the origin
-  plus the travel time limit); `now`, the latest time it has reached.
-  A round rides the fresh boardings on (`ride_forward`), walks on from where
-  they are left (`walk_forward`) and boards the next trains
+- **Forward** from the first trains in the box (`Graph::forward`) keeps,
+  per boarding and per node, the *ways there* (`Head`): `deadline`, by when
+  it must arrive anywhere (the box's end); `now`, the latest time it has
+  reached. A round rides the fresh boardings on (`ride_forward`), walks on
+  from where they are left (`walk_forward`) and boards the next trains
   (`board_forward`). A train leaving before `now` (missed by at most
   `missed_by`) is caught as if then: its ways keep their `now`.
 - **Backward** from the destination (`Graph::backward`) keeps the *ways on*
-  (`Tail`): `rides`, the trains still to take; `boards`, the earliest of
-  their departures (at most the place's time: later ones are caught whatever
-  the latest time reached there); `latest`, the latest time it arrives
-  anywhere (`Latest::Any`), or at the destination (`Latest::Arrival`, for
-  the fastest).
+  (`Tail`): `boards`, the earliest departure of the trains still to take
+  (at most the place's time: later ones are caught whatever the latest time
+  reached there); `latest`, the latest time it arrives anywhere
+  (`Latest::Any`), or at the destination (`Latest::Arrival`, for E and L).
 
 **The fit test** (`reach.rs::fits`): a way there fits a way on iff
 
-    head.rides + tail.rides ≤ max_changes + 1
     tail.boards ≥ head.now − missed_by
     tail.latest ≤ head.deadline
 
-A step lies on a connection within the limits iff a way there and a way on
+A step lies on a connection in the box iff a way there and a way on
 from it fit (`Graph::draw`):
 
 - a train from a boarding is drawn up to the furthest call where some way
@@ -250,9 +295,9 @@ from it fit (`Graph::draw`):
 ### Dominance, and why the decision is exact
 
 Each boarding and node keeps only the ways no other is at least as good as
-in every respect (`offer`). `Head::beats`: no more trains, no earlier
-deadline, no later `now`. `Tail::beats`: no more trains, no earlier
-`boards`, no later `latest`. The fit test is monotone in each field: if a
+in every respect (`offer`). `Head::beats`: no earlier deadline, no later
+`now`. `Tail::beats`: no earlier `boards`, no later `latest`. The fit test
+is monotone in each field: if a
 way fits, any way at least as good in every field fits too. So dropping a
 beaten way never changes whether *some* pair fits, and the drawing is exact:
 the same as checking every connection one by one (section 5). A *Pareto
@@ -268,7 +313,7 @@ matters (`board_backward` merges them into one `Tail` with `boards` = the
 node's time). Only ways on catching a train within `missed_by` before the
 node's time are kept apart. The same holds forward (`board_forward`: the
 heads ready by a departure become one head with the best deadline). In
-practice a place holds a handful of ways per number of trains.
+practice a place holds a handful of ways.
 
 ### Fallbacks (`src/fallback.rs`)
 
@@ -285,15 +330,36 @@ where the walk leads, caught or missed by at most `missed_by`:
 - where the missed train leaves, after a walk.
 
 This is a superset of the changes connections make: it pairs every arrival
-with every departure there. `reach::from_each` then runs one multi-source
-pass with `Spread { window: WINDOW (2 h), extra: EXTRA (1 h), rides:
-CHANGES + 1 (4), fastest_rides: unlimited }`: from each source, connections
-leaving within two hours, at most three changes, none missed, at most an
-hour above the fastest from there with any number of changes; that fastest
-is drawn too. A source's limit is the largest of the sources at that
-station whose window holds the departure. Fallbacks may come back to where
-they started (no origin rule). Fallbacks of fallbacks are not drawn: the
-sources come from the main connections' pieces only (`search.rs::drawn`).
+with every departure there. `reach::from_each(…, extra)` then runs one
+multi-source pass, applying the main search again from each source: E',
+the earliest arrival from there leaving then or later (any number of
+changes, walking first too, none missed), and the box [after, E' + X] with
+the same tolerance X as the main search, none missed. A first train from a
+station counts in the boxes of the sources there leaving no later than
+it, up to the latest of their ends (the deadline is the only thing that
+differs between them, and the fit test is monotone in it, so the union is
+exact). The earliest arrival is in its own box, so it is drawn too.
+Fallbacks may come back to where they started (no origin rule).
+Fallbacks of fallbacks are not drawn: the sources come from the main
+connections' pieces only (`search.rs::drawn`). In arrive mode the
+fallbacks are the same, leaving after the missed train: who missed a
+train leaves after it.
+
+### The departures the rough routes cover (`src/rough.rs::departures`)
+
+The box is exact only over the timetable, which is built from the rough
+routes, which must already know which departures to cover. The planner's
+first answer about the time (`Motis::plan`, or `plan_arriving` with
+`arriveBy=true`) estimates it: leaving after A, from A until E_est + X + 1 h
+less the shortest trip among the answers (a connection leaving later can't
+arrive by the box's end); arriving by B, from L_est − X − 1 h until B less
+the shortest trip. The hour (`MARGIN`) covers an exact box that ends later
+(or starts earlier) than the estimate: the planner's earliest arrival can be
+infeasible in DB's live data, so the exact E is later. A box reaching
+further than that may miss a little at its far end (section 6). The shortest
+trip is the planner's, not a true lower bound: a faster connection it didn't
+answer with may be cut at the far end too. With no answer, only A is asked
+(arriving by B: the departures X + 1 h before B).
 
 ### Stop completion (`src/complete.rs`, `search.rs::searched`)
 
@@ -326,11 +392,10 @@ through a stop filled in, is not completed. There is no warning for either.
   train), waits and walks, each once. Times are whole unix minutes.
 - `network`: the indexes of the pieces on the network (connections and
   fallbacks alike; the page can't tell them apart and needn't).
-- `limits`: origin, destination, window, `max_duration` (fastest + extra,
-  minutes), `max_changes`, `missed_by`, `min_transfer`, and with
-  `forward_only` the `lower_bound` per station in seconds (`null` where
-  the destination is out of reach; the page reads it as −∞, as Rust orders
-  `None` below `Some`).
+- `limits`: origin, destination, the box as `start` and `end` (unix
+  minutes; a start within a minute rounded up, an end down, so the page
+  never counts what the server didn't), `extra` (X, minutes, for the
+  page's fallbacks), `missed_by`, `min_transfer`.
 - `metrics`: station heights per metric; `names`, `trips`, `stations`.
 
 The page decodes this in `web/data.ts::load` (minutes to ms).
@@ -340,7 +405,8 @@ The page decodes this in `web/data.ts::load` (minutes to ms).
 ### McRAPTOR
 
 `bestConnections(pieces, network, limits, needs)` is McRAPTOR, multi-criteria
-RAPTOR: round *k* boards the *k*-th train, and each station keeps a *bag* of
+RAPTOR: round *k* boards the *k*-th train, rounds run until one finds
+nothing new (no limit on changes), and each station keeps a *bag* of
 *labels*, the partial connections no other beats. Runs of one train that
 the network splits at a stop are joined there first (`joinedRuns`): riding
 through is staying on.
@@ -359,10 +425,11 @@ A **label** (`Label`) holds:
 - `step`, `prev`: how it got here, to rebuild the connection.
 
 Round 0 is the origin and every walk chain from it. Each round scans every
-run once: labels from the last round board at its calls (window, missed-by
-and buffer as in section 2), riders are dropped at a call without arrival,
-at the origin, past the travel time limit or where the arrival
-is before boarding, and each call that isn't passed gives a new label.
+run once: labels from the last round board at its calls (the first train
+leaving, less the walks, at the box's start or later; missed-by and buffer
+as in section 2), riders are dropped at a call without arrival, at the
+origin, past the box's end or where the arrival is before boarding, and each
+call that isn't passed gives a new label.
 Walks follow (`walkOn`), chains included. Labels at the destination go to
 `arrived` and go no further.
 
@@ -371,8 +438,8 @@ Walks follow (`walkOn`), chains included. Labels at the destination go to
 and has the same `cues`. On arrival:
 
 - before the first train, only the same `arr` (walk length) will do: a
-  longer walk leaves earlier, maybe within the window where the shorter is
-  past it;
+  longer walk leaves earlier, maybe before the box's start where the
+  shorter leaves in it;
 - where a picked stay or walk still to come starts or is stood, or is
   walked to from here, only the same arrival will do: a walk starts when the
   train is left, and a missed change's wait reaches back from the arrival.
@@ -443,10 +510,12 @@ what to do if the next train is missed. They come from `bestConnections`,
 the list's McRAPTOR, run from where the train arrived, from one minute after
 the missed departure or the arrival, whichever is later, and, after a walk,
 also from where the missed train leaves, from one minute after it or when
-the traveller is there. Limits: window 2 h, at most 3 changes, none missed,
-no lower bounds, at most 1 h above the fastest from there (the fastest with
-any number of changes: a second `bestConnections` without the changes
-limit, since whatever beats the fastest is as fast). So each place gives
+the traveller is there. Each place gets the main search again from there:
+E', the earliest arrival from there (a first `bestConnections` with no end,
+none missed, walking first allowed), then the best connections leaving then
+or later and arriving by E' + X, X the main search's tolerance (`extra`),
+none missed; also when the main search arrives by a time, as who missed a
+train leaves after it. So each place gives
 the connections no other from there beats on departure, arrival, changes
 and worst buffer, as the list: the next good train and the latest that
 still works, not only variants of the best one, which a traveller who just
@@ -472,8 +541,8 @@ among themselves. Filtered afterwards, one beaten only by a walk first is
 lost with it, though the walk first is never shown: walking Hbf → W for
 BUS 5 (09:02 → 10:00) beat RB 6 from Hbf (09:02 → 10:05), and the change
 had no fallback (`fallback.test.ts` "a train boarded right there stays when
-only a walk from there beats it"). The bound stays the fastest from there
-with walks first, as the server's (`src/fallback.rs::sources`).
+only a walk from there beats it"). The box still ends at the earliest
+arrival from there with walks first, as the server's (`src/fallback.rs::sources`).
 `ridesBack`, applied after the search, has no such flaw: a connection it
 drops comes back to where the train arrived and goes on as one listed from
 there, so that one leaves no earlier, lands at the same time, with no more
@@ -514,19 +583,25 @@ on hover too, right after the click rather than after the next zoom.
 **Exact:**
 
 - The network: `reach_tests.rs::the_passes_draw_what_every_connection_uses`
-  compares the passes' drawing and fastest with `Brute`, a plain depth-first
-  search over every connection the rules allow (no pruning, no rounds),
-  1500 random timetables per run, random limits (window 0–60 min, 0–3
-  changes, extra 0–90 min, missed by 0–10 min, forward only or not).
+  compares the box (E or L, start, end) and the passes' drawing with
+  `Brute`, a plain depth-first search over every connection the rules allow
+  (no dominance, no rounds), 1500 random timetables per run, random limits
+  (leaving after or arriving by a time 0–150 min after 08:00, tolerance
+  0–90 min, missed by 0–10 min). With no limit on changes, `Brute` cuts a
+  path where it boards the same call with the same latest time reached a
+  third time: what follows repeats what followed before, and the loop
+  between is drawn from the path repeating it once, so no piece is lost
+  and the search ends.
   `from_each_draws_what_every_connection_uses` does the same for the
-  fallbacks' multi-source pass; `per_station_bounds_match_brute_force` for
-  `fastest_journeys` and `lower_bounds`.
+  fallbacks' multi-source pass, each source in its own box;
+  `fastest_journeys_match_brute_force` for the plot's `fastest-real` heights.
 - McRAPTOR: `raptor.test.ts` "bestConnections on random networks" builds
-  every connection on 2000 random networks with random picks, keeps those
-  passing the picks that no other beats, and compares the set of keys;
-  each connection returned must be valid by the rules (`looseValid`), meet
-  the picks, and report its own key. The fallbacks are McRAPTOR's results
-  per place; how they are joined is tested by hand (`fallback.test.ts`).
+  every connection in a random box (any number of trains, at most 10 steps)
+  on 2000 random networks with random picks, keeps those passing the picks
+  that no other beats, and compares the set of keys; each connection
+  returned must be valid by the rules (`looseValid`), meet the picks, and
+  report its own key. The fallbacks are McRAPTOR's results per place; how
+  they are joined is tested by hand (`fallback.test.ts`).
 
 **Limits of the property tests.** The random timetables are small: on the
 server 3–5 stations, 2–14 trains of 2–5 stops, up to 4 footpaths
@@ -592,16 +667,28 @@ scripts in a browser; `web/*.test.ts` test the modules without the DOM.
   the waits counted from each arrival, so after a loop the header could show
   a miss no change showed. Fixed, listed here as it was a known gap.
 - **Minutes and seconds.** The server compares exact timestamps; the plot
-  data and the page work in whole minutes (`plot.rs::point`,
-  `max_duration.as_mins()`). Not checked where timetables carry seconds.
+  data and the page work in whole minutes (`plot.rs::point`; the box's
+  start rounded up, its end down). Not checked where timetables carry
+  seconds.
+- **The rough routes' departures are an estimate.** They come from the
+  planner's earliest arrival (or latest departure) and shortest trip, with
+  an hour's margin (section 3). Where the exact box ends more than that
+  after the estimate, connections leaving at its far end may be missing from
+  the timetable; there is no warning. Not measured how often.
+- **No limit on changes in the rounds.** Both passes and McRAPTOR run until
+  nothing new; the box bounds the time, so they end, but how many rounds a
+  big search takes, and what that costs against the old 15-change limit,
+  is not measured (section 7).
 - **Denser random timetables** would catch more: the review's bugs above
   all needed hand-written cases.
 
 **Next steps**, in this order:
 
-1. Denser random timetables in both property tests, with missed changes,
+1. Measure the box on the real searches of section 7: rounds, time, the
+   network's size and the requests against the old two-hour window.
+2. Denser random timetables in both property tests, with missed changes,
    walk chains and picks on waits, so that they find what review found.
-2. The remaining differences above: rides past the destination, the first
+3. The remaining differences above: rides past the destination, the first
    boarding station, missed changes in the hover highlight.
 
 What this design replaced, and what that cost, is in
@@ -609,7 +696,8 @@ What this design replaced, and what that cost, is in
 
 ## 7. Performance
 
-Measured on 1–2 December 2026.
+Measured on 1–2 December 2026, with the departure window (the time box
+came after; not measured yet).
 
 - **Requests dominate.** A search waits mostly for Transitous, EFA, SJ, DB
   (60 requests per minute) and Trafikverket; see the README's data section.
@@ -636,20 +724,21 @@ server (`src/reach.rs`), P page (`web/raptor.ts`).
 
 | Rule | Side | Why | Origin | Test |
 |---|---|---|---|---|
-| Departure within the window, travel time ≤ fastest + extra hours, at most max changes | S, P | the search's limits, as the user sets them | principle; unchanged from the enumeration | `departure_window_includes_both_ends`; `raptor.test.ts` "no more trains than the changes allow" |
-| The fastest in two steps: with every change made; only if none, with missed ones | S | a missed change shouldn't set the time limit unless nothing else works | kept from the enumeration (`fastest_with`); `95f1d02` | `the_fastest_counts_connections_forward_only_leaves_out` and the property test |
+| The time box: leave at the start or later, arrive everywhere by the end; leaving after A it is [A, E + X], arriving by B it is [L − X, B]; no limit on changes | S, P | one tolerance on a box that depends only on the time given: a late fast connection can't shrink the box it is in, and a loop leaving early is beaten by leaving later directly; replaces the departure window, "fastest + extra hours" and max changes | decided in discussion (this change) | `a_late_fast_connection_sets_the_box_and_is_in_it`, `a_connection_leaving_long_after_…`, `arriving_by_a_time_…`, `any_number_of_changes_counts`; `raptor.test.ts` "a late fast connection is listed …", "a loop out and back … is beaten by leaving later straight there"; the property tests |
+| E and L in two steps: with every change made; only if none, with missed ones | S | a missed change shouldn't set the box unless nothing else works | kept from the fastest of the enumeration (`fastest_with`); `95f1d02` | `missed_connections_count_when_they_are_all_there_is`, `arriving_by_a_time_the_latest_departure_misses_a_change_only_if_nothing_else_gets_there`, the property test |
+| The rough routes cover the departures the planner's estimate of the box allows, with an hour's margin | S | the box is exact only over the timetable, which the rough routes pick before it is known | implementer's choice (this change) | `rough_tests.rs` "leaving_after…", "arriving_by…"; e2e `transitous_is_asked_for_the_departures_the_box_can_hold_in_slices`, `arriving_by_a_time_transitous_is_asked_what_arrives_by_then` |
 | A change may be missed by up to `missed_by`, counted from the **latest time reached** | S, P | counted from each arrival, missed changes added up: chains going back in time (one S1 to the one before it, station by station) were most of the old 220 000 connections | bug found in review of #142: page `3d44c27`, server `86cbe9b`, buffers `1a6f5c5` | `raptor.test.ts` "missed changes don't add up"; `missed_changes_dont_add_up_…` |
 | Buffers count from the latest time reached | P (header) | a loop out and back made the same missed change look less missed | bug found in review: `1a6f5c5` | `raptor.test.ts`, its reference test |
 | No "no station twice", no detour rule | S, P | principle 4: the criteria already beat what these rules removed, except where a pick needs it; the rules hid best connections (walking to the train's next stop) and depended on a capped search | decided in discussion (McRAPTOR `bcd0055`, server `95f1d02`) | the property tests compare with brute forces without these rules |
-| A cancelled stop is ridden through, not boarded or left, and is no visit | S, P | the train runs through it; "visited" only mattered for "no station twice" | decided in discussion; `95f1d02` | `the_fastest_connection_may_come_back_to_a_stop_it_passed_cancelled` (failed before `95f1d02`) |
-| Never back to the origin | S, P | riding out and back would make a connection leave within the window though it really starts later | principle (closes a window loophole); `bcd0055`, `95f1d02` | `raptor.test.ts` "walking back to the origin is cut" |
+| A cancelled stop is ridden through, not boarded or left, and is no visit | S, P | the train runs through it; "visited" only mattered for "no station twice" | decided in discussion; `95f1d02` | `the_earliest_arrival_may_come_back_to_a_stop_it_passed_cancelled` (failed before `95f1d02`) |
+| Never back to the origin | S, P | with the window, riding out and back made a connection leave within it though it really started later; with the box the direct one beats such a loop, so without missed changes it only prunes the list, but with them it would catch a train that left before the box's start, and a train out and back plus a walk would be a walk-only connection | principle (closed a window loophole); `bcd0055`, `95f1d02`; kept with the box after the page's property test found the counterexample | `raptor.test.ts` "walking back to the origin is cut", "with no change missed, never back to the origin only prunes", "never back to the origin: a change missed there doesn't catch a train that left before the box's start" |
 | Back to where the first train is boarded is allowed | S, P | the page forbade it (the window loophole after a walk from the origin), the server didn't; such loops are rare and almost always beaten, and the rule cost a label field and a dominance condition | page rule from `bcd0055`, removed after review of #144 (decided in discussion) | `raptor.test.ts` "walking back to where the first train was boarded … is allowed, as on the server" |
 | Walks may follow walks | S, P | a walk of several footpaths is still a walk; the old "one footpath" limit had no reason | decided in discussion; server `95f1d02`, page `7c15f6a` | `walks_may_follow_walks_the_shortest_way`; `raptor.test.ts` walk tests (`91e1da1`) |
 | …along the shortest way only | S | any chain would also draw walking back and forth at every minute the limits allow | implementer's choice, `95f1d02`; the page follows any chain but only over the walks drawn, so both use the same | `walks_may_follow_walks_the_shortest_way` |
 | Staying on a train is no change | S, P | otherwise leaving and boarding the same train at a stop draws a wait at every stop | implementer's choice, `95f1d02`; page: runs joined (`bcd0055`) | `staying_on_a_train_is_no_change_…`; `raptor.test.ts` "riding through where they meet is staying on" |
 | Boarding the same train again further on is allowed | S, P | e.g. walk ahead to its next stop, leaving later; not beaten, so listed | follows from principle 4 | property tests |
 | A ride ends where the train first stops at the destination | S only | riding past and coming back after a missed change set the fastest "earlier" | implementer's choice, `95f1d02`, before the latest-time-reached rule reached the server; may be redundant since (not checked); the page rides on (section 6) | property test (brute force has the same rule) |
-| Fallbacks: leave within 2 h, at most 3 changes, none missed, at most 1 h above the fastest from there | S, P | what to do when a change is missed: soon, simple, not much later | kept from the old fallbacks | `fallback_tests.rs`, `from_each_draws_what_every_connection_uses`; `fallback.test.ts` |
+| Fallbacks: the main search again from the change, leaving after the missed train, none missed, the same tolerance from the earliest arrival from there; in arrive mode too | S, P | what to do when a change is missed is the same question as the search, from there; one knob instead of the old 2 h window, 3 changes and 1 h above the fastest | decided in discussion (this change; replaced the old fallbacks' constants) | `fallbacks_leave_after_the_missed_train_and_arrive_within_the_tolerance_of_the_earliest_from_there`, `from_each_…`; `fallback.test.ts` "no window: one leaving hours after …", "at most the tolerance later than the earliest arrival from there" |
 | Fallbacks are the best from the change by the four criteria (McRAPTOR), all shown, by landing | P | the old first three by landing were mostly variants of the best one, which who just missed a train easily misses too; the best give the next good train and the latest that still works | decided in discussion, `a7aa5cc` (tests, four failed before), `bfda39b` | `fallback.test.ts` "every one no other beats …" |
 | After a walk, fallbacks from both places, neither beating the other's; joined by `once` and `ridesBack` | P | two travellers: a later departure from where the next train leaves may be out of reach from where the train arrived (BUS 5 at W 09:04, at Hbf 09:06) | decided in discussion, `bfda39b`; the join rules kept from the old fallbacks | `fallback.test.ts` "two travellers, neither beats the other", "riding or walking back …", "boarded where it calls first" |
 | From where the next train leaves, the search itself boards a train right there (`rideFirst`), not a filter on its result | P | filtered afterwards, a train beaten only by a walk first from there was lost with it (RB 6 beaten by walk + BUS 5), and the change had no fallback | bug found in review of PR #146 | `fallback.test.ts` "a train boarded right there stays …"; `raptor.test.ts` random networks (brute force restricted to a train first) |
@@ -699,6 +788,11 @@ Stated as claims, with their evidence, so they can be checked again later.
   fallback sources pair every arrival with every departure, some pieces are
   drawn that no search in the page will use. They are drawn faintly as part
   of the network and never listed.
+- **The box can be wide.** With no departure window, a search with a large
+  tolerance covers every departure that can arrive in time: more rough-route
+  requests (an hour each across the departures the estimate allows), a
+  bigger timetable and network. One knob bounds it; what it costs on real
+  searches is not measured yet (section 7).
 - **Completeness of the timetable is bounded elsewhere.** The passes are
   complete over the timetable they get, but the timetable is the corridor
   the rough routes found, with at most 20 trains completed. A connection
