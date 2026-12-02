@@ -158,9 +158,11 @@ describe("bestConnections: the rules", () => {
     expect(search(net)).toEqual(["2:0>9@20"]);
   });
 
-  test("walking back to where the first train was boarded, after a walk from the origin, is cut", () => {
+  test("walking back to where the first train was boarded, after a walk from the origin, is allowed, as on the server", () => {
     // Walk 0 to 1, train 1 to 2 (the connection leaves at 8), walk back to 1 at 17
-    // and train 3 from 1 at 20: it really leaves at 18, after the window.
+    // and train 3 from 1 at 20. Only the origin is never come back to: within a window
+    // ending at 15 this loop is the one connection; with a later window walking straight
+    // to train 3 (leaving at 18, no change) beats it.
     const net = [
       walk(0, 1, 2),
       ride(1, [
@@ -173,7 +175,7 @@ describe("bestConnections: the rules", () => {
         [9, 30],
       ]),
     ];
-    expect(search(net, [], { until: 15 * M })).toEqual([]);
+    expect(search(net, [], { until: 15 * M })).toEqual(["walk 0>1@8 1:1>2@10 walk 2>1@15 3:1>9@20"]);
     expect(search(net)).toEqual(["walk 0>1@18 3:1>9@20"]);
   });
 
@@ -305,9 +307,9 @@ describe("bestConnections: walks on from walks", () => {
     expect(search(after)).toEqual(["2:0>9@20"]);
   });
 
-  test("walks on after a train never lead back to where the first train was boarded, nor does a train after them", () => {
+  test("walks on after a train may lead back to where the first train was boarded, and a train through it", () => {
     // Walk 0 to 1, train 1 to 2 (the connection leaves at 8), walk to 3; back to 1 on foot
-    // (train 3 from 1 at 20) or on train 2 through 1 really leaves at 18 or 23, after the window.
+    // (train 3 from 1 at 20) or on train 2 through 1: within a window ending at 15 both count.
     const net = [
       walk(0, 1, 2),
       ride(1, [
@@ -326,7 +328,11 @@ describe("bestConnections: walks on from walks", () => {
         [9, 35],
       ]),
     ];
-    expect(search(net, [], { until: 15 * M })).toEqual([]);
+    // Train 2 boarded back at 1 at 25 lands as boarded at 3 at 20, with 8 minutes to change instead of 4.
+    expect(search(net, [], { until: 15 * M })).toEqual([
+      "walk 0>1@8 1:1>2@10 walk 2>3@15 walk 3>1@16 3:1>9@20",
+      "walk 0>1@8 1:1>2@10 walk 2>3@15 walk 3>1@16 2:1>9@25",
+    ]);
     expect(search(net)).toEqual(["walk 0>1@23 2:1>9@25", "walk 0>1@18 3:1>9@20"]);
   });
 
