@@ -1,0 +1,2974 @@
+{
+ "journeys": [
+  {
+   "rating": 0,
+   "isAdditional": false,
+   "interchanges": 1,
+   "legs": [
+    {
+     "duration": 420,
+     "origin": {
+      "id": "7001001|0|2U.",
+      "name": "KA Durlacher Tor/KIT-Campus Süd (U)",
+      "disassembledName": "2U.",
+      "type": "platform",
+      "pointType": "TRACK",
+      "coord": [
+       49.008931,
+       8.417106
+      ],
+      "niveau": 0,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:08212:1001",
+       "name": "KA Durlacher Tor/KIT-Campus Süd (U)",
+       "disassembledName": "Durlacher Tor/KIT-Campus Süd (U)",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:8212000:15",
+        "name": "Karlsruhe",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "7001001"
+       },
+       "coord": [
+        49.008931,
+        8.417106
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       1,
+       4
+      ],
+      "departureTimeBaseTimetable": "2026-12-03T06:24:00Z",
+      "departureTimePlanned": "2026-12-03T06:24:00Z",
+      "departureTimeEstimated": "2026-12-03T06:24:00Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B10890619_0ORIG_KADurlacherTorKIT-CampusSuedU.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "stoppingPointPlanned": "2U.",
+       "areaGid": "de:08212:1001",
+       "area": "0",
+       "platform": "2U.",
+       "platformName": "2U.",
+       "plannedPlatformName": "2U."
+      }
+     },
+     "destination": {
+      "id": "7000801|0|11",
+      "name": "Karlsruhe-Durlach",
+      "disassembledName": "11",
+      "type": "platform",
+      "pointType": "TRACK",
+      "coord": [
+       49.002249,
+       8.462759
+      ],
+      "niveau": 0,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:08212:801",
+       "name": "Karlsruhe-Durlach",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:8212000:6",
+        "name": "Durlach",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "7000801"
+       },
+       "coord": [
+        49.002249,
+        8.462759
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       0,
+       1,
+       13
+      ],
+      "arrivalTimeBaseTimetable": "2026-12-03T06:31:00Z",
+      "arrivalTimePlanned": "2026-12-03T06:31:00Z",
+      "arrivalTimeEstimated": "2026-12-03T06:31:00Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B10890620_1ORIG_Karlsruhe-Durlach.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "stoppingPointPlanned": "11",
+       "areaGid": "de:08212:801",
+       "area": "0",
+       "platform": "11",
+       "platformName": "11",
+       "plannedPlatformName": "11"
+      }
+     },
+     "transportation": {
+      "id": "ddb:920S5:D:R:j26",
+      "name": "S-Bahn S5",
+      "number": "S5",
+      "product": {
+       "id": 3,
+       "class": 1,
+       "name": "S-Bahn",
+       "iconId": 2
+      },
+      "operator": {
+       "code": "AVG",
+       "id": "A6",
+       "name": "Albtal-Verkehrs-Gesellschaft"
+      },
+      "destination": {
+       "id": "7900050",
+       "name": "Pforzheim Hauptbahnhof",
+       "type": "stop"
+      },
+      "properties": {
+       "trainName": "S-Bahn",
+       "trainType": "S",
+       "trainNumber": "85051",
+       "tripCode": 1454,
+       "timetablePeriod": "Jahresfahrplan 2026",
+       "lineDisplay": "LINE",
+       "attributes": [
+        "PLAN_LOWFLOORVEHICLE",
+        "PLAN_WHEELCHAIRACCESS"
+       ]
+      }
+     },
+     "hints": [
+      {
+       "content": "Linie S5: Fahrradmitnahme begrenzt möglich",
+       "providerCode": "A__FK",
+       "type": "Timetable",
+       "properties": {
+        "subnet": "ddb"
+       }
+      },
+      {
+       "content": "Linie S5: Teilstrecke nur 2.Kl.",
+       "providerCode": "A___2",
+       "type": "Timetable",
+       "properties": {
+        "subnet": "ddb"
+       }
+      }
+     ],
+     "stopSequence": [
+      {
+       "isGlobalId": true,
+       "id": "de:08212:1001",
+       "name": "KA Durlacher Tor/KIT-Campus Süd (U)",
+       "disassembledName": "Durlacher Tor/KIT-Campus Süd (U)",
+       "type": "stop",
+       "pointType": "TRACK",
+       "coord": [
+        49.008931,
+        8.417106
+       ],
+       "niveau": 0,
+       "parent": {
+        "id": "placeID:8212000:15",
+        "name": "Karlsruhe",
+        "type": "locality"
+       },
+       "productClasses": [
+        1,
+        4
+       ],
+       "properties": {
+        "stopId": "7001001",
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "2U.",
+        "area": "0",
+        "platformName": "2U.",
+        "plannedPlatformName": "2U."
+       },
+       "departureTimePlanned": "2026-12-03T06:24:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08212:6",
+       "name": "Karlsruhe Gottesauer Platz/BGV",
+       "disassembledName": "Gottesauer Platz/BGV",
+       "type": "stop",
+       "pointType": "TRACK",
+       "coord": [
+        49.007488,
+        8.424895
+       ],
+       "niveau": 0,
+       "parent": {
+        "id": "placeID:8212000:15",
+        "name": "Karlsruhe",
+        "type": "locality"
+       },
+       "productClasses": [
+        1,
+        4
+       ],
+       "properties": {
+        "stopId": "7000006",
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "2.",
+        "area": "0",
+        "platformName": "2.",
+        "plannedPlatformName": "2."
+       },
+       "arrivalTimePlanned": "2026-12-03T06:25:00Z",
+       "departureTimePlanned": "2026-12-03T06:25:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08212:7",
+       "name": "KA Tullastraße/Alter Schlachthof",
+       "disassembledName": "Tullastraße/Alter Schlachthof",
+       "type": "stop",
+       "pointType": "TRACK",
+       "coord": [
+        49.00625,
+        8.431785
+       ],
+       "niveau": 0,
+       "parent": {
+        "id": "placeID:8212000:15",
+        "name": "Karlsruhe",
+        "type": "locality"
+       },
+       "productClasses": [
+        1,
+        3,
+        4,
+        5,
+        17
+       ],
+       "properties": {
+        "stopId": "7000007",
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "2B",
+        "area": "0",
+        "platformName": "2B",
+        "plannedPlatformName": "2B"
+       },
+       "arrivalTimePlanned": "2026-12-03T06:26:00Z",
+       "departureTimePlanned": "2026-12-03T06:27:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08212:9",
+       "name": "Karlsruhe Weinweg",
+       "disassembledName": "Weinweg",
+       "type": "stop",
+       "pointType": "TRACK",
+       "coord": [
+        49.004412,
+        8.441487
+       ],
+       "niveau": 0,
+       "parent": {
+        "id": "placeID:8212000:15",
+        "name": "Karlsruhe",
+        "type": "locality"
+       },
+       "productClasses": [
+        1,
+        3,
+        4
+       ],
+       "properties": {
+        "stopId": "7000009",
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "2.",
+        "area": "0",
+        "platformName": "2.",
+        "plannedPlatformName": "2."
+       },
+       "arrivalTimePlanned": "2026-12-03T06:28:00Z",
+       "departureTimePlanned": "2026-12-03T06:28:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08212:10",
+       "name": "Durlach Untermühlstraße",
+       "disassembledName": "Untermühlstraße",
+       "type": "stop",
+       "pointType": "TRACK",
+       "coord": [
+        49.00199,
+        8.455429
+       ],
+       "niveau": 0,
+       "parent": {
+        "id": "placeID:8212000:6",
+        "name": "Durlach",
+        "type": "locality"
+       },
+       "productClasses": [
+        1,
+        3,
+        4
+       ],
+       "properties": {
+        "stopId": "7000010",
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "2.",
+        "area": "0",
+        "platformName": "2.",
+        "plannedPlatformName": "2."
+       },
+       "arrivalTimePlanned": "2026-12-03T06:29:00Z",
+       "departureTimePlanned": "2026-12-03T06:30:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08212:801",
+       "name": "Karlsruhe-Durlach",
+       "type": "stop",
+       "pointType": "TRACK",
+       "coord": [
+        49.002249,
+        8.462759
+       ],
+       "niveau": 0,
+       "parent": {
+        "id": "placeID:8212000:6",
+        "name": "Durlach",
+        "type": "locality"
+       },
+       "productClasses": [
+        0,
+        1,
+        13
+       ],
+       "properties": {
+        "stopId": "7000801",
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "11",
+        "area": "0",
+        "platformName": "11",
+        "plannedPlatformName": "11",
+        "zone": "vrn:"
+       },
+       "arrivalTimePlanned": "2026-12-03T06:31:00Z"
+      }
+     ],
+     "footPathInfo": [
+      {
+       "position": "AFTER",
+       "duration": 300
+      }
+     ],
+     "infos": [],
+     "coords": [
+      [
+       49.008878,
+       8.417355
+      ],
+      [
+       49.008785,
+       8.418058
+      ],
+      [
+       49.008655,
+       8.418819
+      ],
+      [
+       49.008526,
+       8.419503
+      ],
+      [
+       49.008336,
+       8.420491
+      ],
+      [
+       49.007985,
+       8.422354
+      ],
+      [
+       49.007858,
+       8.423007
+      ],
+      [
+       49.007787,
+       8.423357
+      ],
+      [
+       49.007721,
+       8.4237
+      ],
+      [
+       49.007657,
+       8.423986
+      ],
+      [
+       49.007604,
+       8.424228
+      ],
+      [
+       49.007412,
+       8.425223
+      ],
+      [
+       49.007324,
+       8.425695
+      ],
+      [
+       49.007243,
+       8.426099
+      ],
+      [
+       49.007129,
+       8.42696
+      ],
+      [
+       49.006974,
+       8.427821
+      ],
+      [
+       49.007002,
+       8.427718
+      ],
+      [
+       49.007024,
+       8.427646
+      ],
+      [
+       49.007055,
+       8.427533
+      ],
+      [
+       49.007151,
+       8.426998
+      ],
+      [
+       49.007273,
+       8.426108
+      ],
+      [
+       49.007348,
+       8.425707
+      ],
+      [
+       49.007498,
+       8.424918
+      ],
+      [
+       49.007348,
+       8.425707
+      ],
+      [
+       49.007273,
+       8.426108
+      ],
+      [
+       49.007151,
+       8.426998
+      ],
+      [
+       49.007055,
+       8.427533
+      ],
+      [
+       49.006471,
+       8.430658
+      ],
+      [
+       49.006442,
+       8.430825
+      ],
+      [
+       49.006339,
+       8.43137
+      ],
+      [
+       49.006291,
+       8.431639
+      ],
+      [
+       49.00613,
+       8.432495
+      ],
+      [
+       49.006104,
+       8.432629
+      ],
+      [
+       49.00607,
+       8.432815
+      ],
+      [
+       49.00604,
+       8.432979
+      ],
+      [
+       49.005896,
+       8.433705
+      ],
+      [
+       49.005877,
+       8.433811
+      ],
+      [
+       49.005873,
+       8.433734
+      ],
+      [
+       49.005874,
+       8.433695
+      ],
+      [
+       49.005893,
+       8.433564
+      ],
+      [
+       49.005752,
+       8.434284
+      ],
+      [
+       49.00523,
+       8.437016
+      ],
+      [
+       49.005082,
+       8.43783
+      ],
+      [
+       49.004569,
+       8.440558
+      ],
+      [
+       49.004435,
+       8.441287
+      ],
+      [
+       49.004338,
+       8.441809
+      ],
+      [
+       49.004269,
+       8.44219
+      ],
+      [
+       49.003947,
+       8.443826
+      ],
+      [
+       49.003738,
+       8.444928
+      ],
+      [
+       49.003649,
+       8.445417
+      ],
+      [
+       49.002569,
+       8.45187
+      ],
+      [
+       49.00251,
+       8.452192
+      ],
+      [
+       49.002439,
+       8.452645
+      ],
+      [
+       49.002199,
+       8.454085
+      ],
+      [
+       49.00188,
+       8.455976
+      ],
+      [
+       49.00179,
+       8.456521
+      ],
+      [
+       49.001624,
+       8.457543
+      ],
+      [
+       49.00157,
+       8.457899
+      ],
+      [
+       49.001467,
+       8.458511
+      ],
+      [
+       49.001455,
+       8.458612
+      ],
+      [
+       49.001446,
+       8.458707
+      ],
+      [
+       49.001443,
+       8.458798
+      ],
+      [
+       49.001493,
+       8.45853
+      ],
+      [
+       49.001598,
+       8.45791
+      ],
+      [
+       49.001652,
+       8.457554
+      ],
+      [
+       49.001722,
+       8.457119
+      ],
+      [
+       49.001819,
+       8.456529
+      ],
+      [
+       49.001901,
+       8.456022
+      ],
+      [
+       49.002028,
+       8.455265
+      ],
+      [
+       49.001901,
+       8.456022
+      ],
+      [
+       49.001819,
+       8.456529
+      ],
+      [
+       49.001722,
+       8.457119
+      ],
+      [
+       49.001652,
+       8.457554
+      ],
+      [
+       49.001598,
+       8.45791
+      ],
+      [
+       49.001493,
+       8.45853
+      ],
+      [
+       49.001443,
+       8.458798
+      ],
+      [
+       49.001444,
+       8.458897
+      ],
+      [
+       49.001447,
+       8.45898
+      ],
+      [
+       49.001462,
+       8.459118
+      ],
+      [
+       49.001471,
+       8.459183
+      ],
+      [
+       49.001529,
+       8.459431
+      ],
+      [
+       49.001837,
+       8.460476
+      ],
+      [
+       49.002008,
+       8.461046
+      ],
+      [
+       49.002105,
+       8.461339
+      ],
+      [
+       49.002185,
+       8.46156
+      ],
+      [
+       49.00232,
+       8.461905
+      ],
+      [
+       49.002651,
+       8.46272
+      ],
+      [
+       49.002758,
+       8.462996
+      ]
+     ],
+     "properties": {
+      "vehicleAccess": [
+       {
+        "height": 0,
+        "halfWidth": 0,
+        "doorWidth": 0,
+        "attributes": 1073741824,
+        "areaToStay": 0,
+        "areaToMove": 0
+       }
+      ],
+      "PlanLowFloorVehicle": "1",
+      "PlanWheelChairAccess": "1"
+     }
+    },
+    {
+     "duration": 1020,
+     "origin": {
+      "isGlobalId": true,
+      "id": "de:08212:801:2:1",
+      "name": "Karlsruhe-Durlach",
+      "disassembledName": "1",
+      "type": "platform",
+      "pointType": "TRACK",
+      "coord": [
+       49.002214,
+       8.463046
+      ],
+      "niveau": 0,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:08212:801",
+       "name": "Karlsruhe-Durlach",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:8212000:6",
+        "name": "Durlach",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "7000801"
+       },
+       "coord": [
+        49.002249,
+        8.462759
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       0,
+       1,
+       13
+      ],
+      "departureTimeBaseTimetable": "2026-12-03T06:36:00Z",
+      "departureTimePlanned": "2026-12-03T06:36:00Z",
+      "departureTimeEstimated": "2026-12-03T06:36:00Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B10890620_1ORIG_Karlsruhe-Durlach.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "AREA_NIVEAU_GIS": "0.00",
+       "stoppingPointPlanned": "1",
+       "areaGid": "de:08212:801:2",
+       "area": "2",
+       "platform": "1",
+       "platformName": "1",
+       "plannedPlatformName": "1",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "equipment": 0,
+          "maxWeight": 0,
+          "distanceTrack": 0,
+          "lengthAvail": 0,
+          "widthAvail": 0,
+          "attributes": 0,
+          "stepFromStreet": 0
+         }
+        }
+       ]
+      }
+     },
+     "destination": {
+      "isGlobalId": true,
+      "id": "de:08231:50:2:3",
+      "name": "Pforzheim Hauptbahnhof",
+      "disassembledName": "3",
+      "type": "platform",
+      "pointType": "TRACK",
+      "coord": [
+       48.894032,
+       8.703399
+      ],
+      "niveau": 0,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:08231:50",
+       "name": "Pforzheim Hauptbahnhof",
+       "disassembledName": "Hauptbahnhof",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:8231000:14",
+        "name": "Pforzheim",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "7900050"
+       },
+       "coord": [
+        48.893979,
+        8.703247
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       0,
+       1,
+       13
+      ],
+      "arrivalTimeBaseTimetable": "2026-12-03T06:53:00Z",
+      "arrivalTimePlanned": "2026-12-03T06:53:00Z",
+      "arrivalTimeEstimated": "2026-12-03T06:53:00Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B10890621_1DEST_PforzheimHauptbahnhof.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "stoppingPointPlanned": "3",
+       "areaGid": "de:08231:50:2",
+       "area": "2",
+       "platform": "3",
+       "platformName": "3",
+       "plannedPlatformName": "3",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "equipment": 0,
+          "maxWeight": 0,
+          "distanceTrack": 0,
+          "lengthAvail": 0,
+          "widthAvail": 0,
+          "attributes": 0,
+          "stepFromStreet": 0
+         }
+        }
+       ]
+      }
+     },
+     "transportation": {
+      "id": "ddb:90T01: :H:j26",
+      "name": "R-Bahn RE 1",
+      "disassembledName": "RE1",
+      "number": "RE 1",
+      "description": "Karlsruhe - Mühlacker - Stuttgart - Aalen",
+      "product": {
+       "id": 8,
+       "class": 13,
+       "name": "R-Bahn",
+       "iconId": 6
+      },
+      "operator": {
+       "code": "GA",
+       "id": "GA",
+       "name": "Arverio Baden-Württemberg"
+      },
+      "destination": {
+       "id": "5006115",
+       "name": "Stuttgart Hauptbahnhof",
+       "type": "stop"
+      },
+      "properties": {
+       "trainName": "Regional-Express",
+       "trainType": "RE",
+       "trainNumber": "19005",
+       "tripCode": 7,
+       "timetablePeriod": "Jahresfahrplan 2026",
+       "lineDisplay": "LINE",
+       "OperatorURL": "https://www.arverio-bw.de/"
+      }
+     },
+     "hints": [
+      {
+       "content": "Linie RE 1: Barrierefreies Fahrzeug",
+       "providerCode": "A__RG",
+       "type": "Timetable",
+       "properties": {
+        "subnet": "ddb"
+       }
+      },
+      {
+       "content": "Linie RE 1: Beförderung von Gruppen eingeschränkt",
+       "providerCode": "A__GL",
+       "type": "Timetable",
+       "properties": {
+        "subnet": "ddb"
+       }
+      },
+      {
+       "content": "Linie RE 1: Fahrradmitnahme begrenzt möglich",
+       "providerCode": "A__FK",
+       "type": "Timetable",
+       "properties": {
+        "subnet": "ddb"
+       }
+      }
+     ],
+     "stopSequence": [
+      {
+       "isGlobalId": true,
+       "id": "de:08212:801:2:1",
+       "name": "Karlsruhe-Durlach",
+       "disassembledName": "1",
+       "type": "platform",
+       "pointType": "TRACK",
+       "coord": [
+        49.002214,
+        8.463046
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:08212:801",
+        "name": "Karlsruhe-Durlach",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:8212000:6",
+         "name": "Durlach",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "7000801"
+        },
+        "coord": [
+         49.002249,
+         8.462759
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        0,
+        1,
+        13
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "AREA_NIVEAU_GIS": "0.00",
+        "stoppingPointPlanned": "1",
+        "areaGid": "de:08212:801:2",
+        "area": "2",
+        "platform": "1",
+        "platformName": "1",
+        "plannedPlatformName": "1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:"
+       },
+       "departureTimePlanned": "2026-12-03T06:36:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08236:1794:1:1",
+       "name": "Wilferdingen-Singen Bahnhof",
+       "disassembledName": "1",
+       "type": "platform",
+       "pointType": "TRACK",
+       "coord": [
+        48.953724,
+        8.572874
+       ],
+       "niveau": 1,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:08236:1794",
+        "name": "Wilferdingen-Singen Bahnhof",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:8236071:3",
+         "name": "Remchingen",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "7901794"
+        },
+        "coord": [
+         48.953748,
+         8.572731
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        1,
+        6,
+        13,
+        17
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "1",
+        "stoppingPointPlanned": "1",
+        "areaGid": "de:08236:1794:1",
+        "area": "1",
+        "platform": "1",
+        "platformName": "1",
+        "plannedPlatformName": "1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-03T06:44:00Z",
+       "departureTimePlanned": "2026-12-03T06:44:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08231:50:2:3",
+       "name": "Pforzheim Hauptbahnhof",
+       "disassembledName": "3",
+       "type": "platform",
+       "pointType": "TRACK",
+       "coord": [
+        48.894032,
+        8.703399
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:08231:50",
+        "name": "Pforzheim Hauptbahnhof",
+        "disassembledName": "Hauptbahnhof",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:8231000:14",
+         "name": "Pforzheim",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "7900050"
+        },
+        "coord": [
+         48.893979,
+         8.703247
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        0,
+        1,
+        13
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "3",
+        "areaGid": "de:08231:50:2",
+        "area": "2",
+        "platform": "3",
+        "platformName": "3",
+        "plannedPlatformName": "3",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-03T06:53:00Z"
+      }
+     ],
+     "infos": [],
+     "coords": [
+      [
+       49.00221,
+       8.46305
+      ],
+      [
+       49.002484,
+       8.4637
+      ],
+      [
+       49.00363,
+       8.466402
+      ],
+      [
+       49.004058,
+       8.467466
+      ],
+      [
+       49.004595,
+       8.468808
+      ],
+      [
+       49.005241,
+       8.470413
+      ],
+      [
+       49.005289,
+       8.470536
+      ],
+      [
+       49.005523,
+       8.471128
+      ],
+      [
+       49.006158,
+       8.472709
+      ],
+      [
+       49.006671,
+       8.474004
+      ],
+      [
+       49.006838,
+       8.474448
+      ],
+      [
+       49.007005,
+       8.474927
+      ],
+      [
+       49.007126,
+       8.475286
+      ],
+      [
+       49.007168,
+       8.475419
+      ],
+      [
+       49.007271,
+       8.475775
+      ],
+      [
+       49.007386,
+       8.47619
+      ],
+      [
+       49.007499,
+       8.476625
+      ],
+      [
+       49.007594,
+       8.477027
+      ],
+      [
+       49.007663,
+       8.477327
+      ],
+      [
+       49.007758,
+       8.477787
+      ],
+      [
+       49.007875,
+       8.478469
+      ],
+      [
+       49.007937,
+       8.47888
+      ],
+      [
+       49.007994,
+       8.479304
+      ],
+      [
+       49.008043,
+       8.479736
+      ],
+      [
+       49.00808,
+       8.480105
+      ],
+      [
+       49.008123,
+       8.480631
+      ],
+      [
+       49.008147,
+       8.481044
+      ],
+      [
+       49.008164,
+       8.48142
+      ],
+      [
+       49.008176,
+       8.48182
+      ],
+      [
+       49.008181,
+       8.48231
+      ],
+      [
+       49.008183,
+       8.482809
+      ],
+      [
+       49.00817,
+       8.483322
+      ],
+      [
+       49.008162,
+       8.483497
+      ],
+      [
+       49.008134,
+       8.483953
+      ],
+      [
+       49.008088,
+       8.484492
+      ],
+      [
+       49.008067,
+       8.484784
+      ],
+      [
+       49.008038,
+       8.485072
+      ],
+      [
+       49.008019,
+       8.485236
+      ],
+      [
+       49.007939,
+       8.485856
+      ],
+      [
+       49.007899,
+       8.486119
+      ],
+      [
+       49.007813,
+       8.486627
+      ],
+      [
+       49.007712,
+       8.487132
+      ],
+      [
+       49.007574,
+       8.487797
+      ],
+      [
+       49.007464,
+       8.488254
+      ],
+      [
+       49.007357,
+       8.488664
+      ],
+      [
+       49.007283,
+       8.48892
+      ],
+      [
+       49.007127,
+       8.489431
+      ],
+      [
+       49.006949,
+       8.489969
+      ],
+      [
+       49.006858,
+       8.490223
+      ],
+      [
+       49.006462,
+       8.491317
+      ],
+      [
+       49.006066,
+       8.492406
+      ],
+      [
+       49.005844,
+       8.493043
+      ],
+      [
+       49.005753,
+       8.493325
+      ],
+      [
+       49.005675,
+       8.493577
+      ],
+      [
+       49.005579,
+       8.493894
+      ],
+      [
+       49.005429,
+       8.494428
+      ],
+      [
+       49.005374,
+       8.494639
+      ],
+      [
+       49.005327,
+       8.494829
+      ],
+      [
+       49.005276,
+       8.495045
+      ],
+      [
+       49.005224,
+       8.495281
+      ],
+      [
+       49.005175,
+       8.495512
+      ],
+      [
+       49.005124,
+       8.495767
+      ],
+      [
+       49.005069,
+       8.496075
+      ],
+      [
+       49.004997,
+       8.496531
+      ],
+      [
+       49.004936,
+       8.496973
+      ],
+      [
+       49.004909,
+       8.497205
+      ],
+      [
+       49.004881,
+       8.49748
+      ],
+      [
+       49.004843,
+       8.497923
+      ],
+      [
+       49.00482,
+       8.498271
+      ],
+      [
+       49.0048,
+       8.498756
+      ],
+      [
+       49.004791,
+       8.499173
+      ],
+      [
+       49.004791,
+       8.499478
+      ],
+      [
+       49.0048,
+       8.499994
+      ],
+      [
+       49.004814,
+       8.500338
+      ],
+      [
+       49.004839,
+       8.500782
+      ],
+      [
+       49.004905,
+       8.501662
+      ],
+      [
+       49.004938,
+       8.502125
+      ],
+      [
+       49.005039,
+       8.503394
+      ],
+      [
+       49.005103,
+       8.504247
+      ],
+      [
+       49.005644,
+       8.511157
+      ],
+      [
+       49.005975,
+       8.515244
+      ],
+      [
+       49.006072,
+       8.516649
+      ],
+      [
+       49.006183,
+       8.518022
+      ],
+      [
+       49.006314,
+       8.519688
+      ],
+      [
+       49.006334,
+       8.519966
+      ],
+      [
+       49.006405,
+       8.520856
+      ],
+      [
+       49.006547,
+       8.522765
+      ],
+      [
+       49.006572,
+       8.523311
+      ],
+      [
+       49.006585,
+       8.523832
+      ],
+      [
+       49.006575,
+       8.524732
+      ],
+      [
+       49.00656,
+       8.52513
+      ],
+      [
+       49.006539,
+       8.525499
+      ],
+      [
+       49.006507,
+       8.52596
+      ],
+      [
+       49.006472,
+       8.526317
+      ],
+      [
+       49.006393,
+       8.526977
+      ],
+      [
+       49.006312,
+       8.527527
+      ],
+      [
+       49.006226,
+       8.52804
+      ],
+      [
+       49.006179,
+       8.528284
+      ],
+      [
+       49.006117,
+       8.528587
+      ],
+      [
+       49.005985,
+       8.52917
+      ],
+      [
+       49.005897,
+       8.529512
+      ],
+      [
+       49.005658,
+       8.530316
+      ],
+      [
+       49.005601,
+       8.530499
+      ],
+      [
+       49.005354,
+       8.531201
+      ],
+      [
+       49.005282,
+       8.531388
+      ],
+      [
+       49.005009,
+       8.532049
+      ],
+      [
+       49.004548,
+       8.533025
+      ],
+      [
+       49.004203,
+       8.533636
+      ],
+      [
+       49.003873,
+       8.534191
+      ],
+      [
+       49.003448,
+       8.534798
+      ],
+      [
+       49.002996,
+       8.535385
+      ],
+      [
+       49.002545,
+       8.535887
+      ],
+      [
+       49.00219,
+       8.536238
+      ],
+      [
+       49.001809,
+       8.536584
+      ],
+      [
+       49.001568,
+       8.536781
+      ],
+      [
+       49.00112,
+       8.537126
+      ],
+      [
+       49.000728,
+       8.53739
+      ],
+      [
+       49.000307,
+       8.537636
+      ],
+      [
+       48.999945,
+       8.537821
+      ],
+      [
+       48.999324,
+       8.538078
+      ],
+      [
+       48.998184,
+       8.538447
+      ],
+      [
+       48.995783,
+       8.53921
+      ],
+      [
+       48.995479,
+       8.5393
+      ],
+      [
+       48.994805,
+       8.539514
+      ],
+      [
+       48.993833,
+       8.539814
+      ],
+      [
+       48.992901,
+       8.540107
+      ],
+      [
+       48.992584,
+       8.540213
+      ],
+      [
+       48.99238,
+       8.540273
+      ],
+      [
+       48.992084,
+       8.540357
+      ],
+      [
+       48.991376,
+       8.540612
+      ],
+      [
+       48.991298,
+       8.540644
+      ],
+      [
+       48.990942,
+       8.540803
+      ],
+      [
+       48.990706,
+       8.54092
+      ],
+      [
+       48.990264,
+       8.541176
+      ],
+      [
+       48.990149,
+       8.541247
+      ],
+      [
+       48.989748,
+       8.541517
+      ],
+      [
+       48.989446,
+       8.541744
+      ],
+      [
+       48.989125,
+       8.542011
+      ],
+      [
+       48.988812,
+       8.542288
+      ],
+      [
+       48.988515,
+       8.542581
+      ],
+      [
+       48.988028,
+       8.543126
+      ],
+      [
+       48.987869,
+       8.543313
+      ],
+      [
+       48.987756,
+       8.543457
+      ],
+      [
+       48.987553,
+       8.543722
+      ],
+      [
+       48.987297,
+       8.54408
+      ],
+      [
+       48.986964,
+       8.544585
+      ],
+      [
+       48.986172,
+       8.545941
+      ],
+      [
+       48.985653,
+       8.546836
+      ],
+      [
+       48.985098,
+       8.547786
+      ],
+      [
+       48.98459,
+       8.548641
+      ],
+      [
+       48.98438,
+       8.548963
+      ],
+      [
+       48.984177,
+       8.549264
+      ],
+      [
+       48.983958,
+       8.549564
+      ],
+      [
+       48.983782,
+       8.549787
+      ],
+      [
+       48.983604,
+       8.550005
+      ],
+      [
+       48.983331,
+       8.550299
+      ],
+      [
+       48.983097,
+       8.550534
+      ],
+      [
+       48.982828,
+       8.55079
+      ],
+      [
+       48.982288,
+       8.55123
+      ],
+      [
+       48.981971,
+       8.551434
+      ],
+      [
+       48.981704,
+       8.551589
+      ],
+      [
+       48.981386,
+       8.551755
+      ],
+      [
+       48.980916,
+       8.55197
+      ],
+      [
+       48.980458,
+       8.552144
+      ],
+      [
+       48.979843,
+       8.552254
+      ],
+      [
+       48.979395,
+       8.552293
+      ],
+      [
+       48.978893,
+       8.552304
+      ],
+      [
+       48.978372,
+       8.552263
+      ],
+      [
+       48.978045,
+       8.552207
+      ],
+      [
+       48.977733,
+       8.552126
+      ],
+      [
+       48.977339,
+       8.552004
+      ],
+      [
+       48.97675,
+       8.551745
+      ],
+      [
+       48.976058,
+       8.551379
+      ],
+      [
+       48.975389,
+       8.551108
+      ],
+      [
+       48.974875,
+       8.550958
+      ],
+      [
+       48.974118,
+       8.550832
+      ],
+      [
+       48.973869,
+       8.550825
+      ],
+      [
+       48.973618,
+       8.550828
+      ],
+      [
+       48.973423,
+       8.550842
+      ],
+      [
+       48.973232,
+       8.550864
+      ],
+      [
+       48.973042,
+       8.550895
+      ],
+      [
+       48.972782,
+       8.550948
+      ],
+      [
+       48.972637,
+       8.550984
+      ],
+      [
+       48.972492,
+       8.551027
+      ],
+      [
+       48.972185,
+       8.551131
+      ],
+      [
+       48.972005,
+       8.551205
+      ],
+      [
+       48.971826,
+       8.551286
+      ],
+      [
+       48.971668,
+       8.551364
+      ],
+      [
+       48.971508,
+       8.551449
+      ],
+      [
+       48.971352,
+       8.551541
+      ],
+      [
+       48.971196,
+       8.551637
+      ],
+      [
+       48.971023,
+       8.551753
+      ],
+      [
+       48.970852,
+       8.551873
+      ],
+      [
+       48.97051,
+       8.552119
+      ],
+      [
+       48.967733,
+       8.554133
+      ],
+      [
+       48.965178,
+       8.555983
+      ],
+      [
+       48.964118,
+       8.556761
+      ],
+      [
+       48.963194,
+       8.557429
+      ],
+      [
+       48.962092,
+       8.558233
+      ],
+      [
+       48.961775,
+       8.558458
+      ],
+      [
+       48.961023,
+       8.559001
+      ],
+      [
+       48.959339,
+       8.560227
+      ],
+      [
+       48.958712,
+       8.560677
+      ],
+      [
+       48.957743,
+       8.56138
+      ],
+      [
+       48.957341,
+       8.561687
+      ],
+      [
+       48.957173,
+       8.561821
+      ],
+      [
+       48.956859,
+       8.562097
+      ],
+      [
+       48.956549,
+       8.562408
+      ],
+      [
+       48.956192,
+       8.562815
+      ],
+      [
+       48.955978,
+       8.563083
+      ],
+      [
+       48.955628,
+       8.563587
+      ],
+      [
+       48.955249,
+       8.564218
+      ],
+      [
+       48.955002,
+       8.564705
+      ],
+      [
+       48.954894,
+       8.564936
+      ],
+      [
+       48.95473,
+       8.565302
+      ],
+      [
+       48.954573,
+       8.565703
+      ],
+      [
+       48.954353,
+       8.566341
+      ],
+      [
+       48.954235,
+       8.566734
+      ],
+      [
+       48.954126,
+       8.567117
+      ],
+      [
+       48.954027,
+       8.567574
+      ],
+      [
+       48.953922,
+       8.568148
+      ],
+      [
+       48.953885,
+       8.568413
+      ],
+      [
+       48.953839,
+       8.568781
+      ],
+      [
+       48.953781,
+       8.569398
+      ],
+      [
+       48.953752,
+       8.56989
+      ],
+      [
+       48.95373,
+       8.570359
+      ],
+      [
+       48.953721,
+       8.570852
+      ],
+      [
+       48.95372,
+       8.571652
+      ],
+      [
+       48.953721,
+       8.572294
+      ],
+      [
+       48.953719,
+       8.57281
+      ],
+      [
+       48.953723,
+       8.573543
+      ],
+      [
+       48.953728,
+       8.575553
+      ],
+      [
+       48.953746,
+       8.576523
+      ],
+      [
+       48.953763,
+       8.576856
+      ],
+      [
+       48.953796,
+       8.577299
+      ],
+      [
+       48.953828,
+       8.577607
+      ],
+      [
+       48.953853,
+       8.57782
+      ],
+      [
+       48.953957,
+       8.578518
+      ],
+      [
+       48.954024,
+       8.578889
+      ],
+      [
+       48.954091,
+       8.579242
+      ],
+      [
+       48.954293,
+       8.580115
+      ],
+      [
+       48.954363,
+       8.580369
+      ],
+      [
+       48.95442,
+       8.580585
+      ],
+      [
+       48.954463,
+       8.580732
+      ],
+      [
+       48.954622,
+       8.581244
+      ],
+      [
+       48.954834,
+       8.581852
+      ],
+      [
+       48.955851,
+       8.584413
+      ],
+      [
+       48.956056,
+       8.584912
+      ],
+      [
+       48.957025,
+       8.587325
+      ],
+      [
+       48.959036,
+       8.592298
+      ],
+      [
+       48.959713,
+       8.593966
+      ],
+      [
+       48.960782,
+       8.59664
+      ],
+      [
+       48.961727,
+       8.598949
+      ],
+      [
+       48.961948,
+       8.599505
+      ],
+      [
+       48.962135,
+       8.600027
+      ],
+      [
+       48.962299,
+       8.600524
+      ],
+      [
+       48.962477,
+       8.60112
+      ],
+      [
+       48.962609,
+       8.601667
+      ],
+      [
+       48.962768,
+       8.602457
+      ],
+      [
+       48.962824,
+       8.60279
+      ],
+      [
+       48.962869,
+       8.603114
+      ],
+      [
+       48.962941,
+       8.603671
+      ],
+      [
+       48.962997,
+       8.604389
+      ],
+      [
+       48.963019,
+       8.60478
+      ],
+      [
+       48.963029,
+       8.605077
+      ],
+      [
+       48.963033,
+       8.605324
+      ],
+      [
+       48.963018,
+       8.606023
+      ],
+      [
+       48.962981,
+       8.60656
+      ],
+      [
+       48.962901,
+       8.607256
+      ],
+      [
+       48.962811,
+       8.607774
+      ],
+      [
+       48.962699,
+       8.608354
+      ],
+      [
+       48.962571,
+       8.60887
+      ],
+      [
+       48.962501,
+       8.609106
+      ],
+      [
+       48.962365,
+       8.609527
+      ],
+      [
+       48.962227,
+       8.609909
+      ],
+      [
+       48.962058,
+       8.610319
+      ],
+      [
+       48.961739,
+       8.610979
+      ],
+      [
+       48.961539,
+       8.611332
+      ],
+      [
+       48.961276,
+       8.611765
+      ],
+      [
+       48.960909,
+       8.612286
+      ],
+      [
+       48.960331,
+       8.612993
+      ],
+      [
+       48.959569,
+       8.613846
+      ],
+      [
+       48.958994,
+       8.614434
+      ],
+      [
+       48.958631,
+       8.614753
+      ],
+      [
+       48.958333,
+       8.615001
+      ],
+      [
+       48.957834,
+       8.615385
+      ],
+      [
+       48.957559,
+       8.615585
+      ],
+      [
+       48.957225,
+       8.615816
+      ],
+      [
+       48.956762,
+       8.616111
+      ],
+      [
+       48.95613,
+       8.616473
+      ],
+      [
+       48.955012,
+       8.617
+      ],
+      [
+       48.954551,
+       8.617198
+      ],
+      [
+       48.95297,
+       8.617916
+      ],
+      [
+       48.952433,
+       8.618145
+      ],
+      [
+       48.952005,
+       8.618336
+      ],
+      [
+       48.951079,
+       8.618766
+      ],
+      [
+       48.950497,
+       8.619086
+      ],
+      [
+       48.949923,
+       8.619491
+      ],
+      [
+       48.949828,
+       8.619563
+      ],
+      [
+       48.949429,
+       8.619871
+      ],
+      [
+       48.948741,
+       8.620409
+      ],
+      [
+       48.948517,
+       8.62058
+      ],
+      [
+       48.946037,
+       8.622521
+      ],
+      [
+       48.945927,
+       8.622605
+      ],
+      [
+       48.945325,
+       8.623076
+      ],
+      [
+       48.94491,
+       8.623388
+      ],
+      [
+       48.944501,
+       8.62367
+      ],
+      [
+       48.944168,
+       8.623874
+      ],
+      [
+       48.943866,
+       8.624035
+      ],
+      [
+       48.94335,
+       8.624298
+      ],
+      [
+       48.943183,
+       8.624367
+      ],
+      [
+       48.941853,
+       8.624883
+      ],
+      [
+       48.940935,
+       8.625257
+      ],
+      [
+       48.940686,
+       8.625355
+      ],
+      [
+       48.939977,
+       8.625617
+      ],
+      [
+       48.937907,
+       8.626419
+      ],
+      [
+       48.935556,
+       8.627353
+      ],
+      [
+       48.935237,
+       8.62749
+      ],
+      [
+       48.934688,
+       8.627764
+      ],
+      [
+       48.9344,
+       8.627953
+      ],
+      [
+       48.934028,
+       8.628237
+      ],
+      [
+       48.93378,
+       8.628468
+      ],
+      [
+       48.933435,
+       8.628841
+      ],
+      [
+       48.932937,
+       8.629506
+      ],
+      [
+       48.932613,
+       8.630041
+      ],
+      [
+       48.932325,
+       8.63058
+      ],
+      [
+       48.932084,
+       8.631172
+      ],
+      [
+       48.931999,
+       8.63139
+      ],
+      [
+       48.931766,
+       8.632132
+      ],
+      [
+       48.93167,
+       8.632539
+      ],
+      [
+       48.931599,
+       8.632848
+      ],
+      [
+       48.931531,
+       8.633167
+      ],
+      [
+       48.93148,
+       8.633455
+      ],
+      [
+       48.931411,
+       8.633944
+      ],
+      [
+       48.931321,
+       8.634648
+      ],
+      [
+       48.931161,
+       8.636052
+      ],
+      [
+       48.931004,
+       8.637028
+      ],
+      [
+       48.930972,
+       8.637186
+      ],
+      [
+       48.930903,
+       8.637503
+      ],
+      [
+       48.930789,
+       8.637955
+      ],
+      [
+       48.930743,
+       8.638126
+      ],
+      [
+       48.930694,
+       8.638294
+      ],
+      [
+       48.930596,
+       8.638615
+      ],
+      [
+       48.930547,
+       8.638761
+      ],
+      [
+       48.930354,
+       8.639362
+      ],
+      [
+       48.929524,
+       8.64188
+      ],
+      [
+       48.929212,
+       8.642849
+      ],
+      [
+       48.929149,
+       8.64304
+      ],
+      [
+       48.927676,
+       8.647477
+      ],
+      [
+       48.927194,
+       8.648919
+      ],
+      [
+       48.926866,
+       8.649758
+      ],
+      [
+       48.926649,
+       8.650279
+      ],
+      [
+       48.92638,
+       8.650813
+      ],
+      [
+       48.926067,
+       8.651388
+      ],
+      [
+       48.925695,
+       8.651979
+      ],
+      [
+       48.925376,
+       8.652427
+      ],
+      [
+       48.92477,
+       8.65321
+      ],
+      [
+       48.921724,
+       8.657046
+      ],
+      [
+       48.92085,
+       8.658186
+      ],
+      [
+       48.920345,
+       8.658926
+      ],
+      [
+       48.919903,
+       8.659649
+      ],
+      [
+       48.919508,
+       8.660438
+      ],
+      [
+       48.918563,
+       8.662588
+      ],
+      [
+       48.917573,
+       8.664881
+      ],
+      [
+       48.917466,
+       8.66514
+      ],
+      [
+       48.915168,
+       8.670593
+      ],
+      [
+       48.914729,
+       8.671508
+      ],
+      [
+       48.914533,
+       8.671924
+      ],
+      [
+       48.914348,
+       8.672301
+      ],
+      [
+       48.914126,
+       8.672731
+      ],
+      [
+       48.913872,
+       8.673212
+      ],
+      [
+       48.913191,
+       8.674493
+      ],
+      [
+       48.912458,
+       8.675867
+      ],
+      [
+       48.912033,
+       8.676668
+      ],
+      [
+       48.911885,
+       8.676959
+      ],
+      [
+       48.911742,
+       8.677264
+      ],
+      [
+       48.911571,
+       8.677659
+      ],
+      [
+       48.911493,
+       8.677862
+      ],
+      [
+       48.911416,
+       8.678068
+      ],
+      [
+       48.911335,
+       8.678305
+      ],
+      [
+       48.911256,
+       8.678548
+      ],
+      [
+       48.911189,
+       8.678767
+      ],
+      [
+       48.911127,
+       8.678992
+      ],
+      [
+       48.911045,
+       8.679307
+      ],
+      [
+       48.910812,
+       8.680265
+      ],
+      [
+       48.910747,
+       8.680518
+      ],
+      [
+       48.910678,
+       8.680762
+      ],
+      [
+       48.910597,
+       8.681036
+      ],
+      [
+       48.910506,
+       8.681302
+      ],
+      [
+       48.910383,
+       8.681639
+      ],
+      [
+       48.910249,
+       8.681963
+      ],
+      [
+       48.910122,
+       8.682243
+      ],
+      [
+       48.910007,
+       8.682474
+      ],
+      [
+       48.909892,
+       8.682694
+      ],
+      [
+       48.909768,
+       8.68291
+      ],
+      [
+       48.909645,
+       8.683111
+      ],
+      [
+       48.909512,
+       8.683314
+      ],
+      [
+       48.90939,
+       8.683489
+      ],
+      [
+       48.90924,
+       8.683691
+      ],
+      [
+       48.909071,
+       8.683898
+      ],
+      [
+       48.908893,
+       8.6841
+      ],
+      [
+       48.908756,
+       8.68425
+      ],
+      [
+       48.90856,
+       8.684447
+      ],
+      [
+       48.908292,
+       8.684671
+      ],
+      [
+       48.907804,
+       8.685049
+      ],
+      [
+       48.907511,
+       8.685259
+      ],
+      [
+       48.906688,
+       8.685861
+      ],
+      [
+       48.906278,
+       8.686154
+      ],
+      [
+       48.905864,
+       8.686443
+      ],
+      [
+       48.905445,
+       8.686719
+      ],
+      [
+       48.904965,
+       8.687024
+      ],
+      [
+       48.904398,
+       8.687365
+      ],
+      [
+       48.903301,
+       8.688031
+      ],
+      [
+       48.901982,
+       8.688878
+      ],
+      [
+       48.898704,
+       8.69148
+      ],
+      [
+       48.898372,
+       8.691721
+      ],
+      [
+       48.898098,
+       8.69194
+      ],
+      [
+       48.897872,
+       8.692158
+      ],
+      [
+       48.897156,
+       8.692999
+      ],
+      [
+       48.896915,
+       8.693277
+      ],
+      [
+       48.896677,
+       8.693522
+      ],
+      [
+       48.896544,
+       8.693646
+      ],
+      [
+       48.896263,
+       8.693871
+      ],
+      [
+       48.89604,
+       8.69404
+      ],
+      [
+       48.89584,
+       8.694198
+      ],
+      [
+       48.895718,
+       8.694312
+      ],
+      [
+       48.895574,
+       8.694454
+      ],
+      [
+       48.895459,
+       8.694595
+      ],
+      [
+       48.895347,
+       8.694745
+      ],
+      [
+       48.895234,
+       8.694915
+      ],
+      [
+       48.895115,
+       8.695101
+      ],
+      [
+       48.894998,
+       8.695296
+      ],
+      [
+       48.894928,
+       8.695428
+      ],
+      [
+       48.89481,
+       8.69567
+      ],
+      [
+       48.894775,
+       8.695747
+      ],
+      [
+       48.894714,
+       8.695892
+      ],
+      [
+       48.894587,
+       8.696216
+      ],
+      [
+       48.894533,
+       8.696376
+      ],
+      [
+       48.894474,
+       8.696572
+      ],
+      [
+       48.894434,
+       8.696715
+      ],
+      [
+       48.894394,
+       8.696868
+      ],
+      [
+       48.894359,
+       8.697016
+      ],
+      [
+       48.894329,
+       8.697156
+      ],
+      [
+       48.89429,
+       8.697364
+      ],
+      [
+       48.894268,
+       8.697497
+      ],
+      [
+       48.894247,
+       8.697642
+      ],
+      [
+       48.894207,
+       8.697996
+      ],
+      [
+       48.894185,
+       8.69829
+      ],
+      [
+       48.894157,
+       8.698764
+      ],
+      [
+       48.894145,
+       8.699008
+      ],
+      [
+       48.89413,
+       8.699503
+      ],
+      [
+       48.894123,
+       8.699986
+      ],
+      [
+       48.894154,
+       8.700534
+      ],
+      [
+       48.894168,
+       8.700884
+      ],
+      [
+       48.894187,
+       8.702331
+      ],
+      [
+       48.89419,
+       8.702689
+      ]
+     ],
+     "properties": {
+      "vehicleAccess": [
+       {
+        "height": 0,
+        "halfWidth": 0,
+        "doorWidth": 0,
+        "attributes": 536870912,
+        "areaToStay": 0,
+        "areaToMove": 0
+       }
+      ]
+     }
+    }
+   ],
+   "daysOfService": {
+    "rvb": "0000000039E000000078F9F327CF9F3E000007CF000000000000000000000000000000000000000000000000"
+   }
+  }
+ ]
+}
