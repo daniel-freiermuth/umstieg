@@ -15,10 +15,12 @@ const sorted = (segments: readonly Segment[]): Segment[] =>
   [...segments].sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
 
 describe("narrow", () => {
+  // Origin: feature — narrow, aac781a (exhaustive web tests, no PR); data invented
   test("nothing picked lists nothing", () => {
     expect(narrow([])).toBeNull();
   });
 
+  // Origin: feature — picks list the best connections through them, b83b6dc (no PR); data invented
   test("connections must pass every pick that asks something of them", () => {
     const c = narrow([pick("Mannheim", 5), pick("anything", null), pick("Ludwigshafen", 2)]);
     expect(c?.needs).toEqual([
@@ -28,6 +30,7 @@ describe("narrow", () => {
     expect(c?.info).toBe("Mannheim + anything + Ludwigshafen");
   });
 
+  // Origin: feature — narrow, aac781a (exhaustive web tests, no PR); data invented
   test("the highlight is what every highlighted pick reaches, whatever the order", () => {
     const a = pick("a", null, [
       [0, 0, 10],
@@ -46,6 +49,7 @@ describe("narrow", () => {
     expect(ab?.key).toBe("r:a|c|r:b");
   });
 
+  // Origin: feature — narrow, aac781a (exhaustive web tests, no PR); data invented
   test("picks without a highlight have none together", () => {
     expect(narrow([pick("a", 1), pick("b", 1)])?.reach).toBeNull();
   });
@@ -60,6 +64,7 @@ describe("pinAfter", () => {
     ["nothing selected stays so", [3, 9], null, null],
     ["an empty list selects nothing", [], 7, null],
   ];
+  // Origin: feature — pinAfter, aac781a (exhaustive web tests, no PR); data invented
   for (const [name, chains, pinned, expected] of cases)
     test(name, () => {
       expect(pinAfter(chains, pinned)).toBe(expected);
@@ -67,6 +72,7 @@ describe("pinAfter", () => {
 });
 
 describe("toggle", () => {
+  // Origin: feature — toggle, aac781a (exhaustive web tests, no PR); data invented
   test("adds a new pick at the end and removes a picked one by id", () => {
     const a = pick("a", 1),
       b = pick("b", 2);
@@ -90,6 +96,7 @@ describe("atHeights", () => {
   // Where a marker is drawn: time and height.
   const drawn = (p: Picked | undefined): number[][] => (p?.pts ?? []).map(([t, y]) => [t, y]);
 
+  // Origin: bug — metric switch left pick markers at the old heights, e70a7d8 (PR #113, Flourish finding 8011); data invented
   test("a picked stretch follows its line in the new metric, through stops that only now have a height", () => {
     // A (station 0) at 0 → X (1) at 5 → C (2) at 10, picked where X had no
     // height: the line, and the pick, went straight A → C.
@@ -112,6 +119,7 @@ describe("atHeights", () => {
     expect(ride.pts[0]).toEqual([0, 120, 0]);
   });
 
+  // Origin: bug — metric switch left pick markers at the old heights, e70a7d8 (PR #113, Flourish finding 8011); data invented
   test("a picked stretch ending at a stop the new metric has no height for stays on the line past it", () => {
     const ride = stretch([0, 0], [5, 1]);
     expect(drawn(atHeights([ride], [piece([0, 0], [5, 1], [10, 2])], [10, null, 0])[0])).toEqual([
@@ -120,6 +128,7 @@ describe("atHeights", () => {
     ]);
   });
 
+  // Origin: mutant — kills Stryker survivors in atHeights' cuts (mutations not recorded), e705b98 (PR #113); data invented
   test("a picked stretch starting at a stop the new metric has no height for starts on the line before it", () => {
     const ride = stretch([15, 1], [20, 2]);
     expect(drawn(atHeights([ride], [piece([10, 0], [15, 1], [20, 2])], [10, null, 0])[0])).toEqual([
@@ -128,12 +137,14 @@ describe("atHeights", () => {
     ]);
   });
 
+  // Origin: mutant — kills Stryker survivors in atHeights' cuts (mutations not recorded), e705b98 (PR #113); data invented
   test("a picked stretch the line no longer runs along is left out", () => {
     // A has no height in the new metric, and the line starts at B.
     const ride = stretch([0, 0], [10, 1]);
     expect(atHeights([ride], [piece([0, 0], [10, 1], [20, 2])], [null, 20, 0])[0]?.pts).toEqual([]);
   });
 
+  // Origin: mutant — kills Stryker survivors in atHeights' cuts (mutations not recorded), e705b98 (PR #113); data invented
   test("a picked stretch ending at a stop with no height in a hop that takes no time ends where that hop starts", () => {
     // A at 0 → B at 10 → X at 10 → C at 10, picked A → X, X now without a height.
     const ride = stretch([0, 0], [10, 2]);
@@ -143,6 +154,7 @@ describe("atHeights", () => {
     ]);
   });
 
+  // Origin: bug — metric switch left pick markers at the old heights, e70a7d8 (PR #113, Flourish finding 8011); data invented
   test("a picked stretch keeps to its stops where the next or last hop takes no time", () => {
     // A at 0 → B at 10 → C at 10 → D at 20: B → C is a hop of its own.
     const line = piece([0, 0], [10, 1], [10, 2], [20, 3]);
@@ -197,6 +209,7 @@ describe("atHeights", () => {
     spot: { station: 2, t: 8 },
   };
 
+  // Origin: bug — metric switch left pick markers at the old heights, e70a7d8 (PR #113, Flourish finding 8011); data invented
   test("a station's row or a stay moves to the station's height, and is left out without one, as its line is", () => {
     const [s, w] = atHeights([station, stay], [], [null, 250, null]);
     expect(s?.pts).toEqual([
@@ -206,6 +219,7 @@ describe("atHeights", () => {
     expect(w?.pts).toEqual([]);
   });
 
+  // Origin: bug — metric switch left pick markers at the old heights, e70a7d8 (PR #113, Flourish finding 8011); data invented
   test("a station's row or a stay is back on its line after a metric that left its station out", () => {
     const [s, w] = atHeights(atHeights([station, stay], [], [null, null, null]), [], [null, 250, 30]);
     expect(s?.pts).toEqual([
@@ -265,6 +279,7 @@ describe("reachedOver", () => {
     reach: { key: "station:0", segments: net.reach(from), from },
   });
 
+  // Origin: bug — picks kept the old metric's reach after a metric switch, 75b5ce4 (PR #130, Flourish finding 8923); data invented
   test("a pick's highlight after a metric switch is what picking it there reaches, both ways", () => {
     // Changing to train 1 at X takes X on the lines.
     expect(sorted(withX.reach(from))).toEqual([
@@ -276,6 +291,7 @@ describe("reachedOver", () => {
     expect(reachedOver([picked(withoutX)], withX)).toEqual([picked(withX)]);
   });
 
+  // Origin: bug — picks kept the old metric's reach after a metric switch, 75b5ce4 (PR #130, Flourish finding 8923); data invented
   test("a picked moment at a station is named as the new heights' network names it, apart from moments reaching otherwise", () => {
     // A wait at station 0 from 0 to 100; train 0 leaves it at 50 for station 1,
     // which has no height at first: alike moments at 10 and 70 there, not after.
@@ -312,6 +328,7 @@ describe("reachedOver", () => {
     expect(moved?.reach?.key).not.toBe(after.moment(0, 70));
   });
 
+  // Origin: bug — picks kept the old metric's reach after a metric switch, 75b5ce4 (PR #130, Flourish finding 8923); data invented
   test("a picked stretch whose stops lose their height reaches what picking the line it lies on there does, and again its own after switching back", () => {
     const ride = (trip: number, ...raw: [number, number][]): Pick<Line, "kind" | "trip" | "raw"> => ({
       kind: "ride",
@@ -352,6 +369,7 @@ describe("reachedOver", () => {
     expect(covers(picked.reach?.segments ?? [], [], { piece: 4, from: 12, to: 22 })).toBe(false);
   });
 
+  // Origin: bug — picks kept the old metric's reach after a metric switch, 75b5ce4 (PR #130, Flourish finding 8923); data invented
   test("highlights from anything but one moment at a station keep their name", () => {
     const sources: Source[] = [
       from,
@@ -372,6 +390,7 @@ describe("reachedOver", () => {
     }
   });
 
+  // Origin: bug — picks kept the old metric's reach after a metric switch, 75b5ce4 (PR #130, Flourish finding 8923); data invented
   test("picks without a highlight stay as they are", () => {
     const plain = pick("walk", null);
     expect(reachedOver([plain], withX)).toEqual([plain]);

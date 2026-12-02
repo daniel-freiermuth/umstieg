@@ -16,6 +16,8 @@
 //! cancellation. Some tests add RE 4711 (Bergstadt Hbf 09:15 → 11:10), whose
 //! arrival only Transitous knows. Fictional names and EVA numbers keep the
 //! per-process DB caches apart from other tests.
+//!
+//! Origin: feature — the Amsel/Bergstadt/Zielhafen corridor is a fictional world (stations, trains, EVA numbers and times hand-made), aac781a (exhaustive tests commit, no PR); data invented
 
 #![expect(clippy::arithmetic_side_effects, reason = "fixture times")]
 
@@ -810,6 +812,7 @@ fn summary(text: &str) -> &str {
 // ---------------------------------------------------------------------------
 // Searches through search::run
 
+// Origin: feature — live search draws every ridden train with DB delays, 818d190 (PR #142); data invented
 #[tokio::test(flavor = "multi_thread")]
 async fn live_search_draws_every_train_ridden_with_its_delays() {
     let _serial = SERIAL.lock().await;
@@ -843,6 +846,7 @@ async fn live_search_draws_every_train_ridden_with_its_delays() {
     assert!(text.ends_with("\nData: Transitous, https://transitous.org/sources/ — live data where available.\nDeutsche Bahn Timetables API.\n"), "{text}");
 }
 
+// Origin: feature — stops of DB-only trains from Transitous, 221767b (no PR); data invented
 #[tokio::test(flavor = "multi_thread")]
 async fn trains_only_db_boards_know_get_their_stops_from_transitous() {
     let _serial = SERIAL.lock().await;
@@ -890,6 +894,7 @@ fn in_order(kinds: &[&str]) -> bool {
         && after.iter().skip(1).all(|&k| k == "asked_train" || k == "train")
 }
 
+// Origin: feature — progress sketch order (ends, answers, timetable, asked trains), d6caa8b (PR #115); data invented
 #[tokio::test(flavor = "multi_thread")]
 async fn a_search_draws_its_ends_answers_timetable_and_the_trains_it_asks_about_in_turn() {
     use crate::sketch::{Item, Place};
@@ -936,6 +941,7 @@ async fn a_search_draws_its_ends_answers_timetable_and_the_trains_it_asks_about_
     assert!(matches!(after.get(1), Some(&Item::AskedTrain { trip }) if leaves_at_0855(trip)), "{after:?} {trains:?}");
 }
 
+// Origin: feature — progress page fetches the sketch in pieces, d6caa8b (PR #115); data invented
 #[tokio::test(flavor = "multi_thread")]
 async fn the_progress_page_gets_the_sketch_in_pieces_until_the_search_is_done() {
     let _serial = SERIAL.lock().await;
@@ -982,6 +988,8 @@ async fn the_progress_page_gets_the_sketch_in_pieces_until_the_search_is_done() 
 
 /// No detour rule: ICE 101 to Kreuzhausen, there ICE 203 on, is drawn,
 /// though ICE 203 could have been boarded at Bergstadt.
+///
+/// Origin: feature — no detour rule in reachability, 366e417 (PR #144); data invented
 #[tokio::test(flavor = "multi_thread")]
 async fn detours_are_drawn() {
     let _serial = SERIAL.lock().await;
@@ -994,6 +1002,8 @@ async fn detours_are_drawn() {
 /// network holds both trains and the wait between them whatever
 /// `--missed-by` (other connections use them), and the page finds that
 /// change itself as far as `--missed-by` allows.
+///
+/// Origin: feature — --missed-by handed to the page, 366e417 (PR #144); data invented
 #[tokio::test(flavor = "multi_thread")]
 async fn missed_by_goes_to_the_page() {
     let _serial = SERIAL.lock().await;
@@ -1009,6 +1019,7 @@ async fn missed_by_goes_to_the_page() {
     assert!(drawn.windows(2).all(|w| w[0] == w[1]));
 }
 
+// Origin: feature — planned mode ignores delays, keeps cancellations, aac781a (exhaustive tests commit, no PR); data invented
 #[tokio::test(flavor = "multi_thread")]
 async fn planned_ignores_delays_but_keeps_cancellations() {
     let _serial = SERIAL.lock().await;
@@ -1030,6 +1041,7 @@ async fn planned_ignores_delays_but_keeps_cancellations() {
     assert!(text.contains("Data: Transitous, https://transitous.org/sources/ — planned times."), "{text}");
 }
 
+// Origin: feature — without DB keys only Transitous and EFA trains count, aac781a (exhaustive tests commit, no PR); data invented
 #[tokio::test(flavor = "multi_thread")]
 async fn without_db_only_transitous_and_efa_trains_count() {
     let _serial = SERIAL.lock().await;
@@ -1056,6 +1068,7 @@ async fn without_db_only_transitous_and_efa_trains_count() {
     assert!(!text.contains("DB requests") && !text.contains("Deutsche Bahn"), "{text}");
 }
 
+// Origin: feature — EFA failure costs only its trams, aac781a (exhaustive tests commit, no PR); data invented
 #[tokio::test(flavor = "multi_thread")]
 async fn efa_trouble_costs_its_trams_but_not_the_search() {
     let _serial = SERIAL.lock().await;
@@ -1084,6 +1097,7 @@ async fn efa_trouble_costs_its_trams_but_not_the_search() {
     }
 }
 
+// Origin: feature — Transitous asked in slices over the time box, f19a1de (PR #148); data invented
 #[tokio::test(flavor = "multi_thread")]
 async fn transitous_is_asked_for_the_departures_the_box_can_hold_in_slices() {
     let _serial = SERIAL.lock().await;
@@ -1112,6 +1126,8 @@ async fn transitous_is_asked_for_the_departures_the_box_can_hold_in_slices() {
 /// Arriving by a time, the planner is asked for what arrives by then; the
 /// departures searched run from its latest departure (08:40 for 10:45) less
 /// the tolerance and the hour's margin until the time less its shortest trip.
+///
+/// Origin: feature — arrive-by mode asks Transitous what arrives by then, f19a1de (PR #148); data invented
 #[tokio::test(flavor = "multi_thread")]
 async fn arriving_by_a_time_transitous_is_asked_what_arrives_by_then() {
     let _serial = SERIAL.lock().await;
@@ -1135,6 +1151,7 @@ async fn arriving_by_a_time_transitous_is_asked_what_arrives_by_then() {
     );
 }
 
+// Origin: feature — unknown station fails the search, aac781a (exhaustive tests commit, no PR); data invented
 #[tokio::test(flavor = "multi_thread")]
 async fn unknown_station_fails_the_search() {
     let _serial = SERIAL.lock().await;
@@ -1148,6 +1165,7 @@ async fn unknown_station_fails_the_search() {
     assert!(format!("{error:#}").starts_with("no stop named like \"Atlantis\" found"), "{error:#}");
 }
 
+// Origin: feature — search runs on a current-thread runtime (no panic paths), e51b80d (no PR); data invented
 #[tokio::test(flavor = "current_thread")]
 async fn search_runs_on_a_current_thread_runtime() {
     let _serial = SERIAL.lock().await;
@@ -1169,6 +1187,7 @@ async fn search_runs_on_a_current_thread_runtime() {
     );
 }
 
+// Origin: feature — out-of-range limits fail before asking (no panic paths), e51b80d (no PR); data invented
 #[tokio::test(flavor = "multi_thread")]
 async fn out_of_range_limits_set_in_code_fail_the_search_before_asking() {
     let _serial = SERIAL.lock().await;
@@ -1186,6 +1205,7 @@ async fn out_of_range_limits_set_in_code_fail_the_search_before_asking() {
     }
 }
 
+// Origin: feature — plot draws the trains as they ride, 818d190 (PR #142); data invented
 #[tokio::test(flavor = "multi_thread")]
 async fn the_plot_draws_the_trains_as_they_ride() {
     let _serial = SERIAL.lock().await;
@@ -1263,6 +1283,7 @@ async fn start_search(http: &reqwest::Client, site: &str, form: &[(&str, &str)])
     Started { link: url.to_string(), status: format!("{site}{status}"), query }
 }
 
+// Origin: feature — web front end runs a search to its plot, aac781a (exhaustive tests commit, no PR); data invented
 #[tokio::test(flavor = "multi_thread")]
 async fn web_front_end_runs_a_search_to_its_plot() {
     let _serial = SERIAL.lock().await;
@@ -1322,6 +1343,7 @@ async fn web_front_end_runs_a_search_to_its_plot() {
     assert_eq!(values["time_zone"], "America/New_York");
 }
 
+// Origin: feature — web front end reports bad input, aac781a (exhaustive tests commit, no PR); data invented
 #[tokio::test(flavor = "multi_thread")]
 async fn web_front_end_reports_bad_input() {
     let _serial = SERIAL.lock().await;
@@ -1373,6 +1395,7 @@ async fn web_front_end_reports_bad_input() {
 // ---------------------------------------------------------------------------
 // Fallbacks, nothing found, and the search's own remarks
 
+// Origin: feature — fallbacks of missed changes drawn in the network, 818d190 (PR #142); data invented
 #[tokio::test(flavor = "multi_thread")]
 async fn the_fallbacks_of_missed_changes_are_drawn() {
     let _serial = SERIAL.lock().await;
@@ -1405,6 +1428,7 @@ async fn the_fallbacks_of_missed_changes_are_drawn() {
     );
 }
 
+// Origin: feature — nothing running is reported without a plot, aac781a (exhaustive tests commit, no PR); data invented
 #[tokio::test(flavor = "multi_thread")]
 async fn nothing_running_is_reported_without_a_plot() {
     let _serial = SERIAL.lock().await;
@@ -1419,6 +1443,7 @@ async fn nothing_running_is_reported_without_a_plot() {
     assert!(!text.contains("earliest arrival") && !text.contains("Data:"), "{text}");
 }
 
+// Origin: feature — Trafikverket asked only for searches through Sweden, 8148ecc (no PR); data invented
 #[tokio::test(flavor = "multi_thread")]
 async fn trafikverket_only_looks_whether_a_search_passes_through_sweden() {
     let _serial = SERIAL.lock().await;

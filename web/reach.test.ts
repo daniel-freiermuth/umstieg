@@ -131,6 +131,7 @@ const changesAtB = new Plot(
 );
 
 describe("reach through a station-time", () => {
+  // Origin: feature — reach through a station-time, aac781a (exhaustive web tests, no PR); data invented
   test("forward everything leaving from then on, backward everything arriving by then", () => {
     // At B at 12: T3 arrives later (25), so it is not behind; its connection's
     // wait and onward train are ahead.
@@ -143,6 +144,7 @@ describe("reach through a station-time", () => {
     ]);
   });
 
+  // Origin: feature — reach through a station-time, aac781a (exhaustive web tests, no PR); data invented
   test("trains that left before are not ahead, trains arriving by then are behind", () => {
     expect(changesAtB.reach({ at: [[B, 40]] })).toEqual([
       "T1 0-10",
@@ -153,6 +155,7 @@ describe("reach through a station-time", () => {
     ]);
   });
 
+  // Origin: feature — reach through a station-time, aac781a (exhaustive web tests, no PR); data invented
   test("waits are clipped to the reachable time", () => {
     // On T3 (D 15 → B 25), as hovering it asks: waiting at B lights up from
     // 25 on, not from 10, where T1's connection starts waiting.
@@ -161,6 +164,7 @@ describe("reach through a station-time", () => {
     expect(changesAtB.reach(onT3)).toEqual(["T2 30-40", "T3 15-25", "T4 50-60", "waitB0 25-30", "waitB1 25-50"]);
   });
 
+  // Origin: feature — reach through a station-time, aac781a (exhaustive web tests, no PR); data invented
   test("back only and forward only", () => {
     expect(changesAtB.reach({ at: [], back: [[B, 27]] })).toEqual([
       "T1 0-10",
@@ -176,6 +180,7 @@ describe("reach through a station-time", () => {
     ]);
   });
 
+  // Origin: feature — reach through a station-time, aac781a (exhaustive web tests, no PR); data invented
   test("a station at any time: everything through it", () => {
     // From D only T3 leaves, so T1 (never via D) is out.
     expect(changesAtB.reach({ at: [], fwd: [[D, -Infinity]], back: [[D, Infinity]] })).toEqual([
@@ -226,6 +231,7 @@ describe("reach is transitive over everything plotted", () => {
     ["leaving as ICE 774 arrives", 19, 20, ["ICE772 20-40", "ICE774 0-40", "RB2 60-70", "waitZ 45-60"]],
     ["left before", 15, 18, ["ICE774 0-40"]],
   ];
+  // Origin: feature — reach is transitive through a station nobody changes at (real line names, hand-made times), aac781a (exhaustive web tests, no PR); data invented
   for (const [name, at, leave, expected] of cases)
     test(`changing at a station no connection changes at: ${name}`, () => {
       expect(kassel(at, leave).reach(onIce774)).toEqual(expected);
@@ -266,12 +272,14 @@ describe("reach is transitive over everything plotted", () => {
       ["U", "waitL1", "S2"],
     );
 
+  // Origin: feature — walks in reach, aac781a (exhaustive web tests, no PR); data invented
   test("walks connect too, if there is time", () => {
     // Arriving at Kassel at 20: at L at 25 walking 5 minutes, at 27 walking 7.
     expect(walking(5).reach(onIce774)).toEqual(["ICE774 0-40", "S2 26-35", "waitL1 25-26"]);
     expect(walking(7).reach(onIce774)).toEqual(["ICE774 0-40"]);
   });
 
+  // Origin: bug — walks didn't chain and the slower of two walks could win (found by the mutant pass), afbfda2 (no PR); data invented
   test("walks chain, both ways, and the shortest walk between two stations counts", () => {
     const F = 5;
     const plot = new Plot(
@@ -330,6 +338,7 @@ describe("reach is transitive over everything plotted", () => {
     ]);
   });
 
+  // Origin: mutant — kills a surviving Stryker mutant in reach's on-train stretches (mutation not recorded), afbfda2 (no PR); data invented
   test("on a train, its later and earlier stretches count, plotted or not in between", () => {
     // Train 7 from A to B and from C to D; no connection rides it from B to C.
     const plot = new Plot(
@@ -376,6 +385,7 @@ describe("reach is transitive over everything plotted", () => {
     ]);
   });
 
+  // Origin: feature — best connections listed, a train's stretches across gaps, 1923916 (no PR); data invented
   test("on a train, an earlier boarding (later alighting) than the hovered stretch counts across gaps", () => {
     // Train 9: A 10 → X 15, a gap (no connection rides X–Y), Y 18 → C 25 → E 35.
     const nine = {
@@ -430,6 +440,7 @@ describe("reach is transitive over everything plotted", () => {
     ]);
   });
 
+  // Origin: feature — best connections listed, zero-time stretches, 1923916 (no PR); data invented
   test("stretches taking no time lead onto others at that time, in any order", () => {
     // T2 leaves B at 10, where T1 arrives from A at 10, taking no time; T2 comes first.
     const forward = new Plot(
@@ -463,6 +474,7 @@ describe("reach is transitive over everything plotted", () => {
     expect(backward.reach({ at: [], back: [[C, 20]] })).toEqual(["T3 15-20", "T4 20-20"]);
   });
 
+  // Origin: mutant — kills a surviving Stryker mutant in reach's walks (mutation not recorded), afbfda2 (no PR); data invented
   test("walks there and back in no time end", () => {
     const plot = new Plot(
       {
@@ -484,6 +496,7 @@ describe("reach is transitive over everything plotted", () => {
     expect(plot.reach({ at: [[B, 10]] })).toEqual(["T1 0-10", "T2 20-30", "back 10-10", "there 10-10", "waitB 10-20"]);
   });
 
+  // Origin: bug — hover reach changed trains at a passed (cancelled) call, b921908 (PR #57, Flourish finding 6456); data invented
   test("a call a train only passes (cancelled) is no change: neither boarded nor left there", () => {
     // ICE 1 passes B (cancelled) at 30–32; RE 3 leaves B at 40; T2 stops at B at 35; RB 5 leaves C at 90.
     const plot = new Plot(
@@ -537,6 +550,7 @@ describe("reach is transitive over everything plotted", () => {
     expect([net.stays.get(B), net.touching.get(B), net.chainsAt(B, 31)]).toEqual([undefined, undefined, []]);
   });
 
+  // Origin: bug — hover reach boarded at a set-down-only stop, 026e7e8 (PR #94, Flourish finding 6967); data invented
   test("a call a train only sets down at is left there, never boarded", () => {
     // ICE 1 has no departure at B (10–10); S 2 reaches B at 4; RE 3 leaves B at 20.
     const plot = new Plot(
@@ -574,6 +588,7 @@ describe("reach is transitive over everything plotted", () => {
 });
 
 describe("network", () => {
+  // Origin: feature — network stretches with the listed connections riding them, 1923916 (no PR); data invented
   test("stretches of the network's rides, with the listed connections riding them", () => {
     const plot = new Plot(
       {
@@ -604,6 +619,7 @@ describe("network", () => {
     ]);
   });
 
+  // Origin: feature — network stays and who of the listed is there, 1923916 (no PR); data invented
   test("stays: waits and standing trains per station; who of the listed is there when", () => {
     const plot = new Plot(
       {
@@ -636,6 +652,7 @@ describe("network", () => {
     ]).toEqual([[0, 1], [], [], [0], []]);
   });
 
+  // Origin: feature — network walks and touched stations, aac781a (exhaustive web tests, no PR); data invented
   test("walks list the connections walking them; stations touched by any point", () => {
     const plot = new Plot(
       {
@@ -657,6 +674,7 @@ describe("network", () => {
     ]);
   });
 
+  // Origin: bug — hovering a walk no longer named the listed connections walking it, a4655ce (PR #142); data invented
   test("a listed connection's walk is the network's walk from and to the same stations at the same times, whatever its piece", () => {
     // The page makes the listed connections' pieces itself: `own` is `w` again, `later` starts at 20.
     const plot = new Plot(
@@ -676,6 +694,7 @@ describe("network", () => {
     expect([...net.walks].map(([pi, cs]) => [pi, [...cs]])).toEqual([[plot.index("w"), [0]]]);
   });
 
+  // Origin: bug — hovering a merged wait reused an earlier moment's reach, 778b1d9 (PR #50, Flourish finding 6399); data invented
   test("the moment at a station changes when a train leaves inside a wait the network merged", () => {
     // Waits 0–10 and 5–30 at B are one wait of the network; T3 leaves B at 10
     // inside it: reachable from B at 2, not from B at 20.
@@ -706,6 +725,7 @@ describe("network", () => {
     expect(net.moment(B, 11)).toEqual(net.moment(B, 20));
   });
 
+  // Origin: bug — moments at a wait walked to not told apart, 3dbface (PR #50, Flourish finding 6399); data invented
   test("the moment at a station changes when a wait walked to ends, also where no train leaves then", () => {
     // T2 leaves C at 10, missed by T1 arriving at 12: the network waits at C
     // from 10 to 12 (a change missed by a little), and nothing leaves C at 12.
@@ -729,6 +749,7 @@ describe("network", () => {
     expect(net.moment(B, 6)).not.toEqual(net.moment(B, 8));
   });
 
+  // Origin: bug — a stay's cached reach reused the first moment's walk cuts, 0ce3169 (PR #65, Flourish finding 6461); data invented
   test("the moment at a station changes with where a wait walked to is cut, also where nothing leaves or arrives", () => {
     // Walking 5 minutes from B one is at C from 7 on from B at 2, from 13 on
     // from B at 8: C's wait is reached from then on.
@@ -739,6 +760,7 @@ describe("network", () => {
     expect(net.moment(B, 2)).not.toEqual(net.moment(B, 8));
   });
 
+  // Origin: mutant — kills the Stryker mutants in net.moment that cut a wait walked to/from too much, 597b442 (PR #65); data invented
   test("the moment at a station stays the same while a wait walked to or from is reached whole", () => {
     // 5 minutes on foot between B and C either way: from B at 10 and 15 one is
     // at C by the start of its wait 20–30, from B at 35, 36 and 38 one could
@@ -762,6 +784,7 @@ describe("network", () => {
 });
 
 describe("runs and stays", () => {
+  // Origin: feature — runsOf, aac781a (exhaustive web tests, no PR); data invented
   test("runsOf merges overlapping and touching spans, in time order", () => {
     const spans = [
       { from: 40, to: 50 },
@@ -777,6 +800,7 @@ describe("runs and stays", () => {
     ]);
   });
 
+  // Origin: feature — stayAt, aac781a (exhaustive web tests, no PR); data invented
   test("stayAt clamps the time into the run and finds the spans covering it", () => {
     const spans = [
       { from: 10, to: 20, id: "a" },
@@ -817,6 +841,7 @@ const randomIntervals = (rnd: (n: number) => number, n: number): Interval[] =>
 const probes = Array.from({ length: 61 }, (_, i) => i / 2);
 
 describe("interval algebra", () => {
+  // Origin: property — mergeIntervals sorted/disjoint/same union against a point-set oracle on random intervals, aac781a (exhaustive web tests, no PR)
   test("mergeIntervals: sorted, disjoint, same union", () => {
     for (let seed = 1; seed <= 300; seed++) {
       const rnd = random(seed);
@@ -827,6 +852,7 @@ describe("interval algebra", () => {
     }
   });
 
+  // Origin: property — intersectReach against a point-set oracle on random interval lists, aac781a (exhaustive web tests, no PR)
   test("intersectReach: exactly what every list covers, in any order", () => {
     for (let seed = 1; seed <= 300; seed++) {
       const rnd = random(seed);
@@ -849,6 +875,7 @@ describe("interval algebra", () => {
     }
   });
 
+  // Origin: feature — intersectReach of nothing, aac781a (exhaustive web tests, no PR); data invented
   test("intersectReach of nothing is nothing", () => {
     expect(intersectReach([])).toEqual([]);
     expect(intersectReach([[[0, 1, 5]], []])).toEqual([]);
@@ -902,6 +929,7 @@ describe("reach on random timetables", () => {
       [a, (a + b) / 2, b].every((x) => outer.some(([qi, c, d]) => qi === pi && c <= x && x <= d)),
     );
 
+  // Origin: property — reach is monotone in start/arrival time on random timetables, aac781a (exhaustive web tests, no PR)
   test("starting earlier reaches at least as much ahead, arriving later at least as much behind", () => {
     let reaching = 0;
     for (let seed = 1; seed <= 200; seed++) {
@@ -923,6 +951,7 @@ describe("reach on random timetables", () => {
     expect(reaching).toBeGreaterThan(50);
   });
 
+  // Origin: property — a connection reaches itself on random timetables, aac781a (exhaustive web tests, no PR)
   test("a connection at a station reaches itself onward and backward", () => {
     // Every wait reached at its own time lights up its own connection whole.
     for (let seed = 1; seed <= 200; seed++) {
@@ -1037,6 +1066,7 @@ describe("reach on random timetables", () => {
     return out;
   }
 
+  // Origin: property — reach equals relaxing every stretch and walk to a fixpoint (slowReach) on random timetables, afbfda2 (mutant pass, no PR)
   test("the same as relaxing every stretch and walk until nothing changes", () => {
     const show = (segments: readonly Segment[]): string[] => segments.map((x) => x.join(" ")).sort();
     let reaching = 0;
@@ -1059,6 +1089,7 @@ describe("reach on random timetables", () => {
     expect(reaching).toBeGreaterThan(400);
   });
 
+  // Origin: property — alike moments at a station reach the same on random timetables, 0ce3169 (PR #65, Flourish finding 6461)
   test("two moments at a station alike reach the same", () => {
     const show = (segments: readonly Segment[]): string[] => segments.map((x) => x.join(" ")).sort();
     let alike = 0;
@@ -1081,6 +1112,7 @@ describe("reach on random timetables", () => {
 });
 
 describe("a picked stretch", () => {
+  // Origin: bug — a picked stretch led on from where it starts, be3557f (no PR traced); data invented
   test("leads on from where it ends, not from where it starts", () => {
     // Train 1 calls at B (standing 10–10) on its way from A to C; train 2 an
     // hour later. On train 1 from B to C one is never at B to wait for train 2,
@@ -1118,6 +1150,7 @@ describe("covers", () => {
     ]),
     wait(1, 20, 30),
   ];
+  // Origin: feature — hover previews the click (covers), e87b31d (no PR); data invented
   test("a stretch shares time with a segment of its piece", () => {
     const seg: Segment[] = [[0, 15, 22]];
     expect([
@@ -1131,6 +1164,7 @@ describe("covers", () => {
       covers([[1, 0, 5], ...seg], lines, { piece: 0, from: 10, to: 20 }),
     ]).toEqual([true, true, false, false, false, true]);
   });
+  // Origin: feature — hover previews the click (covers), e87b31d (no PR); data invented
   test("an instant stretch lies in a segment, ends included", () => {
     const seg: Segment[] = [[0, 15, 22]];
     expect([14, 15, 22, 23].map((t) => covers(seg, lines, { piece: 0, from: t, to: t }))).toEqual([
@@ -1140,6 +1174,7 @@ describe("covers", () => {
       false,
     ]);
   });
+  // Origin: feature — hover previews the click (covers), e87b31d (no PR); data invented
   test("a moment at a station lies in a wait or a standing train there", () => {
     const waiting: Segment[] = [[1, 20, 28]];
     const standing: Segment[] = [[0, 21, 40]];
@@ -1169,6 +1204,7 @@ describe("covers", () => {
       covers([[1, 15, 35]], lines, { station: 1, t: 30 }),
     ]).toEqual([true, false, true, false, false, false, false, true, false, true, true, true]);
   });
+  // Origin: bug — a passed (cancelled) call counted as the train being there, b921908 (PR #57, Flourish finding 6456); data invented
   test("a train only passing a station (cancelled) is not there", () => {
     const calls: ([number, number] | [number, number, number])[] = [
       [0, 10],
@@ -1181,6 +1217,7 @@ describe("covers", () => {
       covers(on, [ride(1, calls)], { station: 1, t: 23 }),
     ]).toEqual([false, true]);
   });
+  // Origin: feature — station names the highlight doesn't touch fade, d7214d9 (PR #61); data invented
   test("stationsOf: calls inside a segment and stays sharing time with it", () => {
     const of = (seg: Segment[]): number[] => [...stationsOf(seg, lines)].sort((a, b) => a - b);
     expect([

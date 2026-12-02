@@ -45,15 +45,18 @@ fn trips(itineraries: &[Itinerary]) -> BTreeSet<String> {
 
 // ---- answers within the window ----
 
+// Origin: feature — answers kept when a train leaves in the window, aac781a (tram cases: bug 29119b4); data invented
 #[test]
 fn departing_keeps_itineraries_with_a_train_leaving_in_the_window() {
     let o = ("o", "Origin");
     let d = ("d", "Dest");
     let cases = [
+        // Origin: feature — window edges, aac781a; data invented
         ("first minute", vec![leg(Some("t"), o, d, "08:00", "09:00")], true),
         ("last minute", vec![leg(Some("t"), o, d, "10:00", "11:00")], true),
         ("padded later", vec![leg(Some("t"), o, d, "10:01", "11:00")], false),
         ("before", vec![leg(Some("t"), o, d, "07:59", "09:00")], false),
+        // Origin: bug — EFA's journey starting before the asked time dropped ICE 273 at Mannheim (RNV 4 at 04:13), 29119b4; data invented (shape observed, times hand-made)
         (
             "earlier tram, train in the window",
             vec![
@@ -70,6 +73,7 @@ fn departing_keeps_itineraries_with_a_train_leaving_in_the_window() {
             ],
             false,
         ),
+        // Origin: feature — walks around the window, aac781a; data invented
         (
             "walk before the train",
             vec![leg(None, o, o, "07:50", "08:00"), leg(Some("t"), o, d, "08:00", "09:00")],
@@ -88,6 +92,7 @@ fn departing_keeps_itineraries_with_a_train_leaving_in_the_window() {
     }
 }
 
+// Origin: feature — no panic paths: windows past representable time end there, e51b80d; data invented
 #[test]
 fn windows_reaching_past_representable_time_end_there() {
     let o = ("o", "Origin");
@@ -99,6 +104,7 @@ fn windows_reaching_past_representable_time_end_there() {
     assert_eq!(starts(end - SignedDuration::from_mins(90), SignedDuration::MAX, SLICE).len(), 2);
 }
 
+// Origin: bug — `--window 0` asked nothing, 7fc2b23 (PR #11, Flourish finding 6143); data invented
 #[test]
 fn a_zero_window_still_asks_at_its_time() {
     assert_eq!(starts(at("08:00"), SignedDuration::ZERO, SLICE), vec![at("08:00")]);
@@ -115,6 +121,8 @@ const fn mins(m: i64) -> SignedDuration {
 /// arrival is 10:00 (leaving 08:30), its shortest trip 80 minutes (09:00 to
 /// 10:20): nothing leaving after 10:00 + 0:30 + the hour's margin − 1:20 =
 /// 10:10 can be in the box. An answer leaving before 08:00 counts for neither.
+///
+/// Origin: feature — the time box bounds the departures when leaving after a time, f19a1de (PR #148); data invented
 #[test]
 fn leaving_after_a_time_the_departures_run_to_the_earliest_arrival_and_tolerance_less_the_shortest_trip() {
     let (o, d) = (("o", "Origin"), ("d", "Dest"));
@@ -133,6 +141,8 @@ fn leaving_after_a_time_the_departures_run_to_the_earliest_arrival_and_tolerance
 /// departure still arriving by then is 10:00, its shortest trip 80 minutes:
 /// the departures run from 10:00 − 0:30 − the hour's margin = 08:30 to 12:00
 /// − 1:20 = 10:40. An answer arriving after 12:00 counts for neither.
+///
+/// Origin: feature — arrive-by mode bounds the departures, f19a1de (PR #148); data invented
 #[test]
 fn arriving_by_a_time_the_departures_run_from_the_latest_departure_less_tolerance_to_the_time_less_the_shortest_trip() {
     let (o, d) = (("o", "Origin"), ("d", "Dest"));
@@ -159,6 +169,7 @@ fn hub_names(hubs: &[Stop]) -> Vec<&str> {
     hubs.iter().map(|h| h.name.as_str()).collect()
 }
 
+// Origin: recorded — Neustadt, Böbig → Göteborg C, Transitous plan, 2026-10-24 (testdata/motis/plan_neustadt_goeteborg.json, aac781a)
 #[test]
 fn hubs_are_the_most_used_change_stations() {
     let origin = stop("de-DELFI_de:07316:3145", "Neustadt, Böbig");
@@ -176,6 +187,7 @@ fn hubs_are_the_most_used_change_stations() {
     assert!(pick_hubs(&fixture(), &query(origin, destination, Vec::new(), 0)).is_empty());
 }
 
+// Origin: feature — vias first, on top of auto hubs, aac781a (Lund C / Lund Centralstation as one hub: 1dbb6e3); data real (testdata/motis/plan_neustadt_goeteborg.json), vias invented
 #[test]
 fn vias_come_first_and_count_on_top_of_auto_hubs() {
     let origin = stop("de-DELFI_de:07316:3145", "Neustadt, Böbig");
@@ -330,6 +342,7 @@ async fn fake_efa(fake: FakeEfa) -> (Efa, Arc<FakeEfa>) {
 
 // ---- slices and collection ----
 
+// Origin: feature — windows asked in hour slices, aac781a; data invented
 #[tokio::test]
 async fn windows_are_asked_in_hour_slices() {
     let (motis, fake) =
@@ -373,6 +386,7 @@ fn corridor() -> FakeMotis {
         .route(vec![leg(Some("L2"), H, D, "12:46", "13:30")])
 }
 
+// Origin: feature — halves through hubs are collected, aac781a; data invented
 #[tokio::test]
 async fn collect_adds_halves_through_hubs() {
     let (motis, fake) = fake_motis(corridor()).await;
@@ -397,6 +411,7 @@ async fn collect_adds_halves_through_hubs() {
     assert_eq!(halves, ["h 08:00 3600", "h 09:00 3600", "x 08:00 3600", "x 09:00 3600"], "hour slices");
 }
 
+// Origin: feature — the planner's first whole answer is reported even after the window (Markaryd, observed), 7e041db; data invented
 #[tokio::test]
 async fn the_planners_first_whole_answer_is_kept_even_after_the_window() {
     // Nothing reaches Dest before 13:00 (the last bus has gone); a half to the
@@ -414,6 +429,7 @@ async fn the_planners_first_whole_answer_is_kept_even_after_the_window() {
     assert_eq!(rough.first, Some((at("08:10"), at("10:00"))));
 }
 
+// Origin: feature — failing hubs warn, failing baselines fail, aac781a; data invented
 #[tokio::test]
 async fn failing_hubs_become_warnings_failing_baselines_errors() {
     let (motis, _) = fake_motis(corridor().fail("o", "x")).await;
@@ -431,6 +447,7 @@ async fn failing_hubs_become_warnings_failing_baselines_errors() {
     assert!(collect(&motis, None, &q).await.is_err());
 }
 
+// Origin: feature — EFA asked between German stops, its failures only warn, aac781a; data invented (real stop ids, hand-made journeys)
 #[tokio::test]
 async fn efa_is_asked_between_german_stops_and_its_failures_only_warn() {
     let origin = ("de-DELFI_de:07332:116_G", "Bad Dürkheim");

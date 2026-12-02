@@ -23,6 +23,7 @@ const mannheim: Place = { name: "Mannheim Hbf", at: [49.47935, 8.46895] };
 const kobenhavn: Place = { name: "København H", at: [55.6727, 12.56497] };
 
 describe("decodeItem", () => {
+  // Origin: feature — the progress page's sketch of what the search has seen, d6caa8b (PR #115); data invented
   test("each kind, as the server sends it", () => {
     expect(
       decode(
@@ -79,6 +80,7 @@ describe("decodeItem", () => {
     expect(decode('{"kind":"asked_train","trip":5}')).toEqual({ kind: "asked_train", trip: 5 });
   });
 
+  // Origin: feature — the progress page's sketch of what the search has seen, d6caa8b (PR #115); data invented
   test("rejects malformed items by path", () => {
     const place = '{"name":"A","at":[1,2]}';
     const cases: [string, string][] = [
@@ -116,6 +118,7 @@ const stop = (at: [number, number], arrival: number | null, departure: number | 
 });
 
 describe("addStop", () => {
+  // Origin: feature — the progress page's sketch of what the search has seen, d6caa8b (PR #115); data invented
   test("keeps a stop per position in time order, by arrival, else departure", () => {
     const stops: Stop[] = [];
     addStop(stops, stop([2, 2], 200, 210));
@@ -130,6 +133,7 @@ describe("addStop", () => {
     ]);
   });
 
+  // Origin: feature — the progress page's sketch of what the search has seen, d6caa8b (PR #115); data invented
   test("a stop at the same time as another comes after it", () => {
     const stops: Stop[] = [stop([1, 1], 100, null)];
     addStop(stops, stop([2, 2], 100, null));
@@ -139,6 +143,7 @@ describe("addStop", () => {
     ]);
   });
 
+  // Origin: feature — the progress page's sketch of what the search has seen, d6caa8b (PR #115); data invented
   test("at a known position, fills in the times the stop lacks and keeps the rest", () => {
     const stops: Stop[] = [stop([1, 1], null, 100), stop([2, 2], 200, null)];
     addStop(stops, stop([1, 1], 90, 130));
@@ -150,6 +155,7 @@ describe("addStop", () => {
     expect(stops).toHaveLength(4);
   });
 
+  // Origin: feature — the progress page's sketch of what the search has seen, d6caa8b (PR #115); data invented
   test("leaves out a stop without times, and copies what it keeps", () => {
     const stops: Stop[] = [];
     addStop(stops, stop([1, 1], null, null));
@@ -164,12 +170,14 @@ describe("addStop", () => {
 const ends: Ends = { from: mannheim, to: kobenhavn, depart_from: 100, depart_until: 200 };
 
 describe("apply", () => {
+  // Origin: feature — the progress page's sketch of what the search has seen, d6caa8b (PR #115); data invented
   test("the ends and departure window", () => {
     const picture = emptyPicture();
     expect(apply(picture, { kind: "ends", ...ends })).toBeNull();
     expect(picture.ends).toEqual(ends);
   });
 
+  // Origin: feature — the progress page's sketch of what the search has seen, d6caa8b (PR #115); data invented
   test("trains add up from train items and what asked stations list", () => {
     const picture = emptyPicture();
     const place: Place = { name: "A", at: [1, 1] };
@@ -194,6 +202,7 @@ describe("apply", () => {
     ]);
   });
 
+  // Origin: feature — the progress page's sketch of what the search has seen, d6caa8b (PR #115); data invented
   test("the timetable replaces the trains, and later ones are left out; stations are still circled", () => {
     const picture = emptyPicture();
     apply(picture, { kind: "train", id: "t", stops: [stop([2, 2], 200, null)] });
@@ -213,12 +222,14 @@ describe("apply", () => {
     expect(picture.trains.size).toBe(0);
   });
 
+  // Origin: feature — the progress page's sketch of what the search has seen, d6caa8b (PR #115); data invented
   test("a timetable train asked about", () => {
     expect(apply(emptyPicture(), { kind: "asked_train", trip: 5 })).toEqual({ askedTrain: 5 });
   });
 });
 
 describe("km", () => {
+  // Origin: feature — the progress page's sketch of what the search has seen, d6caa8b (PR #115); data invented
   test("great-circle distances", () => {
     expect(km([0, 0], [0, 1])).toBeCloseTo(111.1949, 3);
     expect(km([60, 0], [60, 1])).toBeCloseTo(55.5969, 3);
@@ -230,11 +241,13 @@ describe("km", () => {
 
 describe("axis", () => {
   const line: Ends = { ...ends, from: { name: "S", at: [50, 8] }, to: { name: "G", at: [51, 10] } };
+  // Origin: feature — the progress page's sketch of what the search has seen, d6caa8b (PR #115); data invented
   test("the distance left along the line between the ends", () => {
     expect(axis([50, 8], line)).toBeCloseTo(179.9181, 3);
     expect(axis([51, 10], line)).toBeCloseTo(0, 6);
     expect(axis([50.2, 9.5], line)).toBeCloseTo(82.2267, 3);
   });
+  // Origin: feature — the progress page's sketch of what the search has seen, d6caa8b (PR #115); data invented
   test("ends at one place leave nothing", () => {
     expect(axis([52, 9], { ...line, to: line.from })).toBe(0);
   });
@@ -242,16 +255,19 @@ describe("axis", () => {
 
 describe("spread", () => {
   const values = Array.from({ length: 101 }, (_, i) => 100 - i);
+  // Origin: feature — the progress page's sketch of what the search has seen, d6caa8b (PR #115); data invented
   test("cuts the share at either end", () => {
     expect(spread(values, 0.02, [50, 50])).toEqual([2, 98]);
     expect(spread(values, 0, [50, 50])).toEqual([0, 100]);
     // The share of the gaps between the values, rounded down: 0.45 of 4 gaps is one value cut.
     expect(spread([4, 0, 3, 1, 2], 0.45, [2, 2])).toEqual([1, 3]);
   });
+  // Origin: feature — the progress page's sketch of what the search has seen, d6caa8b (PR #115); data invented
   test("widens to what must be kept", () => {
     expect(spread(values, 0.02, [-5, 120])).toEqual([-5, 120]);
     expect(spread([], 0.02, [3, 4])).toEqual([3, 4]);
   });
+  // Origin: feature — the progress page's sketch of what the search has seen, d6caa8b (PR #115); data invented
   test("leaves the values as they were", () => {
     const mine = [3, 1, 2];
     spread(mine, 0, [2, 2]);
@@ -259,12 +275,14 @@ describe("spread", () => {
   });
 });
 
+// Origin: feature — the progress page's sketch of what the search has seen, d6caa8b (PR #115); data invented
 test("unit puts a value into 0..1, an empty range at its middle", () => {
   expect(unit(15, [10, 30])).toBe(0.25);
   expect(unit(7, [7, 7])).toBe(0.5);
 });
 
 describe("corners", () => {
+  // Origin: feature — the progress page's sketch of what the search has seen, d6caa8b (PR #115); data invented
   test("arrival and departure at each stop with a height", () => {
     expect(
       corners([
@@ -280,6 +298,7 @@ describe("corners", () => {
       [300, 0],
     ]);
   });
+  // Origin: feature — the progress page's sketch of what the search has seen, d6caa8b (PR #115); data invented
   test("a stop at once arrived and gone is one point", () => {
     expect(
       corners([
@@ -291,6 +310,7 @@ describe("corners", () => {
       [200, 5],
     ]);
   });
+  // Origin: feature — the progress page's sketch of what the search has seen, d6caa8b (PR #115); data invented
   test("one point draws nothing", () => {
     expect(
       corners([
@@ -307,10 +327,12 @@ describe("nearest", () => {
     { name: "none", at: null, height: 1 },
     { name: "near", at: [50.001, 8], height: 1 },
   ];
+  // Origin: feature — the progress page's sketch of what the search has seen, d6caa8b (PR #115); data invented
   test("the nearest station within the distance", () => {
     expect(nearest(stations, [50.0012, 8], 1)).toBe(2);
     expect(nearest(stations, [49.9999, 8], 1)).toBe(0);
   });
+  // Origin: feature — the progress page's sketch of what the search has seen, d6caa8b (PR #115); data invented
   test("none that near", () => {
     expect(nearest(stations, [50.5, 8], 1)).toBeNull();
     expect(nearest(stations, [50.005, 8], 0.4)).toBeNull();

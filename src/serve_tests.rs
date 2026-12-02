@@ -35,6 +35,7 @@ fn job(result: Option<JobOutcome>) -> Job {
     }
 }
 
+// Origin: feature — form fields are the search options minus text-only ones, aac781a (exhaustive tests, no PR); data invented
 #[test]
 fn form_fields_are_the_search_options_minus_text_only_ones() {
     let fields = fields();
@@ -80,6 +81,7 @@ fn form_fields_are_the_search_options_minus_text_only_ones() {
     assert_eq!(advanced, BTreeSet::from(ADVANCED));
 }
 
+// Origin: mutant — kills surviving mutants of `fields_of` (field kinds) (afbfda2, no PR); data invented
 #[test]
 fn options_with_choices_or_free_text_get_their_own_kinds() {
     use clap::Arg;
@@ -104,6 +106,7 @@ fn options_with_choices_or_free_text_get_their_own_kinds() {
     assert!(fields[1..].iter().all(|f| f.choices.is_empty()));
 }
 
+// Origin: feature — excluded/advanced lists name real options, aac781a (exhaustive tests, no PR); data invented
 #[test]
 fn excluded_and_advanced_names_still_name_options() {
     // A renamed option would silently drop out of these lists (and into the form).
@@ -116,6 +119,7 @@ fn excluded_and_advanced_names_still_name_options() {
     }
 }
 
+// Origin: feature — parse builds the search from form values, aac781a (exhaustive tests, no PR); data invented
 #[test]
 fn parse_builds_the_search_from_form_values() {
     let args = parse(&params(&[
@@ -137,6 +141,7 @@ fn parse_builds_the_search_from_form_values() {
     assert_eq!((args.hubs, args.missed_by, args.min_transfer), (6, 5, 5));
 }
 
+// Origin: feature — picked stations searched by Transitous id, 8c732f6 (no PR); data invented
 #[test]
 fn picked_stations_carry_their_transitous_ids() {
     let args = parse(&params(&[
@@ -154,6 +159,7 @@ fn picked_stations_carry_their_transitous_ids() {
     assert!(!names.iter().any(|n| n.ends_with("_id")), "{names:?}");
 }
 
+// Origin: feature — form values taken literally, not as options, aac781a (exhaustive tests, no PR); data invented
 #[test]
 fn parse_takes_values_literally_even_if_they_look_like_options() {
     let args =
@@ -164,6 +170,7 @@ fn parse_takes_values_literally_even_if_they_look_like_options() {
     assert!(!args.arrive_by && !args.planned);
 }
 
+// Origin: feature — options the form doesn't offer are ignored, aac781a (exhaustive tests, no PR); data invented
 #[test]
 fn parse_ignores_options_the_form_does_not_offer() {
     let args = parse(&params(&[
@@ -179,6 +186,7 @@ fn parse_ignores_options_the_form_does_not_offer() {
     assert_eq!((args.from.as_str(), args.to.as_str()), ("A", "B"));
 }
 
+// Origin: bug — form errors named the command-line option, not the field, a8238b3 (PR #145); data invented
 #[test]
 fn parse_reports_invalid_values_in_one_paragraph_naming_the_field() {
     let cases = [
@@ -195,6 +203,7 @@ fn parse_reports_invalid_values_in_one_paragraph_naming_the_field() {
     }
 }
 
+// Origin: feature — finished jobs beyond the limit forgotten oldest first, aac781a (exhaustive tests, no PR); data invented
 #[test]
 fn admit_forgets_the_oldest_finished_jobs_beyond_the_limit() {
     let mut jobs = HashMap::new();
@@ -271,6 +280,7 @@ async fn get_page(app: &Arc<App>, uri: &str) -> (StatusCode, HashMap<String, Str
     (status, headers, String::from_utf8(body.to_vec()).unwrap())
 }
 
+// Origin: feature — form page embeds fields and given values, aac781a (exhaustive tests, no PR); data invented
 #[tokio::test]
 async fn form_page_embeds_fields_and_given_values() {
     let app = app("http://127.0.0.1:9");
@@ -284,6 +294,7 @@ async fn form_page_embeds_fields_and_given_values() {
     assert!(names.contains(&"from") && !names.contains(&"metric"));
 }
 
+// Origin: feature — invalid search shows the form again with the error, aac781a (exhaustive tests, no PR); data invented
 #[tokio::test]
 async fn invalid_search_shows_the_form_again_with_the_error() {
     let (api, transitous) = stand_in(json!([])).await;
@@ -297,6 +308,7 @@ async fn invalid_search_shows_the_form_again_with_the_error() {
     assert_eq!(transitous.requests.load(Ordering::SeqCst), 0);
 }
 
+// Origin: feature — out-of-range values rejected on the form, e51b80d (no-panic refactor, no PR); data invented
 #[tokio::test]
 async fn out_of_range_values_show_the_form_again_with_the_error() {
     let (api, transitous) = stand_in(json!([])).await;
@@ -338,6 +350,7 @@ fn log(status: &Value) -> Vec<&str> {
     status["log"].as_array().unwrap().iter().map(|l| l.as_str().unwrap()).collect()
 }
 
+// Origin: feature — search runs as a job reporting progress and failure, aac781a (exhaustive tests, no PR); data invented
 #[tokio::test(flavor = "multi_thread")]
 async fn search_runs_as_a_job_reporting_progress_and_failure() {
     // No stop matches: the search fails right after asking for the stations.
@@ -371,6 +384,7 @@ async fn search_runs_as_a_job_reporting_progress_and_failure() {
     finished(&app, 2).await;
 }
 
+// Origin: mutant — kills surviving mutants of the parallel-search limit (afbfda2, no PR); data invented
 #[tokio::test(flavor = "multi_thread")]
 async fn searches_beyond_the_parallel_limit_wait_their_turn() {
     let (api, _) = stand_in(json!([])).await;
@@ -397,6 +411,7 @@ async fn searches_beyond_the_parallel_limit_wait_their_turn() {
     assert!(log(&status).last().unwrap().ends_with("Failed"), "{status}");
 }
 
+// Origin: feature — the search's link is its permalink, bdaf82f (no PR); data invented
 #[tokio::test]
 async fn a_search_link_finds_its_search_again_and_shows_its_plot_once_done() {
     let app = app("http://127.0.0.1:9");
@@ -439,6 +454,7 @@ async fn a_search_link_finds_its_search_again_and_shows_its_plot_once_done() {
     assert_eq!(ending(&status), (json!(true), json!("no stop named like \"C\""), Value::Null));
 }
 
+// Origin: feature — fresh search replaces the kept one under its link, 1a0936f (PR #127); data invented
 #[tokio::test(flavor = "multi_thread")]
 async fn a_fresh_search_replaces_the_kept_one_under_its_own_link() {
     let app = app("http://127.0.0.1:9");
@@ -469,6 +485,7 @@ async fn a_fresh_search_replaces_the_kept_one_under_its_own_link() {
     assert_eq!(page, "<html>new plot</html>");
 }
 
+// Origin: feature — fresh search while one runs follows that one, 1a0936f (PR #127); data invented
 #[tokio::test]
 async fn a_fresh_search_while_one_runs_under_the_link_follows_that_one() {
     // Pressed twice, or while the link's search still runs: no second search
@@ -492,6 +509,7 @@ async fn sketch_from(app: &Arc<App>, uri: &str) -> Value {
     serde_json::from_str::<Value>(&body).unwrap()["sketch"].clone()
 }
 
+// Origin: feature — status tells the progress sketch from the item asked for, d6caa8b (PR #115); data invented
 #[tokio::test]
 async fn status_tells_the_sketch_from_the_item_asked_for_on() {
     let app = app("http://127.0.0.1:9");
@@ -509,6 +527,7 @@ async fn status_tells_the_sketch_from_the_item_asked_for_on() {
     assert_eq!(sketch_from(&app, "/job/1/status?sketch=two").await, trips(0), "not a number: from the start");
 }
 
+// Origin: feature — finished search's sketch goes with the first status saying so, d6caa8b (PR #115); data invented
 #[tokio::test(flavor = "multi_thread")]
 async fn a_finished_searchs_sketch_goes_with_the_first_status_saying_so() {
     let (api, _) = stand_in(json!([])).await;
@@ -526,6 +545,7 @@ async fn a_finished_searchs_sketch_goes_with_the_first_status_saying_so() {
     assert_eq!(lock(&app.jobs)[&1].sketch, []);
 }
 
+// Origin: bug — review: unfetched sketches of finished searches kept forever, 03f1247 (PR #115 review); data invented
 #[tokio::test]
 async fn a_finished_searchs_sketch_nobody_fetches_is_dropped_after_a_while() {
     let (api, _) = stand_in(json!([])).await;
@@ -541,6 +561,7 @@ async fn a_finished_searchs_sketch_nobody_fetches_is_dropped_after_a_while() {
     assert!(lock(&app.jobs)[&1].result.is_some(), "the result stays");
 }
 
+// Origin: bug — link with a relative time answered by a days-old search, d16e0a6 (PR #21, Flourish finding 6180); data invented
 #[tokio::test]
 async fn a_search_link_with_a_relative_time_is_not_answered_by_an_older_search() {
     let app = app("http://127.0.0.1:9");
@@ -586,6 +607,7 @@ async fn a_search_link_with_a_relative_time_is_not_answered_by_an_older_search()
     assert_eq!(lock(&app.jobs).len(), 2, "the dated link starts the search, not this one");
 }
 
+// Origin: feature — stop completion from Transitous after three characters, aac781a (exhaustive tests, no PR); data invented
 #[tokio::test]
 async fn stops_completes_from_transitous_after_three_characters() {
     let stops = json!([
@@ -613,6 +635,7 @@ async fn stops_completes_from_transitous_after_three_characters() {
     assert_eq!(code, StatusCode::BAD_GATEWAY);
 }
 
+// Origin: feature — job ids continue from the clock across restarts, a1d7ddd (no PR); data invented
 #[test]
 fn job_ids_continue_from_the_clock_across_restarts() {
     let before = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() * 1000;
@@ -620,6 +643,7 @@ fn job_ids_continue_from_the_clock_across_restarts() {
     assert!(first >= before && first < before + 2000, "{first} vs {before}");
 }
 
+// Origin: feature — progress replaces progress until the next stage, 15283f3 (no PR); data invented
 #[tokio::test]
 async fn progress_replaces_progress_until_the_next_stage() {
     let mut j = job(None);
