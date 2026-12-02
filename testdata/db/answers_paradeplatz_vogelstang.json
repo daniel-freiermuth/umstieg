@@ -1,0 +1,10 @@
+{
+ "/station/Mannheim%2C%20Paradeplatz": {
+  "body": "<stations>\n</stations>\n",
+  "status": 200
+ },
+ "/station/Vogelstang": {
+  "body": "<stations>\n</stations>\n",
+  "status": 200
+ }
+}

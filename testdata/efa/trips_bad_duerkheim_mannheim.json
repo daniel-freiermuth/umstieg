@@ -1,0 +1,10947 @@
+{
+ "journeys": [
+  {
+   "rating": 0,
+   "isAdditional": false,
+   "interchanges": 1,
+   "legs": [
+    {
+     "duration": 1500,
+     "origin": {
+      "isGlobalId": true,
+      "id": "de:07332:116:2:Tram",
+      "name": "Bad Dürkheim, Bahnhof",
+      "disassembledName": "Bahnhof",
+      "type": "platform",
+      "coord": [
+       49.461452,
+       8.170438
+      ],
+      "niveau": 0,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:07332:116",
+       "name": "Bad Dürkheim, Bahnhof",
+       "disassembledName": "Bahnhof",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:7332002:1",
+        "name": "Bad Dürkheim",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "6000116"
+       },
+       "coord": [
+        49.460979,
+        8.170447
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       4,
+       5,
+       6,
+       10,
+       13,
+       17
+      ],
+      "departureTimeBaseTimetable": "2026-12-03T06:06:00Z",
+      "departureTimePlanned": "2026-12-03T06:06:00Z",
+      "departureTimeEstimated": "2026-12-03T06:06:00Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B108C035_0ORIG_BadDuerkheimBahnhof.pdf"
+        },
+        {
+         "type": "SM",
+         "url": "vrn/bad_duerkheim_bhf.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "areaGid": "de:07332:116:2",
+       "area": "2",
+       "platform": "G1",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "equipment": 0,
+          "maxWeight": 0,
+          "distanceTrack": 0,
+          "lengthAvail": 0,
+          "widthAvail": 0,
+          "attributes": 0,
+          "stepFromStreet": 0
+         }
+        }
+       ]
+      }
+     },
+     "destination": {
+      "isGlobalId": true,
+      "id": "de:07314:5700:0:TrRIO",
+      "name": "Oggersheim, Comeniusstr.",
+      "disassembledName": "B",
+      "type": "platform",
+      "pointType": "PLATFORM",
+      "coord": [
+       49.488554,
+       8.364384
+      ],
+      "niveau": 0,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:07314:5700",
+       "name": "Oggersheim, Comeniusstr.",
+       "disassembledName": "Comeniusstr.",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:7314000:16",
+        "name": "Oggersheim",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "6005700"
+       },
+       "coord": [
+        49.488507,
+        8.364474
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       4
+      ],
+      "arrivalTimeBaseTimetable": "2026-12-03T06:31:00Z",
+      "arrivalTimePlanned": "2026-12-03T06:31:00Z",
+      "arrivalTimeEstimated": "2026-12-03T06:31:00Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B108C036_1ORIG_OggersheimComeniusstr..pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "stoppingPointPlanned": "B",
+       "areaGid": "de:07314:5700",
+       "area": "0",
+       "platform": "B",
+       "platformName": "B",
+       "plannedPlatformName": "B",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "equipment": 0,
+          "maxWeight": 0,
+          "distanceTrack": 0,
+          "lengthAvail": 0,
+          "widthAvail": 0,
+          "attributes": 0,
+          "stepFromStreet": 0
+         }
+        }
+       ]
+      }
+     },
+     "transportation": {
+      "id": "vrn:08004:x:H:j26",
+      "name": "Straßenbahn RNV X",
+      "disassembledName": "X",
+      "number": "RNV X",
+      "description": "Expresslinie Bad Dürkheim - LU Oggersheim - LU Hbf - BASF - LU Oppau",
+      "product": {
+       "id": 3,
+       "class": 4,
+       "name": "Straßenbahn",
+       "iconId": 4
+      },
+      "operator": {
+       "code": "RNV",
+       "id": "05",
+       "name": "RNV Rhein-Neckar-Verkehr GmbH"
+      },
+      "destination": {
+       "id": "6002181",
+       "name": "Oppau,Fritz-Ha.-Str.BASF12+13",
+       "type": "stop"
+      },
+      "properties": {
+       "isTTB": true,
+       "isSTT": true,
+       "isROP": true,
+       "tripCode": 3,
+       "timetablePeriod": "Jahresfahrplan 2025/2026 (14.12.2025-12.12.2026)",
+       "lineDisplay": "LINE",
+       "globalId": "de:vrn:02004:x",
+       "OperatorURL": "www.rnv-online.de"
+      }
+     },
+     "hints": [
+      {
+       "content": "Linie RNV X: als Linie X (Expresszug)",
+       "providerCode": "X11",
+       "type": "Timetable",
+       "properties": {
+        "subnet": "vrn"
+       }
+      }
+     ],
+     "stopSequence": [
+      {
+       "isGlobalId": true,
+       "id": "de:07332:116:2:Tram",
+       "name": "Bad Dürkheim, Bahnhof",
+       "disassembledName": "Bahnhof",
+       "type": "platform",
+       "coord": [
+        49.461452,
+        8.170438
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07332:116",
+        "name": "Bad Dürkheim, Bahnhof",
+        "disassembledName": "Bahnhof",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7332002:1",
+         "name": "Bad Dürkheim",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6000116"
+        },
+        "coord": [
+         49.460979,
+         8.170447
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4,
+        5,
+        6,
+        10,
+        13,
+        17
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "areaGid": "de:07332:116:2",
+        "area": "2",
+        "platform": "G1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:92"
+       },
+       "departureTimePlanned": "2026-12-03T06:06:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07332:134:0:2",
+       "name": "Bad Dürkheim, Ost",
+       "disassembledName": "Ost",
+       "type": "platform",
+       "coord": [
+        49.463332,
+        8.184676
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07332:134",
+        "name": "Bad Dürkheim, Ost",
+        "disassembledName": "Ost",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7332002:1",
+         "name": "Bad Dürkheim",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6000134"
+        },
+        "coord": [
+         49.463379,
+         8.184793
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "areaGid": "de:07332:134",
+        "area": "0",
+        "platform": "2",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:92"
+       },
+       "arrivalTimePlanned": "2026-12-03T06:09:00Z",
+       "departureTimePlanned": "2026-12-03T06:09:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07332:856:0:TrRiO",
+       "name": "Friedelsheim, Bahnhof",
+       "disassembledName": "G1",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.457996,
+        8.224912
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07332:856",
+        "name": "Friedelsheim, Bahnhof",
+        "disassembledName": "Bahnhof",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7332020:1",
+         "name": "Friedelsheim",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6000856"
+        },
+        "coord": [
+         49.457984,
+         8.224993
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "G1",
+        "areaGid": "de:07332:856",
+        "area": "0",
+        "platform": "G1",
+        "platformName": "G1",
+        "plannedPlatformName": "G1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:92|93"
+       },
+       "arrivalTimePlanned": "2026-12-03T06:12:00Z",
+       "departureTimePlanned": "2026-12-03T06:12:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07332:940:0:TrRiO",
+       "name": "Gönnheim, Bahnhof",
+       "disassembledName": "G1",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.458206,
+        8.232889
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07332:940",
+        "name": "Gönnheim, Bahnhof",
+        "disassembledName": "Bahnhof",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7332022:1",
+         "name": "Gönnheim",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6000940"
+        },
+        "coord": [
+         49.458077,
+         8.23226
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4,
+        6
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "G1",
+        "areaGid": "de:07332:940",
+        "area": "0",
+        "platform": "G1",
+        "platformName": "G1",
+        "plannedPlatformName": "G1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:92|93"
+       },
+       "arrivalTimePlanned": "2026-12-03T06:13:00Z",
+       "departureTimePlanned": "2026-12-03T06:13:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07332:658:0:TrRiO",
+       "name": "Ellerstadt, West",
+       "disassembledName": "G1",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.462579,
+        8.254871
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07332:658",
+        "name": "Ellerstadt, West",
+        "disassembledName": "West",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7332013:1",
+         "name": "Ellerstadt",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6000658"
+        },
+        "coord": [
+         49.462597,
+         8.255005
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "G1",
+        "areaGid": "de:07332:658",
+        "area": "0",
+        "platform": "G1",
+        "platformName": "G1",
+        "plannedPlatformName": "G1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:93"
+       },
+       "arrivalTimePlanned": "2026-12-03T06:15:00Z",
+       "departureTimePlanned": "2026-12-03T06:15:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07332:656:0:TrRiO",
+       "name": "Ellerstadt, Ost",
+       "disassembledName": "G1",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.464039,
+        8.264294
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07332:656",
+        "name": "Ellerstadt, Ost",
+        "disassembledName": "Ost",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7332013:1",
+         "name": "Ellerstadt",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6000656"
+        },
+        "coord": [
+         49.46408,
+         8.264465
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "G1",
+        "areaGid": "de:07332:656",
+        "area": "0",
+        "platform": "G1",
+        "platformName": "G1",
+        "plannedPlatformName": "G1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:93"
+       },
+       "arrivalTimePlanned": "2026-12-03T06:16:00Z",
+       "departureTimePlanned": "2026-12-03T06:16:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07338:910:1:TrRiN",
+       "name": "Fußgönheim, Bahnhof",
+       "disassembledName": "G1",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.466491,
+        8.287722
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07338:910",
+        "name": "Fußgönheim, Bahnhof",
+        "disassembledName": "Bahnhof",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7338008:1",
+         "name": "Fußgönheim",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6000910"
+        },
+        "coord": [
+         49.46645,
+         8.287641
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "G1",
+        "areaGid": "de:07338:910:1",
+        "area": "1",
+        "platform": "G1",
+        "platformName": "G1",
+        "plannedPlatformName": "G1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:93"
+       },
+       "arrivalTimePlanned": "2026-12-03T06:18:00Z",
+       "departureTimePlanned": "2026-12-03T06:18:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07338:2814:0:TrRiO",
+       "name": "Maxdorf, Süd",
+       "disassembledName": "Süd",
+       "type": "platform",
+       "coord": [
+        49.476379,
+        8.289267
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07338:2814",
+        "name": "Maxdorf, Süd",
+        "disassembledName": "Süd",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7338018:1",
+         "name": "Maxdorf (Pfalz)",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6002814"
+        },
+        "coord": [
+         49.476467,
+         8.289267
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "areaGid": "de:07338:2814",
+        "area": "0",
+        "platform": "G1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:93"
+       },
+       "arrivalTimePlanned": "2026-12-03T06:20:00Z",
+       "departureTimePlanned": "2026-12-03T06:20:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07338:2810:0:TrRiO",
+       "name": "Maxdorf, Bahnhof",
+       "disassembledName": "Bahnhof",
+       "type": "platform",
+       "coord": [
+        49.480103,
+        8.293561
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07338:2810",
+        "name": "Maxdorf, Bahnhof",
+        "disassembledName": "Bahnhof",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7338018:1",
+         "name": "Maxdorf (Pfalz)",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6002810"
+        },
+        "coord": [
+         49.480121,
+         8.29348
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4,
+        6,
+        10
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "areaGid": "de:07338:2810",
+        "area": "0",
+        "platform": "G1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:93"
+       },
+       "arrivalTimePlanned": "2026-12-03T06:22:00Z",
+       "departureTimePlanned": "2026-12-03T06:22:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07314:2203:1:TrRiO",
+       "name": "Ruchheim, Bahnhof",
+       "disassembledName": "Bahnhof",
+       "type": "platform",
+       "coord": [
+        49.478411,
+        8.326763
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07314:2203",
+        "name": "Ruchheim, Bahnhof",
+        "disassembledName": "Bahnhof",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7314000:20",
+         "name": "Ruchheim",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6002203"
+        },
+        "coord": [
+         49.478632,
+         8.327607
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4,
+        5,
+        6,
+        10
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "areaGid": "de:07314:2203:1",
+        "area": "1",
+        "platform": "G1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:83|93"
+       },
+       "arrivalTimePlanned": "2026-12-03T06:25:00Z",
+       "departureTimePlanned": "2026-12-03T06:25:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07314:6649:1:TrRiO",
+       "name": "Oggersheim, Westlich B9",
+       "disassembledName": "Westlich B9",
+       "type": "platform",
+       "coord": [
+        49.483494,
+        8.354314
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07314:6649",
+        "name": "Oggersheim, Westlich B9",
+        "disassembledName": "Westlich B9",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7314000:16",
+         "name": "Oggersheim",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6006649"
+        },
+        "coord": [
+         49.483313,
+         8.353533
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4,
+        5,
+        10
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "areaGid": "de:07314:6649:1",
+        "area": "1",
+        "platform": "1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:83"
+       },
+       "arrivalTimePlanned": "2026-12-03T06:28:00Z",
+       "departureTimePlanned": "2026-12-03T06:28:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07314:5700:0:TrRIO",
+       "name": "Oggersheim, Comeniusstr.",
+       "disassembledName": "B",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.488554,
+        8.364384
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07314:5700",
+        "name": "Oggersheim, Comeniusstr.",
+        "disassembledName": "Comeniusstr.",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7314000:16",
+         "name": "Oggersheim",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6005700"
+        },
+        "coord": [
+         49.488507,
+         8.364474
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "B",
+        "areaGid": "de:07314:5700",
+        "area": "0",
+        "platform": "B",
+        "platformName": "B",
+        "plannedPlatformName": "B",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:83"
+       },
+       "arrivalTimePlanned": "2026-12-03T06:31:00Z"
+      }
+     ],
+     "footPathInfo": [
+      {
+       "position": "AFTER",
+       "duration": 60
+      }
+     ],
+     "infos": [],
+     "coords": [
+      [
+       49.461449,
+       8.170434
+      ],
+      [
+       49.461468,
+       8.170426
+      ],
+      [
+       49.461491,
+       8.170421
+      ],
+      [
+       49.461514,
+       8.170422
+      ],
+      [
+       49.461537,
+       8.170428
+      ],
+      [
+       49.461562,
+       8.170442
+      ],
+      [
+       49.46158,
+       8.170457
+      ],
+      [
+       49.461614,
+       8.170505
+      ],
+      [
+       49.461626,
+       8.17053
+      ],
+      [
+       49.461678,
+       8.17065
+      ],
+      [
+       49.461716,
+       8.170766
+      ],
+      [
+       49.461727,
+       8.170787
+      ],
+      [
+       49.461746,
+       8.170837
+      ],
+      [
+       49.461772,
+       8.170941
+      ],
+      [
+       49.461898,
+       8.171386
+      ],
+      [
+       49.461947,
+       8.171525
+      ],
+      [
+       49.462029,
+       8.171723
+      ],
+      [
+       49.462082,
+       8.171838
+      ],
+      [
+       49.462121,
+       8.171914
+      ],
+      [
+       49.46219,
+       8.172042
+      ],
+      [
+       49.462284,
+       8.172192
+      ],
+      [
+       49.462558,
+       8.172545
+      ],
+      [
+       49.462661,
+       8.172696
+      ],
+      [
+       49.462698,
+       8.172762
+      ],
+      [
+       49.462737,
+       8.172853
+      ],
+      [
+       49.46276,
+       8.172936
+      ],
+      [
+       49.46278,
+       8.173021
+      ],
+      [
+       49.462794,
+       8.173105
+      ],
+      [
+       49.462811,
+       8.173269
+      ],
+      [
+       49.462821,
+       8.173504
+      ],
+      [
+       49.462917,
+       8.175471
+      ],
+      [
+       49.462964,
+       8.17637
+      ],
+      [
+       49.463012,
+       8.177066
+      ],
+      [
+       49.463067,
+       8.178164
+      ],
+      [
+       49.463077,
+       8.178431
+      ],
+      [
+       49.46308,
+       8.178741
+      ],
+      [
+       49.463087,
+       8.179185
+      ],
+      [
+       49.463096,
+       8.179414
+      ],
+      [
+       49.463156,
+       8.18079
+      ],
+      [
+       49.463218,
+       8.182038
+      ],
+      [
+       49.463231,
+       8.18238
+      ],
+      [
+       49.463234,
+       8.182423
+      ],
+      [
+       49.463234,
+       8.182703
+      ],
+      [
+       49.463272,
+       8.183474
+      ],
+      [
+       49.463301,
+       8.184122
+      ],
+      [
+       49.463328,
+       8.184675
+      ],
+      [
+       49.463387,
+       8.186012
+      ],
+      [
+       49.463421,
+       8.186712
+      ],
+      [
+       49.463497,
+       8.188392
+      ],
+      [
+       49.463532,
+       8.18907
+      ],
+      [
+       49.46354,
+       8.189212
+      ],
+      [
+       49.463579,
+       8.18983
+      ],
+      [
+       49.463635,
+       8.190571
+      ],
+      [
+       49.463674,
+       8.191117
+      ],
+      [
+       49.463707,
+       8.191818
+      ],
+      [
+       49.463725,
+       8.192264
+      ],
+      [
+       49.463849,
+       8.194924
+      ],
+      [
+       49.463906,
+       8.195815
+      ],
+      [
+       49.463994,
+       8.197787
+      ],
+      [
+       49.464046,
+       8.199119
+      ],
+      [
+       49.464084,
+       8.199915
+      ],
+      [
+       49.46416,
+       8.201673
+      ],
+      [
+       49.464209,
+       8.202695
+      ],
+      [
+       49.464278,
+       8.20423
+      ],
+      [
+       49.464294,
+       8.204559
+      ],
+      [
+       49.464297,
+       8.20493
+      ],
+      [
+       49.464295,
+       8.205153
+      ],
+      [
+       49.464288,
+       8.205359
+      ],
+      [
+       49.464269,
+       8.205688
+      ],
+      [
+       49.464215,
+       8.206327
+      ],
+      [
+       49.464126,
+       8.207101
+      ],
+      [
+       49.464105,
+       8.207296
+      ],
+      [
+       49.463833,
+       8.209655
+      ],
+      [
+       49.463517,
+       8.212535
+      ],
+      [
+       49.463363,
+       8.213671
+      ],
+      [
+       49.463243,
+       8.214675
+      ],
+      [
+       49.463207,
+       8.215025
+      ],
+      [
+       49.463145,
+       8.215544
+      ],
+      [
+       49.463116,
+       8.215759
+      ],
+      [
+       49.463085,
+       8.215946
+      ],
+      [
+       49.463051,
+       8.216128
+      ],
+      [
+       49.463016,
+       8.216292
+      ],
+      [
+       49.462958,
+       8.21652
+      ],
+      [
+       49.462889,
+       8.21674
+      ],
+      [
+       49.462825,
+       8.216933
+      ],
+      [
+       49.462763,
+       8.217093
+      ],
+      [
+       49.462701,
+       8.217233
+      ],
+      [
+       49.462652,
+       8.217334
+      ],
+      [
+       49.46257,
+       8.217487
+      ],
+      [
+       49.462501,
+       8.217609
+      ],
+      [
+       49.462417,
+       8.217743
+      ],
+      [
+       49.462288,
+       8.217932
+      ],
+      [
+       49.462142,
+       8.218134
+      ],
+      [
+       49.461922,
+       8.21843
+      ],
+      [
+       49.461431,
+       8.219101
+      ],
+      [
+       49.461098,
+       8.219562
+      ],
+      [
+       49.460434,
+       8.22046
+      ],
+      [
+       49.459933,
+       8.221144
+      ],
+      [
+       49.459519,
+       8.221707
+      ],
+      [
+       49.459273,
+       8.222037
+      ],
+      [
+       49.459156,
+       8.222199
+      ],
+      [
+       49.459051,
+       8.222362
+      ],
+      [
+       49.458943,
+       8.222543
+      ],
+      [
+       49.458861,
+       8.222694
+      ],
+      [
+       49.458787,
+       8.222845
+      ],
+      [
+       49.458719,
+       8.222997
+      ],
+      [
+       49.45863,
+       8.223214
+      ],
+      [
+       49.458451,
+       8.223698
+      ],
+      [
+       49.457998,
+       8.224911
+      ],
+      [
+       49.457761,
+       8.225547
+      ],
+      [
+       49.45772,
+       8.225654
+      ],
+      [
+       49.457564,
+       8.226094
+      ],
+      [
+       49.457473,
+       8.226386
+      ],
+      [
+       49.457411,
+       8.226648
+      ],
+      [
+       49.457342,
+       8.227021
+      ],
+      [
+       49.457302,
+       8.227326
+      ],
+      [
+       49.457275,
+       8.227617
+      ],
+      [
+       49.457269,
+       8.227879
+      ],
+      [
+       49.457274,
+       8.228195
+      ],
+      [
+       49.457302,
+       8.228629
+      ],
+      [
+       49.457354,
+       8.229025
+      ],
+      [
+       49.457467,
+       8.229601
+      ],
+      [
+       49.457592,
+       8.230146
+      ],
+      [
+       49.457677,
+       8.230544
+      ],
+      [
+       49.457816,
+       8.23114
+      ],
+      [
+       49.458036,
+       8.232121
+      ],
+      [
+       49.458053,
+       8.232181
+      ],
+      [
+       49.458161,
+       8.232681
+      ],
+      [
+       49.458209,
+       8.232895
+      ],
+      [
+       49.458718,
+       8.235153
+      ],
+      [
+       49.458918,
+       8.236017
+      ],
+      [
+       49.459988,
+       8.240775
+      ],
+      [
+       49.460064,
+       8.241104
+      ],
+      [
+       49.460557,
+       8.243314
+      ],
+      [
+       49.461341,
+       8.246787
+      ],
+      [
+       49.461983,
+       8.249641
+      ],
+      [
+       49.462062,
+       8.249987
+      ],
+      [
+       49.462269,
+       8.250912
+      ],
+      [
+       49.462331,
+       8.251279
+      ],
+      [
+       49.462366,
+       8.251644
+      ],
+      [
+       49.462463,
+       8.25321
+      ],
+      [
+       49.462572,
+       8.254876
+      ],
+      [
+       49.462646,
+       8.256047
+      ],
+      [
+       49.46269,
+       8.256674
+      ],
+      [
+       49.462734,
+       8.257085
+      ],
+      [
+       49.462779,
+       8.257406
+      ],
+      [
+       49.462881,
+       8.258067
+      ],
+      [
+       49.462906,
+       8.258177
+      ],
+      [
+       49.46293,
+       8.258278
+      ],
+      [
+       49.462953,
+       8.258351
+      ],
+      [
+       49.462973,
+       8.258401
+      ],
+      [
+       49.463017,
+       8.25849
+      ],
+      [
+       49.463137,
+       8.258722
+      ],
+      [
+       49.463186,
+       8.258832
+      ],
+      [
+       49.463228,
+       8.258939
+      ],
+      [
+       49.46327,
+       8.259053
+      ],
+      [
+       49.463331,
+       8.259239
+      ],
+      [
+       49.463386,
+       8.259476
+      ],
+      [
+       49.463451,
+       8.259808
+      ],
+      [
+       49.463597,
+       8.26063
+      ],
+      [
+       49.463634,
+       8.260887
+      ],
+      [
+       49.463797,
+       8.262252
+      ],
+      [
+       49.463843,
+       8.262662
+      ],
+      [
+       49.463856,
+       8.262743
+      ],
+      [
+       49.463881,
+       8.262879
+      ],
+      [
+       49.46391,
+       8.263021
+      ],
+      [
+       49.463935,
+       8.263153
+      ],
+      [
+       49.46396,
+       8.263326
+      ],
+      [
+       49.464049,
+       8.264294
+      ],
+      [
+       49.464083,
+       8.26465
+      ],
+      [
+       49.46411,
+       8.264981
+      ],
+      [
+       49.464135,
+       8.265239
+      ],
+      [
+       49.464223,
+       8.266284
+      ],
+      [
+       49.464285,
+       8.267296
+      ],
+      [
+       49.464401,
+       8.269355
+      ],
+      [
+       49.464472,
+       8.270706
+      ],
+      [
+       49.464514,
+       8.271416
+      ],
+      [
+       49.464569,
+       8.272315
+      ],
+      [
+       49.464628,
+       8.273485
+      ],
+      [
+       49.464689,
+       8.274516
+      ],
+      [
+       49.464771,
+       8.276045
+      ],
+      [
+       49.464794,
+       8.276418
+      ],
+      [
+       49.464842,
+       8.277296
+      ],
+      [
+       49.464935,
+       8.278853
+      ],
+      [
+       49.464959,
+       8.279355
+      ],
+      [
+       49.465013,
+       8.280351
+      ],
+      [
+       49.465056,
+       8.281091
+      ],
+      [
+       49.465097,
+       8.28183
+      ],
+      [
+       49.465129,
+       8.282467
+      ],
+      [
+       49.465165,
+       8.283109
+      ],
+      [
+       49.465196,
+       8.283615
+      ],
+      [
+       49.465231,
+       8.284283
+      ],
+      [
+       49.465246,
+       8.284551
+      ],
+      [
+       49.465258,
+       8.28469
+      ],
+      [
+       49.465273,
+       8.284832
+      ],
+      [
+       49.465307,
+       8.285086
+      ],
+      [
+       49.465355,
+       8.285353
+      ],
+      [
+       49.465403,
+       8.285569
+      ],
+      [
+       49.465462,
+       8.285803
+      ],
+      [
+       49.465523,
+       8.286004
+      ],
+      [
+       49.465633,
+       8.286324
+      ],
+      [
+       49.465696,
+       8.286494
+      ],
+      [
+       49.465921,
+       8.287012
+      ],
+      [
+       49.466038,
+       8.287211
+      ],
+      [
+       49.46609,
+       8.28729
+      ],
+      [
+       49.466122,
+       8.287333
+      ],
+      [
+       49.466205,
+       8.287436
+      ],
+      [
+       49.466497,
+       8.287721
+      ],
+      [
+       49.466583,
+       8.287803
+      ],
+      [
+       49.466681,
+       8.287905
+      ],
+      [
+       49.46702,
+       8.288189
+      ],
+      [
+       49.467092,
+       8.288241
+      ],
+      [
+       49.467156,
+       8.288283
+      ],
+      [
+       49.467294,
+       8.288354
+      ],
+      [
+       49.467393,
+       8.28839
+      ],
+      [
+       49.46755,
+       8.288432
+      ],
+      [
+       49.467693,
+       8.288451
+      ],
+      [
+       49.467815,
+       8.28845
+      ],
+      [
+       49.467948,
+       8.288437
+      ],
+      [
+       49.468507,
+       8.288362
+      ],
+      [
+       49.470309,
+       8.288125
+      ],
+      [
+       49.471307,
+       8.287981
+      ],
+      [
+       49.471475,
+       8.287962
+      ],
+      [
+       49.471582,
+       8.287955
+      ],
+      [
+       49.47168,
+       8.287951
+      ],
+      [
+       49.471821,
+       8.287953
+      ],
+      [
+       49.471917,
+       8.287958
+      ],
+      [
+       49.472002,
+       8.28797
+      ],
+      [
+       49.472195,
+       8.288014
+      ],
+      [
+       49.472344,
+       8.288061
+      ],
+      [
+       49.474964,
+       8.28885
+      ],
+      [
+       49.475906,
+       8.289122
+      ],
+      [
+       49.476379,
+       8.289267
+      ],
+      [
+       49.477334,
+       8.28956
+      ],
+      [
+       49.478655,
+       8.289957
+      ],
+      [
+       49.478859,
+       8.290024
+      ],
+      [
+       49.478957,
+       8.290069
+      ],
+      [
+       49.479097,
+       8.290156
+      ],
+      [
+       49.479212,
+       8.290242
+      ],
+      [
+       49.479326,
+       8.29034
+      ],
+      [
+       49.479433,
+       8.290452
+      ],
+      [
+       49.479583,
+       8.290655
+      ],
+      [
+       49.479648,
+       8.290767
+      ],
+      [
+       49.479752,
+       8.290969
+      ],
+      [
+       49.479818,
+       8.291129
+      ],
+      [
+       49.479881,
+       8.291312
+      ],
+      [
+       49.479929,
+       8.291466
+      ],
+      [
+       49.479964,
+       8.291612
+      ],
+      [
+       49.480004,
+       8.29183
+      ],
+      [
+       49.480033,
+       8.292057
+      ],
+      [
+       49.480067,
+       8.292597
+      ],
+      [
+       49.480104,
+       8.293567
+      ],
+      [
+       49.48016,
+       8.294982
+      ],
+      [
+       49.480175,
+       8.295284
+      ],
+      [
+       49.480192,
+       8.295752
+      ],
+      [
+       49.480226,
+       8.296788
+      ],
+      [
+       49.480324,
+       8.300428
+      ],
+      [
+       49.480455,
+       8.305141
+      ],
+      [
+       49.480538,
+       8.308033
+      ],
+      [
+       49.480591,
+       8.309928
+      ],
+      [
+       49.480637,
+       8.311787
+      ],
+      [
+       49.480667,
+       8.312848
+      ],
+      [
+       49.480689,
+       8.313795
+      ],
+      [
+       49.480692,
+       8.314076
+      ],
+      [
+       49.48069,
+       8.314353
+      ],
+      [
+       49.480684,
+       8.314654
+      ],
+      [
+       49.480675,
+       8.314966
+      ],
+      [
+       49.480645,
+       8.315458
+      ],
+      [
+       49.480582,
+       8.316109
+      ],
+      [
+       49.480505,
+       8.316691
+      ],
+      [
+       49.480444,
+       8.317057
+      ],
+      [
+       49.480397,
+       8.317321
+      ],
+      [
+       49.480348,
+       8.317567
+      ],
+      [
+       49.480249,
+       8.318019
+      ],
+      [
+       49.480103,
+       8.318599
+      ],
+      [
+       49.478832,
+       8.323194
+      ],
+      [
+       49.478758,
+       8.32345
+      ],
+      [
+       49.478605,
+       8.323995
+      ],
+      [
+       49.478535,
+       8.324252
+      ],
+      [
+       49.478504,
+       8.32438
+      ],
+      [
+       49.478478,
+       8.324494
+      ],
+      [
+       49.478451,
+       8.324636
+      ],
+      [
+       49.478417,
+       8.324829
+      ],
+      [
+       49.478399,
+       8.32494
+      ],
+      [
+       49.478384,
+       8.325056
+      ],
+      [
+       49.478362,
+       8.325258
+      ],
+      [
+       49.478347,
+       8.325474
+      ],
+      [
+       49.478341,
+       8.325604
+      ],
+      [
+       49.478339,
+       8.325703
+      ],
+      [
+       49.478338,
+       8.32586
+      ],
+      [
+       49.478345,
+       8.326126
+      ],
+      [
+       49.478364,
+       8.326409
+      ],
+      [
+       49.478376,
+       8.32653
+      ],
+      [
+       49.478404,
+       8.326764
+      ],
+      [
+       49.478481,
+       8.327445
+      ],
+      [
+       49.478619,
+       8.328637
+      ],
+      [
+       49.478692,
+       8.329278
+      ],
+      [
+       49.478936,
+       8.33136
+      ],
+      [
+       49.479006,
+       8.331981
+      ],
+      [
+       49.47908,
+       8.332604
+      ],
+      [
+       49.479203,
+       8.33367
+      ],
+      [
+       49.479236,
+       8.333981
+      ],
+      [
+       49.47927,
+       8.334255
+      ],
+      [
+       49.479321,
+       8.334732
+      ],
+      [
+       49.479383,
+       8.335232
+      ],
+      [
+       49.479498,
+       8.335944
+      ],
+      [
+       49.479681,
+       8.336846
+      ],
+      [
+       49.480221,
+       8.339404
+      ],
+      [
+       49.480382,
+       8.340136
+      ],
+      [
+       49.480543,
+       8.340913
+      ],
+      [
+       49.480661,
+       8.341465
+      ],
+      [
+       49.480968,
+       8.342917
+      ],
+      [
+       49.481285,
+       8.344401
+      ],
+      [
+       49.481565,
+       8.34573
+      ],
+      [
+       49.481873,
+       8.347176
+      ],
+      [
+       49.482232,
+       8.348899
+      ],
+      [
+       49.48264,
+       8.350811
+      ],
+      [
+       49.483126,
+       8.352966
+      ],
+      [
+       49.483235,
+       8.353387
+      ],
+      [
+       49.483298,
+       8.353624
+      ],
+      [
+       49.483492,
+       8.35431
+      ],
+      [
+       49.483687,
+       8.354963
+      ],
+      [
+       49.483892,
+       8.355717
+      ],
+      [
+       49.484061,
+       8.356386
+      ],
+      [
+       49.484194,
+       8.356974
+      ],
+      [
+       49.48493,
+       8.36052
+      ],
+      [
+       49.484977,
+       8.360729
+      ],
+      [
+       49.485025,
+       8.360911
+      ],
+      [
+       49.485075,
+       8.361079
+      ],
+      [
+       49.485117,
+       8.361204
+      ],
+      [
+       49.485161,
+       8.361324
+      ],
+      [
+       49.48522,
+       8.361469
+      ],
+      [
+       49.48527,
+       8.361577
+      ],
+      [
+       49.485333,
+       8.361706
+      ],
+      [
+       49.485412,
+       8.361853
+      ],
+      [
+       49.485459,
+       8.361933
+      ],
+      [
+       49.485554,
+       8.362074
+      ],
+      [
+       49.485661,
+       8.36222
+      ],
+      [
+       49.485711,
+       8.36228
+      ],
+      [
+       49.485793,
+       8.362371
+      ],
+      [
+       49.485895,
+       8.362471
+      ],
+      [
+       49.486016,
+       8.362583
+      ],
+      [
+       49.486111,
+       8.362664
+      ],
+      [
+       49.486198,
+       8.362731
+      ],
+      [
+       49.486257,
+       8.362773
+      ],
+      [
+       49.486397,
+       8.362867
+      ],
+      [
+       49.48658,
+       8.36298
+      ],
+      [
+       49.48668,
+       8.363037
+      ],
+      [
+       49.486883,
+       8.363159
+      ],
+      [
+       49.487457,
+       8.363509
+      ],
+      [
+       49.488001,
+       8.363845
+      ],
+      [
+       49.48816,
+       8.363949
+      ],
+      [
+       49.488205,
+       8.363982
+      ],
+      [
+       49.48825,
+       8.364019
+      ],
+      [
+       49.488318,
+       8.364082
+      ],
+      [
+       49.488395,
+       8.364168
+      ],
+      [
+       49.488483,
+       8.364279
+      ],
+      [
+       49.488525,
+       8.364341
+      ],
+      [
+       49.488557,
+       8.364393
+      ]
+     ],
+     "interchange": {
+      "desc": "Fussweg",
+      "type": 100,
+      "coords": [
+       [
+        49.488559,
+        8.364429
+       ],
+       [
+        49.488478,
+        8.364717
+       ]
+      ]
+     },
+     "properties": {
+      "vehicleAccess": [
+       {
+        "height": 0,
+        "halfWidth": 0,
+        "doorWidth": 0,
+        "attributes": 536870912,
+        "areaToStay": 0,
+        "areaToMove": 0
+       }
+      ]
+     }
+    },
+    {
+     "duration": 2040,
+     "origin": {
+      "isGlobalId": true,
+      "id": "de:07314:5700:0:TrRIW",
+      "name": "Oggersheim, Comeniusstr.",
+      "disassembledName": "A",
+      "type": "platform",
+      "pointType": "PLATFORM",
+      "coord": [
+       49.488478,
+       8.364681
+      ],
+      "niveau": 0,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:07314:5700",
+       "name": "Oggersheim, Comeniusstr.",
+       "disassembledName": "Comeniusstr.",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:7314000:16",
+        "name": "Oggersheim",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "6005700"
+       },
+       "coord": [
+        49.488507,
+        8.364474
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       4
+      ],
+      "departureTimeBaseTimetable": "2026-12-03T06:33:00Z",
+      "departureTimePlanned": "2026-12-03T06:33:00Z",
+      "departureTimeEstimated": "2026-12-03T06:33:00Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B108C036_1ORIG_OggersheimComeniusstr..pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "stoppingPointPlanned": "A",
+       "areaGid": "de:07314:5700",
+       "area": "0",
+       "platform": "A",
+       "platformName": "A",
+       "plannedPlatformName": "A",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "equipment": 0,
+          "maxWeight": 0,
+          "distanceTrack": 0,
+          "lengthAvail": 0,
+          "widthAvail": 0,
+          "attributes": 0,
+          "stepFromStreet": 0
+         }
+        }
+       ]
+      }
+     },
+     "destination": {
+      "isGlobalId": true,
+      "id": "de:08222:2451:1:C",
+      "name": "Mannheim, Paradeplatz",
+      "disassembledName": "C",
+      "type": "platform",
+      "pointType": "PLATFORM",
+      "coord": [
+       49.487591,
+       8.466693
+      ],
+      "niveau": 0,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:08222:2451",
+       "name": "Mannheim, Paradeplatz",
+       "disassembledName": "Paradeplatz",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:8222000:18",
+        "name": "Mannheim",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "6002451"
+       },
+       "coord": [
+        49.487778,
+        8.466235
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       4,
+       5
+      ],
+      "arrivalTimeBaseTimetable": "2026-12-03T07:07:00Z",
+      "arrivalTimePlanned": "2026-12-03T07:07:00Z",
+      "arrivalTimeEstimated": "2026-12-03T07:07:00Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B108C037_1DEST_MannheimParadeplatz.pdf"
+        },
+        {
+         "type": "SM",
+         "url": "vrn/MA-Paradeplatz.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "stoppingPointPlanned": "C",
+       "areaGid": "de:08222:2451:1",
+       "area": "1",
+       "platform": "C",
+       "platformName": "C",
+       "plannedPlatformName": "C",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "equipment": 0,
+          "maxWeight": 0,
+          "lengthAvail": 0,
+          "widthAvail": 0,
+          "attributes": 0,
+          "stepFromStreet": 0
+         }
+        }
+       ]
+      }
+     },
+     "transportation": {
+      "id": "vrn:08004:s:H:j26",
+      "name": "Straßenbahn RNV 4",
+      "disassembledName": "4",
+      "number": "RNV 4",
+      "description": "Bad Dürkheim - LU Oggersheim - LU Hbf - Berliner Platz - MA Hbf - Wasserturm - Paradeplatz - Bonifatiuskirche - Hessische Str. - Waldfriedhof",
+      "product": {
+       "id": 3,
+       "class": 4,
+       "name": "Straßenbahn",
+       "iconId": 4
+      },
+      "operator": {
+       "code": "RNV",
+       "id": "05",
+       "name": "RNV Rhein-Neckar-Verkehr GmbH"
+      },
+      "destination": {
+       "id": "6002650",
+       "name": "Waldhof, Waldfriedhof",
+       "type": "stop"
+      },
+      "properties": {
+       "isTTB": true,
+       "isSTT": true,
+       "isROP": true,
+       "tripCode": 157,
+       "timetablePeriod": "Jahresfahrplan 2025/2026 (14.12.2025-12.12.2026)",
+       "lineDisplay": "LINE",
+       "globalId": "de:vrn:00024:s",
+       "OperatorURL": "www.rnv-online.de"
+      }
+     },
+     "stopSequence": [
+      {
+       "isGlobalId": true,
+       "id": "de:07314:5700:0:TrRIW",
+       "name": "Oggersheim, Comeniusstr.",
+       "disassembledName": "A",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.488478,
+        8.364681
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07314:5700",
+        "name": "Oggersheim, Comeniusstr.",
+        "disassembledName": "Comeniusstr.",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7314000:16",
+         "name": "Oggersheim",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6005700"
+        },
+        "coord": [
+         49.488507,
+         8.364474
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "A",
+        "areaGid": "de:07314:5700",
+        "area": "0",
+        "platform": "A",
+        "platformName": "A",
+        "plannedPlatformName": "A",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:83"
+       },
+       "departureTimePlanned": "2026-12-03T06:33:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07314:2165:0:TrRiO",
+       "name": "Oggersheim, Wilhelm-Tell-Str.",
+       "disassembledName": "Wilhelm-Tell-Straße",
+       "type": "platform",
+       "coord": [
+        49.490596,
+        8.370744
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07314:2165",
+        "name": "Oggersheim, Wilhelm-Tell-Str.",
+        "disassembledName": "Wilhelm-Tell-Straße",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7314000:16",
+         "name": "Oggersheim",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6002165"
+        },
+        "coord": [
+         49.490497,
+         8.370385
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "areaGid": "de:07314:2165",
+        "area": "0",
+        "platform": "A",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:83"
+       },
+       "arrivalTimePlanned": "2026-12-03T06:34:00Z",
+       "departureTimePlanned": "2026-12-03T06:34:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07314:2154:0:TrRiS",
+       "name": "Oggersheim, Hans-Warsch-Pl.",
+       "disassembledName": "Hans-Warsch-Platz",
+       "type": "platform",
+       "coord": [
+        49.492516,
+        8.376503
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07314:2154",
+        "name": "Oggersheim, Hans-Warsch-Pl.",
+        "disassembledName": "Hans-Warsch-Platz",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7314000:16",
+         "name": "Oggersheim",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6002154"
+        },
+        "coord": [
+         49.49265,
+         8.376332
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4,
+        5,
+        6,
+        10,
+        11,
+        17
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "areaGid": "de:07314:2154",
+        "area": "0",
+        "platform": "A",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:83"
+       },
+       "arrivalTimePlanned": "2026-12-03T06:35:00Z",
+       "departureTimePlanned": "2026-12-03T06:35:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07314:2166:0:TrRiO",
+       "name": "Oggersheim, Zum Guten Hirten",
+       "disassembledName": "Zum Guten Hirten (BG-Klinik)",
+       "type": "platform",
+       "coord": [
+        49.488163,
+        8.38792
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07314:2166",
+        "name": "Oggersheim, Zum Guten Hirten",
+        "disassembledName": "Zum Guten Hirten (BG-Klinik)",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7314000:16",
+         "name": "Oggersheim",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6002166"
+        },
+        "coord": [
+         49.488291,
+         8.387336
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4,
+        5,
+        6
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "areaGid": "de:07314:2166:1",
+        "area": "1",
+        "platform": "A",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:83"
+       },
+       "arrivalTimePlanned": "2026-12-03T06:38:00Z",
+       "departureTimePlanned": "2026-12-03T06:38:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07314:2142:0:TrRiS",
+       "name": "Oggersheim, Wollstraße",
+       "disassembledName": "Wollstraße",
+       "type": "platform",
+       "coord": [
+        49.48584,
+        8.396975
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07314:2142",
+        "name": "Oggersheim, Wollstraße",
+        "disassembledName": "Wollstraße",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7314000:16",
+         "name": "Oggersheim",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6002142"
+        },
+        "coord": [
+         49.485653,
+         8.397317
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4,
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "areaGid": "de:07314:2142",
+        "area": "0",
+        "platform": "A",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:83"
+       },
+       "arrivalTimePlanned": "2026-12-03T06:39:00Z",
+       "departureTimePlanned": "2026-12-03T06:39:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07314:2083:0:TrRiO",
+       "name": "Ludwigshafen, He.-Pesch-Haus",
+       "disassembledName": "Heinrich-Pesch-Haus",
+       "type": "platform",
+       "coord": [
+        49.483634,
+        8.413792
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07314:2083",
+        "name": "Ludwigshafen, He.-Pesch-Haus",
+        "disassembledName": "Heinrich-Pesch-Haus",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7314000:10",
+         "name": "Ludwigshafen (Rhein)",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6002083"
+        },
+        "coord": [
+         49.483628,
+         8.413468
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4,
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "areaGid": "de:07314:2083:1",
+        "area": "1",
+        "platform": "A",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:94"
+       },
+       "arrivalTimePlanned": "2026-12-03T06:41:00Z",
+       "departureTimePlanned": "2026-12-03T06:41:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07314:2081:0:TrRiO",
+       "name": "Ludwigshafen, Hauptfriedhof",
+       "disassembledName": "Hauptfriedhof",
+       "type": "platform",
+       "coord": [
+        49.483938,
+        8.424005
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07314:2081",
+        "name": "Ludwigshafen, Hauptfriedhof",
+        "disassembledName": "Hauptfriedhof",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7314000:10",
+         "name": "Ludwigshafen (Rhein)",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6002081"
+        },
+        "coord": [
+         49.484008,
+         8.423691
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "areaGid": "de:07314:2081",
+        "area": "0",
+        "platform": "A",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:94"
+       },
+       "arrivalTimePlanned": "2026-12-03T06:44:00Z",
+       "departureTimePlanned": "2026-12-03T06:44:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07314:2100:1:TrRiS",
+       "name": "Ludwigshafen, Rohrlachstraße",
+       "disassembledName": "Rohrlachstraße",
+       "type": "platform",
+       "coord": [
+        49.483109,
+        8.429647
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07314:2100",
+        "name": "Ludwigshafen, Rohrlachstraße",
+        "disassembledName": "Rohrlachstraße",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7314000:10",
+         "name": "Ludwigshafen (Rhein)",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6002100"
+        },
+        "coord": [
+         49.483051,
+         8.430222
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4,
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "areaGid": "de:07314:2100:1",
+        "area": "1",
+        "platform": "A",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:94"
+       },
+       "arrivalTimePlanned": "2026-12-03T06:45:00Z",
+       "departureTimePlanned": "2026-12-03T06:45:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07314:2080:1:TrRiS",
+       "name": "Ludwigshafen, Hauptbahnhof",
+       "disassembledName": "3",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.478679,
+        8.434866
+       ],
+       "niveau": -1,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07314:2080",
+        "name": "Ludwigshafen, Hauptbahnhof",
+        "disassembledName": "Hauptbahnhof",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7314000:10",
+         "name": "Ludwigshafen (Rhein)",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6002080"
+        },
+        "coord": [
+         49.476992,
+         8.433321
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        0,
+        1,
+        4,
+        5,
+        6,
+        13,
+        17
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "-1",
+        "stoppingPointPlanned": "3",
+        "areaGid": "de:07314:2080:1",
+        "area": "1",
+        "platform": "3",
+        "platformName": "3",
+        "plannedPlatformName": "3",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:94"
+       },
+       "arrivalTimePlanned": "2026-12-03T06:48:00Z",
+       "departureTimePlanned": "2026-12-03T06:48:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07314:2068:1:TrRiO",
+       "name": "Ludwigshafen, Bgm.-Kutterer-S.",
+       "disassembledName": "Bürgermeister-Kutterer-Straße",
+       "type": "platform",
+       "coord": [
+        49.477693,
+        8.441325
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07314:2068",
+        "name": "Ludwigshafen, Bgm.-Kutterer-S.",
+        "disassembledName": "Bürgermeister-Kutterer-Straße",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7314000:10",
+         "name": "Ludwigshafen (Rhein)",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6002068"
+        },
+        "coord": [
+         49.477763,
+         8.441397
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4,
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "areaGid": "de:07314:2068:1",
+        "area": "1",
+        "platform": "A",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:94"
+       },
+       "arrivalTimePlanned": "2026-12-03T06:49:00Z",
+       "departureTimePlanned": "2026-12-03T06:49:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07314:2093:2:BuRiN",
+       "name": "Ludwigshafen, Pfalzb./W.Hack.",
+       "disassembledName": "Pfalzbau / Wilhelm-Hack-Museum",
+       "type": "platform",
+       "coord": [
+        49.480086,
+        8.445861
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07314:2093",
+        "name": "Ludwigshafen, Pfalzb./W.Hack.",
+        "disassembledName": "Pfalzbau / Wilhelm-Hack-Museum",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7314000:10",
+         "name": "Ludwigshafen (Rhein)",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6002093"
+        },
+        "coord": [
+         49.480115,
+         8.445736
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4,
+        5,
+        6
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "areaGid": "de:07314:2093:1",
+        "area": "1",
+        "platform": "A",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:94"
+       },
+       "arrivalTimePlanned": "2026-12-03T06:51:00Z",
+       "departureTimePlanned": "2026-12-03T06:51:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07314:2086:0:RiN",
+       "name": "Ludwigshafen, K.-Wilhelm-Str.",
+       "disassembledName": "Kaiser-Wilhelm-Straße",
+       "type": "platform",
+       "coord": [
+        49.481562,
+        8.448538
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07314:2086",
+        "name": "Ludwigshafen, K.-Wilhelm-Str.",
+        "disassembledName": "Kaiser-Wilhelm-Straße",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7314000:10",
+         "name": "Ludwigshafen (Rhein)",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6002086"
+        },
+        "coord": [
+         49.481504,
+         8.448377
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4,
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "areaGid": "de:07314:2086",
+        "area": "0",
+        "platform": "A",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:94"
+       },
+       "arrivalTimePlanned": "2026-12-03T06:52:00Z",
+       "departureTimePlanned": "2026-12-03T06:52:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07314:2066:1:TrRiS",
+       "name": "Ludwigsh., B. Pl. Bf LU Mitte",
+       "disassembledName": "Berliner Platz, Bf LU Mitte",
+       "type": "platform",
+       "coord": [
+        49.479759,
+        8.450811
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07314:2066",
+        "name": "Ludwigsh., B. Pl. Bf LU Mitte",
+        "disassembledName": "Berliner Platz, Bf LU Mitte",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7314000:10",
+         "name": "Ludwigshafen (Rhein)",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6002066"
+        },
+        "coord": [
+         49.480162,
+         8.450712
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4,
+        5,
+        6,
+        10,
+        17
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "areaGid": "de:07314:2066:1",
+        "area": "1",
+        "platform": "A",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:94"
+       },
+       "arrivalTimePlanned": "2026-12-03T06:54:00Z",
+       "departureTimePlanned": "2026-12-03T06:55:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08222:2471:3:2",
+       "name": "Mannheim, Universität",
+       "disassembledName": "B",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.481632,
+        8.465562
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:08222:2471",
+        "name": "Mannheim, Universität",
+        "disassembledName": "Universität",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:8222000:18",
+         "name": "Mannheim",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6002471"
+        },
+        "coord": [
+         49.482204,
+         8.464843
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4,
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "B",
+        "areaGid": "de:08222:2471:3",
+        "area": "3",
+        "platform": "B",
+        "platformName": "B",
+        "plannedPlatformName": "B",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:94"
+       },
+       "arrivalTimePlanned": "2026-12-03T06:58:00Z",
+       "departureTimePlanned": "2026-12-03T06:58:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08222:2417:3:RiO1",
+       "name": "Mannheim, Hauptbahnhof",
+       "disassembledName": "B",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.480185,
+        8.469775
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:08222:2417",
+        "name": "Mannheim, Hauptbahnhof",
+        "disassembledName": "Hauptbahnhof",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:8222000:18",
+         "name": "Mannheim",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6002417"
+        },
+        "coord": [
+         49.479747,
+         8.469936
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        0,
+        1,
+        4,
+        5,
+        6,
+        13,
+        17
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "B",
+        "areaGid": "de:08222:2417:3",
+        "area": "3",
+        "platform": "B",
+        "platformName": "B",
+        "plannedPlatformName": "B",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:94"
+       },
+       "arrivalTimePlanned": "2026-12-03T07:00:00Z",
+       "departureTimePlanned": "2026-12-03T07:00:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08222:5542:1:TrRNW",
+       "name": "Mannheim, Kunsthalle",
+       "disassembledName": "B",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.483138,
+        8.473305
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:08222:5542",
+        "name": "Mannheim, Kunsthalle",
+        "disassembledName": "Kunsthalle",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:8222000:18",
+         "name": "Mannheim",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6005542"
+        },
+        "coord": [
+         49.482893,
+         8.473053
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4,
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "B",
+        "areaGid": "de:08222:5542:1",
+        "area": "1",
+        "platform": "B",
+        "platformName": "B",
+        "plannedPlatformName": "B",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:94"
+       },
+       "arrivalTimePlanned": "2026-12-03T07:02:00Z",
+       "departureTimePlanned": "2026-12-03T07:02:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08222:2475:1:TrRiW",
+       "name": "Mannheim, Wasserturm",
+       "disassembledName": "A",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.484831,
+        8.473619
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:08222:2475",
+        "name": "Mannheim, Wasserturm",
+        "disassembledName": "Wasserturm",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:8222000:18",
+         "name": "Mannheim",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6002475"
+        },
+        "coord": [
+         49.48465,
+         8.474096
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4,
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "A",
+        "areaGid": "de:08222:2475:1",
+        "area": "1",
+        "platform": "A",
+        "platformName": "A",
+        "plannedPlatformName": "A",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:94"
+       },
+       "arrivalTimePlanned": "2026-12-03T07:04:00Z",
+       "departureTimePlanned": "2026-12-03T07:04:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08222:2465:0:RiW",
+       "name": "Mannheim, Strohmarkt",
+       "disassembledName": "Strohmarkt",
+       "type": "platform",
+       "coord": [
+        49.486284,
+        8.470035
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:08222:2465",
+        "name": "Mannheim, Strohmarkt",
+        "disassembledName": "Strohmarkt",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:8222000:18",
+         "name": "Mannheim",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6002465"
+        },
+        "coord": [
+         49.486266,
+         8.470035
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "areaGid": "de:08222:2465",
+        "area": "0",
+        "platform": "A",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:94"
+       },
+       "arrivalTimePlanned": "2026-12-03T07:05:00Z",
+       "departureTimePlanned": "2026-12-03T07:05:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08222:2451:1:C",
+       "name": "Mannheim, Paradeplatz",
+       "disassembledName": "C",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.487591,
+        8.466693
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:08222:2451",
+        "name": "Mannheim, Paradeplatz",
+        "disassembledName": "Paradeplatz",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:8222000:18",
+         "name": "Mannheim",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6002451"
+        },
+        "coord": [
+         49.487778,
+         8.466235
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4,
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "C",
+        "areaGid": "de:08222:2451:1",
+        "area": "1",
+        "platform": "C",
+        "platformName": "C",
+        "plannedPlatformName": "C",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:94"
+       },
+       "arrivalTimePlanned": "2026-12-03T07:07:00Z"
+      }
+     ],
+     "infos": [],
+     "coords": [
+      [
+       49.488473,
+       8.364692
+      ],
+      [
+       49.488514,
+       8.364707
+      ],
+      [
+       49.488546,
+       8.364724
+      ],
+      [
+       49.488598,
+       8.36476
+      ],
+      [
+       49.488654,
+       8.36481
+      ],
+      [
+       49.488699,
+       8.364863
+      ],
+      [
+       49.488732,
+       8.364915
+      ],
+      [
+       49.488804,
+       8.365059
+      ],
+      [
+       49.488863,
+       8.365193
+      ],
+      [
+       49.488922,
+       8.365349
+      ],
+      [
+       49.489996,
+       8.368815
+      ],
+      [
+       49.490111,
+       8.369177
+      ],
+      [
+       49.490292,
+       8.369714
+      ],
+      [
+       49.49061,
+       8.370742
+      ],
+      [
+       49.490695,
+       8.371022
+      ],
+      [
+       49.490805,
+       8.371396
+      ],
+      [
+       49.490866,
+       8.37161
+      ],
+      [
+       49.490941,
+       8.371837
+      ],
+      [
+       49.491,
+       8.371985
+      ],
+      [
+       49.491068,
+       8.372129
+      ],
+      [
+       49.491149,
+       8.372278
+      ],
+      [
+       49.491237,
+       8.37241
+      ],
+      [
+       49.491638,
+       8.372923
+      ],
+      [
+       49.491939,
+       8.373295
+      ],
+      [
+       49.492094,
+       8.373507
+      ],
+      [
+       49.492194,
+       8.373658
+      ],
+      [
+       49.492259,
+       8.373769
+      ],
+      [
+       49.49239,
+       8.374019
+      ],
+      [
+       49.492746,
+       8.374829
+      ],
+      [
+       49.492834,
+       8.375037
+      ],
+      [
+       49.492854,
+       8.375096
+      ],
+      [
+       49.492874,
+       8.375171
+      ],
+      [
+       49.492891,
+       8.375254
+      ],
+      [
+       49.492909,
+       8.375409
+      ],
+      [
+       49.492915,
+       8.37549
+      ],
+      [
+       49.492917,
+       8.375565
+      ],
+      [
+       49.492915,
+       8.375639
+      ],
+      [
+       49.492908,
+       8.37571
+      ],
+      [
+       49.492897,
+       8.375768
+      ],
+      [
+       49.49288,
+       8.375831
+      ],
+      [
+       49.49286,
+       8.375884
+      ],
+      [
+       49.492841,
+       8.375927
+      ],
+      [
+       49.492516,
+       8.376511
+      ],
+      [
+       49.492376,
+       8.37676
+      ],
+      [
+       49.49188,
+       8.377774
+      ],
+      [
+       49.491795,
+       8.377941
+      ],
+      [
+       49.491755,
+       8.378015
+      ],
+      [
+       49.491683,
+       8.378129
+      ],
+      [
+       49.491614,
+       8.378217
+      ],
+      [
+       49.491331,
+       8.378506
+      ],
+      [
+       49.490978,
+       8.378854
+      ],
+      [
+       49.490725,
+       8.37912
+      ],
+      [
+       49.490451,
+       8.379424
+      ],
+      [
+       49.489631,
+       8.380345
+      ],
+      [
+       49.489581,
+       8.380403
+      ],
+      [
+       49.489531,
+       8.380465
+      ],
+      [
+       49.489507,
+       8.380502
+      ],
+      [
+       49.489468,
+       8.380566
+      ],
+      [
+       49.48944,
+       8.380619
+      ],
+      [
+       49.489415,
+       8.380672
+      ],
+      [
+       49.489396,
+       8.38072
+      ],
+      [
+       49.489381,
+       8.380758
+      ],
+      [
+       49.489359,
+       8.380831
+      ],
+      [
+       49.489341,
+       8.380895
+      ],
+      [
+       49.489327,
+       8.380959
+      ],
+      [
+       49.489314,
+       8.381024
+      ],
+      [
+       49.489307,
+       8.381074
+      ],
+      [
+       49.489299,
+       8.381137
+      ],
+      [
+       49.48928,
+       8.381323
+      ],
+      [
+       49.48922,
+       8.381968
+      ],
+      [
+       49.489185,
+       8.382312
+      ],
+      [
+       49.489136,
+       8.382735
+      ],
+      [
+       49.489081,
+       8.383118
+      ],
+      [
+       49.48907,
+       8.383178
+      ],
+      [
+       49.488992,
+       8.383576
+      ],
+      [
+       49.488862,
+       8.384218
+      ],
+      [
+       49.488789,
+       8.384649
+      ],
+      [
+       49.48868,
+       8.385439
+      ],
+      [
+       49.488666,
+       8.385522
+      ],
+      [
+       49.488641,
+       8.385655
+      ],
+      [
+       49.48861,
+       8.385784
+      ],
+      [
+       49.48859,
+       8.385858
+      ],
+      [
+       49.488559,
+       8.385955
+      ],
+      [
+       49.488431,
+       8.386345
+      ],
+      [
+       49.488391,
+       8.386501
+      ],
+      [
+       49.488372,
+       8.386587
+      ],
+      [
+       49.48836,
+       8.386647
+      ],
+      [
+       49.488301,
+       8.387004
+      ],
+      [
+       49.488167,
+       8.387924
+      ],
+      [
+       49.487854,
+       8.390048
+      ],
+      [
+       49.487841,
+       8.390167
+      ],
+      [
+       49.487828,
+       8.390303
+      ],
+      [
+       49.487824,
+       8.390387
+      ],
+      [
+       49.487821,
+       8.390484
+      ],
+      [
+       49.487818,
+       8.39066
+      ],
+      [
+       49.487818,
+       8.390937
+      ],
+      [
+       49.487814,
+       8.391221
+      ],
+      [
+       49.487809,
+       8.391321
+      ],
+      [
+       49.487788,
+       8.391574
+      ],
+      [
+       49.487752,
+       8.391851
+      ],
+      [
+       49.487718,
+       8.392085
+      ],
+      [
+       49.48767,
+       8.392379
+      ],
+      [
+       49.487631,
+       8.392591
+      ],
+      [
+       49.487586,
+       8.392819
+      ],
+      [
+       49.487493,
+       8.393206
+      ],
+      [
+       49.487347,
+       8.393699
+      ],
+      [
+       49.487148,
+       8.394329
+      ],
+      [
+       49.487078,
+       8.394522
+      ],
+      [
+       49.486936,
+       8.394888
+      ],
+      [
+       49.486793,
+       8.395221
+      ],
+      [
+       49.486619,
+       8.395593999999999
+      ],
+      [
+       49.486505,
+       8.395824
+      ],
+      [
+       49.486367,
+       8.396079
+      ],
+      [
+       49.486152,
+       8.396455
+      ],
+      [
+       49.485999,
+       8.396708
+      ],
+      [
+       49.485834,
+       8.396972
+      ],
+      [
+       49.485636,
+       8.397288
+      ],
+      [
+       49.485017,
+       8.398296
+      ],
+      [
+       49.484865,
+       8.398558
+      ],
+      [
+       49.48483,
+       8.398619
+      ],
+      [
+       49.484636,
+       8.398981
+      ],
+      [
+       49.484503,
+       8.39925
+      ],
+      [
+       49.484375,
+       8.399535
+      ],
+      [
+       49.484248,
+       8.399847
+      ],
+      [
+       49.48416,
+       8.400079
+      ],
+      [
+       49.484078,
+       8.40032
+      ],
+      [
+       49.483979,
+       8.400629
+      ],
+      [
+       49.483894,
+       8.400932
+      ],
+      [
+       49.483811,
+       8.401261
+      ],
+      [
+       49.483741,
+       8.401581
+      ],
+      [
+       49.483698,
+       8.401788
+      ],
+      [
+       49.483659,
+       8.402021
+      ],
+      [
+       49.483612,
+       8.402328
+      ],
+      [
+       49.483568,
+       8.402683
+      ],
+      [
+       49.483534,
+       8.403002
+      ],
+      [
+       49.483508,
+       8.403356
+      ],
+      [
+       49.48349,
+       8.403697
+      ],
+      [
+       49.483446,
+       8.405161
+      ],
+      [
+       49.483424,
+       8.406091
+      ],
+      [
+       49.483375,
+       8.407881
+      ],
+      [
+       49.483362,
+       8.408378
+      ],
+      [
+       49.483353,
+       8.409001
+      ],
+      [
+       49.483358,
+       8.40969
+      ],
+      [
+       49.483372,
+       8.410161
+      ],
+      [
+       49.483387,
+       8.410584
+      ],
+      [
+       49.483415,
+       8.411065
+      ],
+      [
+       49.483461,
+       8.411693
+      ],
+      [
+       49.48351,
+       8.412319
+      ],
+      [
+       49.483565,
+       8.412904
+      ],
+      [
+       49.483601,
+       8.413358
+      ],
+      [
+       49.483639,
+       8.413798
+      ],
+      [
+       49.483678,
+       8.414305
+      ],
+      [
+       49.483702,
+       8.414531
+      ],
+      [
+       49.483721,
+       8.414705
+      ],
+      [
+       49.48379,
+       8.415162
+      ],
+      [
+       49.483841,
+       8.415447
+      ],
+      [
+       49.483898,
+       8.415709
+      ],
+      [
+       49.483923,
+       8.415818
+      ],
+      [
+       49.483988,
+       8.416074
+      ],
+      [
+       49.484131,
+       8.41665
+      ],
+      [
+       49.48416,
+       8.416786
+      ],
+      [
+       49.48417,
+       8.416849
+      ],
+      [
+       49.484179,
+       8.416914
+      ],
+      [
+       49.484185,
+       8.416971
+      ],
+      [
+       49.484193,
+       8.4171
+      ],
+      [
+       49.484197,
+       8.417186
+      ],
+      [
+       49.484212,
+       8.417692
+      ],
+      [
+       49.484222,
+       8.417819
+      ],
+      [
+       49.484238,
+       8.41794
+      ],
+      [
+       49.484272,
+       8.418124
+      ],
+      [
+       49.484318,
+       8.418291
+      ],
+      [
+       49.484494,
+       8.418873
+      ],
+      [
+       49.484525,
+       8.418981
+      ],
+      [
+       49.48454,
+       8.419052
+      ],
+      [
+       49.484553,
+       8.419143
+      ],
+      [
+       49.484559,
+       8.419237
+      ],
+      [
+       49.484561,
+       8.419285
+      ],
+      [
+       49.484559,
+       8.419363
+      ],
+      [
+       49.484554,
+       8.419423
+      ],
+      [
+       49.48453,
+       8.419627
+      ],
+      [
+       49.48443,
+       8.420391
+      ],
+      [
+       49.484396,
+       8.420627
+      ],
+      [
+       49.484305,
+       8.42144
+      ],
+      [
+       49.48419,
+       8.422346
+      ],
+      [
+       49.484172,
+       8.422478
+      ],
+      [
+       49.484111,
+       8.422864
+      ],
+      [
+       49.484049,
+       8.423213
+      ],
+      [
+       49.483931,
+       8.423997
+      ],
+      [
+       49.483891,
+       8.42429
+      ],
+      [
+       49.48385,
+       8.424655
+      ],
+      [
+       49.483824,
+       8.424856
+      ],
+      [
+       49.483772,
+       8.425241
+      ],
+      [
+       49.483659,
+       8.426048
+      ],
+      [
+       49.483586,
+       8.4266
+      ],
+      [
+       49.483504,
+       8.427192
+      ],
+      [
+       49.483442,
+       8.427664
+      ],
+      [
+       49.483374,
+       8.428115
+      ],
+      [
+       49.483341,
+       8.428285
+      ],
+      [
+       49.483314,
+       8.428392
+      ],
+      [
+       49.483279,
+       8.428509
+      ],
+      [
+       49.483242,
+       8.428673
+      ],
+      [
+       49.483211,
+       8.428867
+      ],
+      [
+       49.483104,
+       8.429647
+      ],
+      [
+       49.483059,
+       8.429972
+      ],
+      [
+       49.48304,
+       8.430124
+      ],
+      [
+       49.483025,
+       8.430252
+      ],
+      [
+       49.482954,
+       8.430827
+      ],
+      [
+       49.482927,
+       8.431065
+      ],
+      [
+       49.482924,
+       8.431188
+      ],
+      [
+       49.482927,
+       8.43132
+      ],
+      [
+       49.482922,
+       8.431434
+      ],
+      [
+       49.482911,
+       8.431512
+      ],
+      [
+       49.482902,
+       8.431555
+      ],
+      [
+       49.482868,
+       8.43168
+      ],
+      [
+       49.482794,
+       8.431901
+      ],
+      [
+       49.482746,
+       8.432036
+      ],
+      [
+       49.482673,
+       8.43219
+      ],
+      [
+       49.482618,
+       8.432292
+      ],
+      [
+       49.482557,
+       8.432394
+      ],
+      [
+       49.482491,
+       8.432517
+      ],
+      [
+       49.482434,
+       8.432609
+      ],
+      [
+       49.482291,
+       8.432805
+      ],
+      [
+       49.482264,
+       8.432846
+      ],
+      [
+       49.482236,
+       8.432894
+      ],
+      [
+       49.482179,
+       8.433001
+      ],
+      [
+       49.481951,
+       8.433532
+      ],
+      [
+       49.481933,
+       8.433571
+      ],
+      [
+       49.481826,
+       8.433763
+      ],
+      [
+       49.481748,
+       8.433862
+      ],
+      [
+       49.481658,
+       8.433947
+      ],
+      [
+       49.481576,
+       8.434016
+      ],
+      [
+       49.48147,
+       8.434075
+      ],
+      [
+       49.481419,
+       8.434095
+      ],
+      [
+       49.481331,
+       8.434121
+      ],
+      [
+       49.48116,
+       8.434155
+      ],
+      [
+       49.480978,
+       8.434202
+      ],
+      [
+       49.480816,
+       8.434257
+      ],
+      [
+       49.480649,
+       8.434321
+      ],
+      [
+       49.480315,
+       8.434438
+      ],
+      [
+       49.480151,
+       8.434503
+      ],
+      [
+       49.479891,
+       8.434616
+      ],
+      [
+       49.479675,
+       8.434634
+      ],
+      [
+       49.479417,
+       8.434637
+      ],
+      [
+       49.478671,
+       8.434862
+      ],
+      [
+       49.478644,
+       8.43487
+      ],
+      [
+       49.47828,
+       8.435013
+      ],
+      [
+       49.478162,
+       8.435083
+      ],
+      [
+       49.478005,
+       8.435246
+      ],
+      [
+       49.477922,
+       8.435367
+      ],
+      [
+       49.477838,
+       8.435519
+      ],
+      [
+       49.477774,
+       8.435664
+      ],
+      [
+       49.477729,
+       8.435733
+      ],
+      [
+       49.47764,
+       8.43591
+      ],
+      [
+       49.477585,
+       8.436113
+      ],
+      [
+       49.47754,
+       8.436355
+      ],
+      [
+       49.477518,
+       8.436593
+      ],
+      [
+       49.477492,
+       8.436822
+      ],
+      [
+       49.477389,
+       8.437883
+      ],
+      [
+       49.477308,
+       8.438546
+      ],
+      [
+       49.477214,
+       8.439713
+      ],
+      [
+       49.477207,
+       8.439752
+      ],
+      [
+       49.47719,
+       8.439942
+      ],
+      [
+       49.477181,
+       8.440082
+      ],
+      [
+       49.477183,
+       8.440201
+      ],
+      [
+       49.477192,
+       8.44034
+      ],
+      [
+       49.477224,
+       8.440541
+      ],
+      [
+       49.477268,
+       8.440668
+      ],
+      [
+       49.477334,
+       8.440808
+      ],
+      [
+       49.477407,
+       8.440938
+      ],
+      [
+       49.477472,
+       8.441034
+      ],
+      [
+       49.477549,
+       8.441141
+      ],
+      [
+       49.47769,
+       8.441327
+      ],
+      [
+       49.477941,
+       8.441669
+      ],
+      [
+       49.478088,
+       8.441909
+      ],
+      [
+       49.478633,
+       8.442945
+      ],
+      [
+       49.478757,
+       8.443203
+      ],
+      [
+       49.478941,
+       8.443519
+      ],
+      [
+       49.479171,
+       8.443893
+      ],
+      [
+       49.47936,
+       8.44421
+      ],
+      [
+       49.479434,
+       8.44435
+      ],
+      [
+       49.479481,
+       8.44445
+      ],
+      [
+       49.479528,
+       8.444559
+      ],
+      [
+       49.479579,
+       8.444666
+      ],
+      [
+       49.479621,
+       8.444767
+      ],
+      [
+       49.479668,
+       8.444872
+      ],
+      [
+       49.479722,
+       8.444981
+      ],
+      [
+       49.4798,
+       8.445147
+      ],
+      [
+       49.480137,
+       8.445795
+      ],
+      [
+       49.480446,
+       8.446399
+      ],
+      [
+       49.48119,
+       8.447812
+      ],
+      [
+       49.481557,
+       8.448539
+      ],
+      [
+       49.481675,
+       8.448771
+      ],
+      [
+       49.481739,
+       8.448891
+      ],
+      [
+       49.481852,
+       8.449105
+      ],
+      [
+       49.4819,
+       8.449219
+      ],
+      [
+       49.481911,
+       8.449259
+      ],
+      [
+       49.481926,
+       8.449332
+      ],
+      [
+       49.481934,
+       8.449423
+      ],
+      [
+       49.481929,
+       8.449513
+      ],
+      [
+       49.481907,
+       8.449608
+      ],
+      [
+       49.481877,
+       8.449685
+      ],
+      [
+       49.481844,
+       8.449744
+      ],
+      [
+       49.481827,
+       8.449768
+      ],
+      [
+       49.481809,
+       8.449788
+      ],
+      [
+       49.481781,
+       8.449814
+      ],
+      [
+       49.481734,
+       8.44985
+      ],
+      [
+       49.481531,
+       8.449986
+      ],
+      [
+       49.480891,
+       8.450426
+      ],
+      [
+       49.480826,
+       8.450464
+      ],
+      [
+       49.480766,
+       8.450494
+      ],
+      [
+       49.480666,
+       8.450533
+      ],
+      [
+       49.480661,
+       8.450533
+      ],
+      [
+       49.480282,
+       8.45066
+      ],
+      [
+       49.480171,
+       8.450692
+      ],
+      [
+       49.479752,
+       8.450822
+      ],
+      [
+       49.479673,
+       8.450846
+      ],
+      [
+       49.479628,
+       8.450865
+      ],
+      [
+       49.479589,
+       8.450884
+      ],
+      [
+       49.479565,
+       8.450899
+      ],
+      [
+       49.479532,
+       8.450923
+      ],
+      [
+       49.479514,
+       8.450938
+      ],
+      [
+       49.479463,
+       8.450996
+      ],
+      [
+       49.479427,
+       8.451047
+      ],
+      [
+       49.479392,
+       8.45111
+      ],
+      [
+       49.47937,
+       8.451158
+      ],
+      [
+       49.479351,
+       8.451209
+      ],
+      [
+       49.479335,
+       8.451263
+      ],
+      [
+       49.479322,
+       8.451318
+      ],
+      [
+       49.479314,
+       8.451371
+      ],
+      [
+       49.479303,
+       8.451478
+      ],
+      [
+       49.479304,
+       8.45157
+      ],
+      [
+       49.479311,
+       8.451642
+      ],
+      [
+       49.479326,
+       8.451729
+      ],
+      [
+       49.479341,
+       8.451798
+      ],
+      [
+       49.479379,
+       8.451926
+      ],
+      [
+       49.479508,
+       8.452277
+      ],
+      [
+       49.479619,
+       8.452595
+      ],
+      [
+       49.479785,
+       8.453083
+      ],
+      [
+       49.480114,
+       8.454094
+      ],
+      [
+       49.480237,
+       8.454444
+      ],
+      [
+       49.48032,
+       8.454668
+      ],
+      [
+       49.481054,
+       8.456241
+      ],
+      [
+       49.481798,
+       8.457808
+      ],
+      [
+       49.481994,
+       8.458192
+      ],
+      [
+       49.482065,
+       8.458308
+      ],
+      [
+       49.482131,
+       8.458399
+      ],
+      [
+       49.482208,
+       8.458495
+      ],
+      [
+       49.482314,
+       8.458598
+      ],
+      [
+       49.482399,
+       8.458655
+      ],
+      [
+       49.482466,
+       8.458691
+      ],
+      [
+       49.482507,
+       8.458707
+      ],
+      [
+       49.482556,
+       8.458724
+      ],
+      [
+       49.482644,
+       8.458743
+      ],
+      [
+       49.482972,
+       8.458779
+      ],
+      [
+       49.483018,
+       8.458786
+      ],
+      [
+       49.483081,
+       8.458804
+      ],
+      [
+       49.483162,
+       8.458838
+      ],
+      [
+       49.483249,
+       8.458901
+      ],
+      [
+       49.483301,
+       8.458951
+      ],
+      [
+       49.483347,
+       8.459022
+      ],
+      [
+       49.483393,
+       8.459103
+      ],
+      [
+       49.483433,
+       8.459197
+      ],
+      [
+       49.483463,
+       8.459296
+      ],
+      [
+       49.483481,
+       8.459372
+      ],
+      [
+       49.483495,
+       8.459479
+      ],
+      [
+       49.483499,
+       8.459575
+      ],
+      [
+       49.483495,
+       8.459675
+      ],
+      [
+       49.483487,
+       8.459744
+      ],
+      [
+       49.483471,
+       8.459836
+      ],
+      [
+       49.483445,
+       8.459934
+      ],
+      [
+       49.483407,
+       8.460039
+      ],
+      [
+       49.48337,
+       8.460125
+      ],
+      [
+       49.483323,
+       8.460222
+      ],
+      [
+       49.483282,
+       8.460301
+      ],
+      [
+       49.482991,
+       8.4608
+      ],
+      [
+       49.482829,
+       8.461091
+      ],
+      [
+       49.482708,
+       8.461349
+      ],
+      [
+       49.482633,
+       8.461525
+      ],
+      [
+       49.482561,
+       8.461724
+      ],
+      [
+       49.482483,
+       8.461964
+      ],
+      [
+       49.48241,
+       8.462227
+      ],
+      [
+       49.48232,
+       8.462622
+      ],
+      [
+       49.482226,
+       8.463096
+      ],
+      [
+       49.482134,
+       8.463596
+      ],
+      [
+       49.482037,
+       8.464097
+      ],
+      [
+       49.482016,
+       8.464197
+      ],
+      [
+       49.481932,
+       8.464516
+      ],
+      [
+       49.481836,
+       8.464846
+      ],
+      [
+       49.481782,
+       8.465049
+      ],
+      [
+       49.481632,
+       8.465559
+      ],
+      [
+       49.481509,
+       8.465989
+      ],
+      [
+       49.481412,
+       8.466226
+      ],
+      [
+       49.481349,
+       8.466358
+      ],
+      [
+       49.481289,
+       8.46648
+      ],
+      [
+       49.481085,
+       8.466809
+      ],
+      [
+       49.48095,
+       8.467022
+      ],
+      [
+       49.480917,
+       8.46708
+      ],
+      [
+       49.480892,
+       8.467131
+      ],
+      [
+       49.480856,
+       8.467212
+      ],
+      [
+       49.480488,
+       8.468113
+      ],
+      [
+       49.480417,
+       8.468351
+      ],
+      [
+       49.480399,
+       8.468428
+      ],
+      [
+       49.480361,
+       8.468625
+      ],
+      [
+       49.480347,
+       8.468728
+      ],
+      [
+       49.480337,
+       8.468827
+      ],
+      [
+       49.480336,
+       8.468856
+      ],
+      [
+       49.480338,
+       8.468955
+      ],
+      [
+       49.480341,
+       8.468992
+      ],
+      [
+       49.480339,
+       8.469047
+      ],
+      [
+       49.480336,
+       8.469099
+      ],
+      [
+       49.480325,
+       8.469172
+      ],
+      [
+       49.480188,
+       8.46978
+      ],
+      [
+       49.480101,
+       8.470174
+      ],
+      [
+       49.480094,
+       8.47023
+      ],
+      [
+       49.480092,
+       8.470263
+      ],
+      [
+       49.480091,
+       8.470298
+      ],
+      [
+       49.480093,
+       8.470328
+      ],
+      [
+       49.480099,
+       8.470369
+      ],
+      [
+       49.480109,
+       8.470416
+      ],
+      [
+       49.480121,
+       8.470454
+      ],
+      [
+       49.480138,
+       8.470494
+      ],
+      [
+       49.480148,
+       8.470511
+      ],
+      [
+       49.48018,
+       8.470559
+      ],
+      [
+       49.480224,
+       8.470613
+      ],
+      [
+       49.480316,
+       8.470706
+      ],
+      [
+       49.480578,
+       8.470936
+      ],
+      [
+       49.480983,
+       8.471325
+      ],
+      [
+       49.481048,
+       8.471371
+      ],
+      [
+       49.481183,
+       8.471479
+      ],
+      [
+       49.481424,
+       8.471659
+      ],
+      [
+       49.481634,
+       8.471867
+      ],
+      [
+       49.481804,
+       8.472039
+      ],
+      [
+       49.481881,
+       8.472112
+      ],
+      [
+       49.482083,
+       8.47232
+      ],
+      [
+       49.482233,
+       8.472469
+      ],
+      [
+       49.48234,
+       8.472581
+      ],
+      [
+       49.482528,
+       8.472767
+      ],
+      [
+       49.482587,
+       8.472819
+      ],
+      [
+       49.482624,
+       8.472846
+      ],
+      [
+       49.482658,
+       8.472868
+      ],
+      [
+       49.48271,
+       8.472896
+      ],
+      [
+       49.482765,
+       8.472931
+      ],
+      [
+       49.482788,
+       8.472948
+      ],
+      [
+       49.482863,
+       8.473017
+      ],
+      [
+       49.483142,
+       8.473292
+      ],
+      [
+       49.483198,
+       8.473347
+      ],
+      [
+       49.483388,
+       8.473544
+      ],
+      [
+       49.483652,
+       8.473832
+      ],
+      [
+       49.483791,
+       8.473991
+      ],
+      [
+       49.484078,
+       8.474303
+      ],
+      [
+       49.484135,
+       8.474352
+      ],
+      [
+       49.48418,
+       8.474381
+      ],
+      [
+       49.484204,
+       8.474393
+      ],
+      [
+       49.484233,
+       8.474401
+      ],
+      [
+       49.484261,
+       8.474405
+      ],
+      [
+       49.484286,
+       8.474404
+      ],
+      [
+       49.484314,
+       8.4744
+      ],
+      [
+       49.484341,
+       8.474391
+      ],
+      [
+       49.484367,
+       8.474378
+      ],
+      [
+       49.484387,
+       8.474364
+      ],
+      [
+       49.484416,
+       8.47434
+      ],
+      [
+       49.484447,
+       8.474311
+      ],
+      [
+       49.484561,
+       8.474189
+      ],
+      [
+       49.484587,
+       8.47416
+      ],
+      [
+       49.484616,
+       8.474122
+      ],
+      [
+       49.48464,
+       8.474088
+      ],
+      [
+       49.484663,
+       8.474049
+      ],
+      [
+       49.484696,
+       8.47398
+      ],
+      [
+       49.484833,
+       8.473623
+      ],
+      [
+       49.485043,
+       8.473076
+      ],
+      [
+       49.485187,
+       8.472689
+      ],
+      [
+       49.48528,
+       8.472448
+      ],
+      [
+       49.485421,
+       8.472073
+      ],
+      [
+       49.485523,
+       8.471832
+      ],
+      [
+       49.485562,
+       8.471748
+      ],
+      [
+       49.485602,
+       8.471668
+      ],
+      [
+       49.485702,
+       8.471474
+      ],
+      [
+       49.48575,
+       8.471374
+      ],
+      [
+       49.485789,
+       8.471285
+      ],
+      [
+       49.485976,
+       8.470834
+      ],
+      [
+       49.486157,
+       8.470356
+      ],
+      [
+       49.486282,
+       8.470034
+      ],
+      [
+       49.486472,
+       8.469528
+      ],
+      [
+       49.486534,
+       8.469375
+      ],
+      [
+       49.486697,
+       8.468995
+      ],
+      [
+       49.487593,
+       8.46669
+      ]
+     ],
+     "properties": {
+      "vehicleAccess": [
+       {
+        "height": 0,
+        "halfWidth": 0,
+        "doorWidth": 0,
+        "attributes": 536870912,
+        "areaToStay": 0,
+        "areaToMove": 0
+       }
+      ]
+     }
+    }
+   ],
+   "daysOfService": {
+    "rvb": "00000000000000000000000027CE0000000007CF000000000000000000000000000000000000000000000000"
+   }
+  },
+  {
+   "rating": 0,
+   "isAdditional": false,
+   "interchanges": 1,
+   "legs": [
+    {
+     "duration": 2340,
+     "origin": {
+      "isGlobalId": true,
+      "id": "de:07332:116:2:Tram",
+      "name": "Bad Dürkheim, Bahnhof",
+      "disassembledName": "Bahnhof",
+      "type": "platform",
+      "coord": [
+       49.461452,
+       8.170438
+      ],
+      "niveau": 0,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:07332:116",
+       "name": "Bad Dürkheim, Bahnhof",
+       "disassembledName": "Bahnhof",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:7332002:1",
+        "name": "Bad Dürkheim",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "6000116"
+       },
+       "coord": [
+        49.460979,
+        8.170447
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       4,
+       5,
+       6,
+       10,
+       13,
+       17
+      ],
+      "departureTimeBaseTimetable": "2026-12-03T06:15:00Z",
+      "departureTimePlanned": "2026-12-03T06:15:00Z",
+      "departureTimeEstimated": "2026-12-03T06:15:00Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B108C031_0ORIG_BadDuerkheimBahnhof.pdf"
+        },
+        {
+         "type": "SM",
+         "url": "vrn/bad_duerkheim_bhf.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "areaGid": "de:07332:116:2",
+       "area": "2",
+       "platform": "G1",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "equipment": 0,
+          "maxWeight": 0,
+          "distanceTrack": 0,
+          "lengthAvail": 0,
+          "widthAvail": 0,
+          "attributes": 0,
+          "stepFromStreet": 0
+         }
+        }
+       ]
+      }
+     },
+     "destination": {
+      "isGlobalId": true,
+      "id": "de:07314:2108:3:4",
+      "name": "Ludwigshafen, Südwest-Stadion",
+      "disassembledName": "Südwest-Stadion",
+      "type": "platform",
+      "coord": [
+       49.472328,
+       8.438918
+      ],
+      "niveau": 0,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:07314:2108",
+       "name": "Ludwigshafen, Südwest-Stadion",
+       "disassembledName": "Südwest-Stadion",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:7314000:10",
+        "name": "Ludwigshafen (Rhein)",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "6002108"
+       },
+       "coord": [
+        49.47234,
+        8.439816
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       4,
+       5
+      ],
+      "arrivalTimeBaseTimetable": "2026-12-03T06:54:00Z",
+      "arrivalTimePlanned": "2026-12-03T06:54:00Z",
+      "arrivalTimeEstimated": "2026-12-03T06:54:00Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B108C032_1ORIG_LudwigshafenSuedwest-Stadion.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "areaGid": "de:07314:2108:1",
+       "area": "1",
+       "platform": "F",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "equipment": 0,
+          "maxWeight": 0,
+          "distanceTrack": 0,
+          "lengthAvail": 0,
+          "widthAvail": 0,
+          "attributes": 0,
+          "stepFromStreet": 0
+         }
+        }
+       ]
+      }
+     },
+     "transportation": {
+      "id": "vrn:08009:s:R:j26",
+      "name": "Straßenbahn RNV 9",
+      "disassembledName": "9",
+      "number": "RNV 9",
+      "description": "Bad Dürkheim - Ludwigshafen - MA Hauptbahnhof - MA Neuostheim (- RNV-Express Mannheim - Edingen - Heidelberg)",
+      "product": {
+       "id": 3,
+       "class": 4,
+       "name": "Straßenbahn",
+       "iconId": 4
+      },
+      "operator": {
+       "code": "RNV",
+       "id": "05",
+       "name": "RNV Rhein-Neckar-Verkehr GmbH"
+      },
+      "destination": {
+       "id": "6002429",
+       "name": "Mannheim, Luisenp./Technoseum",
+       "type": "stop"
+      },
+      "properties": {
+       "isTTB": true,
+       "isSTT": true,
+       "isROP": true,
+       "tripCode": 65,
+       "timetablePeriod": "Jahresfahrplan 2025/2026 (14.12.2025-12.12.2026)",
+       "lineDisplay": "LINE",
+       "globalId": "de:vrn:02009:s",
+       "OperatorURL": "www.rnv-online.de"
+      }
+     },
+     "stopSequence": [
+      {
+       "isGlobalId": true,
+       "id": "de:07332:116:2:Tram",
+       "name": "Bad Dürkheim, Bahnhof",
+       "disassembledName": "Bahnhof",
+       "type": "platform",
+       "coord": [
+        49.461452,
+        8.170438
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07332:116",
+        "name": "Bad Dürkheim, Bahnhof",
+        "disassembledName": "Bahnhof",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7332002:1",
+         "name": "Bad Dürkheim",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6000116"
+        },
+        "coord": [
+         49.460979,
+         8.170447
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4,
+        5,
+        6,
+        10,
+        13,
+        17
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "areaGid": "de:07332:116:2",
+        "area": "2",
+        "platform": "G1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:92"
+       },
+       "departureTimePlanned": "2026-12-03T06:15:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07332:134:0:2",
+       "name": "Bad Dürkheim, Ost",
+       "disassembledName": "Ost",
+       "type": "platform",
+       "coord": [
+        49.463332,
+        8.184676
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07332:134",
+        "name": "Bad Dürkheim, Ost",
+        "disassembledName": "Ost",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7332002:1",
+         "name": "Bad Dürkheim",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6000134"
+        },
+        "coord": [
+         49.463379,
+         8.184793
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "areaGid": "de:07332:134",
+        "area": "0",
+        "platform": "2",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:92"
+       },
+       "arrivalTimePlanned": "2026-12-03T06:18:00Z",
+       "departureTimePlanned": "2026-12-03T06:18:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07332:856:0:TrRiO",
+       "name": "Friedelsheim, Bahnhof",
+       "disassembledName": "G1",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.457996,
+        8.224912
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07332:856",
+        "name": "Friedelsheim, Bahnhof",
+        "disassembledName": "Bahnhof",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7332020:1",
+         "name": "Friedelsheim",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6000856"
+        },
+        "coord": [
+         49.457984,
+         8.224993
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "G1",
+        "areaGid": "de:07332:856",
+        "area": "0",
+        "platform": "G1",
+        "platformName": "G1",
+        "plannedPlatformName": "G1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:92|93"
+       },
+       "arrivalTimePlanned": "2026-12-03T06:21:00Z",
+       "departureTimePlanned": "2026-12-03T06:21:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07332:940:0:TrRiO",
+       "name": "Gönnheim, Bahnhof",
+       "disassembledName": "G1",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.458206,
+        8.232889
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07332:940",
+        "name": "Gönnheim, Bahnhof",
+        "disassembledName": "Bahnhof",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7332022:1",
+         "name": "Gönnheim",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6000940"
+        },
+        "coord": [
+         49.458077,
+         8.23226
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4,
+        6
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "G1",
+        "areaGid": "de:07332:940",
+        "area": "0",
+        "platform": "G1",
+        "platformName": "G1",
+        "plannedPlatformName": "G1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:92|93"
+       },
+       "arrivalTimePlanned": "2026-12-03T06:22:00Z",
+       "departureTimePlanned": "2026-12-03T06:22:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07332:658:0:TrRiO",
+       "name": "Ellerstadt, West",
+       "disassembledName": "G1",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.462579,
+        8.254871
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07332:658",
+        "name": "Ellerstadt, West",
+        "disassembledName": "West",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7332013:1",
+         "name": "Ellerstadt",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6000658"
+        },
+        "coord": [
+         49.462597,
+         8.255005
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "G1",
+        "areaGid": "de:07332:658",
+        "area": "0",
+        "platform": "G1",
+        "platformName": "G1",
+        "plannedPlatformName": "G1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:93"
+       },
+       "arrivalTimePlanned": "2026-12-03T06:24:00Z",
+       "departureTimePlanned": "2026-12-03T06:24:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07332:656:0:TrRiO",
+       "name": "Ellerstadt, Ost",
+       "disassembledName": "G1",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.464039,
+        8.264294
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07332:656",
+        "name": "Ellerstadt, Ost",
+        "disassembledName": "Ost",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7332013:1",
+         "name": "Ellerstadt",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6000656"
+        },
+        "coord": [
+         49.46408,
+         8.264465
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "G1",
+        "areaGid": "de:07332:656",
+        "area": "0",
+        "platform": "G1",
+        "platformName": "G1",
+        "plannedPlatformName": "G1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:93"
+       },
+       "arrivalTimePlanned": "2026-12-03T06:25:00Z",
+       "departureTimePlanned": "2026-12-03T06:25:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07338:910:1:TrRiN",
+       "name": "Fußgönheim, Bahnhof",
+       "disassembledName": "G1",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.466491,
+        8.287722
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07338:910",
+        "name": "Fußgönheim, Bahnhof",
+        "disassembledName": "Bahnhof",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7338008:1",
+         "name": "Fußgönheim",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6000910"
+        },
+        "coord": [
+         49.46645,
+         8.287641
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "G1",
+        "areaGid": "de:07338:910:1",
+        "area": "1",
+        "platform": "G1",
+        "platformName": "G1",
+        "plannedPlatformName": "G1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:93"
+       },
+       "arrivalTimePlanned": "2026-12-03T06:27:00Z",
+       "departureTimePlanned": "2026-12-03T06:27:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07338:2814:0:TrRiO",
+       "name": "Maxdorf, Süd",
+       "disassembledName": "Süd",
+       "type": "platform",
+       "coord": [
+        49.476379,
+        8.289267
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07338:2814",
+        "name": "Maxdorf, Süd",
+        "disassembledName": "Süd",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7338018:1",
+         "name": "Maxdorf (Pfalz)",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6002814"
+        },
+        "coord": [
+         49.476467,
+         8.289267
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "areaGid": "de:07338:2814",
+        "area": "0",
+        "platform": "G1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:93"
+       },
+       "arrivalTimePlanned": "2026-12-03T06:29:00Z",
+       "departureTimePlanned": "2026-12-03T06:29:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07338:2810:0:TrRiO",
+       "name": "Maxdorf, Bahnhof",
+       "disassembledName": "Bahnhof",
+       "type": "platform",
+       "coord": [
+        49.480103,
+        8.293561
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07338:2810",
+        "name": "Maxdorf, Bahnhof",
+        "disassembledName": "Bahnhof",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7338018:1",
+         "name": "Maxdorf (Pfalz)",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6002810"
+        },
+        "coord": [
+         49.480121,
+         8.29348
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4,
+        6,
+        10
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "areaGid": "de:07338:2810",
+        "area": "0",
+        "platform": "G1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:93"
+       },
+       "arrivalTimePlanned": "2026-12-03T06:31:00Z",
+       "departureTimePlanned": "2026-12-03T06:31:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07314:2203:1:TrRiO",
+       "name": "Ruchheim, Bahnhof",
+       "disassembledName": "Bahnhof",
+       "type": "platform",
+       "coord": [
+        49.478411,
+        8.326763
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07314:2203",
+        "name": "Ruchheim, Bahnhof",
+        "disassembledName": "Bahnhof",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7314000:20",
+         "name": "Ruchheim",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6002203"
+        },
+        "coord": [
+         49.478632,
+         8.327607
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4,
+        5,
+        6,
+        10
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "areaGid": "de:07314:2203:1",
+        "area": "1",
+        "platform": "G1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:83|93"
+       },
+       "arrivalTimePlanned": "2026-12-03T06:34:00Z",
+       "departureTimePlanned": "2026-12-03T06:34:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07314:6649:1:TrRiO",
+       "name": "Oggersheim, Westlich B9",
+       "disassembledName": "Westlich B9",
+       "type": "platform",
+       "coord": [
+        49.483494,
+        8.354314
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07314:6649",
+        "name": "Oggersheim, Westlich B9",
+        "disassembledName": "Westlich B9",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7314000:16",
+         "name": "Oggersheim",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6006649"
+        },
+        "coord": [
+         49.483313,
+         8.353533
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4,
+        5,
+        10
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "areaGid": "de:07314:6649:1",
+        "area": "1",
+        "platform": "1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:83"
+       },
+       "arrivalTimePlanned": "2026-12-03T06:37:00Z",
+       "departureTimePlanned": "2026-12-03T06:37:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07314:5700:0:TrRIO",
+       "name": "Oggersheim, Comeniusstr.",
+       "disassembledName": "B",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.488554,
+        8.364384
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07314:5700",
+        "name": "Oggersheim, Comeniusstr.",
+        "disassembledName": "Comeniusstr.",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7314000:16",
+         "name": "Oggersheim",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6005700"
+        },
+        "coord": [
+         49.488507,
+         8.364474
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "B",
+        "areaGid": "de:07314:5700",
+        "area": "0",
+        "platform": "B",
+        "platformName": "B",
+        "plannedPlatformName": "B",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:83"
+       },
+       "arrivalTimePlanned": "2026-12-03T06:40:00Z",
+       "departureTimePlanned": "2026-12-03T06:40:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07314:2154:0:TrRiS",
+       "name": "Oggersheim, Hans-Warsch-Pl.",
+       "disassembledName": "Hans-Warsch-Platz",
+       "type": "platform",
+       "coord": [
+        49.492516,
+        8.376503
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07314:2154",
+        "name": "Oggersheim, Hans-Warsch-Pl.",
+        "disassembledName": "Hans-Warsch-Platz",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7314000:16",
+         "name": "Oggersheim",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6002154"
+        },
+        "coord": [
+         49.49265,
+         8.376332
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4,
+        5,
+        6,
+        10,
+        11,
+        17
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "areaGid": "de:07314:2154",
+        "area": "0",
+        "platform": "A",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:83"
+       },
+       "arrivalTimePlanned": "2026-12-03T06:42:00Z",
+       "departureTimePlanned": "2026-12-03T06:42:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07314:2081:0:TrRiO",
+       "name": "Ludwigshafen, Hauptfriedhof",
+       "disassembledName": "Hauptfriedhof",
+       "type": "platform",
+       "coord": [
+        49.483938,
+        8.424005
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07314:2081",
+        "name": "Ludwigshafen, Hauptfriedhof",
+        "disassembledName": "Hauptfriedhof",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7314000:10",
+         "name": "Ludwigshafen (Rhein)",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6002081"
+        },
+        "coord": [
+         49.484008,
+         8.423691
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "areaGid": "de:07314:2081",
+        "area": "0",
+        "platform": "A",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:94"
+       },
+       "arrivalTimePlanned": "2026-12-03T06:48:00Z",
+       "departureTimePlanned": "2026-12-03T06:48:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07314:2100:1:TrRiS",
+       "name": "Ludwigshafen, Rohrlachstraße",
+       "disassembledName": "Rohrlachstraße",
+       "type": "platform",
+       "coord": [
+        49.483109,
+        8.429647
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07314:2100",
+        "name": "Ludwigshafen, Rohrlachstraße",
+        "disassembledName": "Rohrlachstraße",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7314000:10",
+         "name": "Ludwigshafen (Rhein)",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6002100"
+        },
+        "coord": [
+         49.483051,
+         8.430222
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4,
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "areaGid": "de:07314:2100:1",
+        "area": "1",
+        "platform": "A",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:94"
+       },
+       "arrivalTimePlanned": "2026-12-03T06:49:00Z",
+       "departureTimePlanned": "2026-12-03T06:49:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07314:2080:1:3",
+       "name": "Ludwigshafen, Hauptbahnhof",
+       "disassembledName": "4",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.479093,
+        8.434812
+       ],
+       "niveau": -1,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07314:2080",
+        "name": "Ludwigshafen, Hauptbahnhof",
+        "disassembledName": "Hauptbahnhof",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7314000:10",
+         "name": "Ludwigshafen (Rhein)",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6002080"
+        },
+        "coord": [
+         49.476992,
+         8.433321
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        0,
+        1,
+        4,
+        5,
+        6,
+        13,
+        17
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "-1",
+        "stoppingPointPlanned": "4",
+        "areaGid": "de:07314:2080:1",
+        "area": "1",
+        "platform": "4",
+        "platformName": "4",
+        "plannedPlatformName": "4",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:94"
+       },
+       "arrivalTimePlanned": "2026-12-03T06:52:00Z",
+       "departureTimePlanned": "2026-12-03T06:52:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07314:2108:3:4",
+       "name": "Ludwigshafen, Südwest-Stadion",
+       "disassembledName": "Südwest-Stadion",
+       "type": "platform",
+       "coord": [
+        49.472328,
+        8.438918
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07314:2108",
+        "name": "Ludwigshafen, Südwest-Stadion",
+        "disassembledName": "Südwest-Stadion",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7314000:10",
+         "name": "Ludwigshafen (Rhein)",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6002108"
+        },
+        "coord": [
+         49.47234,
+         8.439816
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4,
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "areaGid": "de:07314:2108:1",
+        "area": "1",
+        "platform": "F",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:94"
+       },
+       "arrivalTimePlanned": "2026-12-03T06:54:00Z"
+      }
+     ],
+     "footPathInfo": [
+      {
+       "position": "AFTER",
+       "duration": 60
+      }
+     ],
+     "infos": [],
+     "coords": [
+      [
+       49.461449,
+       8.170434
+      ],
+      [
+       49.461468,
+       8.170426
+      ],
+      [
+       49.461491,
+       8.170421
+      ],
+      [
+       49.461514,
+       8.170422
+      ],
+      [
+       49.461537,
+       8.170428
+      ],
+      [
+       49.461562,
+       8.170442
+      ],
+      [
+       49.46158,
+       8.170457
+      ],
+      [
+       49.461614,
+       8.170505
+      ],
+      [
+       49.461626,
+       8.17053
+      ],
+      [
+       49.461678,
+       8.17065
+      ],
+      [
+       49.461716,
+       8.170766
+      ],
+      [
+       49.461727,
+       8.170787
+      ],
+      [
+       49.461746,
+       8.170837
+      ],
+      [
+       49.461772,
+       8.170941
+      ],
+      [
+       49.461898,
+       8.171386
+      ],
+      [
+       49.461947,
+       8.171525
+      ],
+      [
+       49.462029,
+       8.171723
+      ],
+      [
+       49.462082,
+       8.171838
+      ],
+      [
+       49.462121,
+       8.171914
+      ],
+      [
+       49.46219,
+       8.172042
+      ],
+      [
+       49.462284,
+       8.172192
+      ],
+      [
+       49.462558,
+       8.172545
+      ],
+      [
+       49.462661,
+       8.172696
+      ],
+      [
+       49.462698,
+       8.172762
+      ],
+      [
+       49.462737,
+       8.172853
+      ],
+      [
+       49.46276,
+       8.172936
+      ],
+      [
+       49.46278,
+       8.173021
+      ],
+      [
+       49.462794,
+       8.173105
+      ],
+      [
+       49.462811,
+       8.173269
+      ],
+      [
+       49.462821,
+       8.173504
+      ],
+      [
+       49.462917,
+       8.175471
+      ],
+      [
+       49.462964,
+       8.17637
+      ],
+      [
+       49.463012,
+       8.177066
+      ],
+      [
+       49.463067,
+       8.178164
+      ],
+      [
+       49.463077,
+       8.178431
+      ],
+      [
+       49.46308,
+       8.178741
+      ],
+      [
+       49.463087,
+       8.179185
+      ],
+      [
+       49.463096,
+       8.179414
+      ],
+      [
+       49.463156,
+       8.18079
+      ],
+      [
+       49.463218,
+       8.182038
+      ],
+      [
+       49.463231,
+       8.18238
+      ],
+      [
+       49.463234,
+       8.182423
+      ],
+      [
+       49.463234,
+       8.182703
+      ],
+      [
+       49.463272,
+       8.183474
+      ],
+      [
+       49.463301,
+       8.184122
+      ],
+      [
+       49.463328,
+       8.184675
+      ],
+      [
+       49.463387,
+       8.186012
+      ],
+      [
+       49.463421,
+       8.186712
+      ],
+      [
+       49.463497,
+       8.188392
+      ],
+      [
+       49.463532,
+       8.18907
+      ],
+      [
+       49.46354,
+       8.189212
+      ],
+      [
+       49.463579,
+       8.18983
+      ],
+      [
+       49.463635,
+       8.190571
+      ],
+      [
+       49.463674,
+       8.191117
+      ],
+      [
+       49.463707,
+       8.191818
+      ],
+      [
+       49.463725,
+       8.192264
+      ],
+      [
+       49.463849,
+       8.194924
+      ],
+      [
+       49.463906,
+       8.195815
+      ],
+      [
+       49.463994,
+       8.197787
+      ],
+      [
+       49.464046,
+       8.199119
+      ],
+      [
+       49.464084,
+       8.199915
+      ],
+      [
+       49.46416,
+       8.201673
+      ],
+      [
+       49.464209,
+       8.202695
+      ],
+      [
+       49.464278,
+       8.20423
+      ],
+      [
+       49.464294,
+       8.204559
+      ],
+      [
+       49.464297,
+       8.20493
+      ],
+      [
+       49.464295,
+       8.205153
+      ],
+      [
+       49.464288,
+       8.205359
+      ],
+      [
+       49.464269,
+       8.205688
+      ],
+      [
+       49.464215,
+       8.206327
+      ],
+      [
+       49.464126,
+       8.207101
+      ],
+      [
+       49.464105,
+       8.207296
+      ],
+      [
+       49.463833,
+       8.209655
+      ],
+      [
+       49.463517,
+       8.212535
+      ],
+      [
+       49.463363,
+       8.213671
+      ],
+      [
+       49.463243,
+       8.214675
+      ],
+      [
+       49.463207,
+       8.215025
+      ],
+      [
+       49.463145,
+       8.215544
+      ],
+      [
+       49.463116,
+       8.215759
+      ],
+      [
+       49.463085,
+       8.215946
+      ],
+      [
+       49.463051,
+       8.216128
+      ],
+      [
+       49.463016,
+       8.216292
+      ],
+      [
+       49.462958,
+       8.21652
+      ],
+      [
+       49.462889,
+       8.21674
+      ],
+      [
+       49.462825,
+       8.216933
+      ],
+      [
+       49.462763,
+       8.217093
+      ],
+      [
+       49.462701,
+       8.217233
+      ],
+      [
+       49.462652,
+       8.217334
+      ],
+      [
+       49.46257,
+       8.217487
+      ],
+      [
+       49.462501,
+       8.217609
+      ],
+      [
+       49.462417,
+       8.217743
+      ],
+      [
+       49.462288,
+       8.217932
+      ],
+      [
+       49.462142,
+       8.218134
+      ],
+      [
+       49.461922,
+       8.21843
+      ],
+      [
+       49.461431,
+       8.219101
+      ],
+      [
+       49.461098,
+       8.219562
+      ],
+      [
+       49.460434,
+       8.22046
+      ],
+      [
+       49.459933,
+       8.221144
+      ],
+      [
+       49.459519,
+       8.221707
+      ],
+      [
+       49.459273,
+       8.222037
+      ],
+      [
+       49.459156,
+       8.222199
+      ],
+      [
+       49.459051,
+       8.222362
+      ],
+      [
+       49.458943,
+       8.222543
+      ],
+      [
+       49.458861,
+       8.222694
+      ],
+      [
+       49.458787,
+       8.222845
+      ],
+      [
+       49.458719,
+       8.222997
+      ],
+      [
+       49.45863,
+       8.223214
+      ],
+      [
+       49.458451,
+       8.223698
+      ],
+      [
+       49.457998,
+       8.224911
+      ],
+      [
+       49.457761,
+       8.225547
+      ],
+      [
+       49.45772,
+       8.225654
+      ],
+      [
+       49.457564,
+       8.226094
+      ],
+      [
+       49.457473,
+       8.226386
+      ],
+      [
+       49.457411,
+       8.226648
+      ],
+      [
+       49.457342,
+       8.227021
+      ],
+      [
+       49.457302,
+       8.227326
+      ],
+      [
+       49.457275,
+       8.227617
+      ],
+      [
+       49.457269,
+       8.227879
+      ],
+      [
+       49.457274,
+       8.228195
+      ],
+      [
+       49.457302,
+       8.228629
+      ],
+      [
+       49.457354,
+       8.229025
+      ],
+      [
+       49.457467,
+       8.229601
+      ],
+      [
+       49.457592,
+       8.230146
+      ],
+      [
+       49.457677,
+       8.230544
+      ],
+      [
+       49.457816,
+       8.23114
+      ],
+      [
+       49.458036,
+       8.232121
+      ],
+      [
+       49.458053,
+       8.232181
+      ],
+      [
+       49.458161,
+       8.232681
+      ],
+      [
+       49.458209,
+       8.232895
+      ],
+      [
+       49.458718,
+       8.235153
+      ],
+      [
+       49.458918,
+       8.236017
+      ],
+      [
+       49.459988,
+       8.240775
+      ],
+      [
+       49.460064,
+       8.241104
+      ],
+      [
+       49.460557,
+       8.243314
+      ],
+      [
+       49.461341,
+       8.246787
+      ],
+      [
+       49.461983,
+       8.249641
+      ],
+      [
+       49.462062,
+       8.249987
+      ],
+      [
+       49.462269,
+       8.250912
+      ],
+      [
+       49.462331,
+       8.251279
+      ],
+      [
+       49.462366,
+       8.251644
+      ],
+      [
+       49.462463,
+       8.25321
+      ],
+      [
+       49.462572,
+       8.254876
+      ],
+      [
+       49.462646,
+       8.256047
+      ],
+      [
+       49.46269,
+       8.256674
+      ],
+      [
+       49.462734,
+       8.257085
+      ],
+      [
+       49.462779,
+       8.257406
+      ],
+      [
+       49.462881,
+       8.258067
+      ],
+      [
+       49.462906,
+       8.258177
+      ],
+      [
+       49.46293,
+       8.258278
+      ],
+      [
+       49.462953,
+       8.258351
+      ],
+      [
+       49.462973,
+       8.258401
+      ],
+      [
+       49.463017,
+       8.25849
+      ],
+      [
+       49.463137,
+       8.258722
+      ],
+      [
+       49.463186,
+       8.258832
+      ],
+      [
+       49.463228,
+       8.258939
+      ],
+      [
+       49.46327,
+       8.259053
+      ],
+      [
+       49.463331,
+       8.259239
+      ],
+      [
+       49.463386,
+       8.259476
+      ],
+      [
+       49.463451,
+       8.259808
+      ],
+      [
+       49.463597,
+       8.26063
+      ],
+      [
+       49.463634,
+       8.260887
+      ],
+      [
+       49.463797,
+       8.262252
+      ],
+      [
+       49.463843,
+       8.262662
+      ],
+      [
+       49.463856,
+       8.262743
+      ],
+      [
+       49.463881,
+       8.262879
+      ],
+      [
+       49.46391,
+       8.263021
+      ],
+      [
+       49.463935,
+       8.263153
+      ],
+      [
+       49.46396,
+       8.263326
+      ],
+      [
+       49.464049,
+       8.264294
+      ],
+      [
+       49.464083,
+       8.26465
+      ],
+      [
+       49.46411,
+       8.264981
+      ],
+      [
+       49.464135,
+       8.265239
+      ],
+      [
+       49.464223,
+       8.266284
+      ],
+      [
+       49.464285,
+       8.267296
+      ],
+      [
+       49.464401,
+       8.269355
+      ],
+      [
+       49.464472,
+       8.270706
+      ],
+      [
+       49.464514,
+       8.271416
+      ],
+      [
+       49.464569,
+       8.272315
+      ],
+      [
+       49.464628,
+       8.273485
+      ],
+      [
+       49.464689,
+       8.274516
+      ],
+      [
+       49.464771,
+       8.276045
+      ],
+      [
+       49.464794,
+       8.276418
+      ],
+      [
+       49.464842,
+       8.277296
+      ],
+      [
+       49.464935,
+       8.278853
+      ],
+      [
+       49.464959,
+       8.279355
+      ],
+      [
+       49.465013,
+       8.280351
+      ],
+      [
+       49.465056,
+       8.281091
+      ],
+      [
+       49.465097,
+       8.28183
+      ],
+      [
+       49.465129,
+       8.282467
+      ],
+      [
+       49.465165,
+       8.283109
+      ],
+      [
+       49.465196,
+       8.283615
+      ],
+      [
+       49.465231,
+       8.284283
+      ],
+      [
+       49.465246,
+       8.284551
+      ],
+      [
+       49.465258,
+       8.28469
+      ],
+      [
+       49.465273,
+       8.284832
+      ],
+      [
+       49.465307,
+       8.285086
+      ],
+      [
+       49.465355,
+       8.285353
+      ],
+      [
+       49.465403,
+       8.285569
+      ],
+      [
+       49.465462,
+       8.285803
+      ],
+      [
+       49.465523,
+       8.286004
+      ],
+      [
+       49.465633,
+       8.286324
+      ],
+      [
+       49.465696,
+       8.286494
+      ],
+      [
+       49.465921,
+       8.287012
+      ],
+      [
+       49.466038,
+       8.287211
+      ],
+      [
+       49.46609,
+       8.28729
+      ],
+      [
+       49.466122,
+       8.287333
+      ],
+      [
+       49.466205,
+       8.287436
+      ],
+      [
+       49.466497,
+       8.287721
+      ],
+      [
+       49.466583,
+       8.287803
+      ],
+      [
+       49.466681,
+       8.287905
+      ],
+      [
+       49.46702,
+       8.288189
+      ],
+      [
+       49.467092,
+       8.288241
+      ],
+      [
+       49.467156,
+       8.288283
+      ],
+      [
+       49.467294,
+       8.288354
+      ],
+      [
+       49.467393,
+       8.28839
+      ],
+      [
+       49.46755,
+       8.288432
+      ],
+      [
+       49.467693,
+       8.288451
+      ],
+      [
+       49.467815,
+       8.28845
+      ],
+      [
+       49.467948,
+       8.288437
+      ],
+      [
+       49.468507,
+       8.288362
+      ],
+      [
+       49.470309,
+       8.288125
+      ],
+      [
+       49.471307,
+       8.287981
+      ],
+      [
+       49.471475,
+       8.287962
+      ],
+      [
+       49.471582,
+       8.287955
+      ],
+      [
+       49.47168,
+       8.287951
+      ],
+      [
+       49.471821,
+       8.287953
+      ],
+      [
+       49.471917,
+       8.287958
+      ],
+      [
+       49.472002,
+       8.28797
+      ],
+      [
+       49.472195,
+       8.288014
+      ],
+      [
+       49.472344,
+       8.288061
+      ],
+      [
+       49.474964,
+       8.28885
+      ],
+      [
+       49.475906,
+       8.289122
+      ],
+      [
+       49.476379,
+       8.289267
+      ],
+      [
+       49.477334,
+       8.28956
+      ],
+      [
+       49.478655,
+       8.289957
+      ],
+      [
+       49.478859,
+       8.290024
+      ],
+      [
+       49.478957,
+       8.290069
+      ],
+      [
+       49.479097,
+       8.290156
+      ],
+      [
+       49.479212,
+       8.290242
+      ],
+      [
+       49.479326,
+       8.29034
+      ],
+      [
+       49.479433,
+       8.290452
+      ],
+      [
+       49.479583,
+       8.290655
+      ],
+      [
+       49.479648,
+       8.290767
+      ],
+      [
+       49.479752,
+       8.290969
+      ],
+      [
+       49.479818,
+       8.291129
+      ],
+      [
+       49.479881,
+       8.291312
+      ],
+      [
+       49.479929,
+       8.291466
+      ],
+      [
+       49.479964,
+       8.291612
+      ],
+      [
+       49.480004,
+       8.29183
+      ],
+      [
+       49.480033,
+       8.292057
+      ],
+      [
+       49.480067,
+       8.292597
+      ],
+      [
+       49.480104,
+       8.293567
+      ],
+      [
+       49.48016,
+       8.294982
+      ],
+      [
+       49.480175,
+       8.295284
+      ],
+      [
+       49.480192,
+       8.295752
+      ],
+      [
+       49.480226,
+       8.296788
+      ],
+      [
+       49.480324,
+       8.300428
+      ],
+      [
+       49.480455,
+       8.305141
+      ],
+      [
+       49.480538,
+       8.308033
+      ],
+      [
+       49.480591,
+       8.309928
+      ],
+      [
+       49.480637,
+       8.311787
+      ],
+      [
+       49.480667,
+       8.312848
+      ],
+      [
+       49.480689,
+       8.313795
+      ],
+      [
+       49.480692,
+       8.314076
+      ],
+      [
+       49.48069,
+       8.314353
+      ],
+      [
+       49.480684,
+       8.314654
+      ],
+      [
+       49.480675,
+       8.314966
+      ],
+      [
+       49.480645,
+       8.315458
+      ],
+      [
+       49.480582,
+       8.316109
+      ],
+      [
+       49.480505,
+       8.316691
+      ],
+      [
+       49.480444,
+       8.317057
+      ],
+      [
+       49.480397,
+       8.317321
+      ],
+      [
+       49.480348,
+       8.317567
+      ],
+      [
+       49.480249,
+       8.318019
+      ],
+      [
+       49.480103,
+       8.318599
+      ],
+      [
+       49.478832,
+       8.323194
+      ],
+      [
+       49.478758,
+       8.32345
+      ],
+      [
+       49.478605,
+       8.323995
+      ],
+      [
+       49.478535,
+       8.324252
+      ],
+      [
+       49.478504,
+       8.32438
+      ],
+      [
+       49.478478,
+       8.324494
+      ],
+      [
+       49.478451,
+       8.324636
+      ],
+      [
+       49.478417,
+       8.324829
+      ],
+      [
+       49.478399,
+       8.32494
+      ],
+      [
+       49.478384,
+       8.325056
+      ],
+      [
+       49.478362,
+       8.325258
+      ],
+      [
+       49.478347,
+       8.325474
+      ],
+      [
+       49.478341,
+       8.325604
+      ],
+      [
+       49.478339,
+       8.325703
+      ],
+      [
+       49.478338,
+       8.32586
+      ],
+      [
+       49.478345,
+       8.326126
+      ],
+      [
+       49.478364,
+       8.326409
+      ],
+      [
+       49.478376,
+       8.32653
+      ],
+      [
+       49.478404,
+       8.326764
+      ],
+      [
+       49.478481,
+       8.327445
+      ],
+      [
+       49.478619,
+       8.328637
+      ],
+      [
+       49.478692,
+       8.329278
+      ],
+      [
+       49.478936,
+       8.33136
+      ],
+      [
+       49.479006,
+       8.331981
+      ],
+      [
+       49.47908,
+       8.332604
+      ],
+      [
+       49.479203,
+       8.33367
+      ],
+      [
+       49.479236,
+       8.333981
+      ],
+      [
+       49.47927,
+       8.334255
+      ],
+      [
+       49.479321,
+       8.334732
+      ],
+      [
+       49.479383,
+       8.335232
+      ],
+      [
+       49.479498,
+       8.335944
+      ],
+      [
+       49.479681,
+       8.336846
+      ],
+      [
+       49.480221,
+       8.339404
+      ],
+      [
+       49.480382,
+       8.340136
+      ],
+      [
+       49.480543,
+       8.340913
+      ],
+      [
+       49.480661,
+       8.341465
+      ],
+      [
+       49.480968,
+       8.342917
+      ],
+      [
+       49.481285,
+       8.344401
+      ],
+      [
+       49.481565,
+       8.34573
+      ],
+      [
+       49.481873,
+       8.347176
+      ],
+      [
+       49.482232,
+       8.348899
+      ],
+      [
+       49.48264,
+       8.350811
+      ],
+      [
+       49.483126,
+       8.352966
+      ],
+      [
+       49.483235,
+       8.353387
+      ],
+      [
+       49.483298,
+       8.353624
+      ],
+      [
+       49.483492,
+       8.35431
+      ],
+      [
+       49.483687,
+       8.354963
+      ],
+      [
+       49.483892,
+       8.355717
+      ],
+      [
+       49.484061,
+       8.356386
+      ],
+      [
+       49.484194,
+       8.356974
+      ],
+      [
+       49.48493,
+       8.36052
+      ],
+      [
+       49.484977,
+       8.360729
+      ],
+      [
+       49.485025,
+       8.360911
+      ],
+      [
+       49.485075,
+       8.361079
+      ],
+      [
+       49.485117,
+       8.361204
+      ],
+      [
+       49.485161,
+       8.361324
+      ],
+      [
+       49.48522,
+       8.361469
+      ],
+      [
+       49.48527,
+       8.361577
+      ],
+      [
+       49.485333,
+       8.361706
+      ],
+      [
+       49.485412,
+       8.361853
+      ],
+      [
+       49.485459,
+       8.361933
+      ],
+      [
+       49.485554,
+       8.362074
+      ],
+      [
+       49.485661,
+       8.36222
+      ],
+      [
+       49.485711,
+       8.36228
+      ],
+      [
+       49.485793,
+       8.362371
+      ],
+      [
+       49.485895,
+       8.362471
+      ],
+      [
+       49.486016,
+       8.362583
+      ],
+      [
+       49.486111,
+       8.362664
+      ],
+      [
+       49.486198,
+       8.362731
+      ],
+      [
+       49.486257,
+       8.362773
+      ],
+      [
+       49.486397,
+       8.362867
+      ],
+      [
+       49.48658,
+       8.36298
+      ],
+      [
+       49.48668,
+       8.363037
+      ],
+      [
+       49.486883,
+       8.363159
+      ],
+      [
+       49.487457,
+       8.363509
+      ],
+      [
+       49.488001,
+       8.363845
+      ],
+      [
+       49.48816,
+       8.363949
+      ],
+      [
+       49.488205,
+       8.363982
+      ],
+      [
+       49.48825,
+       8.364019
+      ],
+      [
+       49.488318,
+       8.364082
+      ],
+      [
+       49.488395,
+       8.364168
+      ],
+      [
+       49.488483,
+       8.364279
+      ],
+      [
+       49.488525,
+       8.364341
+      ],
+      [
+       49.488557,
+       8.364393
+      ],
+      [
+       49.488576,
+       8.364424
+      ],
+      [
+       49.488649,
+       8.364565
+      ],
+      [
+       49.48868,
+       8.364636
+      ],
+      [
+       49.488733,
+       8.364766
+      ],
+      [
+       49.488782,
+       8.364903
+      ],
+      [
+       49.488806,
+       8.364951
+      ],
+      [
+       49.488841,
+       8.365035
+      ],
+      [
+       49.488917,
+       8.365244
+      ],
+      [
+       49.489239,
+       8.366284
+      ],
+      [
+       49.489474,
+       8.367046
+      ],
+      [
+       49.489511,
+       8.367161
+      ],
+      [
+       49.489689,
+       8.367729
+      ],
+      [
+       49.490019,
+       8.368796
+      ],
+      [
+       49.490134,
+       8.369156
+      ],
+      [
+       49.490262,
+       8.36952
+      ],
+      [
+       49.49032,
+       8.369693
+      ],
+      [
+       49.490512,
+       8.370308
+      ],
+      [
+       49.490686,
+       8.370875
+      ],
+      [
+       49.49089,
+       8.371591
+      ],
+      [
+       49.490965,
+       8.371816
+      ],
+      [
+       49.491023,
+       8.371961
+      ],
+      [
+       49.491085,
+       8.372094
+      ],
+      [
+       49.491174,
+       8.372254
+      ],
+      [
+       49.491254,
+       8.372383
+      ],
+      [
+       49.491677,
+       8.372918
+      ],
+      [
+       49.491952,
+       8.37326
+      ],
+      [
+       49.492109,
+       8.373471
+      ],
+      [
+       49.49221,
+       8.373627
+      ],
+      [
+       49.492279,
+       8.373743
+      ],
+      [
+       49.492409,
+       8.373993
+      ],
+      [
+       49.492525,
+       8.374248
+      ],
+      [
+       49.492606,
+       8.374434
+      ],
+      [
+       49.492673,
+       8.374663
+      ],
+      [
+       49.492746,
+       8.374829
+      ],
+      [
+       49.492834,
+       8.375037
+      ],
+      [
+       49.492854,
+       8.375096
+      ],
+      [
+       49.492874,
+       8.375171
+      ],
+      [
+       49.492891,
+       8.375254
+      ],
+      [
+       49.492909,
+       8.375409
+      ],
+      [
+       49.492915,
+       8.37549
+      ],
+      [
+       49.492917,
+       8.375565
+      ],
+      [
+       49.492915,
+       8.375639
+      ],
+      [
+       49.492908,
+       8.37571
+      ],
+      [
+       49.492897,
+       8.375768
+      ],
+      [
+       49.49288,
+       8.375831
+      ],
+      [
+       49.49286,
+       8.375884
+      ],
+      [
+       49.492841,
+       8.375927
+      ],
+      [
+       49.492516,
+       8.376511
+      ],
+      [
+       49.492376,
+       8.37676
+      ],
+      [
+       49.49188,
+       8.377774
+      ],
+      [
+       49.491795,
+       8.377941
+      ],
+      [
+       49.491755,
+       8.378015
+      ],
+      [
+       49.491683,
+       8.378129
+      ],
+      [
+       49.491614,
+       8.378217
+      ],
+      [
+       49.491331,
+       8.378506
+      ],
+      [
+       49.490978,
+       8.378854
+      ],
+      [
+       49.490725,
+       8.37912
+      ],
+      [
+       49.490451,
+       8.379424
+      ],
+      [
+       49.489631,
+       8.380345
+      ],
+      [
+       49.489581,
+       8.380403
+      ],
+      [
+       49.489531,
+       8.380465
+      ],
+      [
+       49.489507,
+       8.380502
+      ],
+      [
+       49.489468,
+       8.380566
+      ],
+      [
+       49.48944,
+       8.380619
+      ],
+      [
+       49.489415,
+       8.380672
+      ],
+      [
+       49.489381,
+       8.380758
+      ],
+      [
+       49.489359,
+       8.380831
+      ],
+      [
+       49.489341,
+       8.380895
+      ],
+      [
+       49.489327,
+       8.380959
+      ],
+      [
+       49.489314,
+       8.381024
+      ],
+      [
+       49.489307,
+       8.381074
+      ],
+      [
+       49.489299,
+       8.381137
+      ],
+      [
+       49.48928,
+       8.381323
+      ],
+      [
+       49.48922,
+       8.381968
+      ],
+      [
+       49.489185,
+       8.382312
+      ],
+      [
+       49.489136,
+       8.382735
+      ],
+      [
+       49.489081,
+       8.383118
+      ],
+      [
+       49.48907,
+       8.383178
+      ],
+      [
+       49.488992,
+       8.383576
+      ],
+      [
+       49.488862,
+       8.384218
+      ],
+      [
+       49.488789,
+       8.384649
+      ],
+      [
+       49.488693,
+       8.385348
+      ],
+      [
+       49.488666,
+       8.385522
+      ],
+      [
+       49.488641,
+       8.385655
+      ],
+      [
+       49.48861,
+       8.385784
+      ],
+      [
+       49.48859,
+       8.385858
+      ],
+      [
+       49.488559,
+       8.385955
+      ],
+      [
+       49.488431,
+       8.386345
+      ],
+      [
+       49.488391,
+       8.386501
+      ],
+      [
+       49.488372,
+       8.386587
+      ],
+      [
+       49.48836,
+       8.386647
+      ],
+      [
+       49.488301,
+       8.387004
+      ],
+      [
+       49.488249,
+       8.387366
+      ],
+      [
+       49.487854,
+       8.390048
+      ],
+      [
+       49.487841,
+       8.390167
+      ],
+      [
+       49.487828,
+       8.390303
+      ],
+      [
+       49.487824,
+       8.390387
+      ],
+      [
+       49.487821,
+       8.390484
+      ],
+      [
+       49.487818,
+       8.39066
+      ],
+      [
+       49.487818,
+       8.390937
+      ],
+      [
+       49.487814,
+       8.391221
+      ],
+      [
+       49.487812,
+       8.391278
+      ],
+      [
+       49.487809,
+       8.391321
+      ],
+      [
+       49.487788,
+       8.391574
+      ],
+      [
+       49.487752,
+       8.391851
+      ],
+      [
+       49.487718,
+       8.392085
+      ],
+      [
+       49.48767,
+       8.392379
+      ],
+      [
+       49.487631,
+       8.392591
+      ],
+      [
+       49.487586,
+       8.392819
+      ],
+      [
+       49.487493,
+       8.393206
+      ],
+      [
+       49.487347,
+       8.393699
+      ],
+      [
+       49.48724,
+       8.394041
+      ],
+      [
+       49.487148,
+       8.394329
+      ],
+      [
+       49.487078,
+       8.394522
+      ],
+      [
+       49.486936,
+       8.394888
+      ],
+      [
+       49.486793,
+       8.395221
+      ],
+      [
+       49.486619,
+       8.395593999999999
+      ],
+      [
+       49.486505,
+       8.395824
+      ],
+      [
+       49.486367,
+       8.396079
+      ],
+      [
+       49.486152,
+       8.396455
+      ],
+      [
+       49.485999,
+       8.396708
+      ],
+      [
+       49.485636,
+       8.397288
+      ],
+      [
+       49.485017,
+       8.398296
+      ],
+      [
+       49.484865,
+       8.398558
+      ],
+      [
+       49.48483,
+       8.398619
+      ],
+      [
+       49.484636,
+       8.398981
+      ],
+      [
+       49.484503,
+       8.39925
+      ],
+      [
+       49.484375,
+       8.399535
+      ],
+      [
+       49.484248,
+       8.399847
+      ],
+      [
+       49.48416,
+       8.400079
+      ],
+      [
+       49.484078,
+       8.40032
+      ],
+      [
+       49.483979,
+       8.400629
+      ],
+      [
+       49.483894,
+       8.400932
+      ],
+      [
+       49.483811,
+       8.401261
+      ],
+      [
+       49.483741,
+       8.401581
+      ],
+      [
+       49.483698,
+       8.401788
+      ],
+      [
+       49.483659,
+       8.402021
+      ],
+      [
+       49.483612,
+       8.402328
+      ],
+      [
+       49.483568,
+       8.402683
+      ],
+      [
+       49.483534,
+       8.403002
+      ],
+      [
+       49.483516,
+       8.403246
+      ],
+      [
+       49.483508,
+       8.403356
+      ],
+      [
+       49.48349,
+       8.403697
+      ],
+      [
+       49.483446,
+       8.405161
+      ],
+      [
+       49.483424,
+       8.406091
+      ],
+      [
+       49.483362,
+       8.408378
+      ],
+      [
+       49.483353,
+       8.409001
+      ],
+      [
+       49.483358,
+       8.40969
+      ],
+      [
+       49.483372,
+       8.410161
+      ],
+      [
+       49.483387,
+       8.410584
+      ],
+      [
+       49.483415,
+       8.411065
+      ],
+      [
+       49.483461,
+       8.411693
+      ],
+      [
+       49.48351,
+       8.412319
+      ],
+      [
+       49.483565,
+       8.412904
+      ],
+      [
+       49.483601,
+       8.413358
+      ],
+      [
+       49.483642,
+       8.413837
+      ],
+      [
+       49.483678,
+       8.414305
+      ],
+      [
+       49.483721,
+       8.414705
+      ],
+      [
+       49.48379,
+       8.415162
+      ],
+      [
+       49.483841,
+       8.415447
+      ],
+      [
+       49.483898,
+       8.415709
+      ],
+      [
+       49.483923,
+       8.415818
+      ],
+      [
+       49.483988,
+       8.416074
+      ],
+      [
+       49.484131,
+       8.41665
+      ],
+      [
+       49.48416,
+       8.416786
+      ],
+      [
+       49.48417,
+       8.416849
+      ],
+      [
+       49.484179,
+       8.416914
+      ],
+      [
+       49.484185,
+       8.416971
+      ],
+      [
+       49.484193,
+       8.4171
+      ],
+      [
+       49.484197,
+       8.417186
+      ],
+      [
+       49.484212,
+       8.417692
+      ],
+      [
+       49.484222,
+       8.417819
+      ],
+      [
+       49.484238,
+       8.41794
+      ],
+      [
+       49.484272,
+       8.418124
+      ],
+      [
+       49.484318,
+       8.418291
+      ],
+      [
+       49.484494,
+       8.418873
+      ],
+      [
+       49.484525,
+       8.418981
+      ],
+      [
+       49.48454,
+       8.419052
+      ],
+      [
+       49.484553,
+       8.419143
+      ],
+      [
+       49.484556,
+       8.419185
+      ],
+      [
+       49.484561,
+       8.419285
+      ],
+      [
+       49.484559,
+       8.419363
+      ],
+      [
+       49.484554,
+       8.419423
+      ],
+      [
+       49.48453,
+       8.419627
+      ],
+      [
+       49.48443,
+       8.420391
+      ],
+      [
+       49.484396,
+       8.420627
+      ],
+      [
+       49.484305,
+       8.42144
+      ],
+      [
+       49.484172,
+       8.422478
+      ],
+      [
+       49.484111,
+       8.422864
+      ],
+      [
+       49.484049,
+       8.423213
+      ],
+      [
+       49.483931,
+       8.423997
+      ],
+      [
+       49.483891,
+       8.42429
+      ],
+      [
+       49.48385,
+       8.424655
+      ],
+      [
+       49.483824,
+       8.424856
+      ],
+      [
+       49.483772,
+       8.425241
+      ],
+      [
+       49.483659,
+       8.426048
+      ],
+      [
+       49.483586,
+       8.4266
+      ],
+      [
+       49.483504,
+       8.427192
+      ],
+      [
+       49.483442,
+       8.427664
+      ],
+      [
+       49.483374,
+       8.428115
+      ],
+      [
+       49.483341,
+       8.428285
+      ],
+      [
+       49.483314,
+       8.428392
+      ],
+      [
+       49.483279,
+       8.428509
+      ],
+      [
+       49.483242,
+       8.428673
+      ],
+      [
+       49.483211,
+       8.428867
+      ],
+      [
+       49.483104,
+       8.429647
+      ],
+      [
+       49.483059,
+       8.429972
+      ],
+      [
+       49.48304,
+       8.430124
+      ],
+      [
+       49.483025,
+       8.430252
+      ],
+      [
+       49.482954,
+       8.430827
+      ],
+      [
+       49.482927,
+       8.431065
+      ],
+      [
+       49.482924,
+       8.431188
+      ],
+      [
+       49.482927,
+       8.43132
+      ],
+      [
+       49.482922,
+       8.431434
+      ],
+      [
+       49.482911,
+       8.431512
+      ],
+      [
+       49.482902,
+       8.431555
+      ],
+      [
+       49.482868,
+       8.43168
+      ],
+      [
+       49.482794,
+       8.431901
+      ],
+      [
+       49.482746,
+       8.432036
+      ],
+      [
+       49.482673,
+       8.43219
+      ],
+      [
+       49.482618,
+       8.432292
+      ],
+      [
+       49.482557,
+       8.432394
+      ],
+      [
+       49.482491,
+       8.432517
+      ],
+      [
+       49.482434,
+       8.432609
+      ],
+      [
+       49.482291,
+       8.432805
+      ],
+      [
+       49.482264,
+       8.432846
+      ],
+      [
+       49.482236,
+       8.432894
+      ],
+      [
+       49.482179,
+       8.433001
+      ],
+      [
+       49.481951,
+       8.433532
+      ],
+      [
+       49.481933,
+       8.433571
+      ],
+      [
+       49.481826,
+       8.433763
+      ],
+      [
+       49.481748,
+       8.433862
+      ],
+      [
+       49.481658,
+       8.433947
+      ],
+      [
+       49.481576,
+       8.434016
+      ],
+      [
+       49.48147,
+       8.434075
+      ],
+      [
+       49.481419,
+       8.434095
+      ],
+      [
+       49.481331,
+       8.434121
+      ],
+      [
+       49.48116,
+       8.434155
+      ],
+      [
+       49.480978,
+       8.434202
+      ],
+      [
+       49.480816,
+       8.434257
+      ],
+      [
+       49.480649,
+       8.434321
+      ],
+      [
+       49.480315,
+       8.434438
+      ],
+      [
+       49.480151,
+       8.434503
+      ],
+      [
+       49.479891,
+       8.434616
+      ],
+      [
+       49.479675,
+       8.434634
+      ],
+      [
+       49.479417,
+       8.434637
+      ],
+      [
+       49.479085,
+       8.434737
+      ],
+      [
+       49.478644,
+       8.43487
+      ],
+      [
+       49.478535,
+       8.43489
+      ],
+      [
+       49.478412,
+       8.434879
+      ],
+      [
+       49.478529,
+       8.434827
+      ],
+      [
+       49.478496,
+       8.434831
+      ],
+      [
+       49.478452,
+       8.434826
+      ],
+      [
+       49.478393,
+       8.43481
+      ],
+      [
+       49.478351,
+       8.434795
+      ],
+      [
+       49.478312,
+       8.434778
+      ],
+      [
+       49.478209,
+       8.434741
+      ],
+      [
+       49.478049,
+       8.434657
+      ],
+      [
+       49.477706,
+       8.43445
+      ],
+      [
+       49.477519,
+       8.43431
+      ],
+      [
+       49.477325,
+       8.434176
+      ],
+      [
+       49.477155,
+       8.434077
+      ],
+      [
+       49.476914,
+       8.434022
+      ],
+      [
+       49.476575,
+       8.433976
+      ],
+      [
+       49.476319,
+       8.433947999999999
+      ],
+      [
+       49.476124,
+       8.43393
+      ],
+      [
+       49.475584,
+       8.433868
+      ],
+      [
+       49.475454,
+       8.433856
+      ],
+      [
+       49.475353,
+       8.433856
+      ],
+      [
+       49.475281,
+       8.433861
+      ],
+      [
+       49.475191,
+       8.433881
+      ],
+      [
+       49.475112,
+       8.43391
+      ],
+      [
+       49.47503,
+       8.433956
+      ],
+      [
+       49.474891,
+       8.434062
+      ],
+      [
+       49.474827,
+       8.434131
+      ],
+      [
+       49.474756,
+       8.434221
+      ],
+      [
+       49.474676,
+       8.434335
+      ],
+      [
+       49.473728,
+       8.436175
+      ],
+      [
+       49.473239,
+       8.437136
+      ],
+      [
+       49.472325,
+       8.438916
+      ]
+     ],
+     "interchange": {
+      "desc": "Fussweg",
+      "type": 100,
+      "coords": [
+       [
+        49.472305,
+        8.438891
+       ],
+       [
+        49.472317,
+        8.439834
+       ]
+      ]
+     },
+     "properties": {
+      "vehicleAccess": [
+       {
+        "height": 0,
+        "halfWidth": 0,
+        "doorWidth": 0,
+        "attributes": 536870912,
+        "areaToStay": 0,
+        "areaToMove": 0
+       }
+      ]
+     }
+    },
+    {
+     "duration": 780,
+     "origin": {
+      "isGlobalId": true,
+      "id": "de:07314:2108:1:TrRiN",
+      "name": "Ludwigshafen, Südwest-Stadion",
+      "disassembledName": "Südwest-Stadion",
+      "type": "platform",
+      "coord": [
+       49.472299,
+       8.439807
+      ],
+      "niveau": 0,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:07314:2108",
+       "name": "Ludwigshafen, Südwest-Stadion",
+       "disassembledName": "Südwest-Stadion",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:7314000:10",
+        "name": "Ludwigshafen (Rhein)",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "6002108"
+       },
+       "coord": [
+        49.47234,
+        8.439816
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       4,
+       5
+      ],
+      "departureTimeBaseTimetable": "2026-12-03T06:55:00Z",
+      "departureTimePlanned": "2026-12-03T06:55:00Z",
+      "departureTimeEstimated": "2026-12-03T06:55:00Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B108C032_1ORIG_LudwigshafenSuedwest-Stadion.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "areaGid": "de:07314:2108:1",
+       "area": "1",
+       "platform": "A",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "equipment": 0,
+          "maxWeight": 0,
+          "distanceTrack": 0,
+          "lengthAvail": 0,
+          "widthAvail": 0,
+          "attributes": 0,
+          "stepFromStreet": 0
+         }
+        }
+       ]
+      }
+     },
+     "destination": {
+      "isGlobalId": true,
+      "id": "de:08222:2451:2:A",
+      "name": "Mannheim, Paradeplatz",
+      "disassembledName": "A",
+      "type": "platform",
+      "pointType": "PLATFORM",
+      "coord": [
+       49.48755,
+       8.466029
+      ],
+      "niveau": 0,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:08222:2451",
+       "name": "Mannheim, Paradeplatz",
+       "disassembledName": "Paradeplatz",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:8222000:18",
+        "name": "Mannheim",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "6002451"
+       },
+       "coord": [
+        49.487778,
+        8.466235
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       4,
+       5
+      ],
+      "arrivalTimeBaseTimetable": "2026-12-03T07:08:00Z",
+      "arrivalTimePlanned": "2026-12-03T07:08:00Z",
+      "arrivalTimeEstimated": "2026-12-03T07:08:00Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B108C033_1DEST_MannheimParadeplatz.pdf"
+        },
+        {
+         "type": "SM",
+         "url": "vrn/MA-Paradeplatz.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "stoppingPointPlanned": "A",
+       "areaGid": "de:08222:2451:2",
+       "area": "2",
+       "platform": "A",
+       "platformName": "A",
+       "plannedPlatformName": "A",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "equipment": 0,
+          "maxWeight": 0,
+          "lengthAvail": 0,
+          "widthAvail": 0,
+          "attributes": 0,
+          "stepFromStreet": 0
+         }
+        }
+       ]
+      }
+     },
+     "transportation": {
+      "id": "vrn:08007:s:H:j26",
+      "name": "Straßenbahn RNV 7",
+      "disassembledName": "7",
+      "number": "RNV 7",
+      "description": "LU Oppau - BASF - LU Rathaus - Berliner Platz - Schloss - Paradeplatz - Nationaltheater - MA Vogelstang",
+      "product": {
+       "id": 2,
+       "class": 4,
+       "name": "Straßenbahn",
+       "iconId": 4
+      },
+      "operator": {
+       "code": "RNV",
+       "id": "05",
+       "name": "RNV Rhein-Neckar-Verkehr GmbH"
+      },
+      "destination": {
+       "id": "6002606",
+       "name": "Vogelstang",
+       "type": "stop"
+      },
+      "properties": {
+       "isTTB": true,
+       "isROP": true,
+       "tripCode": 21,
+       "timetablePeriod": "Jahresfahrplan 2025/2026 (14.12.2025-12.12.2026)",
+       "lineDisplay": "LINE",
+       "globalId": "de:vrn:02007:s",
+       "OperatorURL": "www.rnv-online.de"
+      }
+     },
+     "stopSequence": [
+      {
+       "isGlobalId": true,
+       "id": "de:07314:2108:1:TrRiN",
+       "name": "Ludwigshafen, Südwest-Stadion",
+       "disassembledName": "Südwest-Stadion",
+       "type": "platform",
+       "coord": [
+        49.472299,
+        8.439807
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07314:2108",
+        "name": "Ludwigshafen, Südwest-Stadion",
+        "disassembledName": "Südwest-Stadion",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7314000:10",
+         "name": "Ludwigshafen (Rhein)",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6002108"
+        },
+        "coord": [
+         49.47234,
+         8.439816
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4,
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "areaGid": "de:07314:2108:1",
+        "area": "1",
+        "platform": "A",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:94"
+       },
+       "departureTimePlanned": "2026-12-03T06:55:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07314:2111:1:TrRiN",
+       "name": "Ludwigshafen, Wittelsbachplatz",
+       "disassembledName": "Wittelsbachplatz",
+       "type": "platform",
+       "coord": [
+        49.475714,
+        8.444128
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07314:2111",
+        "name": "Ludwigshafen, Wittelsbachplatz",
+        "disassembledName": "Wittelsbachplatz",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7314000:10",
+         "name": "Ludwigshafen (Rhein)",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6002111"
+        },
+        "coord": [
+         49.475626,
+         8.44393
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4,
+        5,
+        6
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "areaGid": "de:07314:2111:1",
+        "area": "1",
+        "platform": "B",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:94"
+       },
+       "arrivalTimePlanned": "2026-12-03T06:56:00Z",
+       "departureTimePlanned": "2026-12-03T06:56:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07314:2093:2:BuRiN",
+       "name": "Ludwigshafen, Pfalzb./W.Hack.",
+       "disassembledName": "Pfalzbau / Wilhelm-Hack-Museum",
+       "type": "platform",
+       "coord": [
+        49.480086,
+        8.445861
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07314:2093",
+        "name": "Ludwigshafen, Pfalzb./W.Hack.",
+        "disassembledName": "Pfalzbau / Wilhelm-Hack-Museum",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7314000:10",
+         "name": "Ludwigshafen (Rhein)",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6002093"
+        },
+        "coord": [
+         49.480115,
+         8.445736
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4,
+        5,
+        6
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "areaGid": "de:07314:2093:1",
+        "area": "1",
+        "platform": "A",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:94"
+       },
+       "arrivalTimePlanned": "2026-12-03T06:59:00Z",
+       "departureTimePlanned": "2026-12-03T06:59:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07314:2086:0:RiN",
+       "name": "Ludwigshafen, K.-Wilhelm-Str.",
+       "disassembledName": "Kaiser-Wilhelm-Straße",
+       "type": "platform",
+       "coord": [
+        49.481562,
+        8.448538
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07314:2086",
+        "name": "Ludwigshafen, K.-Wilhelm-Str.",
+        "disassembledName": "Kaiser-Wilhelm-Straße",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7314000:10",
+         "name": "Ludwigshafen (Rhein)",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6002086"
+        },
+        "coord": [
+         49.481504,
+         8.448377
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4,
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "areaGid": "de:07314:2086",
+        "area": "0",
+        "platform": "A",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:94"
+       },
+       "arrivalTimePlanned": "2026-12-03T07:00:00Z",
+       "departureTimePlanned": "2026-12-03T07:00:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:07314:2066:1:TrRiS",
+       "name": "Ludwigsh., B. Pl. Bf LU Mitte",
+       "disassembledName": "Berliner Platz, Bf LU Mitte",
+       "type": "platform",
+       "coord": [
+        49.479759,
+        8.450811
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:07314:2066",
+        "name": "Ludwigsh., B. Pl. Bf LU Mitte",
+        "disassembledName": "Berliner Platz, Bf LU Mitte",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:7314000:10",
+         "name": "Ludwigshafen (Rhein)",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6002066"
+        },
+        "coord": [
+         49.480162,
+         8.450712
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4,
+        5,
+        6,
+        10,
+        17
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "areaGid": "de:07314:2066:1",
+        "area": "1",
+        "platform": "A",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:94"
+       },
+       "arrivalTimePlanned": "2026-12-03T07:02:00Z",
+       "departureTimePlanned": "2026-12-03T07:02:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08222:2471:2:1",
+       "name": "Mannheim, Universität",
+       "disassembledName": "A",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.482916,
+        8.465571
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:08222:2471",
+        "name": "Mannheim, Universität",
+        "disassembledName": "Universität",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:8222000:18",
+         "name": "Mannheim",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6002471"
+        },
+        "coord": [
+         49.482204,
+         8.464843
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4,
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "A",
+        "areaGid": "de:08222:2471:2",
+        "area": "2",
+        "platform": "A",
+        "platformName": "A",
+        "plannedPlatformName": "A",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:94"
+       },
+       "arrivalTimePlanned": "2026-12-03T07:05:00Z",
+       "departureTimePlanned": "2026-12-03T07:05:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08222:2462:2:TrRiN",
+       "name": "Mannheim, Schloss",
+       "disassembledName": "A",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.485093,
+        8.463756
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:08222:2462",
+        "name": "Mannheim, Schloss",
+        "disassembledName": "Schloss",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:8222000:18",
+         "name": "Mannheim",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6002462"
+        },
+        "coord": [
+         49.484778,
+         8.463442
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4,
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "A",
+        "areaGid": "de:08222:2462:2",
+        "area": "2",
+        "platform": "A",
+        "platformName": "A",
+        "plannedPlatformName": "A",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:94"
+       },
+       "arrivalTimePlanned": "2026-12-03T07:06:00Z",
+       "departureTimePlanned": "2026-12-03T07:06:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08222:2451:2:A",
+       "name": "Mannheim, Paradeplatz",
+       "disassembledName": "A",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.48755,
+        8.466029
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:08222:2451",
+        "name": "Mannheim, Paradeplatz",
+        "disassembledName": "Paradeplatz",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:8222000:18",
+         "name": "Mannheim",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "6002451"
+        },
+        "coord": [
+         49.487778,
+         8.466235
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4,
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "A",
+        "areaGid": "de:08222:2451:2",
+        "area": "2",
+        "platform": "A",
+        "platformName": "A",
+        "plannedPlatformName": "A",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ],
+        "zone": "vrn:94"
+       },
+       "arrivalTimePlanned": "2026-12-03T07:08:00Z"
+      }
+     ],
+     "infos": [],
+     "coords": [
+      [
+       49.472301,
+       8.439815
+      ],
+      [
+       49.473409,
+       8.441131
+      ],
+      [
+       49.473948,
+       8.441774
+      ],
+      [
+       49.474186,
+       8.442076
+      ],
+      [
+       49.474338,
+       8.442274
+      ],
+      [
+       49.474578,
+       8.442574
+      ],
+      [
+       49.474883,
+       8.442942
+      ],
+      [
+       49.475188,
+       8.443324
+      ],
+      [
+       49.475292,
+       8.443473
+      ],
+      [
+       49.475397,
+       8.443637
+      ],
+      [
+       49.475532,
+       8.443855
+      ],
+      [
+       49.475591,
+       8.443947
+      ],
+      [
+       49.475687,
+       8.444086
+      ],
+      [
+       49.475713,
+       8.444121
+      ],
+      [
+       49.475781,
+       8.44421
+      ],
+      [
+       49.475868,
+       8.444312
+      ],
+      [
+       49.476061,
+       8.444551
+      ],
+      [
+       49.47615,
+       8.44465
+      ],
+      [
+       49.476233,
+       8.444764
+      ],
+      [
+       49.476272,
+       8.44483
+      ],
+      [
+       49.476304,
+       8.444906
+      ],
+      [
+       49.476331,
+       8.444992
+      ],
+      [
+       49.476346,
+       8.445056
+      ],
+      [
+       49.476358,
+       8.445153
+      ],
+      [
+       49.47638,
+       8.44535
+      ],
+      [
+       49.476415,
+       8.445644
+      ],
+      [
+       49.476458,
+       8.44592
+      ],
+      [
+       49.476522,
+       8.446281
+      ],
+      [
+       49.476599,
+       8.446634
+      ],
+      [
+       49.476652,
+       8.446856
+      ],
+      [
+       49.476845,
+       8.447603
+      ],
+      [
+       49.476873,
+       8.447686
+      ],
+      [
+       49.47689,
+       8.447731
+      ],
+      [
+       49.476925,
+       8.447792
+      ],
+      [
+       49.476952,
+       8.447823
+      ],
+      [
+       49.476971,
+       8.447839
+      ],
+      [
+       49.477005,
+       8.447861
+      ],
+      [
+       49.47704,
+       8.447873
+      ],
+      [
+       49.477118,
+       8.447868
+      ],
+      [
+       49.477133,
+       8.447862
+      ],
+      [
+       49.477176,
+       8.447835
+      ],
+      [
+       49.477517,
+       8.447472
+      ],
+      [
+       49.478554,
+       8.446217
+      ],
+      [
+       49.478691,
+       8.446018
+      ],
+      [
+       49.479038,
+       8.445587
+      ],
+      [
+       49.479304,
+       8.445266
+      ],
+      [
+       49.479417,
+       8.445135
+      ],
+      [
+       49.479447,
+       8.445102
+      ],
+      [
+       49.479475,
+       8.445075
+      ],
+      [
+       49.479499,
+       8.445057
+      ],
+      [
+       49.479545,
+       8.445035
+      ],
+      [
+       49.479566,
+       8.445031
+      ],
+      [
+       49.479603,
+       8.445029
+      ],
+      [
+       49.479646,
+       8.445034
+      ],
+      [
+       49.479714,
+       8.445062
+      ],
+      [
+       49.479745,
+       8.445088
+      ],
+      [
+       49.4798,
+       8.445147
+      ],
+      [
+       49.480137,
+       8.445795
+      ],
+      [
+       49.480446,
+       8.446399
+      ],
+      [
+       49.48119,
+       8.447812
+      ],
+      [
+       49.481557,
+       8.448539
+      ],
+      [
+       49.481675,
+       8.448771
+      ],
+      [
+       49.481739,
+       8.448891
+      ],
+      [
+       49.481852,
+       8.449105
+      ],
+      [
+       49.4819,
+       8.449219
+      ],
+      [
+       49.481911,
+       8.449259
+      ],
+      [
+       49.481926,
+       8.449332
+      ],
+      [
+       49.481934,
+       8.449423
+      ],
+      [
+       49.481929,
+       8.449513
+      ],
+      [
+       49.481907,
+       8.449608
+      ],
+      [
+       49.481877,
+       8.449685
+      ],
+      [
+       49.481844,
+       8.449744
+      ],
+      [
+       49.481827,
+       8.449768
+      ],
+      [
+       49.481809,
+       8.449788
+      ],
+      [
+       49.481781,
+       8.449814
+      ],
+      [
+       49.481734,
+       8.44985
+      ],
+      [
+       49.481531,
+       8.449986
+      ],
+      [
+       49.480891,
+       8.450426
+      ],
+      [
+       49.480826,
+       8.450464
+      ],
+      [
+       49.480766,
+       8.450494
+      ],
+      [
+       49.480666,
+       8.450533
+      ],
+      [
+       49.480661,
+       8.450533
+      ],
+      [
+       49.480282,
+       8.45066
+      ],
+      [
+       49.480171,
+       8.450692
+      ],
+      [
+       49.479752,
+       8.450822
+      ],
+      [
+       49.479673,
+       8.450846
+      ],
+      [
+       49.479628,
+       8.450865
+      ],
+      [
+       49.479589,
+       8.450884
+      ],
+      [
+       49.479565,
+       8.450899
+      ],
+      [
+       49.479532,
+       8.450923
+      ],
+      [
+       49.479514,
+       8.450938
+      ],
+      [
+       49.479463,
+       8.450996
+      ],
+      [
+       49.479427,
+       8.451047
+      ],
+      [
+       49.479392,
+       8.45111
+      ],
+      [
+       49.47937,
+       8.451158
+      ],
+      [
+       49.479351,
+       8.451209
+      ],
+      [
+       49.479335,
+       8.451263
+      ],
+      [
+       49.479322,
+       8.451318
+      ],
+      [
+       49.479314,
+       8.451371
+      ],
+      [
+       49.479303,
+       8.451478
+      ],
+      [
+       49.479304,
+       8.45157
+      ],
+      [
+       49.479311,
+       8.451642
+      ],
+      [
+       49.479326,
+       8.451729
+      ],
+      [
+       49.479341,
+       8.451798
+      ],
+      [
+       49.479379,
+       8.451926
+      ],
+      [
+       49.479508,
+       8.452277
+      ],
+      [
+       49.479619,
+       8.452595
+      ],
+      [
+       49.479785,
+       8.453083
+      ],
+      [
+       49.480114,
+       8.454094
+      ],
+      [
+       49.480237,
+       8.454444
+      ],
+      [
+       49.48032,
+       8.454668
+      ],
+      [
+       49.481054,
+       8.456241
+      ],
+      [
+       49.481798,
+       8.457808
+      ],
+      [
+       49.481994,
+       8.458192
+      ],
+      [
+       49.482065,
+       8.458308
+      ],
+      [
+       49.482131,
+       8.458399
+      ],
+      [
+       49.482208,
+       8.458495
+      ],
+      [
+       49.482314,
+       8.458598
+      ],
+      [
+       49.482399,
+       8.458655
+      ],
+      [
+       49.482466,
+       8.458691
+      ],
+      [
+       49.482507,
+       8.458707
+      ],
+      [
+       49.482556,
+       8.458724
+      ],
+      [
+       49.482644,
+       8.458743
+      ],
+      [
+       49.482972,
+       8.458779
+      ],
+      [
+       49.483018,
+       8.458786
+      ],
+      [
+       49.483081,
+       8.458804
+      ],
+      [
+       49.483162,
+       8.458838
+      ],
+      [
+       49.483249,
+       8.458901
+      ],
+      [
+       49.483301,
+       8.458951
+      ],
+      [
+       49.483347,
+       8.459022
+      ],
+      [
+       49.483393,
+       8.459103
+      ],
+      [
+       49.483433,
+       8.459197
+      ],
+      [
+       49.483463,
+       8.459296
+      ],
+      [
+       49.483481,
+       8.459372
+      ],
+      [
+       49.483495,
+       8.459479
+      ],
+      [
+       49.483499,
+       8.459575
+      ],
+      [
+       49.483495,
+       8.459675
+      ],
+      [
+       49.483487,
+       8.459744
+      ],
+      [
+       49.483471,
+       8.459836
+      ],
+      [
+       49.483445,
+       8.459934
+      ],
+      [
+       49.483407,
+       8.460039
+      ],
+      [
+       49.48337,
+       8.460125
+      ],
+      [
+       49.483323,
+       8.460222
+      ],
+      [
+       49.483282,
+       8.460301
+      ],
+      [
+       49.482991,
+       8.4608
+      ],
+      [
+       49.482829,
+       8.461091
+      ],
+      [
+       49.482708,
+       8.461349
+      ],
+      [
+       49.482633,
+       8.461525
+      ],
+      [
+       49.482561,
+       8.461724
+      ],
+      [
+       49.482483,
+       8.461964
+      ],
+      [
+       49.48241,
+       8.462227
+      ],
+      [
+       49.48232,
+       8.462622
+      ],
+      [
+       49.482226,
+       8.463096
+      ],
+      [
+       49.482134,
+       8.463596
+      ],
+      [
+       49.482057,
+       8.46399
+      ],
+      [
+       49.482038,
+       8.464116
+      ],
+      [
+       49.482033,
+       8.464166
+      ],
+      [
+       49.482027,
+       8.464246
+      ],
+      [
+       49.482025,
+       8.46429
+      ],
+      [
+       49.482028,
+       8.46437
+      ],
+      [
+       49.482035,
+       8.464428
+      ],
+      [
+       49.482049,
+       8.464492
+      ],
+      [
+       49.482067,
+       8.464553
+      ],
+      [
+       49.482089,
+       8.464609
+      ],
+      [
+       49.482135,
+       8.464695
+      ],
+      [
+       49.482166,
+       8.464734
+      ],
+      [
+       49.482211,
+       8.464782
+      ],
+      [
+       49.482282,
+       8.46483
+      ],
+      [
+       49.482412,
+       8.464944
+      ],
+      [
+       49.482495,
+       8.465032
+      ],
+      [
+       49.48256,
+       8.465113
+      ],
+      [
+       49.482728,
+       8.465363
+      ],
+      [
+       49.482816,
+       8.465469
+      ],
+      [
+       49.482919,
+       8.465566
+      ],
+      [
+       49.483024,
+       8.465665
+      ],
+      [
+       49.483092,
+       8.465707
+      ],
+      [
+       49.483148,
+       8.46573
+      ],
+      [
+       49.4832,
+       8.465733
+      ],
+      [
+       49.483258,
+       8.465722
+      ],
+      [
+       49.483287,
+       8.465708
+      ],
+      [
+       49.483317,
+       8.465686
+      ],
+      [
+       49.483369,
+       8.46564
+      ],
+      [
+       49.483407,
+       8.46559
+      ],
+      [
+       49.483457,
+       8.465484
+      ],
+      [
+       49.483838,
+       8.464518
+      ],
+      [
+       49.48407,
+       8.463927
+      ],
+      [
+       49.484251,
+       8.46346
+      ],
+      [
+       49.484282,
+       8.463389
+      ],
+      [
+       49.484308,
+       8.463345
+      ],
+      [
+       49.48433,
+       8.463313
+      ],
+      [
+       49.484353,
+       8.463286
+      ],
+      [
+       49.48439,
+       8.463261
+      ],
+      [
+       49.484417,
+       8.463247
+      ],
+      [
+       49.484447,
+       8.463238
+      ],
+      [
+       49.484483,
+       8.463235
+      ],
+      [
+       49.484509,
+       8.463238
+      ],
+      [
+       49.484548,
+       8.463252
+      ],
+      [
+       49.484599,
+       8.463283
+      ],
+      [
+       49.484631,
+       8.463309
+      ],
+      [
+       49.485101,
+       8.463747
+      ],
+      [
+       49.485218,
+       8.463857
+      ],
+      [
+       49.486052,
+       8.464655
+      ],
+      [
+       49.487022,
+       8.465554
+      ],
+      [
+       49.487336,
+       8.465843
+      ],
+      [
+       49.487348,
+       8.465853
+      ],
+      [
+       49.48754,
+       8.466032
+      ]
+     ],
+     "properties": {
+      "vehicleAccess": [
+       {
+        "height": 0,
+        "halfWidth": 0,
+        "doorWidth": 0,
+        "attributes": 536870912,
+        "areaToStay": 0,
+        "areaToMove": 0
+       }
+      ]
+     }
+    }
+   ],
+   "daysOfService": {
+    "rvb": "00000000000000000000000027CF80003873E7CF1F3E7CD803E7CF9F61E7CF9F3E7CF9F34B9E3E5C000007CF"
+   }
+  }
+ ]
+}

@@ -80,6 +80,7 @@ impl Builder {
                 departure: time(departure),
                 cancelled: false,
                 from_board: true,
+                several_stops: false,
             })
             .collect();
         let digits: String = label.chars().filter(char::is_ascii_digit).collect();
@@ -388,6 +389,7 @@ pub fn timetable(spec: &Spec) -> Timetable {
                 departure: departure.filter(|_| !(middle && stop.missing == 1)),
                 cancelled: stop.cancelled,
                 from_board: true,
+                several_stops: false,
             });
         }
         b.trips.push(Trip {
