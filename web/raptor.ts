@@ -2,13 +2,13 @@
 // buffer) meeting every need, by McRAPTOR over the drawn network: round k
 // boards the k-th train, and walks follow walks, several footpaths in a row
 // (to the first train, between trains, after the last one), never from the
-// origin straight to the destination nor on from it. Unlike `bestThrough` it
-// keeps no path rules (no station twice, no detours): the four criteria rule
-// out what those rules would, except where only such a path passes a pick.
-// Two rules take their place: never back to the start (the origin, or where
-// the first train is boarded), and a change is missed by at most `missedBy`
-// from the latest time reached, so that short loops can't add up missed
-// changes into catching a train long gone.
+// origin straight to the destination nor on from it. It keeps no path rules
+// (no station twice, no detours): the four criteria rule out what those rules
+// would, except where only such a path passes a pick. Two rules close what the
+// criteria leave open: never back to the origin (riding out and back would make a
+// connection leave within the window that really starts later), and a change is
+// missed by at most `missedBy` from the latest time reached, so that short loops
+// can't add up missed changes into catching a train long gone. As on the server.
 
 import {
   type Call,
@@ -54,8 +54,6 @@ interface Label {
    */
   cues: Cues;
   station: number;
-  /** Where the first train is boarded (the origin, or where walks from it lead): never come back to. */
-  first: number;
   step: Step | null;
   prev: Label | null;
 }
@@ -94,7 +92,7 @@ const covers = (a: number, b: number): boolean => (a & b) === b;
  * walks on alike. Weaker, it only prunes less, except that a loop of walks
  * taking no time, come back equal, then walks on for ever (a timeout, tested).
  */
-function dominates(a: Label, b: Label, timed: number, origin: number): boolean {
+function dominates(a: Label, b: Label, timed: number): boolean {
   return (
     // Stryker disable next-line ConditionalExpression,EqualityOperator: pruning only where weaker (`false`, `>`): the final filter drops what it keeps (ties may come as more of them); stronger (`true`, `<`) is tested.
     a.dep >= b.dep &&
@@ -107,9 +105,7 @@ function dominates(a: Label, b: Label, timed: number, origin: number): boolean {
     // Stryker disable next-line EqualityOperator: pruning only where weaker (`>`), as above; stronger (`<`) is tested.
     capped(a.slack) >= capped(b.slack) &&
     covers(a.met, b.met) &&
-    a.cues === b.cues &&
-    // Stryker disable next-line ConditionalExpression,LogicalOperator: pruning only where weaker (`false`, `&&`), as above; stronger (`true`) is tested.
-    (a.first === origin || a.first === b.first)
+    a.cues === b.cues
   );
 }
 // Stryker disable all: pruning only: `same` spares a label equal to one kept; sparing more keeps labels the final filter drops, sparing fewer drops one equal to one kept: the same keys found (ties may come as more or fewer of them).
@@ -120,8 +116,7 @@ const same = (a: Label, b: Label): boolean =>
   a.rides === b.rides &&
   capped(a.slack) === capped(b.slack) &&
   a.met === b.met &&
-  a.cues === b.cues &&
-  a.first === b.first;
+  a.cues === b.cues;
 // Stryker restore all
 
 /** Runs of one trip meeting at a stop, joined: riding through is staying on, no change. */
@@ -243,11 +238,11 @@ export function bestConnections(
   const keep = (l: Label): boolean => {
     const bag = bags.get(l.station) ?? [];
     // Stryker disable next-line ConditionalExpression,ArrowFunction,BooleanLiteral: pruning only where weaker (a beaten label kept, or uncounted but walked on from; only equal ones dropped): the same keys found; `true` is tested.
-    if (bag.some((o) => dominates(o, l, timedFor(l), origin) && !same(o, l))) return false;
+    if (bag.some((o) => dominates(o, l, timedFor(l)) && !same(o, l))) return false;
     bags.set(
       l.station,
       // Stryker disable next-line MethodExpression,ConditionalExpression,BooleanLiteral: pruning only where weaker (beaten labels left in the bag, or only equal ones dropped): the same keys found; dropping the others (`true`, no `!`) is tested.
-      bag.filter((o) => !(dominates(l, o, timedFor(o), origin) && !same(l, o))),
+      bag.filter((o) => !(dominates(l, o, timedFor(o)) && !same(l, o))),
     );
     bags.get(l.station)?.push(l);
     return true;
@@ -266,17 +261,16 @@ export function bestConnections(
       return c;
     }, cues);
 
-  // Walks on from `from`, and on from where they lead: never back to the start (the origin, or
-  // where the first train is boarded), nor from the origin straight to the destination
-  // (arrivals come after a train), nor on from there. One beaten by or equal to a label kept is
-  // dropped, not kept as a tie: a loop of walks taking no time would come back equal for ever.
+  // Walks on from `from`, and on from where they lead: never back to the origin, nor from the
+  // origin straight to the destination (arrivals come after a train), nor on from there. One
+  // beaten by or equal to a label kept is dropped, not kept as a tie: a loop of walks taking no
+  // time would come back equal for ever.
   const walkOn = (from: readonly Label[]): Label[] => {
     const walked: Label[] = [];
     const on = (l: Label): void => {
       for (const [to, d] of walks.get(l.station) ?? []) {
         const end = l.arr + d;
-        if (end > l.dep + maxDuration || to === origin || to === l.first || (to === destination && l.rides === 0))
-          continue;
+        if (end > l.dep + maxDuration || to === origin || (to === destination && l.rides === 0)) continue;
         const label: Label = {
           dep: l.dep,
           arr: end,
@@ -287,16 +281,15 @@ export function bestConnections(
             ? {
                 met: l.met | staying(l.station, l.arr, l.arr) | walking(l.station, to, l.arr) | atStation(to),
                 cues: l.cues,
-                first: l.first,
               }
             : // Before the first train, `arr` holds the walks' length until it fixes the times:
-              // picked walks and stays are cued, and it is boarded where the walks lead.
-              { met: l.met | atStation(to), cues: cued(l.cues, l.station, to, l.arr, end), first: to }),
+              // picked walks and stays are cued.
+              { met: l.met | atStation(to), cues: cued(l.cues, l.station, to, l.arr, end) }),
           station: to,
           step: { kind: "walk", from: l.station, to, start: l.arr, end },
           prev: l,
         };
-        if (bags.get(to)?.some((o) => dominates(o, label, timedFor(label), origin)) || !keep(label)) continue;
+        if (bags.get(to)?.some((o) => dominates(o, label, timedFor(label))) || !keep(label)) continue;
         if (to === destination) arrived.push(label);
         else walked.push(label);
       }
@@ -316,7 +309,6 @@ export function bestConnections(
     met: atStation(origin),
     cues: NONE,
     station: origin,
-    first: origin,
     step: null,
     prev: null,
   };
@@ -335,12 +327,10 @@ export function bestConnections(
           const prev = item(run.calls, j - 1);
           // Arriving before departing means merged data disagrees: no riding on; nor past the
           // travel time limit, nor back through the origin (riding out and back would make a
-          // connection leave within the window that really starts later), nor back to where its
-          // first train was boarded (the same, after a walk).
+          // connection leave within the window that really starts later).
           const arr = c.arr;
           if (arr === null || c.station === origin) aboard = [];
-          else
-            aboard = aboard.filter((a) => arr >= a.boarded && arr <= a.dep + maxDuration && c.station !== a.from.first);
+          else aboard = aboard.filter((a) => arr >= a.boarded && arr <= a.dep + maxDuration);
           const passed = run.skips.has(j);
           for (const a of aboard) {
             a.met |= stretch(run.trip, prev, c);
@@ -367,7 +357,6 @@ export function bestConnections(
               met: a.met,
               cues: NONE,
               station: c.station,
-              first: a.from.first,
               step,
               prev: a.from,
             };
