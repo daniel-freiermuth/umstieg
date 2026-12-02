@@ -33,6 +33,7 @@ import {
   stationsOf,
   stayAt,
 } from "./reach";
+import { againIn } from "./hover";
 import { entry, item } from "./util";
 
 // What the mouse is over: a line, a station, a fallback.
@@ -756,10 +757,16 @@ byId("reset", HTMLButtonElement).addEventListener("click", () => {
 // what is reachable through each. One connection left is selected directly.
 function choose(target: Target | Picked): void {
   picks = toggle(picks, asPick(target));
-  // A rebuilt model is drawn: the hover handlers use the drawn one.
-  if (applyPicks()) render();
-  else refresh();
+  // A rebuilt model is drawn: the hover handlers use the drawn one, and so
+  // does the hover, so the connections just found count on it at once.
+  if (applyPicks()) {
+    if (model && hoverTarget && isTarget(hoverTarget))
+      hoverTarget = againIn(hoverTarget, model.targets, model.stationTarget);
+    render();
+  } else refresh();
 }
+/** A line's or station's hover, not a fallback's: the model has it. */
+const isTarget = (h: Hover): h is Target => "id" in h;
 const asPick = (t: Target | Picked): Picked => ({
   id: t.id,
   info: t.info,

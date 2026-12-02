@@ -1711,6 +1711,25 @@ function bestConnections(pieces, network2, limits, needs) {
   }
 }
 
+// hover.ts
+function againIn(old, targets, stationTarget) {
+  if (old.need?.kind === "station")
+    return stationTarget(old.need.station);
+  const spot = old.spot;
+  if (spot === undefined)
+    return null;
+  const [time, station] = "station" in spot ? [spot.t, spot.station] : [spot.from, old.pts[0]?.[2]];
+  for (const h of targets) {
+    const first = h.pts[0], last = h.pts[h.pts.length - 1];
+    if (!first || !last || first[2] !== station || time < first[0] || time > last[0])
+      continue;
+    const t = h.at(time);
+    if (t.id === old.id || "station" in spot && t.spot !== undefined && "station" in t.spot)
+      return t;
+  }
+  return null;
+}
+
 // plot.ts
 var D = load(decodeData(parseJson(byId("data", HTMLScriptElement).text), "data"));
 var clockFmt = new Intl.DateTimeFormat("en-GB", {
@@ -2255,11 +2274,14 @@ byId("reset", HTMLButtonElement).addEventListener("click", () => {
 });
 function choose(target) {
   picks = toggle(picks, asPick(target));
-  if (applyPicks())
+  if (applyPicks()) {
+    if (model && hoverTarget && isTarget(hoverTarget))
+      hoverTarget = againIn(hoverTarget, model.targets, model.stationTarget);
     render();
-  else
+  } else
     refresh();
 }
+var isTarget = (h) => ("id" in h);
 var asPick = (t) => ({
   id: t.id,
   info: t.info,
