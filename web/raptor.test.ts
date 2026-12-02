@@ -1115,6 +1115,9 @@ function looseValid(path: Step[], l: Limits, backToOrigin = false): boolean {
     ready = s.end;
   }
   if (!backToOrigin && path.some((s) => s.kind === "walk" && s.to === l.origin)) return false;
+  // Back at the origin, walks only from there on are still no connection (a pointless train before them).
+  const back = path.map((s) => (s.kind === "walk" ? s.to : s.calls[s.calls.length - 1]?.station)).lastIndexOf(l.origin);
+  if (!path.slice(back + 1).some((s) => s.kind === "ride")) return false;
   // After the first train is boarded, nothing comes back to the origin, passing or stopping.
   const later = path
     .slice(path.indexOf(first))
@@ -1248,5 +1251,44 @@ describe("bestConnections on random networks", () => {
       }
     }
     expect(withPicks).toBeGreaterThan(300);
+  });
+
+  // Never back to the origin is not pruning only: a missed change back at the origin catches a
+  // train that left it before the box's start (below); and walks only from the origin on, after
+  // a train out and back, would be a connection (`looseValid` keeps that out with the rule off).
+  const bestKeys = (paths: Step[][]): string[] => {
+    const best = paths.filter((p) => !paths.some((q) => beaten(keyOfPath(q), keyOfPath(p))));
+    return [...new Set(best.map((p) => JSON.stringify(keyOfPath(p))))].sort();
+  };
+
+  test("with no change missed, never back to the origin only prunes: without picks, the same best keys without it", () => {
+    for (let seed = 1; seed <= 2000; seed++) {
+      const rnd = random(seed);
+      const pieces = randomNet(rnd, 8);
+      const l = { ...randomBox(rnd), missedBy: 0 };
+      expect([seed, bestKeys(allConnections(pieces, l, true))]).toEqual([seed, bestKeys(allConnections(pieces, l))]);
+    }
+  });
+
+  test("never back to the origin: a change missed there doesn't catch a train that left before the box's start", () => {
+    // The box starts at 10: train 1 out to 1 by 11, a minute's walk back to 0 (at 12), train 2
+    // left at 8, missed by 4.
+    const net = [
+      ride(1, [
+        [0, 10],
+        [1, 11],
+      ]),
+      walk(1, 0, 1),
+      ride(2, [
+        [0, 8],
+        [9, 30],
+      ]),
+    ];
+    const l = limits({ start: 10 * M });
+    expect(search(net, [], l)).toEqual([]);
+    // Without the rule it would be the one connection.
+    expect(bestKeys(allConnections(net, l, true))).toEqual([
+      JSON.stringify({ dep: 10 * M, arr: 30 * M, changes: 1, slack: -4 * M }),
+    ]);
   });
 });

@@ -106,13 +106,11 @@ var decodeData = (v, path) => {
       return {
         origin: n("origin"),
         destination: n("destination"),
-        depart_from: n("depart_from"),
-        depart_until: n("depart_until"),
-        max_duration: n("max_duration"),
-        max_changes: n("max_changes"),
+        start: n("start"),
+        end: n("end"),
+        extra: n("extra"),
         missed_by: n("missed_by"),
-        min_transfer: n("min_transfer"),
-        lower_bound: field(ol, "lower_bound", nullable(array(nullable(number))), p)
+        min_transfer: n("min_transfer")
       };
     }, path)
   };
@@ -122,13 +120,11 @@ function load(data) {
   const limits = {
     origin: l.origin,
     destination: l.destination,
-    from: l.depart_from * 60000,
-    until: l.depart_until * 60000,
-    maxDuration: l.max_duration * 60000,
-    maxChanges: l.max_changes,
+    start: l.start * 60000,
+    end: l.end * 60000,
+    extra: l.extra * 60000,
     missedBy: l.missed_by * 60000,
-    minTransfer: l.min_transfer * 60000,
-    lowerBound: l.lower_bound?.map((s) => s === null ? -Infinity : s * 1000) ?? null
+    minTransfer: l.min_transfer * 60000
   };
   const pieces = rawPieces.map(({ kind, info, warn, trip, pts, skips, setdowns, span }) => ({
     kind,
@@ -518,7 +514,7 @@ function bestConnections(pieces, network, limits, needs, { rideFirst = false } =
     walks.set(a[1], from);
     from.set(b[1], Math.min(from.get(b[1]) ?? Infinity, b[0] - a[0]));
   }
-  const { origin, destination, missedBy, maxDuration, maxChanges, lowerBound: lb } = limits;
+  const { origin, destination, missedBy } = limits;
   const bit = (k) => 1 << k;
   const all = (1 << needs.length) - 1;
   const atStation = (s) => needs.reduce((m, n, k) => n.kind === "station" && n.station === s ? m | bit(k) : m, 0);
@@ -571,7 +567,7 @@ function bestConnections(pieces, network, limits, needs, { rideFirst = false } =
     const on = (l) => {
       for (const [to, d] of walks.get(l.station) ?? []) {
         const end = l.arr + d;
-        if (end > l.dep + maxDuration || to === origin || to === destination && l.rides === 0)
+        if (end > limits.end || to === origin || to === destination && l.rides === 0)
           continue;
         const label = {
           dep: l.dep,
@@ -613,7 +609,7 @@ function bestConnections(pieces, network, limits, needs, { rideFirst = false } =
     prev: null
   };
   let fresh = rideFirst ? [start] : [start, ...walkOn([start])];
-  for (let round = 1;round <= maxChanges + 1 && fresh.length > 0; round++) {
+  for (let round = 1;fresh.length > 0; round++) {
     const boarding = new Map;
     for (const l of fresh)
       (boarding.get(l.station) ?? boarding.set(l.station, []).get(l.station))?.push(l);
@@ -627,7 +623,7 @@ function bestConnections(pieces, network, limits, needs, { rideFirst = false } =
           if (arr === null || c.station === origin)
             aboard = [];
           else
-            aboard = aboard.filter((a) => arr >= a.boarded && arr <= a.dep + maxDuration);
+            aboard = aboard.filter((a) => arr >= a.boarded && arr <= limits.end);
           const passed = run.skips.has(j);
           for (const a of aboard) {
             a.met |= stretch(run.trip, prev, c);
@@ -636,8 +632,6 @@ function bestConnections(pieces, network, limits, needs, { rideFirst = false } =
           }
           for (const a of aboard) {
             if (passed || arr === null)
-              continue;
-            if (lb !== null && !((lb[c.station] ?? Infinity) < a.bound))
               continue;
             const calls = run.calls.slice(a.board, j + 1);
             const step = {
@@ -676,7 +670,7 @@ function bestConnections(pieces, network, limits, needs, { rideFirst = false } =
           let dep, now, slack, met;
           if (l.rides === 0) {
             const out = boarded - l.arr;
-            if (out < limits.from || out > limits.until)
+            if (out < limits.start)
               continue;
             dep = out;
             now = boarded;
@@ -691,8 +685,7 @@ function bestConnections(pieces, network, limits, needs, { rideFirst = false } =
             met = l.met | staying(l.station, Math.min(l.arr, boarded), Math.max(l.arr, boarded));
           }
           met |= atStation(c.station);
-          const bound = lb === null ? Infinity : lb[c.station] ?? -Infinity;
-          aboard.push({ from: l, board: j, boarded, dep, now, slack, met, bound });
+          aboard.push({ from: l, board: j, boarded, dep, now, slack, met });
         }
       });
     }
@@ -721,9 +714,6 @@ function bestConnections(pieces, network, limits, needs, { rideFirst = false } =
 }
 
 // fallback.ts
-var WINDOW = 2 * 60 * 60000;
-var EXTRA = 60 * 60000;
-var CHANGES = 3;
 function transfers(c) {
   const out = [];
   let arrived = null;
@@ -755,18 +745,11 @@ class Fallbacks {
     if (known)
       return known;
     const g = this.ground;
-    const limits = {
-      ...g.limits,
-      origin: station,
-      from: after,
-      until: after + WINDOW,
-      maxDuration: Infinity,
-      maxChanges: CHANGES,
-      missedBy: 0,
-      lowerBound: null
-    };
-    const fastest = Math.min(...bestConnections(g.pieces, g.network, { ...limits, maxChanges: Infinity }, []).map((c) => c.arrival - c.departure));
-    const found = bestConnections(g.pieces, g.network, { ...limits, maxDuration: fastest + EXTRA }, [], { rideFirst });
+    const limits = { ...g.limits, origin: station, start: after, end: Infinity, missedBy: 0 };
+    const earliest = Math.min(...bestConnections(g.pieces, g.network, limits, []).map((c) => c.arrival));
+    const found = bestConnections(g.pieces, g.network, { ...limits, end: earliest + g.limits.extra }, [], {
+      rideFirst
+    });
     this.cache.set(key, found);
     return found;
   }
@@ -2105,7 +2088,7 @@ ${esc(d.route).replaceAll(" ‖", `
 <span class="fb">If the change at ${esc(ch.at)} is missed:</span>`;
       if (ch.fallbacks.length === 0)
         html += `
-<span class="fb">nothing within ${esc(duration(WINDOW))}</span>`;
+<span class="fb">no other connection from there</span>`;
       for (const f of ch.fallbacks)
         html += `
 <span class="fb">• ${esc(f.line)} · arrive ${esc(f.arrive)}</span>`;
