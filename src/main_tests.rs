@@ -21,7 +21,7 @@ fn serve_takes_its_endpoints() {
 #[test]
 fn searches_come_from_the_page_not_the_command_line() {
     assert!(Cli::try_parse_from(["umstieg", "Mannheim Hbf", "Heidelberg Hbf"]).is_err());
-    assert!(Cli::try_parse_from(["umstieg", "serve", "--window", "30"]).is_err());
+    assert!(Cli::try_parse_from(["umstieg", "serve", "--extra-hours", "3"]).is_err());
     assert!(Cli::try_parse_from(["umstieg"]).is_err());
 }
 

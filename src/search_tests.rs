@@ -7,7 +7,7 @@ use super::{
     Endpoints, Event, Outcome, PlotPage, Report, SearchArgs, bundled_zone, check_via_ids, dated_at, etc_timezone_zone,
     extra_time, machine_zone, parse_time_in, time_zone,
 };
-use crate::reach::{self, Limits, Network};
+use crate::reach::{self, At, Limits, Network};
 use crate::testkit::{self, Builder, at};
 use crate::timetable::{CallIdx, TripIdx};
 use crate::usable::Pieces;
@@ -72,14 +72,14 @@ fn now_in_the_repeated_hour_is_dated_as_that_moment() {
     assert_eq!(dated_at(&args, utc(2026, 10, 25, 0, 30)).unwrap(), "2026-10-25T02:30");
 }
 
-/// The error names the field as the form shows it ("Departure"): the page has no `--at`.
+/// The error names the field as the form shows it ("Time"): the page has no `--at`.
 #[test]
 fn invalid_input_is_an_error_naming_the_field_and_the_formats() {
     let now = utc(2026, 10, 24, 10, 0);
     for at in ["25:00", "8 Uhr", "2026-02-30 10:00", "24.10.2026 06:30", "2026-10-24 06:30:00", "tomorrow", "soon"] {
         let err = parse_time_in(Some(at), &berlin(), now).unwrap_err().to_string();
         assert!(err.contains("cannot parse") && err.contains("YYYY-MM-DD HH:MM"), "{at}: {err}");
-        assert!(err.contains("\"Departure\"") && !err.contains("--at"), "{at}: {err}");
+        assert!(err.contains("\"Time\"") && !err.contains("--at"), "{at}: {err}");
     }
 }
 
@@ -131,17 +131,14 @@ fn search_args(argv: &[&str]) -> SearchArgs {
 #[test]
 fn out_of_range_options_are_rejected_instead_of_overflowing() {
     let cases = [
-        ("--window", "99999999999999"),
-        ("--window", "-1"),
-        ("--window", "10081"),
         ("--extra-hours", "1e300"),
         ("--extra-hours", "NaN"),
         ("--extra-hours", "inf"),
         ("--extra-hours", "-1"),
         ("--min-transfer", "99999999999999"),
         ("--min-transfer", "-5"),
+        ("--min-transfer", "10081"),
         ("--missed-by", "99999999999999"),
-        ("--max-changes", "101"),
     ];
     for (option, value) in cases {
         let Err(error) = parsed(&["A", "B", &format!("{option}={value}")]) else {
@@ -149,9 +146,9 @@ fn out_of_range_options_are_rejected_instead_of_overflowing() {
         };
         assert_eq!(error.kind(), clap::error::ErrorKind::ValueValidation, "{option} {value}: {error}");
     }
-    let extremes = ["--window=10080", "--extra-hours=168", "--min-transfer=0", "--missed-by=0", "--max-changes=100"];
+    let extremes = ["--min-transfer=10080", "--extra-hours=168", "--missed-by=0"];
     let search = search_args(&["A", "B"].into_iter().chain(extremes).collect::<Vec<_>>());
-    assert_eq!((search.window, search.extra_hours, search.max_changes), (10080, 168.0, 100));
+    assert_eq!((search.min_transfer, search.extra_hours, search.missed_by), (10080, 168.0, 0));
 }
 
 #[test]
@@ -360,31 +357,27 @@ fn with_tz_unset_etc_timezone_names_the_zone_of_the_localtime_copy() {
     with(Some("Europe/Stockholm\n"), None, "none");
 }
 
-/// What the search of `tt` comes to, departing 08:00–09:00, changes taking no time at all.
+/// What the search of `tt` comes to, leaving at 08:00 or later, up to an hour
+/// after the earliest arrival, changes taking no time at all.
 fn report(tt: crate::timetable::Timetable) -> Outcome {
-    report_with(tt, None)
+    report_with(tt, At::Departure(at("08:00")), None)
 }
 
-/// [`report`], the planner's first answer leaving and arriving then.
-fn report_with(tt: crate::timetable::Timetable, planner_first: Option<(Timestamp, Timestamp)>) -> Outcome {
+/// [`report`] for the time `at`, the planner's first answer leaving and arriving then.
+fn report_with(tt: crate::timetable::Timetable, at: At, planner_first: Option<(Timestamp, Timestamp)>) -> Outcome {
     let args = search_args(&["A", "C"]);
-    let limits = Limits {
-        origin: tt.origin,
-        depart_from: at("08:00"),
-        depart_until: at("09:00"),
-        max_changes: args.max_changes,
-        extra_time: SignedDuration::from_hours(1),
-        missed_by: SignedDuration::from_mins(5),
-        forward_only: false,
-    };
+    let limits =
+        Limits { origin: tt.origin, at, extra: SignedDuration::from_hours(1), missed_by: SignedDuration::from_mins(5) };
     let net = Network::new(&tt).unwrap();
-    let (fastest, network) = match reach::connections(&net, &limits).unwrap() {
-        Some(found) => (Some(found.fastest), super::drawn(&net, found.pieces, limits.missed_by).unwrap()),
+    let (found, network) = match reach::connections(&net, &limits).unwrap() {
+        Some(found) => (
+            Some((found.pivot, found.time_box)),
+            super::drawn(&net, found.pieces, limits.missed_by, limits.extra).unwrap(),
+        ),
         None => (None, crate::usable::Usable::default()),
     };
     let report = Report {
         args,
-        lower_bound: None,
         built: crate::timetable::Build {
             timetable: tt,
             discovered: Vec::new(),
@@ -392,7 +385,7 @@ fn report_with(tt: crate::timetable::Timetable, planner_first: Option<(Timestamp
             trafikverket: false,
             sweden_from_transitous: false,
         },
-        fastest,
+        found,
         network,
         limits,
         hubs: Vec::new(),
@@ -401,8 +394,6 @@ fn report_with(tt: crate::timetable::Timetable, planner_first: Option<(Timestamp
         with_db: false,
         with_sj: false,
         zone: TimeZone::UTC,
-        time: at("08:00"),
-        depart_until: at("09:00"),
         min_transfer: SignedDuration::ZERO,
         plot: PlotPage { back: None, sketch: crate::sketch::Sketch::default() },
     };
@@ -438,13 +429,13 @@ fn drawn_rides(outcome: &Outcome) -> Vec<String> {
     rides
 }
 
-/// The fastest connection rides through X, where RE 1's stop is cancelled,
+/// The earliest arrival rides through X, where RE 1's stop is cancelled,
 /// and comes back there for RE 3: a station passed without stopping isn't
-/// one visited, so it counts, and the travel time limit is an hour above it.
-/// IC 4, the fastest connection never passing a station twice, is slower
-/// than that and isn't drawn.
+/// one visited, so it counts, and the box ends an hour after it. IC 4, the
+/// earliest arrival never passing a station twice, is later than that and
+/// isn't drawn.
 #[test]
-fn the_fastest_connection_may_come_back_to_a_stop_it_passed_cancelled() {
+fn the_earliest_arrival_may_come_back_to_a_stop_it_passed_cancelled() {
     let mut b = Builder::new();
     let re1 = b.trip("RE 1", &[("A", "", "08:00"), ("X", "08:10", "08:11"), ("Y", "08:20", "")]);
     b.cancel(re1, "X");
@@ -457,33 +448,45 @@ fn the_fastest_connection_may_come_back_to_a_stop_it_passed_cancelled() {
         ["RB 2 · 08:25 UTC Y → 08:35 UTC X", "RE 1 · 08:00 UTC A → 08:20 UTC Y", "RE 3 · 08:40 UTC X → 09:00 UTC C",]
     );
     let summary = subtitle(outcome);
-    assert!(summary.contains(" · fastest 1h00 · limits: ≤ 2h00 travel time, "), "{summary}");
+    assert!(summary.ends_with(" · earliest arrival 09:00 UTC · up to 1h00 later"), "{summary}");
 }
 
-/// The subtitle names the fastest and the limits: how many connections there
-/// are, or miss a change, the page finds itself. The fastest misses none
-/// where one such connection exists (RE 3, not RE 2 missed by a minute).
+/// The subtitle names the time given, what the box is built on and the
+/// tolerance: the box itself the page finds its connections in. The earliest
+/// arrival and the latest departure miss no change where one such connection
+/// exists (RE 3, not RE 2 missed by a minute).
 #[test]
-fn the_subtitle_names_the_fastest_and_the_limits() {
-    let mut b = Builder::new();
-    b.trip("RE 1", &[("A", "", "08:00"), ("B", "09:00+1", "")]);
-    b.trip("RE 2", &[("B", "", "09:00"), ("C", "10:00", "")]);
-    b.trip("RE 3", &[("B", "", "09:30"), ("C", "10:10", "")]);
-    let summary = subtitle(report(b.build("A", "C")));
-    assert!(summary.ends_with(" · fastest 2h10 · limits: ≤ 3h10 travel time, ≤ 15 changes"), "{summary}");
+fn the_subtitle_names_the_time_what_the_box_is_built_on_and_the_tolerance() {
+    let tt = || {
+        let mut b = Builder::new();
+        b.trip("RE 1", &[("A", "", "08:00"), ("B", "09:00+1", "")]);
+        b.trip("RE 2", &[("B", "", "09:00"), ("C", "10:00", "")]);
+        b.trip("RE 3", &[("B", "", "09:30"), ("C", "10:10", "")]);
+        b.build("A", "C")
+    };
+    assert_eq!(
+        subtitle(report(tt())),
+        "departing after Sat 24 Oct 2026, 08:00 UTC · earliest arrival 10:10 UTC · up to 1h00 later"
+    );
+    assert_eq!(
+        subtitle(report_with(tt(), At::Arrival(at("11:00")), None)),
+        "arriving by Sat 24 Oct 2026, 11:00 UTC · latest departure 08:00 UTC · up to 1h00 earlier"
+    );
 }
 
 #[test]
 fn without_a_connection_the_report_says_when_the_planners_first_leaves() {
-    // The bus leaves after the window: nothing in it.
+    // The bus arrives after the time given: nothing gets there by then.
     let tt = || {
         let mut b = Builder::new();
         b.trip("Bus 670", &[("A", "", "18:26"), ("C", "19:09", "")]);
         b.build("A", "C")
     };
-    let plain = no_connection(report(tt()));
+    let by = At::Arrival(at("12:00"));
+    let plain = no_connection(report_with(tt(), by, None));
+    assert!(plain.starts_with("A → C, arriving by Sat 24 Oct 2026, 12:00 UTC\n"), "{plain}");
     assert!(plain.contains("No connection found."), "{plain}");
-    let told = no_connection(report_with(tt(), Some((at("18:26"), at("19:09")))));
+    let told = no_connection(report_with(tt(), by, Some((at("18:26"), at("19:09")))));
     let added: Vec<&str> = told.lines().filter(|l| !plain.lines().any(|p| p == *l)).collect();
     assert!(matches!(added[..], [line] if line.contains("18:26") && line.contains("19:09")), "{told}");
 }
@@ -556,7 +559,7 @@ async fn sj_adds_rough_routes_only_through_sweden_and_its_failures_are_warnings(
         origin: stop(from),
         destination: stop(to),
         time: "2026-10-30T06:00:00+01:00".parse().unwrap(),
-        window: SignedDuration::from_hours(2),
+        span: SignedDuration::from_hours(2),
         vias: Vec::new(),
         auto_hubs: 0,
     };
@@ -607,12 +610,9 @@ async fn changes_at_stops_filled_in_after_the_search_count() {
     };
     let limits = Limits {
         origin: built.timetable.origin,
-        depart_from: at("08:00"),
-        depart_until: at("09:00"),
-        max_changes: 15,
-        extra_time: SignedDuration::from_hours(1),
+        at: At::Departure(at("08:00")),
+        extra: SignedDuration::from_hours(1),
         missed_by: SignedDuration::from_mins(5),
-        forward_only: false,
     };
     let asked = std::sync::Mutex::new(Vec::new());
     let complete = async |tt: &mut crate::timetable::Timetable, wanted: &[TripIdx]| {
@@ -644,6 +644,6 @@ fn the_drawn_network_holds_the_fallbacks_too() {
     let net = Network::new(&tt).unwrap();
     let mut pieces = Pieces::default();
     pieces.stretches.extend([(re1, CallIdx(0)), (re2, CallIdx(0))]);
-    let drawn = super::drawn(&net, pieces, SignedDuration::from_mins(5)).unwrap();
+    let drawn = super::drawn(&net, pieces, SignedDuration::from_mins(5), SignedDuration::from_hours(1)).unwrap();
     assert_eq!(drawn.rides.iter().map(|r| r.trip).collect::<Vec<TripIdx>>(), [re1, re2, re3]);
 }

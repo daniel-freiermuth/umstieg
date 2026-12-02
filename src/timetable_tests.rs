@@ -1214,7 +1214,7 @@ fn a_db_train_turned_short_isnt_ridden_across_the_stretch_it_doesnt_run() {
     let mut tt = b.build("A", "D");
     let mut ridden = |destination: usize| {
         tt.destination = StationIdx(destination);
-        crate::testkit::ridden(&tt, "08:00", "08:00")
+        crate::testkit::ridden(&tt, "08:00")
     };
     assert_eq!(ridden(3), ["Bus 1 B-C", "RE 70 A-B"], "C, where the RE starts again, isn't reached on it");
     assert_eq!(ridden(4), ["Bus 1 B-C", "RE 70 A-B", "RE 70 C-D"], "nor D, past the stretch it doesn't run");
@@ -1857,7 +1857,7 @@ fn a_db_train_cancelled_at_every_board_call_isnt_ridden_across_its_boards() {
         b.stations = ["O", "X", "A", "G", "H", "B", "C", "D"].iter().map(|&n| station(n, Some(n))).collect();
         b.trips = finish(merge(&b.stations, &boards(visits), raw(vec![("m", motis)]), Vec::new(), false));
         let tt = b.build("X", "C");
-        assert_eq!(crate::testkit::ridden(&tt, "07:00", "07:05"), expected, "boards {boarded:?}");
+        assert_eq!(crate::testkit::ridden(&tt, "07:00"), expected, "boards {boarded:?}");
     }
 }
 
@@ -3381,7 +3381,7 @@ fn tv_journeys(run: &crate::trafikverket::Run) -> [Vec<String>; 3] {
     let mut tt = b.build("A", "D");
     [1, 3, 4].map(|destination| {
         tt.destination = StationIdx(destination);
-        crate::testkit::ridden(&tt, "08:00", "08:00")
+        crate::testkit::ridden(&tt, "08:00")
     })
 }
 

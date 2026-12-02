@@ -14,7 +14,7 @@ use serde::Serialize;
 
 use crate::checked;
 use crate::page;
-use crate::reach::{self, Network};
+use crate::reach::{self, Network, TimeBox};
 use crate::text;
 use crate::timetable::{CallIdx, PerStation, StationIdx, Timetable, TripIdx, meters};
 use crate::usable::Usable;
@@ -157,21 +157,20 @@ struct Data {
 }
 
 /// The search's limits, times in unix minutes, durations in minutes: the page
-/// finds the best connections through picked lines by them.
+/// finds the best connections through picked lines, and the fallbacks, by them.
 #[derive(Serialize)]
 struct LimitsOut {
     origin: StationIdx,
     destination: StationIdx,
-    depart_from: i64,
-    depart_until: i64,
-    max_duration: i64,
-    max_changes: usize,
+    /// The time box: connections leave at `start` or later and arrive
+    /// everywhere by `end`. A start within a minute is rounded up, an end
+    /// down: the page never counts what the server didn't.
+    start: i64,
+    end: i64,
+    /// The tolerance the box was built with, which the page's fallbacks use too.
+    extra: i64,
     missed_by: i64,
     min_transfer: i64,
-    /// With `--forward-only`, the least remaining travel time from each station
-    /// in seconds (`null` where the destination is out of reach): rides are only
-    /// left where it is less than where they were boarded.
-    lower_bound: Option<PerStation<Option<i64>>>,
 }
 
 #[derive(Serialize)]
@@ -238,14 +237,9 @@ impl Builder<'_> {
 /// What the search kept to, for the page's own search through picks.
 #[derive(Clone)]
 pub struct Bounds {
-    pub depart_from: Timestamp,
-    pub depart_until: Timestamp,
-    pub max_duration: SignedDuration,
-    pub max_changes: usize,
+    pub time_box: TimeBox,
+    pub extra: SignedDuration,
     pub missed_by: SignedDuration,
-    /// With `--forward-only`, each station's least remaining time as the
-    /// search saw it, on the timetable with the stops it filled in.
-    pub lower_bound: Option<PerStation<Option<SignedDuration>>>,
 }
 
 pub struct Plot<'a> {
@@ -405,13 +399,11 @@ pub fn render(net: &Network<'_>, plot: &Plot<'_>) -> Result<String> {
         limits: LimitsOut {
             origin: tt.origin,
             destination: tt.destination,
-            depart_from: plot.bounds.depart_from.as_second().div_euclid(60),
-            depart_until: plot.bounds.depart_until.as_second().div_euclid(60),
-            max_duration: plot.bounds.max_duration.as_mins(),
-            max_changes: plot.bounds.max_changes,
+            start: plot.bounds.time_box.start.as_second().saturating_add(59).div_euclid(60),
+            end: plot.bounds.time_box.end.as_second().div_euclid(60),
+            extra: plot.bounds.extra.as_mins(),
             missed_by: plot.bounds.missed_by.as_mins(),
             min_transfer: plot.min_transfer.as_mins(),
-            lower_bound: plot.bounds.lower_bound.as_ref().map(|lb| lb.map(|b| b.map(|d| d.as_secs()))),
         },
     };
     page::PLOT.render(&data)

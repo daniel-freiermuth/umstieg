@@ -239,19 +239,16 @@ pub fn drawn(tt: &Timetable, usable: &crate::usable::Usable) -> Vec<String> {
     out
 }
 
-/// The trains every connection leaving `from`–`until` rides, within
-/// generous limits (five changes, twelve hours above the fastest), as
+/// The trains every connection leaving at `after` or later rides, within a
+/// generous box (arriving up to twelve hours after the earliest arrival), as
 /// "RE 1 A-C" per run.
-pub fn ridden(tt: &Timetable, from: &str, until: &str) -> Vec<String> {
-    use crate::reach::{Limits, Network, connections};
+pub fn ridden(tt: &Timetable, after: &str) -> Vec<String> {
+    use crate::reach::{At, Limits, Network, connections};
     let limits = Limits {
         origin: tt.origin,
-        depart_from: at(from),
-        depart_until: at(until),
-        max_changes: 5,
-        extra_time: SignedDuration::from_hours(12),
+        at: At::Departure(at(after)),
+        extra: SignedDuration::from_hours(12),
         missed_by: SignedDuration::ZERO,
-        forward_only: false,
     };
     let Some(found) = connections(&Network::new(tt).unwrap(), &limits).unwrap() else { return Vec::new() };
     drawn(tt, &found.pieces.usable())

@@ -12,21 +12,19 @@ use tokio::sync::mpsc::UnboundedSender;
 
 use crate::keys::Keys;
 use crate::motis::{Motis, Stop};
-use crate::reach::{self, Limits, Network};
+use crate::reach::{self, At, Limits, Network, TimeBox};
 use crate::sj::{self, Sj};
 use crate::sketch::{self, Sketch};
-use crate::text::{clock, duration, window};
+use crate::text::{clock, clock_from, duration, moment};
 use crate::trafikverket::{self, Trafikverket};
 use crate::usable::{Pieces, Usable};
 use crate::{checked, complete, db, efa, fallback, plot, rough, timetable, zone};
 
-/// Upper limit of the options in minutes (`--window`, `--min-transfer`,
-/// `--missed-by`): a week, far beyond any search the timetable covers.
+/// Upper limit of the options in minutes (`--min-transfer`, `--missed-by`):
+/// a week, far beyond any search the timetable covers.
 const MAX_MINUTES: i64 = 7 * 24 * 60;
 /// Upper limit of `--extra-hours`, a week too.
 const MAX_EXTRA_HOURS: f64 = 7.0 * 24.0;
-/// Upper limit of `--max-changes`: more than any journey has.
-const MAX_CHANGES: usize = 100;
 
 /// `--extra-hours`: a number of hours from 0 to a week.
 fn extra_hours(s: &str) -> Result<f64, String> {
@@ -36,12 +34,6 @@ fn extra_hours(s: &str) -> Result<f64, String> {
     } else {
         Err(format!("{hours} is not in 0..={MAX_EXTRA_HOURS}"))
     }
-}
-
-/// `--max-changes`: 0 to `MAX_CHANGES`.
-fn max_changes(s: &str) -> Result<usize, String> {
-    let n: usize = s.parse().map_err(|e| format!("{e}"))?;
-    if n <= MAX_CHANGES { Ok(n) } else { Err(format!("{n} is not in 0..={MAX_CHANGES}")) }
 }
 
 /// Whether the plot page can show times in `zone`: JavaScript's Intl takes
@@ -163,20 +155,19 @@ pub struct SearchArgs {
     pub from: String,
     /// Destination station: its name; the best-matching stop is taken.
     pub to: String,
-    /// Earliest departure in the time zone below: "HH:MM" (today) or "YYYY-MM-DD HH:MM". Default: now.
+    /// Earliest departure, or the latest arrival when arriving by it, in the time zone below:
+    /// "HH:MM" (today) or "YYYY-MM-DD HH:MM". Default: now.
     #[arg(long)]
     pub at: Option<String>,
-    /// Time zone of the departure and of every time shown, e.g. "Europe/Berlin". Default:
+    /// Arrive by the time given instead of leaving after it.
+    #[arg(long)]
+    pub arrive_by: bool,
+    /// Time zone of the time given and of every time shown, e.g. "Europe/Berlin". Default:
     /// the server's (TZ, else the system's); the form fills in the browser's.
     #[arg(long, value_parser = time_zone)]
     pub time_zone: Option<TimeZone>,
-    /// Departure window in minutes.
-    #[arg(long, default_value_t = 120, value_parser = clap::value_parser!(i64).range(0..=MAX_MINUTES))]
-    pub window: i64,
-    /// Maximum number of changes.
-    #[arg(long, default_value_t = 15, value_parser = max_changes)]
-    pub max_changes: usize,
-    /// Show connections taking at most this many hours longer than the fastest.
+    /// Arrive at most this many hours later than the earliest possible arrival (arriving by a
+    /// time: leave at most this many hours earlier than the latest possible departure).
     #[arg(long, default_value_t = 3.0, value_parser = extra_hours)]
     pub extra_hours: f64,
     /// Changes shorter than this many minutes are flagged with ⚠.
@@ -202,10 +193,6 @@ pub struct SearchArgs {
     /// Transfer stations of the planner's answers used to widen the rough search.
     #[arg(long, default_value_t = 6)]
     pub hubs: usize,
-    /// Only rides that reduce the best-case remaining travel time (no riding away
-    /// from the destination): fewer, more direct connections.
-    #[arg(long)]
-    pub forward_only: bool,
     /// Don't use DB's station boards even if credentials are configured.
     #[arg(long)]
     pub no_db: bool,
@@ -311,20 +298,22 @@ pub async fn run(
         None => machine_zone()?,
     };
     let time = parse_time_in(args.at.as_deref(), &zone, Timestamp::now())?;
+    let at = if args.arrive_by { At::Arrival(time) } else { At::Departure(time) };
     // Options are range-checked by clap; checked again here for searches set up
     // in code, so that none of them can make the time arithmetic overflow.
-    let window = checked::minutes(args.window, "--window")?;
-    let depart_until = checked::later(time, window, "--window")?;
     let min_transfer = checked::minutes(args.min_transfer, "--min-transfer")?;
     let missed_by = checked::minutes(args.missed_by.max(0), "--missed-by")?;
-    let extra_time = extra_time(args.extra_hours)?;
+    let extra = extra_time(args.extra_hours)?;
     events(Event::Stage("Finding stations"));
     let (origin, destination, vias) = stations(&motis, args).await?;
-    sketch.draw_all(|| sketch::ends(&origin, &destination, time, depart_until));
+    // Drawn first, before the planner's answer says which departures are searched: the time given.
+    sketch.draw_all(|| sketch::ends(&origin, &destination, time, time));
     let asked = || feeds.so_far(&motis);
 
     events(Event::Stage("Asking Transitous and EFA for rough routes"));
-    let query = rough::Query { origin, destination, time, window, vias, auto_hubs: args.hubs };
+    let departures = rough::departures(&motis, &origin, &destination, at, extra);
+    let (from, span) = ticking(departures, events, asked).await?;
+    let query = rough::Query { origin, destination, time: from, span, vias, auto_hubs: args.hubs };
     let mut rough = ticking(rough::collect(&motis, efa, &query), events, asked).await?;
     let with_sj = with_sj(&feeds, &query, &mut rough, events, asked).await;
     events(Event::Stage("Building the timetable from station boards (DB, Trafikverket)"));
@@ -340,19 +329,11 @@ pub async fn run(
     }
 
     events(Event::Stage("Finding what the connections use"));
-    let limits = Limits {
-        origin: built.timetable.origin,
-        depart_from: time,
-        depart_until,
-        max_changes: args.max_changes,
-        extra_time,
-        missed_by,
-        forward_only: args.forward_only,
-    };
+    let limits = Limits { origin: built.timetable.origin, at, extra, missed_by };
     let completing = async |tt: &mut timetable::Timetable, wanted: &[timetable::TripIdx]| {
         ticking(complete_stops(&motis, tt, wanted, events, &sketch), events, asked).await;
     };
-    let (built, limits, Found { fastest, network, lower_bound }) = searched(built, limits, events, completing).await?;
+    let (built, limits, Found { found, network }) = searched(built, limits, events, completing).await?;
     let requests = feeds.summary(&motis);
     // What the search cost the services, for the operator (Transitous asks to keep the load light).
     tracing::info!(
@@ -367,18 +348,15 @@ pub async fn run(
     let report = Report {
         args: args.clone(),
         built,
-        fastest,
+        found,
         network,
         limits,
-        lower_bound,
         hubs: rough.hubs,
         planner_first: rough.first,
         requests,
         with_db: db.is_some(),
         with_sj,
         zone,
-        time,
-        depart_until,
         min_transfer,
         plot,
     };
@@ -393,13 +371,12 @@ fn timetable_sketch(tt: &timetable::Timetable) -> sketch::Item {
     sketch::timetable(tt, &heights)
 }
 
-/// What a search found: the fastest connection, what the connections and
-/// their changes' fallbacks use, and with `--forward-only` the lower bounds
-/// the search kept to.
+/// What a search found: what the box is built on (the earliest arrival or
+/// latest departure) and the box, `None` without a connection; what the
+/// connections and their changes' fallbacks use.
 struct Found {
-    fastest: Option<SignedDuration>,
+    found: Option<(Timestamp, TimeBox)>,
     network: Usable,
-    lower_bound: Option<timetable::PerStation<Option<SignedDuration>>>,
 }
 
 /// What the connections within `limits` use, and the fallbacks of their
@@ -425,13 +402,12 @@ async fn searched(
     complete(&mut built.timetable, &wanted).await;
     blocking(events, move |_| {
         let net = Network::new(&built.timetable)?;
-        let lower_bound = limits.forward_only.then(|| net.lower_bound.clone());
         let found = match reach::connections(&net, &limits)? {
             Some(found) => {
-                let network = drawn(&net, found.pieces, limits.missed_by)?;
-                Found { fastest: Some(found.fastest), network, lower_bound }
+                let network = drawn(&net, found.pieces, limits.missed_by, limits.extra)?;
+                Found { found: Some((found.pivot, found.time_box)), network }
             }
-            None => Found { fastest: None, network: Usable::default(), lower_bound },
+            None => Found { found: None, network: Usable::default() },
         };
         Ok((built, limits, found))
     })
@@ -441,31 +417,15 @@ async fn searched(
 /// What the connections use, and also what the fallbacks of every change on
 /// them use, drawn: so the page finds the fallbacks of connections it finds
 /// itself.
-fn drawn(net: &Network<'_>, pieces: Pieces, missed_by: SignedDuration) -> Result<Usable> {
-    let fallbacks = fallback::drawn(net, &pieces.clone().usable(), missed_by)?;
+fn drawn(net: &Network<'_>, pieces: Pieces, missed_by: SignedDuration, extra: SignedDuration) -> Result<Usable> {
+    let fallbacks = fallback::drawn(net, &pieces.clone().usable(), missed_by, extra)?;
     let mut all = pieces;
     all.extend(fallbacks);
     Ok(all.usable())
 }
 
-/// What the search kept to, for the page's own search through picks.
-const fn bounds(
-    limits: &Limits,
-    fastest: SignedDuration,
-    lower_bound: Option<timetable::PerStation<Option<SignedDuration>>>,
-) -> plot::Bounds {
-    plot::Bounds {
-        depart_from: limits.depart_from,
-        depart_until: limits.depart_until,
-        max_duration: fastest.saturating_add(limits.extra_time),
-        max_changes: limits.max_changes,
-        missed_by: limits.missed_by,
-        lower_bound,
-    }
-}
-
-/// Often there is a connection, only leaving after the window (the last bus
-/// has gone): when the planner's first one leaves and arrives, if any.
+/// Often there is a connection, only outside the time and corridor searched
+/// (the last bus has gone): when the planner's first one leaves and arrives, if any.
 fn later(planner_first: Option<(Timestamp, Timestamp)>, zone: &TimeZone) -> String {
     let at = |t: Timestamp| format!("{}, {}", zone.to_datetime(t).strftime("%a %-d %b"), clock(t, zone));
     planner_first.map_or_else(String::new, |(leaves, arrives)| {
@@ -704,13 +664,12 @@ fn extra_time(hours: f64) -> Result<SignedDuration> {
 struct Report {
     args: SearchArgs,
     built: timetable::Build,
-    /// The fastest connection's travel time; `None` if there is no connection.
-    fastest: Option<SignedDuration>,
+    /// The earliest arrival (or latest departure) and the time box; `None`
+    /// if there is no connection.
+    found: Option<(Timestamp, TimeBox)>,
     /// What the connections and their changes' fallbacks use.
     network: Usable,
     limits: Limits,
-    /// With `--forward-only`, the lower bounds the search kept to.
-    lower_bound: Option<timetable::PerStation<Option<SignedDuration>>>,
     hubs: Vec<String>,
     /// When the planner's earliest answer leaves and arrives.
     planner_first: Option<(Timestamp, Timestamp)>,
@@ -721,8 +680,6 @@ struct Report {
     with_sj: bool,
     /// Where every time is shown in: --time-zone, else the machine's.
     zone: TimeZone,
-    time: Timestamp,
-    depart_until: Timestamp,
     min_transfer: SignedDuration,
     plot: PlotPage,
 }
@@ -734,28 +691,25 @@ impl Report {
         let Self {
             args,
             built,
-            fastest,
+            found,
             network,
             limits,
-            lower_bound,
             hubs,
             planner_first,
             requests,
             with_db,
             with_sj,
             ref zone,
-            time,
-            depart_until,
             min_transfer,
             plot: PlotPage { back, .. },
         } = self;
         let tt = &built.timetable;
         let title = format!("{} → {}", tt.station(tt.origin)?.name, tt.station(tt.destination)?.name);
-        let departing = format!(
-            "departing {}{}",
-            window(time, depart_until, zone),
-            if args.planned { " · planned times, delays ignored" } else { "" }
-        );
+        let planned = if args.planned { " · planned times, delays ignored" } else { "" };
+        let asked = match limits.at {
+            At::Departure(after) => format!("departing after {}{planned}", moment(after, zone)),
+            At::Arrival(by) => format!("arriving by {}{planned}", moment(by, zone)),
+        };
         // What was searched and where the data comes from: in the plot's ⓘ, or the report of none found.
         let mut about = vec![format!(
             "timetable: {} stations, {} trains · {} · {requests}",
@@ -774,9 +728,9 @@ impl Report {
             about
                 .push("Trafikverket announces trains about two weeks ahead: in Sweden, Transitous's departures".into());
         }
-        let Some(fastest) = fastest else {
+        let Some((pivot, time_box)) = found else {
             let later = later(planner_first, zone);
-            let report = format!("{title}, {departing}\n{}\n\nNo connection found.{later}\n", about.join("\n"));
+            let report = format!("{title}, {asked}\n{}\n\nNo connection found.{later}\n", about.join("\n"));
             return Ok(Outcome::NoConnection { report });
         };
         let times = if args.planned { "planned times" } else { "live data where available" };
@@ -792,20 +746,21 @@ impl Report {
         }
 
         let net = Network::new(tt)?;
-        let summary = format!(
-            "fastest {} · limits: ≤ {} travel time, ≤ {} changes",
-            duration(fastest),
-            duration(fastest.saturating_add(limits.extra_time)),
-            limits.max_changes,
-        );
+        let tolerance = duration(limits.extra);
+        let summary = match limits.at {
+            At::Departure(after) => {
+                format!("earliest arrival {} · up to {tolerance} later", clock_from(pivot, after, zone))
+            }
+            At::Arrival(by) => format!("latest departure {} · up to {tolerance} earlier", clock_from(pivot, by, zone)),
+        };
 
         // Only fails once `run` has stopped listening.
         stages.send("Drawing the plot").ok();
         let plot = plot::Plot {
             title,
-            bounds: bounds(&limits, fastest, lower_bound),
+            bounds: plot::Bounds { time_box, extra: limits.extra, missed_by: limits.missed_by },
             usable: &network,
-            subtitle: format!("{departing} · {summary}"),
+            subtitle: format!("{asked} · {summary}"),
             about,
             metric: plot::Metric::RemainingTime,
             min_transfer,
@@ -853,7 +808,7 @@ fn parse_time_in(at: Option<&str>, zone: &TimeZone, now: Timestamp) -> Result<Ti
     } else if let Ok(d) = civil::Date::strptime("%Y-%m-%d", at) {
         d.to_datetime(civil::Time::midnight())
     } else {
-        bail!("cannot parse {at:?} for \"Departure\"; use \"HH:MM\" or \"YYYY-MM-DD HH:MM\"");
+        bail!("cannot parse {at:?} for \"Time\"; use \"HH:MM\" or \"YYYY-MM-DD HH:MM\"");
     };
     let name = zone.iana_name().unwrap_or("this time zone");
     zone::earliest(zone, wall).with_context(|| format!("{at:?} does not exist in {name}"))

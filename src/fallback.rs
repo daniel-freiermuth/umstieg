@@ -1,6 +1,6 @@
-//! What to do when a change is missed: connections from the change station
-//! after the missed departure, for every change a connection on the drawn
-//! network can make, so the page can find each connection's fallbacks.
+//! What to do when a change is missed: the main search applied again from
+//! the change station, for every change a connection on the drawn network
+//! can make, so the page can find each connection's fallbacks.
 
 use std::collections::{BTreeSet, HashMap};
 
@@ -8,25 +8,19 @@ use anyhow::Result;
 use jiff::{SignedDuration, Timestamp};
 
 use crate::checked;
-use crate::reach::{self, Network, Spread};
+use crate::reach::{self, Network};
 use crate::timetable::{CallIdx, FootpathIdx, PerStation, StationIdx, Timetable};
 use crate::usable::{Pieces, Usable};
 
-/// How long after a missed train fallbacks may leave, and how they're bounded.
-pub const WINDOW: SignedDuration = SignedDuration::from_hours(2);
-const EXTRA: SignedDuration = SignedDuration::from_hours(1);
-const CHANGES: usize = 3;
-
 /// What the fallbacks of every change a connection on `network` can make
-/// use: from the change station, connections leaving within `WINDOW` after
-/// the missed train, once there, with at most `CHANGES` changes, none
-/// missed, and at most `EXTRA` above the fastest connection from there
-/// (with any number of changes), and that fastest too: the page bounds the
-/// fallbacks it finds by it.
-pub fn drawn(net: &Network<'_>, network: &Usable, missed_by: SignedDuration) -> Result<Pieces> {
+/// use: from the change station, connections leaving after the missed
+/// train, once there, none missing a change, arriving by `extra` after the
+/// earliest arrival from there (any number of changes, walking first too):
+/// the main search's box, from there. The page bounds the fallbacks it
+/// finds the same way.
+pub fn drawn(net: &Network<'_>, network: &Usable, missed_by: SignedDuration, extra: SignedDuration) -> Result<Pieces> {
     let sources = sources(net.tt, network, missed_by)?;
-    let spread = Spread { window: WINDOW, extra: EXTRA, rides: CHANGES.saturating_add(1), fastest_rides: usize::MAX };
-    reach::from_each(net, &sources, &spread)
+    reach::from_each(net, &sources, extra)
 }
 
 /// Where and from when fallbacks leave, for every change a connection on
@@ -68,9 +62,9 @@ fn sources(tt: &Timetable, network: &Usable, missed_by: SignedDuration) -> Resul
                     sources.insert((station, after.max(at)));
                     // And from the arrival on (the same unless missed).
                     sources.insert((station, after.max(arrival)));
-                    // After a walk, also from where the next train
-                    // leaves (without a walk, the first again). All of them, also what
-                    // walks first: the fastest of those bounds what is listed from there.
+                    // After a walk, also from where the next train leaves
+                    // (without a walk, the first again). All of them, also what walks
+                    // first: the earliest arrival of those ends the box listed from there.
                     sources.insert((call.station, after.max(at)));
                 }
             }

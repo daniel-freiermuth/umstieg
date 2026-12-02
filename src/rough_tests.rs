@@ -19,7 +19,7 @@ fn stop(id: &str, name: &str) -> Stop {
 }
 
 fn query(origin: Stop, destination: Stop, vias: Vec<Stop>, auto_hubs: usize) -> Query {
-    Query { origin, destination, time: at("08:00"), window: SignedDuration::from_hours(2), vias, auto_hubs }
+    Query { origin, destination, time: at("08:00"), span: SignedDuration::from_hours(2), vias, auto_hubs }
 }
 
 /// A MOTIS leg; `trip` None is a walk.
@@ -103,6 +103,46 @@ fn windows_reaching_past_representable_time_end_there() {
 fn a_zero_window_still_asks_at_its_time() {
     assert_eq!(starts(at("08:00"), SignedDuration::ZERO, SLICE), vec![at("08:00")]);
     assert_eq!(starts(at("08:00"), SignedDuration::ZERO, EFA_STEP), vec![at("08:00")]);
+}
+
+// ---- the departures the box can hold ----
+
+const fn mins(m: i64) -> SignedDuration {
+    SignedDuration::from_mins(m)
+}
+
+/// Leaving after 08:00 with half an hour's tolerance: the planner's earliest
+/// arrival is 10:00 (leaving 08:30), its shortest trip 80 minutes (09:00 to
+/// 10:20): nothing leaving after 10:00 + 0:30 + the hour's margin − 1:20 =
+/// 10:10 can be in the box. An answer leaving before 08:00 counts for neither.
+#[test]
+fn leaving_after_a_time_the_departures_run_to_the_earliest_arrival_and_tolerance_less_the_shortest_trip() {
+    let (o, d) = (("o", "Origin"), ("d", "Dest"));
+    let answers = [
+        itinerary(vec![leg(Some("a"), o, d, "08:30", "10:00")]),
+        itinerary(vec![leg(Some("b"), o, d, "09:00", "10:20")]),
+        itinerary(vec![leg(Some("c"), o, d, "07:50", "08:30")]),
+    ];
+    assert_eq!(leaving_after(&answers, at("08:00"), mins(30)), mins(130));
+    assert_eq!(leaving_after(&[], at("08:00"), mins(30)), SignedDuration::ZERO, "no answer: only then");
+    let unbounded = leaving_after(&answers, at("08:00"), SignedDuration::MAX);
+    assert!(unbounded > SignedDuration::from_hours(24 * 365), "saturating: {unbounded:?}");
+}
+
+/// Arriving by 12:00 with half an hour's tolerance: the planner's latest
+/// departure still arriving by then is 10:00, its shortest trip 80 minutes:
+/// the departures run from 10:00 − 0:30 − the hour's margin = 08:30 to 12:00
+/// − 1:20 = 10:40. An answer arriving after 12:00 counts for neither.
+#[test]
+fn arriving_by_a_time_the_departures_run_from_the_latest_departure_less_tolerance_to_the_time_less_the_shortest_trip() {
+    let (o, d) = (("o", "Origin"), ("d", "Dest"));
+    let answers = [
+        itinerary(vec![leg(Some("a"), o, d, "10:00", "11:30")]),
+        itinerary(vec![leg(Some("b"), o, d, "09:00", "10:20")]),
+        itinerary(vec![leg(Some("c"), o, d, "11:30", "12:10")]),
+    ];
+    assert_eq!(arriving_by(&answers, at("12:00"), mins(30)), (at("08:30"), mins(130)));
+    assert_eq!(arriving_by(&[], at("12:00"), mins(30)), (at("10:30"), mins(90)), "no answer: tolerance and margin");
 }
 
 // ---- hubs ----
