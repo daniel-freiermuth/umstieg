@@ -82,10 +82,12 @@ Pull requests #137, #140, #142, #143, #144, #145 (December 2026).
 - **The new searches have rules of their own**, fewer and more local than the
   detour rule, but some subtle and several found through bugs: missed
   changes counted from the latest time reached; in McRAPTOR, picked stays and
-  walks per station, walks before the first train per departure ("cues"),
-  never back to the first boarding station; on the server, walk chains along
-  the shortest way only, staying on a train is no change, a ride ends at the
-  destination.
+  walks per station, walks before the first train per departure ("cues");
+  on the server, walk chains along the shortest way only, staying on a
+  train is no change, a ride ends at the destination. McRAPTOR also kept
+  connections from coming back to their first boarding station; review of
+  #144 found the server didn't, and the page dropped the rule (rare loops,
+  almost always beaten).
 - **Pruning is hard to check by mutation testing.** Weakening a pruning rule
   only makes the search slower, never wrong, so many mutants are excluded as
   "pruning only" (Stryker disable comments: 36 before, 47 after). A pruning
