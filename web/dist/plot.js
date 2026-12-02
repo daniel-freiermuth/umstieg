@@ -326,6 +326,8 @@ function route(c, names, trips, minTransfer, clock, rejoin = null, start = null)
   for (const s of c.steps) {
     if (s.kind === "walk") {
       walked += s.end - s.start;
+      if (last !== null)
+        now = Math.max(now, s.end);
       continue;
     }
     const a = item(s.calls, 0), b = item(s.calls, s.calls.length - 1);
@@ -334,7 +336,7 @@ function route(c, names, trips, minTransfer, clock, rejoin = null, start = null)
     let from = "";
     if (last !== null) {
       const walk = walked > 0 ? ` walk ${duration(walked)}` : "";
-      parts.push(`‖${buffer(a.dep - Math.max(now, last[1] + walked), minTransfer)}${walk}‖`);
+      parts.push(`‖${buffer(a.dep - now, minTransfer)}${walk}‖`);
       if (name(a.station) !== name(last[0]))
         from = ` ${name(a.station)}`;
     } else if (start !== null && c.steps[0]?.kind === "ride" && name(a.station) !== name(start)) {
