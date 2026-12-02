@@ -1441,10 +1441,10 @@ function stretch(raw, heights, from, to) {
 var NONE = new Map;
 var capped = (slack) => Math.min(slack ?? ENOUGH_BUFFER, ENOUGH_BUFFER);
 var covers2 = (a, b) => (a & b) === b;
-function dominates(a, b, timed, origin) {
-  return a.dep >= b.dep && (covers2(b.met, timed) && b.rides > 0 ? a.arr <= b.arr : a.arr === b.arr) && a.now <= b.now && a.rides <= b.rides && capped(a.slack) >= capped(b.slack) && covers2(a.met, b.met) && a.cues === b.cues && (a.first === origin || a.first === b.first);
+function dominates(a, b, timed) {
+  return a.dep >= b.dep && (covers2(b.met, timed) && b.rides > 0 ? a.arr <= b.arr : a.arr === b.arr) && a.now <= b.now && a.rides <= b.rides && capped(a.slack) >= capped(b.slack) && covers2(a.met, b.met) && a.cues === b.cues;
 }
-var same = (a, b) => a.dep === b.dep && a.arr === b.arr && a.now === b.now && a.rides === b.rides && capped(a.slack) === capped(b.slack) && a.met === b.met && a.cues === b.cues && a.first === b.first;
+var same = (a, b) => a.dep === b.dep && a.arr === b.arr && a.now === b.now && a.rides === b.rides && capped(a.slack) === capped(b.slack) && a.met === b.met && a.cues === b.cues;
 function joinedRuns(pieces, network2) {
   const byTrip = new Map;
   for (const p of network2.map((pi) => item(pieces, pi))) {
@@ -1540,9 +1540,9 @@ function bestConnections(pieces, network2, limits, needs) {
   const bags = new Map;
   const keep = (l) => {
     const bag = bags.get(l.station) ?? [];
-    if (bag.some((o) => dominates(o, l, timedFor(l), origin) && !same(o, l)))
+    if (bag.some((o) => dominates(o, l, timedFor(l)) && !same(o, l)))
       return false;
-    bags.set(l.station, bag.filter((o) => !(dominates(l, o, timedFor(o), origin) && !same(l, o))));
+    bags.set(l.station, bag.filter((o) => !(dominates(l, o, timedFor(o)) && !same(l, o))));
     bags.get(l.station)?.push(l);
     return true;
   };
@@ -1560,7 +1560,7 @@ function bestConnections(pieces, network2, limits, needs) {
     const on = (l) => {
       for (const [to, d] of walks.get(l.station) ?? []) {
         const end = l.arr + d;
-        if (end > l.dep + maxDuration || to === origin || to === l.first || to === destination && l.rides === 0)
+        if (end > l.dep + maxDuration || to === origin || to === destination && l.rides === 0)
           continue;
         const label = {
           dep: l.dep,
@@ -1570,14 +1570,13 @@ function bestConnections(pieces, network2, limits, needs) {
           slack: l.slack,
           ...l.rides > 0 ? {
             met: l.met | staying(l.station, l.arr, l.arr) | walking(l.station, to, l.arr) | atStation(to),
-            cues: l.cues,
-            first: l.first
-          } : { met: l.met | atStation(to), cues: cued(l.cues, l.station, to, l.arr, end), first: to },
+            cues: l.cues
+          } : { met: l.met | atStation(to), cues: cued(l.cues, l.station, to, l.arr, end) },
           station: to,
           step: { kind: "walk", from: l.station, to, start: l.arr, end },
           prev: l
         };
-        if (bags.get(to)?.some((o) => dominates(o, label, timedFor(label), origin)) || !keep(label))
+        if (bags.get(to)?.some((o) => dominates(o, label, timedFor(label))) || !keep(label))
           continue;
         if (to === destination)
           arrived.push(label);
@@ -1599,7 +1598,6 @@ function bestConnections(pieces, network2, limits, needs) {
     met: atStation(origin),
     cues: NONE,
     station: origin,
-    first: origin,
     step: null,
     prev: null
   };
@@ -1618,7 +1616,7 @@ function bestConnections(pieces, network2, limits, needs) {
           if (arr === null || c.station === origin)
             aboard = [];
           else
-            aboard = aboard.filter((a) => arr >= a.boarded && arr <= a.dep + maxDuration && c.station !== a.from.first);
+            aboard = aboard.filter((a) => arr >= a.boarded && arr <= a.dep + maxDuration);
           const passed = run.skips.has(j);
           for (const a of aboard) {
             a.met |= stretch2(run.trip, prev, c);
@@ -1646,7 +1644,6 @@ function bestConnections(pieces, network2, limits, needs) {
               met: a.met,
               cues: NONE,
               station: c.station,
-              first: a.from.first,
               step,
               prev: a.from
             };

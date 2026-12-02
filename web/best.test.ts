@@ -15,7 +15,6 @@ import {
   meets,
 } from "./best";
 import { bestConnections } from "./raptor";
-import { item } from "./util";
 
 // Times are minutes, in the data ms.
 const M = 60e3;
@@ -1385,8 +1384,7 @@ function looseValid(path: Step[], l: Limits): boolean {
     ready = s.end;
   }
   if (path.some((s) => s.kind === "walk" && s.to === l.origin)) return false;
-  const start = new Set([l.origin, item(first.calls, 0).station]);
-  // After the first train is boarded, nothing comes back to the start, passing or stopping.
+  // After the first train is boarded, nothing comes back to the origin, passing or stopping.
   const later = path
     .slice(path.indexOf(first))
     .flatMap((s) => (s.kind === "walk" ? [s.to] : s.calls.slice(1).map((c) => c.station)));
@@ -1395,7 +1393,7 @@ function looseValid(path: Step[], l: Limits): boolean {
     leave <= l.until &&
     arrival - leave <= l.maxDuration &&
     rides.length - 1 <= l.maxChanges &&
-    !later.some((s) => start.has(s)) &&
+    !later.includes(l.origin) &&
     behindOf(path) <= l.missedBy
   );
 }
