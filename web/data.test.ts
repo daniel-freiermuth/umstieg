@@ -69,6 +69,8 @@ describe("decodeData", () => {
       [patched(["back"], 1), "data.back: expected a string"],
       [without("tz", []), "data.tz: expected a value"],
       [without("warn", ["pieces", 5]), "data.pieces[5].warn: expected a value"],
+      [without("end", ["limits"]), "data.limits.end: expected a value"],
+      [patched(["limits", "extra"], "3"), "data.limits.extra: expected a number"],
     ];
     for (const [value, message] of cases) expect(() => decodeData(value, "data")).toThrow(message);
   });
@@ -88,22 +90,16 @@ describe("load", () => {
     ]);
   });
 
-  test("the search's limits come in milliseconds", () => {
+  test("the search's limits come in milliseconds: the time box and its tolerance", () => {
     expect(load(fresh()).limits).toEqual({
       origin: 0,
       destination: 3,
-      from: 29337300 * MIN,
-      until: 29337420 * MIN,
-      maxDuration: 300 * MIN,
-      maxChanges: 15,
+      start: 29337300 * MIN,
+      end: 29337720 * MIN,
+      extra: 180 * MIN,
       missedBy: 5 * MIN,
       minTransfer: 5 * MIN,
-      lowerBound: null,
     });
-    // With forward only, the least remaining times in seconds; a station the destination
-    // can't be reached from comes before all others, as the server's `None` does.
-    const lowerBound = load(decodeData(patched(["limits", "lower_bound"], [7200, null, 0]), "data")).limits.lowerBound;
-    expect(lowerBound).toEqual([7200e3, -Infinity, 0]);
   });
 });
 

@@ -394,12 +394,10 @@
  "limits": {
   "origin": 0,
   "destination": 3,
-  "depart_from": 29337300,
-  "depart_until": 29337420,
-  "max_duration": 300,
-  "max_changes": 15,
+  "start": 29337300,
+  "end": 29337720,
+  "extra": 180,
   "missed_by": 5,
-  "min_transfer": 5,
-  "lower_bound": null
+  "min_transfer": 5
  }
 }
