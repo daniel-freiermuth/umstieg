@@ -190,6 +190,31 @@ and cache hits; `RUST_LOG=debug` also every request to the server itself.
 
 ## How it works
 
+The work is split in two, each defined without reference to how it is
+computed:
+
+- **The server finds the network:** every ride, wait and walk that *some*
+  connection within the limits uses (window, travel time, changes, missed by,
+  walks; below), plus the stretches of every change's fallbacks. It lists no
+  connections and compares none. Exact and complete, with no effort cap:
+  round-based passes from the origin and back from the destination decide
+  each step (step 3; `src/reach.rs`).
+- **The page finds the best connections over that network:** those no other
+  beats on departure, arrival, changes and worst buffer (Pareto), meeting
+  every pick, by McRAPTOR (`web/raptor.ts`): the list when the plot opens,
+  again on each click of a line or station, and a selected connection's
+  fallbacks.
+
+Both follow the same rules: the limits, missed changes counted from the
+latest time reached, walks of several footpaths in a row, never back to the
+origin, and no other path rules (no "no station twice", no detour rule). So
+the network is exactly what the page's search can use. Both are checked
+against a brute force trying every path on random timetables.
+
+Not yet alike: the page's fallback search (`web/fallback.ts`, over
+`web/best.ts`) still keeps "no station twice", and the page's McRAPTOR rides
+on past the destination where the server's passes end the ride.
+
 1. **Rough routes** (MOTIS/Transitous): the planner's answers, plus
    origin → hub and hub → destination halves for the stations where those
    answers change trains. They pick the corridor.
