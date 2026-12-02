@@ -2255,8 +2255,10 @@ byId("reset", HTMLButtonElement).addEventListener("click", () => {
 });
 function choose(target) {
   picks = toggle(picks, asPick(target));
-  applyPicks();
-  refresh();
+  if (applyPicks())
+    render();
+  else
+    refresh();
 }
 var asPick = (t) => ({
   id: t.id,
@@ -2270,12 +2272,14 @@ var asPick = (t) => ({
 function applyPicks() {
   const known = D.chains.length;
   candidates = withBest(narrow(picks));
-  if (D.chains.length > known)
+  const found2 = D.chains.length > known;
+  if (found2)
     buildModel();
   if (candidates)
     pinned = pinAfter(candidates.chains, pinned);
   else if (pinned !== null && pinned >= LISTED)
     pinned = null;
+  return found2;
 }
 var searched = new Map;
 function withBest(n) {

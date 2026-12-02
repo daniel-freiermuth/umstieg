@@ -470,7 +470,9 @@ the current list passing it ("2 of the listed connections · click for the
 best through it"; `whoAt`, `ridingOf`). What the picks' highlight leaves
 grey can be neither hovered nor picked (`live`, `liveStation`). When a
 click finds new connections the model is rebuilt (`applyPicks` →
-`buildModel`), so connections listed only through picks count on hover too.
+`buildModel`) and the plot redrawn (`choose` → `render`), as the hover
+handlers use the model drawn: connections listed only through picks count
+on hover too, right after the click rather than after the next zoom.
 
 ## 5. Guarantees and how they are checked
 
@@ -624,7 +626,7 @@ server (`src/reach.rs`), P page (`web/raptor.ts`).
 | Before the first train, walks are compared only at the same length, with their "cues" | P | the departure isn't fixed yet: a longer walk leaves earlier, and which picked walk or stay it meets depends on the departure | implementer's choice with walk chains, `7c15f6a` | `raptor.test.ts` walk tests; mutation tests `e60894f` |
 | Worst buffer capped at 90 minutes | P | more is enough: a 3-hour wait isn't better than a 90-minute one | kept from before (`ENOUGH_BUFFER`) | `best.test.ts` |
 | One connection per key (ties collapse) | P | the bags keep one of equal labels; a pick finds the other | decided in discussion at #142 | `raptor.test.ts` result tests |
-| Hover counts the listed connections passing a line; no search on hover | P | one behaviour with and without picks; a search per hover was most of its cost | decided in discussion, `34a8c3b` | browser check (no DOM tests) |
+| Hover counts the listed connections passing a line, those a click just found too; no search on hover | P | one behaviour with and without picks; a search per hover was most of its cost | decided in discussion, `34a8c3b`; counting the click's finds at once: bug found in review of #145 (the handlers kept the model drawn before the click until the next zoom) | browser check (no DOM tests) |
 | The hover highlight follows any change with a buffer ≥ 0, no limits, no missed changes | P | inherited from before McRAPTOR (`web/reach.ts`) | not decided anew; differs from the searches (section 6) | `reach.test.ts` |
 
 ## 9. Trade-offs: what the design costs
