@@ -51,6 +51,91 @@ fn strings(expected: &[&str]) -> Vec<String> {
     expected.iter().map(|&s| s.to_owned()).collect()
 }
 
+/// Connections leaving at `after` or later, arriving by `extra` minutes after the earliest arrival.
+fn departing(tt: &Timetable, after: &str, extra: i64) -> Limits {
+    Limits { origin: tt.origin, at: At::Departure(at(after)), extra: min(extra), missed_by: SignedDuration::ZERO }
+}
+
+/// Connections arriving by `by`, leaving at most `extra` minutes before the latest departure.
+fn arriving(tt: &Timetable, by: &str, extra: i64) -> Limits {
+    Limits { origin: tt.origin, at: At::Arrival(at(by)), extra: min(extra), missed_by: SignedDuration::ZERO }
+}
+
+/// The earliest arrival (or latest departure) found, the box as "HH:MM–HH:MM", and the trains drawn.
+fn boxed(tt: &Timetable, limits: &Limits) -> Option<(String, String, Vec<String>)> {
+    let found = connections(&Network::new(tt).unwrap(), limits).unwrap()?;
+    let hm = |t: Timestamp| t.strftime("%H:%M").to_string();
+    let trains = drawn(tt, &found.pieces.usable())
+        .into_iter()
+        .filter(|d| !d.starts_with("walk ") && !d.starts_with("wait "))
+        .collect();
+    Some((hm(found.pivot), format!("{}–{}", hm(found.time_box.start), hm(found.time_box.end)), trains))
+}
+
+/// ICE 2 leaves two and a half hours after 08:00, past what a two-hour
+/// departure window held, but arrives first: the box ends an hour after it,
+/// and it is drawn, as is RE 1 arriving right at the box's end. RE 3 arrives
+/// after it.
+#[test]
+fn a_late_fast_connection_sets_the_box_and_is_in_it() {
+    let mut b = Builder::new();
+    b.trip("RE 1", &[("A", "", "08:00"), ("D", "12:00", "")]);
+    b.trip("ICE 2", &[("A", "", "10:30"), ("D", "11:00", "")]);
+    b.trip("RE 3", &[("A", "", "09:00"), ("D", "12:01", "")]);
+    let tt = b.build("A", "D");
+    let expected = ("11:00".to_owned(), "08:00–12:00".to_owned(), strings(&["ICE 2 A-D", "RE 1 A-D"]));
+    assert_eq!(boxed(&tt, &departing(&tt, "08:00", 60)), Some(expected));
+}
+
+/// No window: RE 2 leaves almost three hours after 08:00 and counts, as it
+/// arrives within three hours of the earliest arrival (ICE 1, 09:00); RE 3
+/// arrives a minute after that, and nothing leaving before 08:00 counts.
+#[test]
+fn a_connection_leaving_long_after_the_time_given_counts_if_it_arrives_in_the_box() {
+    let mut b = Builder::new();
+    b.trip("RE 0", &[("A", "", "07:59"), ("D", "09:30", "")]);
+    b.trip("ICE 1", &[("A", "", "08:00"), ("D", "09:00", "")]);
+    b.trip("RE 2", &[("A", "", "10:45"), ("D", "11:59", "")]);
+    b.trip("RE 3", &[("A", "", "11:00"), ("D", "12:01", "")]);
+    let tt = b.build("A", "D");
+    let expected = ("09:00".to_owned(), "08:00–12:00".to_owned(), strings(&["ICE 1 A-D", "RE 2 A-D"]));
+    assert_eq!(boxed(&tt, &departing(&tt, "08:00", 180)), Some(expected));
+}
+
+/// Arriving by 12:00: RE 2 is the latest departure still getting there by
+/// then (10:30), so the box is 09:30–12:00: RE 4 leaves right at its start,
+/// RB 3 before it, RE 5 arrives after 12:00.
+#[test]
+fn arriving_by_a_time_the_box_runs_from_the_latest_departure_less_the_tolerance() {
+    let mut b = Builder::new();
+    b.trip("ICE 1", &[("A", "", "10:00"), ("D", "11:00", "")]);
+    b.trip("RE 2", &[("A", "", "10:30"), ("D", "11:55", "")]);
+    b.trip("RB 3", &[("A", "", "09:20"), ("D", "10:50", "")]);
+    b.trip("RE 4", &[("A", "", "09:30"), ("D", "11:30", "")]);
+    b.trip("RE 5", &[("A", "", "11:00"), ("D", "12:05", "")]);
+    let tt = b.build("A", "D");
+    let expected = ("10:30".to_owned(), "09:30–12:00".to_owned(), strings(&["ICE 1 A-D", "RE 2 A-D", "RE 4 A-D"]));
+    assert_eq!(boxed(&tt, &arriving(&tt, "12:00", 60)), Some(expected));
+}
+
+/// The latest departure misses no change where one such connection gets
+/// there in time (RE 3 at 08:30, not RE 1 at 08:40 missing RE 2 by a
+/// minute); only where none does, the one missing a change counts.
+#[test]
+fn arriving_by_a_time_the_latest_departure_misses_a_change_only_if_nothing_else_gets_there() {
+    let mut b = Builder::new();
+    b.trip("RE 1", &[("A", "", "08:40"), ("B", "09:01", "")]);
+    b.trip("RE 2", &[("B", "", "09:00"), ("D", "09:30", "")]);
+    b.trip("RE 3", &[("A", "", "08:30"), ("D", "09:45", "")]);
+    let tt = b.build("A", "D");
+    let limits = Limits { missed_by: min(5), ..arriving(&tt, "10:00", 0) };
+    let expected = ("08:30".to_owned(), "08:30–10:00".to_owned(), strings(&["RE 1 A-B", "RE 2 B-D", "RE 3 A-D"]));
+    assert_eq!(boxed(&tt, &limits), Some(expected));
+    let limits = Limits { missed_by: min(5), ..arriving(&tt, "09:40", 0) };
+    let expected = ("08:40".to_owned(), "08:40–09:40".to_owned(), strings(&["RE 1 A-B", "RE 2 B-D"]));
+    assert_eq!(boxed(&tt, &limits), Some(expected));
+}
+
 #[test]
 fn departure_window_includes_both_ends() {
     let mut b = Builder::new();

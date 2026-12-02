@@ -42,26 +42,34 @@ fn station(tt: &Timetable, name: &str) -> StationIdx {
 }
 
 /// The trains the fallbacks of every change on `network` use, as "RE 1 A-C" per run.
-fn fallback_rides(tt: &Timetable, network: &Usable, missed_by: SignedDuration) -> Vec<String> {
-    let pieces = drawn(&Network::new(tt).unwrap(), network, missed_by).unwrap();
+fn fallback_rides(tt: &Timetable, network: &Usable, missed_by: SignedDuration, extra: SignedDuration) -> Vec<String> {
+    let pieces = drawn(&Network::new(tt).unwrap(), network, missed_by, extra).unwrap();
     crate::testkit::drawn(tt, &pieces.usable()).into_iter().filter(|d| !d.starts_with('w')).collect()
 }
 
-/// From the change station, leaving after the missed train (not with it)
-/// up to two hours later, only what still works, at most an hour above the
-/// fastest from there.
+const HOUR: SignedDuration = SignedDuration::from_hours(1);
+
+/// From the change station, leaving after the missed train (not with it),
+/// only what still works, arriving at most the tolerance after the earliest
+/// arrival from there (17:00, S 1 and RJ 384 from Altona): within an hour
+/// RE 7 and RE 9 (17:30) too; within 75 minutes also RJ 388 (18:10), which
+/// leaves 14:02, more than two hours after the missed train, where the old
+/// fallback window ended. RJ 386 arrives after either.
 #[test]
-fn fallbacks_leave_after_the_missed_train_within_the_window() {
+fn fallbacks_leave_after_the_missed_train_and_arrive_within_the_tolerance_of_the_earliest_from_there() {
     let tt = hamburg();
     let plan = network(&[run(&tt, "ICE 2", "Frankfurt", "Hamburg"), run(&tt, "IC 1", "Hamburg", "København")], &[]);
-    let expected = [
+    let within_an_hour =
+        ["RE 7 Hamburg-Schleswig", "RE 9 Schleswig-København", "RJ 384 Altona-København", "S 1 Hamburg-Altona"];
+    assert_eq!(fallback_rides(&tt, &plan, SignedDuration::ZERO, HOUR), within_an_hour);
+    let within_75 = [
         "RE 7 Hamburg-Schleswig",
         "RE 9 Schleswig-København",
         "RJ 384 Altona-København",
-        "RJ 386 Hamburg-København", // 14:01, the window's end
+        "RJ 388 Hamburg-København",
         "S 1 Hamburg-Altona",
     ];
-    assert_eq!(fallback_rides(&tt, &plan, SignedDuration::ZERO), expected);
+    assert_eq!(fallback_rides(&tt, &plan, SignedDuration::ZERO, SignedDuration::from_mins(75)), within_75);
 }
 
 /// STR 4 from Dorf arriving at Zentrum at `str4_arrives`, the 8-minute walk
