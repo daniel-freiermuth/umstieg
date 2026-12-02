@@ -163,11 +163,11 @@ pub struct SearchArgs {
     pub from: String,
     /// Destination station: its name; the best-matching stop is taken.
     pub to: String,
-    /// Earliest departure in --time-zone: "HH:MM" (today) or "YYYY-MM-DD HH:MM". Default: now.
+    /// Earliest departure in the time zone below: "HH:MM" (today) or "YYYY-MM-DD HH:MM". Default: now.
     #[arg(long)]
     pub at: Option<String>,
-    /// Time zone of --at and of every time shown, e.g. "Europe/Berlin". Default:
-    /// this machine's (TZ, else the system's).
+    /// Time zone of the departure and of every time shown, e.g. "Europe/Berlin". Default:
+    /// the server's (TZ, else the system's); the form fills in the browser's.
     #[arg(long, value_parser = time_zone)]
     pub time_zone: Option<TimeZone>,
     /// Departure window in minutes.

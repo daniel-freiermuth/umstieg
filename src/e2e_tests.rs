@@ -1286,14 +1286,14 @@ async fn web_front_end_reports_bad_input() {
     let site = testkit::serve(router).await;
     let http = reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).build().unwrap();
 
-    // Invalid options: the form again, with clap's error and the values entered.
+    // Invalid options: the form again, with the error naming the field and the values entered.
     let mut url = reqwest::Url::parse(&format!("{site}/search")).unwrap();
     url.query_pairs_mut().extend_pairs([("from", "Amsel"), ("to", "Zielhafen Hbf"), ("window", "soon")]);
     let response = http.get(url).send().await.unwrap();
     assert_eq!(response.status(), StatusCode::OK);
     let spec = testkit::embedded_json(&response.text().await.unwrap(), "spec");
     let error = spec["error"].as_str().unwrap_or_else(|| panic!("no error in {spec}"));
-    assert!(error.contains("'soon'") && error.contains("--window"), "{error}");
+    assert!(error.contains("'soon'") && error.contains("\"Window\""), "{error}");
     assert_eq!(spec["values"]["window"], "soon");
 
     // An unknown station fails the search; the status says why and there is no plot.

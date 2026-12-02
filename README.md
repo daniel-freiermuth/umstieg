@@ -97,7 +97,7 @@ Marey chart generalised to a network). Drawn is everything on some connection
 within the limits, listed or not, and on the fallbacks of every change those
 can make, each stretch once: riding in one colour per train (follow a train
 across all connections), waiting as a thin horizontal line (merged per
-station; red where a change is below `--min-transfer` or missed), walking
+station; red where a change is below Min transfer or missed), walking
 dotted.
 
 The subtitle gives the window, the fastest connection and the limits that
@@ -136,9 +136,9 @@ e.g.:
 09:21 CET ICE 1067 → 11:03 CET Stuttgart Hbf ‖14m‖ 11:17 CET ICE 593 → 12:41 CET Augsburg Hbf
 ```
 
-`‖14m‖` is the buffer at a change, `⚠` marks buffers below `--min-transfer`,
+`‖14m‖` is the buffer at a change, `⚠` marks buffers below Min transfer,
 `‖missed 2m✗‖` a change the times (planned or live) miss by that much:
-`--missed-by` lists those too, since a train may still wait or delays shift.
+Missed by lists those too, since a train may still wait or delays shift.
 They come after all feasible ones, under "Only if a train waits", and their
 fallbacks show what still works. Of connections alike in departure, arrival,
 changes and worst buffer (the same trains, changing at another station) the
@@ -197,8 +197,9 @@ a fallback stretch names it and every fallback using it.
 
 ### Times
 
-Every time is in `--time-zone` (the form fills in the browser's) and names
-its zone (`06:39 CEST`), `--at` included. Without one, the server's: from
+Every time is in the Time zone field's zone (the form fills in the
+browser's) and names its zone (`06:39 CEST`), the departure included.
+Without one, the server's: from
 `TZ` or `/etc/localtime`, named by `/etc/timezone` where `/etc/localtime` is
 a copy rather than a link and has that zone's rules, or from
 `/etc/timezone` alone. Zone rules come from the system's tzdb
@@ -206,26 +207,28 @@ a copy rather than a link and has that zone's rules, or from
 
 ## Options
 
-The search options are the form's fields; error messages name them as below.
+The search options are the form's fields. The table names them as the form
+does, and as the search's link does (`…&window=120&max_changes=3`); error
+messages use the form's names.
 
-| Option | Default | What it does |
+| Field (link parameter) | Default | What it does |
 |---|---|---|
-| `--at` | now | earliest departure, `HH:MM` (today) or `YYYY-MM-DD HH:MM` |
-| `--window` | 120 | departure window in minutes |
-| `--extra-hours` | 3 | connections may take this much longer than the fastest |
-| `--max-changes` | 15 | changes per connection |
-| `--missed-by` | 5 | also list changes missed by up to this many minutes; 0: only feasible ones |
-| `--min-transfer` | 5 | shorter changes are flagged `⚠` (one global value: the APIs give none per station) |
-| `--via` | | stations to route the rough search through, repeatable |
-| `--forward-only` | off | only rides that reduce the best-case remaining travel time: fewer, more direct connections |
-| `--planned` | off | planned times only; DB's latest schedule (cancellations, diversions, extra trains) still applies |
-| `--time-zone` | the machine's | zone of `--at` and of every time shown |
-| `--hubs` | 6 | change stations of the planner's answers used to widen the rough search (Advanced) |
-| `--all-stops` | off | DB boards for every stop of the rough routes' trains, not only where they are boarded or left: more change points, about three times the DB requests (Advanced) |
-| `--no-db`, `--no-trafikverket` | off | skip DB or Trafikverket even with a key (Advanced) |
+| Departure (`at`) | now | earliest departure, `HH:MM` (today) or `YYYY-MM-DD HH:MM` |
+| Window (`window`) | 120 | departure window in minutes |
+| Extra hours (`extra_hours`) | 3 | connections may take this much longer than the fastest |
+| Max changes (`max_changes`) | 15 | changes per connection |
+| Missed by (`missed_by`) | 5 | also list changes missed by up to this many minutes; 0: only feasible ones |
+| Min transfer (`min_transfer`) | 5 | shorter changes are flagged `⚠` (one global value: the APIs give none per station) |
+| Via (`via`) | | stations to route the rough search through, several separated by `;` |
+| Forward only (`forward_only`) | off | only rides that reduce the best-case remaining travel time: fewer, more direct connections |
+| Planned (`planned`) | off | planned times only; DB's latest schedule (cancellations, diversions, extra trains) still applies |
+| Time zone (`time_zone`) | the browser's | zone of the departure and of every time shown |
+| Hubs (`hubs`) | 6 | change stations of the planner's answers used to widen the rough search (Advanced) |
+| All stops (`all_stops`) | off | DB boards for every stop of the rough routes' trains, not only where they are boarded or left: more change points, about three times the DB requests (Advanced) |
+| No db, No trafikverket (`no_db`, `no_trafikverket`) | off | skip DB or Trafikverket even with a key (Advanced) |
 
-`--window`, `--missed-by` and `--min-transfer` go up to a week in minutes,
-`--extra-hours` up to a week in hours, `--max-changes` up to 100.
+Window, Missed by and Min transfer go up to a week in minutes, Extra hours up
+to a week in hours, Max changes up to 100.
 
 The server's own options: `--addr`, `--parallel`, `--contact`, and the
 services: `--api` (MOTIS, default Transitous), `--efa` (default the VRN's;
@@ -278,7 +281,7 @@ without it, with a warning.
 **Limits.** Connections through stations outside the corridor are not
 found: it follows the rough routes, which vary with live data, so a change
 point like Schleswig is only covered if a rough route uses it or with
-`--all-stops`. Minimum transfer times per station are not available from
+All stops. Minimum transfer times per station are not available from
 these APIs. Outside Germany and Sweden, times come from Transitous.
 
 ## How it works
@@ -303,9 +306,9 @@ A search goes through these steps:
 
 1. **Rough routes** (Transitous, EFA, SJ): the planners' answers, plus
    origin → hub and hub → destination halves for the stations where those
-   answers change trains (`--hubs`). They pick the corridor.
+   answers change trains (Hubs). They pick the corridor.
 2. **Timetable**: DB's hourly boards for every station where a rough route
-   boards or leaves a train (`--all-stops`: every stop of those trains), plus
+   boards or leaves a train (All stops: every stop of those trains), plus
    stations where DB long-distance trains call before the next corridor
    station (this finds Frankfurt Süd). Trains are joined across boards by
    DB's run id, live changes applied. Live times that contradict each other
