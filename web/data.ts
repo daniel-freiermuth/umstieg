@@ -26,13 +26,12 @@ export interface Data {
 interface LimitsData {
   origin: number;
   destination: number;
-  depart_from: number;
-  depart_until: number;
-  max_duration: number;
-  max_changes: number;
+  /** The time box. */
+  start: number;
+  end: number;
+  extra: number;
   missed_by: number;
   min_transfer: number;
-  lower_bound: (number | null)[] | null;
 }
 export interface Metric {
   id: string;
@@ -100,13 +99,11 @@ export const decodeData: Decoder<Data> = (v, path) => {
         return {
           origin: n("origin"),
           destination: n("destination"),
-          depart_from: n("depart_from"),
-          depart_until: n("depart_until"),
-          max_duration: n("max_duration"),
-          max_changes: n("max_changes"),
+          start: n("start"),
+          end: n("end"),
+          extra: n("extra"),
           missed_by: n("missed_by"),
           min_transfer: n("min_transfer"),
-          lower_bound: field(ol, "lower_bound", nullable(array(nullable(number))), p),
         };
       },
       path,
@@ -142,7 +139,7 @@ export interface Chain {
 }
 export interface Detail {
   route: string;
-  /** Per change, in order: where, and its fallbacks (none if nothing goes within the window). */
+  /** Per change, in order: where, and its fallbacks (none if no other connection goes from there). */
   changes: { at: string; fallbacks: Fallback[] }[];
 }
 export interface Plot extends Omit<Data, "pieces" | "limits"> {
@@ -165,13 +162,11 @@ export function load(data: Data): Plot {
   const limits: Limits = {
     origin: l.origin,
     destination: l.destination,
-    from: l.depart_from * 60e3,
-    until: l.depart_until * 60e3,
-    maxDuration: l.max_duration * 60e3,
-    maxChanges: l.max_changes,
+    start: l.start * 60e3,
+    end: l.end * 60e3,
+    extra: l.extra * 60e3,
     missedBy: l.missed_by * 60e3,
     minTransfer: l.min_transfer * 60e3,
-    lowerBound: l.lower_bound?.map((s) => (s === null ? -Infinity : s * 1e3)) ?? null,
   };
   const pieces = rawPieces.map(({ kind, info, warn, trip, pts, skips, setdowns, span }): Piece => ({
     kind,

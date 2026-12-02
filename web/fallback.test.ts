@@ -211,12 +211,12 @@ describe("fallbacks", () => {
       ["ICE 2", "Frankfurt", "Hamburg"],
       ["RJ 384", "Hamburg", "København"],
     ]);
-    // 32 min at Schleswig beats 10 at Altona; RJ 386 at 14:01, the window's end, leaves latest.
+    // 32 min at Schleswig beats 10 at Altona; RJ 386 and RJ 388 land more than an hour after
+    // the earliest (17:00).
     expect(lines(w, plan)).toEqual([
       ["12:01 RE 7 → 13:00 Schleswig ‖32m‖ 13:32 RJ 384 (back on plan)", "17:00"],
       ["12:05 S 1 → 12:15 Altona ‖10m‖ 12:25 RJ 384 (back on plan)", "17:00"],
       ["12:01 RE 7 → 13:00 Schleswig ‖40m‖ 13:40 RE 9 → 17:30 København", "17:30"],
-      ["14:01 RJ 386 → 19:00 København", "19:00"],
     ]);
   });
 
@@ -231,7 +231,6 @@ describe("fallbacks", () => {
       ["12:01 RE 7 → 13:00 Schleswig ‖32m‖ 13:32 RJ 384 → 17:00 København", "17:00"],
       ["12:01 RE 7 → 13:00 Schleswig ‖40m‖ 13:40 RE 9 (back on plan)", "17:30"],
       ["12:05 S 1 → 12:15 Altona ‖10m‖ 12:25 RJ 384 (back on plan)", "17:30"],
-      ["14:01 RJ 386 → 19:00 København", "19:00"],
     ]);
   });
 
@@ -391,23 +390,9 @@ describe("fallbacks", () => {
     ]);
   });
 
-  test("after a change with a walk, a fallback walked to at the window's end stays", () => {
-    // The window from Hbf ends at 11:01, but walking from Zentrum at 10:57 still catches ICE 5.
-    const { w, plan } = walkedChange(
-      [],
-      [
-        "ICE 5",
-        [
-          ["Hbf", "", "11:05"],
-          ["Ziel", "12:05", ""],
-        ],
-      ],
-    );
-    expect(lines(w, plan)).toEqual([["walk 8m to Hbf 11:05 ICE 5 → 12:05 Ziel", "12:05"]]);
-  });
-
   test("after a change with a walk, fallbacks walk only from where the train arrived", () => {
-    // Shown from Zentrum: one walking from Hbf to ZOB or back to Zentrum would be shown as a walk from Zentrum.
+    // Shown from Zentrum: one walking from Hbf to ZOB or back to Zentrum would be shown as a walk
+    // from Zentrum. STR 9 is boarded right at Zentrum, where the train arrived.
     const { w, plan } = walkedChange(
       [
         ["Hbf", "Zentrum", 8],
@@ -435,12 +420,15 @@ describe("fallbacks", () => {
         ],
       ],
     );
-    expect(lines(w, plan)).toEqual([["09:05 Hbf ICE 2 → 10:05 Ziel", "10:05"]]);
+    expect(lines(w, plan)).toEqual([
+      ["09:05 Hbf ICE 2 → 10:05 Ziel", "10:05"],
+      ["11:05 STR 9 → 11:40 Ziel", "11:40"],
+    ]);
   });
 
   test("after a change with a walk, a train boarded right there stays when only a walk from there beats it", () => {
     // From Hbf, walking to W for BUS 5 (09:02 → 10:00) beats RB 6 (09:02 → 10:05), but walks from
-    // Hbf aren't shown, and from Zentrum both leave before the window: RB 6 must not go with it.
+    // Hbf aren't shown, and from Zentrum both are out of reach: RB 6 must not go with it.
     const { w, plan } = walkedChange(
       [["Hbf", "W", 3]],
       [
@@ -646,8 +634,9 @@ describe("fallbacks", () => {
     ]);
   });
 
-  test("after a change with a walk, what leaves Hbf is bounded by the fastest from there, walking first too", () => {
-    // From Hbf the fastest walks to W for BUS F (33m): RE S (100m) is only walked to from Zentrum.
+  test("after a change with a walk, what leaves Hbf lands within the tolerance of the earliest from there, walking first too", () => {
+    // From Hbf the earliest walks to W for BUS F (09:40): RE S (11:00) is only walked to from Zentrum,
+    // where nothing lands earlier.
     const { w, plan } = walkedChange(
       [["Hbf", "W", 3]],
       [
@@ -668,9 +657,9 @@ describe("fallbacks", () => {
     expect(lines(w, plan)).toEqual([["walk 8m to Hbf 09:20 RE S → 11:00 Ziel", "11:00"]]);
   });
 
-  test("bounded by the fastest: a train boarded where it starts takes too long, walked to further on it doesn't", () => {
-    // From B walking to C for BUS 1 takes 20m; boarding it at B at 09:05 takes 105m, over the
-    // fastest's hour.
+  test("a train boarded where it starts is beaten by walking to it further on: the same landing, leaving later", () => {
+    // From B walking to C for BUS 1 leaves at 10:30; boarding it at B leaves at 09:05: both land
+    // at 10:50.
     const { w, plan } = missedAtB([
       "BUS 1",
       [
@@ -683,9 +672,9 @@ describe("fallbacks", () => {
     expect(lines(w, plan)).toEqual([["walk 10m to C 10:40 BUS 1 → 10:50 D", "10:50"]]);
   });
 
-  test("bounded by the fastest with any number of changes, as the server's", () => {
-    // From B the fastest changes four times (35m): RB 6 (70m) is within its hour, BUS 1 (105m)
-    // is not, though it is within an hour of the fastest with at most three changes (RB 6).
+  test("the earliest from there with any number of changes bounds the box, and is listed too", () => {
+    // From B the earliest changes four times (09:40): RB 6 (10:20) lands within the hour after,
+    // BUS 1 (10:50) doesn't.
     const hops: [string, string, string, string, string][] = [
       ["H 1", "B", "09:05", "C", "09:10"],
       ["H 2", "C", "09:12", "E", "09:17"],
@@ -716,29 +705,13 @@ describe("fallbacks", () => {
         ],
       ],
     );
-    expect(lines(w, plan)).toEqual([["09:10 RB 6 → 10:20 D", "10:20"]]);
-  });
-
-  test("after a change with a walk, a ride back to a train past the window stays", () => {
-    // STR 9 leaves Zentrum after the window from there.
-    const { w, plan } = walkedChange(
-      [],
+    expect(lines(w, plan)).toEqual([
       [
-        "RB 8",
-        [
-          ["Hbf", "", "10:58"],
-          ["Zentrum", "11:02", ""],
-        ],
+        "09:05 H 1 → 09:10 C ‖2m⚠‖ 09:12 H 2 → 09:17 E ‖2m⚠‖ 09:19 H 3 → 09:24 F ‖2m⚠‖ 09:26 H 4 → 09:31 G ‖2m⚠‖ 09:33 H 5 → 09:40 D",
+        "09:40",
       ],
-      [
-        "STR 9",
-        [
-          ["Zentrum", "", "11:05"],
-          ["Ziel", "11:40", ""],
-        ],
-      ],
-    );
-    expect(lines(w, plan)).toEqual([["10:58 Hbf RB 8 → 11:02 Zentrum ‖3m⚠‖ 11:05 STR 9 → 11:40 Ziel", "11:40"]]);
+      ["09:10 RB 6 → 10:20 D", "10:20"],
+    ]);
   });
 
   test("after a change with a walk, the same trains changed elsewhere: the one with more time stays", () => {

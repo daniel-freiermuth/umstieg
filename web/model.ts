@@ -28,22 +28,19 @@ export interface Stretch {
 export interface Limits {
   origin: number;
   destination: number;
-  /** Connections leave the origin from `from` until `until`. */
-  from: number;
-  until: number;
-  maxDuration: number;
-  maxChanges: number;
+  /**
+   * The time box: a connection counts if it leaves the origin at or after
+   * `start` (a walk first: when the walk starts) and every arrival on the way
+   * (at each call, at each walk's end) is no later than `end`.
+   */
+  start: number;
+  end: number;
+  /** The tolerance: fallbacks from a change arrive at most this much after the earliest from there. */
+  extra: number;
   /** Changes missed by up to this much count (delays may still shift). */
   missedBy: number;
   /** Changes shorter than this are flagged. */
   minTransfer: number;
-  /**
-   * With forward only, the least remaining travel time from each station in ms
-   * (-Infinity where the destination is out of reach, as the server orders it):
-   * a ride is left only where this is less than where it was boarded: the
-   * server's bounds.
-   */
-  lowerBound: readonly number[] | null;
 }
 
 /** What a connection must pass: a picked stretch, stay, walk or station. */

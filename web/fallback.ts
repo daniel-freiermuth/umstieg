@@ -1,17 +1,14 @@
 // What to do when a change is missed, for connections the page found itself:
-// the connections from the change that no other beats, found by the page's
-// search (raptor.ts) over the network the server sends (src/fallback.rs),
-// which holds the stretches of every fallback of every change on it.
+// the main search's definition applied again from the change: the connections
+// from there that no other beats within their own time box, found by the
+// page's search (raptor.ts) over the network the server sends
+// (src/fallback.rs), which holds the stretches of every fallback of every
+// change on it.
 
 import { type Connection, type Limits, type Step, type Stretch, alightAt, boardAt } from "./model";
 import { type Clock, type Drawn, duration, piecesOf, route, signature } from "./connections";
 import { bestConnections } from "./raptor";
 import { item } from "./util";
-
-/** How long after a missed train fallbacks may leave, and how they're bounded. */
-export const WINDOW = 2 * 60 * 60e3;
-const EXTRA = 60 * 60e3;
-const CHANGES = 3;
 
 /** A change of a connection: where the train arrived and when, the next departure, when one is ready for it. */
 export interface Transfer {
@@ -70,11 +67,11 @@ export class Fallbacks {
   constructor(private readonly ground: Ground) {}
 
   /**
-   * The best connections from `station` within the window after the missed
-   * train, with at most `CHANGES` changes, none missed, at most an hour above
-   * the fastest from there (with any number of changes, also walking first,
-   * as the server bounds the network it sends); with `rideFirst`, the best of
-   * those boarding a train right there.
+   * The best connections from `station` within its own time box, none missed:
+   * leaving after the missed train (or once there), arriving at most the
+   * tolerance (`extra`) after the earliest arrival from there (with walks
+   * first too, as the server bounds the network it sends); with `rideFirst`,
+   * the best of those boarding a train right there.
    */
   private candidates(station: number, missed: number, ready: number, rideFirst = false): Connection[] {
     const after = Math.max(missed + 60e3, ready);
@@ -82,24 +79,14 @@ export class Fallbacks {
     const known = this.cache.get(key);
     if (known) return known;
     const g = this.ground;
-    const limits: Limits = {
-      ...g.limits,
-      origin: station,
-      from: after,
-      until: after + WINDOW,
-      maxDuration: Infinity,
-      maxChanges: CHANGES,
-      // What to do once the change is missed: only what still works.
-      missedBy: 0,
-      lowerBound: null,
-    };
-    // The fastest is among the best: whatever beats it is as fast.
-    const fastest = Math.min(
-      ...bestConnections(g.pieces, g.network, { ...limits, maxChanges: Infinity }, []).map(
-        (c) => c.arrival - c.departure,
-      ),
-    );
-    const found = bestConnections(g.pieces, g.network, { ...limits, maxDuration: fastest + EXTRA }, [], { rideFirst });
+    // What to do once the change is missed: only what still works.
+    const limits: Limits = { ...g.limits, origin: station, start: after, end: Infinity, missedBy: 0 };
+    // The earliest arrival is among the best: whatever beats it arrives as early. With none
+    // (Infinity), none within the box either.
+    const earliest = Math.min(...bestConnections(g.pieces, g.network, limits, []).map((c) => c.arrival));
+    const found = bestConnections(g.pieces, g.network, { ...limits, end: earliest + g.limits.extra }, [], {
+      rideFirst,
+    });
     // Stryker disable next-line all: a cache, the same found without it.
     this.cache.set(key, found);
     return found;
