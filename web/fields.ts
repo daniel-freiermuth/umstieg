@@ -44,7 +44,7 @@ export const decodeSpec: Decoder<Spec> = (v, path) => {
   };
 };
 
-/** Option name as a label: "max_changes" → "Max changes". */
+/** Option name as a label: "missed_by" → "Missed by". */
 // Stryker disable next-line Regex: without the g flag /./ replaces only the first character too.
 export const label = (name: string): string => name.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 

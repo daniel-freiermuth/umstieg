@@ -100,10 +100,11 @@ across all connections), waiting as a thin horizontal line (merged per
 station; red where a change is below Min transfer or missed), walking
 dotted.
 
-The subtitle gives the window, the fastest connection and the limits that
-follow from it. The ⓘ explains the plot and says what the search did: the
-timetable built, the rough routes' change stations, the requests sent, and
-where the data comes from.
+The subtitle gives the time asked for, the earliest arrival (or, arriving by
+a time, the latest departure) and the tolerance: together the time box every
+connection drawn and listed keeps to (below). The ⓘ explains the plot and
+says what the search did: the timetable built, the rough routes' change
+stations, the requests sent, and where the data comes from.
 
 The mouse wheel zooms around the pointer (`Shift`: time only, `Alt`: height
 only), dragging pans, two fingers on a touch screen zoom (spread sideways:
@@ -183,9 +184,11 @@ leaves.
 
 Selecting a connection fades the others to 30 %, labels its changes and
 shows, for every change, its fallbacks if the next train is missed: the
-connections from there leaving within 2 h with at most 3 changes that no
-other beats on departure, arrival, changes and worst buffer, as the list's,
-so the next good train and the latest one that still works are among them.
+main search applied again from there, leaving after the missed train and
+arriving at most Extra hours after the earliest arrival from there, any
+number of changes, those no other beats on departure, arrival, changes and
+worst buffer, as the list's, so the next good train and the latest one that
+still works are among them.
 All of them are shown, the earliest landing first, cut where they catch a
 train of the plan again ("back on plan", landing when the plan does), e.g.
 
@@ -213,30 +216,44 @@ a copy rather than a link and has that zone's rules, or from
 `/etc/timezone` alone. Zone rules come from the system's tzdb
 (`/usr/share/zoneinfo`), so a tzdata update applies without a rebuild.
 
+## The time box
+
+A search gives a time and a tolerance (Extra hours, X). Leaving after a
+time A, it finds E, the earliest arrival at the destination leaving at A or
+later (with any number of changes; only if nothing makes every change, one
+missing a change by up to Missed by), and keeps to the box from A to E + X:
+a connection counts iff it leaves at A or later and arrives everywhere on
+the way by E + X. With Arrive by, the time is the latest arrival B: L is the
+latest departure still arriving by B, and the box runs from L − X to B.
+
+The box depends only on the time given, not on which connection is
+fastest: a late fast connection never shrinks the box it is in, and a
+connection leaving hours after A counts as long as it arrives in time. There
+is no limit on changes: the box bounds the time, and the page lists only the
+connections no other beats on departure, arrival, changes and worst buffer.
+
 ## Options
 
 The search options are the form's fields. The table names them as the form
-does, and as the search's link does (`…&window=120&max_changes=3`); error
+does, and as the search's link does (`…&extra_hours=2&arrive_by=on`); error
 messages use the form's names.
 
 | Field (link parameter) | Default | What it does |
 |---|---|---|
-| Departure (`at`) | now | earliest departure, `HH:MM` (today) or `YYYY-MM-DD HH:MM` |
-| Window (`window`) | 120 | departure window in minutes |
-| Extra hours (`extra_hours`) | 3 | connections may take this much longer than the fastest |
-| Max changes (`max_changes`) | 15 | changes per connection |
+| Time (`at`) | now | earliest departure, or with Arrive by the latest arrival: `HH:MM` (today) or `YYYY-MM-DD HH:MM` |
+| Arrive by (`arrive_by`) | off | arrive by the time instead of leaving after it |
+| Extra hours (`extra_hours`) | 3 | arrive at most this much later than the earliest possible arrival (arriving by a time: leave at most this much earlier than the latest possible departure); fallbacks use it too |
 | Missed by (`missed_by`) | 5 | also list changes missed by up to this many minutes; 0: only feasible ones |
 | Min transfer (`min_transfer`) | 5 | shorter changes are flagged `⚠` (one global value: the APIs give none per station) |
 | Via (`via`) | | stations to route the rough search through, several separated by `;` |
-| Forward only (`forward_only`) | off | only rides that reduce the best-case remaining travel time: fewer, more direct connections |
 | Planned (`planned`) | off | planned times only; DB's latest schedule (cancellations, diversions, extra trains) still applies |
-| Time zone (`time_zone`) | the browser's | zone of the departure and of every time shown |
+| Time zone (`time_zone`) | the browser's | zone of the time given and of every time shown |
 | Hubs (`hubs`) | 6 | change stations of the planner's answers used to widen the rough search (Advanced) |
 | All stops (`all_stops`) | off | DB boards for every stop of the rough routes' trains, not only where they are boarded or left: more change points, about three times the DB requests (Advanced) |
 | No db, No trafikverket (`no_db`, `no_trafikverket`) | off | skip DB or Trafikverket even with a key (Advanced) |
 
-Window, Missed by and Min transfer go up to a week in minutes, Extra hours up
-to a week in hours, Max changes up to 100.
+Missed by and Min transfer go up to a week in minutes, Extra hours up to a
+week in hours.
 
 The server's own options: `--addr`, `--parallel`, `--contact`, and the
 services: `--api` (MOTIS, default Transitous), `--efa` (default the VRN's;
@@ -246,9 +263,14 @@ empty: none), `--sj` (empty: none), `--db-api`, `--trafikverket-api`.
 
 **[Transitous](https://transitous.org)** ([sources](https://transitous.org/sources/)),
 a volunteer-run MOTIS instance, gives the rough routes, station suggestions,
-and trains abroad and off DB's boards. The planner drops departures that a
-later one arrives as early as, so the window is asked for in one-hour
-slices; two requests at a time, retrying on HTTP 429 and transport errors.
+and trains abroad and off DB's boards. Its first answer (leaving after the
+time, or with `arriveBy` arriving by it) estimates the box, and the rough
+routes cover the departures that can be in it, with an hour's margin: the
+exact box comes from the timetable built later, and one reaching further
+than that may miss a little at its far end. The planner drops departures
+that a later one arrives as early as, so those departures are asked for in
+one-hour slices; two requests at a time, retrying on HTTP 429 and transport
+errors.
 Answers are cached in `~/.cache/umstieg/motis/` for 10 minutes, so repeating
 or tweaking a search costs little.
 
@@ -256,7 +278,8 @@ or tweaking a search costs little.
 for local legs between German stops: Transitous can miss local services (on
 Saturday 24 October 2026 it had no trams at Bad Dürkheim, while the VRN knew
 RNV 4 at 05:13). It is asked origin → hub, hub → destination and origin →
-destination, hourly across the window, wherever both ends have a German stop
+destination, hourly across those departures, wherever both ends have a
+German stop
 id (DHID, from Transitous's DELFI ids). Cached in `~/.cache/umstieg/efa/` for
 10 minutes. DB's own planners (bahn.de, DB Navigator) block automated
 access.
@@ -300,9 +323,10 @@ how it is checked, the known gaps and performance. In short, the work is
 split in two, each defined without reference to how it is computed:
 
 - **The server finds the network:** every ride, wait and walk that *some*
-  connection within the limits uses (window, travel time, changes, missed
-  by, walks), plus the stretches of every change's fallbacks. It lists no
-  connections and compares none. Exact and complete, with no effort cap:
+  connection in the time box uses (leaving after the time given, arriving
+  by the box's end; missed by, walks), plus the stretches of every change's
+  fallbacks. It lists no connections and compares none. Exact and
+  complete, with no effort cap:
   round-based passes from the origin and back from the destination decide
   each step (`src/reach.rs`).
 - **The page finds the best connections over that network:** those no other
