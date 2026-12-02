@@ -364,7 +364,8 @@ A search goes through these steps:
 
 Before changing the search, read [ARCHITECTURE.md](ARCHITECTURE.md): the
 rules the server and the page share, why the passes are exact, what the
-property tests check and where they fall short.
+property tests check and where they fall short. [CHANGELOG.md](CHANGELOG.md)
+keeps what earlier designs did and why they were replaced.
 
 `just check` runs what must pass: `cargo fmt --check`, clippy with every lint
 as an error, tests, rustdoc, and the web checks below. The lint set lives in

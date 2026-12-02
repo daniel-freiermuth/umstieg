@@ -540,6 +540,18 @@ scripts in a browser; `web/*.test.ts` test the modules without the DOM.
 - **Denser random timetables** would catch more: the review's bugs above
   all needed hand-written cases.
 
+**Next steps**, in this order:
+
+1. The page's fallback search on McRAPTOR (or the same rules), so that
+   `best.ts` with its path rules goes entirely and the page has one search.
+2. Denser random timetables in both property tests, with missed changes,
+   walk chains and picks on waits, so that they find what review found.
+3. The remaining differences above: rides past the destination, the first
+   boarding station, missed changes in the hover highlight.
+
+What this design replaced, and what that cost, is in
+[CHANGELOG.md](CHANGELOG.md).
+
 ## 7. Performance
 
 Measured on 1–2 December 2026.
