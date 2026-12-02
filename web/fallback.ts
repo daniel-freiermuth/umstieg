@@ -3,7 +3,7 @@
 // search (raptor.ts) over the network the server sends (src/fallback.rs),
 // which holds the stretches of every fallback of every change on it.
 
-import { type Connection, type Limits, type Step, type Stretch, alightAt, boardAt } from "./best";
+import { type Connection, type Limits, type Step, type Stretch, alightAt, boardAt } from "./model";
 import { type Clock, type Drawn, duration, piecesOf, route, signature } from "./connections";
 import { bestConnections } from "./raptor";
 import { item } from "./util";

@@ -1,7 +1,7 @@
 // Narrowing down by picks, without the DOM: clicked lines and stations, what
 // connections must pass, and what is reachable through each.
 
-import type { Need } from "./best";
+import type { Need } from "./model";
 import type { Pt, XY } from "./geometry";
 import { type Network, type Reach, type Spot, intersectReach, onStretch } from "./reach";
 import { item } from "./util";

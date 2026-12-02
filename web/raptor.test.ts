@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { type Connection, ENOUGH_BUFFER, type Limits, type Need, type Step, type Stretch, callsOf } from "./best";
+import { type Connection, ENOUGH_BUFFER, type Limits, type Need, type Step, type Stretch, callsOf } from "./model";
 import { bestConnections } from "./raptor";
 
 // Times are minutes, in the data ms.

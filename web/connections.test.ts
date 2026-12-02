@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { Connection } from "./best";
+import type { Connection } from "./model";
 import { buffer, duration, header, piecesOf, route, signature, signatureOfPieces, trainName } from "./connections";
 
 const M = 60e3;

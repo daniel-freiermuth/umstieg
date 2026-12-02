@@ -15,7 +15,7 @@ import {
   tickStep,
   zoom,
 } from "./geometry";
-import type { Connection, Need } from "./best";
+import type { Connection, Need } from "./model";
 import { type Drawn, duration, header, piecesOf, route, signature } from "./connections";
 import { Fallbacks, WINDOW, arrive, transfers } from "./fallback";
 import { type Narrowed, type Picked, atHeights, narrow, pinAfter, reachedOver, toggle } from "./picks";
