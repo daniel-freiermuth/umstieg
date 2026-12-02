@@ -428,6 +428,29 @@ describe("fallbacks", () => {
     expect(lines(w, plan)).toEqual([["09:05 Hbf ICE 2 → 10:05 Ziel", "10:05"]]);
   });
 
+  test("after a change with a walk, a train boarded right there stays when only a walk from there beats it", () => {
+    // From Hbf, walking to W for BUS 5 (09:02 → 10:00) beats RB 6 (09:02 → 10:05), but walks from
+    // Hbf aren't shown, and from Zentrum both leave before the window: RB 6 must not go with it.
+    const { w, plan } = walkedChange(
+      [["Hbf", "W", 3]],
+      [
+        "BUS 5",
+        [
+          ["W", "", "09:05"],
+          ["Ziel", "10:00", ""],
+        ],
+      ],
+      [
+        "RB 6",
+        [
+          ["Hbf", "", "09:02"],
+          ["Ziel", "10:05", ""],
+        ],
+      ],
+    );
+    expect(lines(w, plan)).toEqual([["09:02 Hbf RB 6 → 10:05 Ziel", "10:05"]]);
+  });
+
   test("after a change with a walk, a train calling at both stations is boarded where it calls first", () => {
     const { w, plan } = walkedChange(
       [],

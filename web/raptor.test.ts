@@ -1195,27 +1195,33 @@ describe("bestConnections on random networks", () => {
     for (let seed = 1; seed <= 2000; seed++) {
       const rnd = random(seed);
       const pieces = randomNet(rnd, 8);
-      const all = allConnections(pieces, l);
-      const needs = randomNeeds(rnd, all);
-      if (needs.length && all.length > 1) withPicks++;
-      const passing = all.filter((p) => needs.every((n) => meets(p, n)));
-      const best = passing.filter((p) => !passing.some((q) => beaten(keyOfPath(q), keyOfPath(p))));
-      const expected = [...new Set(best.map((p) => JSON.stringify(keyOfPath(p))))].sort();
-      const got = bestConnections(
-        pieces,
-        pieces.map((_, i) => i),
-        l,
-        needs,
-      );
-      // Ties may come as one of them: the keys are what must match.
-      const keys = [...new Set(got.map((c) => JSON.stringify(keyOfPath(c.steps))))].sort();
-      expect([seed, keys]).toEqual([seed, expected]);
-      // Each is a whole connection by the rules, passing the picks, and says what it is.
-      for (const c of got) {
-        expect([seed, looseValid(c.steps, l), needs.every((n) => meets(c.steps, n))]).toEqual([seed, true, true]);
-        const k = keyOfPath(c.steps);
-        const slack = c.slack === null ? ENOUGH_BUFFER : Math.min(c.slack, ENOUGH_BUFFER);
-        expect([seed, c.departure, c.arrival, c.changes, slack]).toEqual([seed, k.dep, k.arr, k.changes, k.slack]);
+      const every = allConnections(pieces, l);
+      const needs = randomNeeds(rnd, every);
+      if (needs.length && every.length > 1) withPicks++;
+      // Also only those boarding a train right at the origin: the best of them, though one walking first beats them.
+      for (const rideFirst of [false, true]) {
+        const all = rideFirst ? every.filter((p) => p[0]?.kind === "ride") : every;
+        const passing = all.filter((p) => needs.every((n) => meets(p, n)));
+        const best = passing.filter((p) => !passing.some((q) => beaten(keyOfPath(q), keyOfPath(p))));
+        const expected = [...new Set(best.map((p) => JSON.stringify(keyOfPath(p))))].sort();
+        const got = bestConnections(
+          pieces,
+          pieces.map((_, i) => i),
+          l,
+          needs,
+          { rideFirst },
+        );
+        // Ties may come as one of them: the keys are what must match.
+        const keys = [...new Set(got.map((c) => JSON.stringify(keyOfPath(c.steps))))].sort();
+        expect([seed, rideFirst, keys]).toEqual([seed, rideFirst, expected]);
+        // Each is a whole connection by the rules, passing the picks, and says what it is.
+        for (const c of got) {
+          expect([seed, looseValid(c.steps, l), needs.every((n) => meets(c.steps, n))]).toEqual([seed, true, true]);
+          expect([seed, !rideFirst || c.steps[0]?.kind === "ride"]).toEqual([seed, true]);
+          const k = keyOfPath(c.steps);
+          const slack = c.slack === null ? ENOUGH_BUFFER : Math.min(c.slack, ENOUGH_BUFFER);
+          expect([seed, c.departure, c.arrival, c.changes, slack]).toEqual([seed, k.dep, k.arr, k.changes, k.slack]);
+        }
       }
     }
     expect(withPicks).toBeGreaterThan(300);
