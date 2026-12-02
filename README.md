@@ -388,8 +388,10 @@ A search goes through these steps:
    forecasts abroad, so IC 5762 left Padborg 34 minutes late and was "on
    time" in Kolding, 55 minutes later). Transitous's trains are merged in by
    number or identical times; DB wins where it has data, Transitous fills the
-   rest (abroad, buses). Copies merge only across sources (EFA, each of
-   Transitous's feeds): a source lists a train once, so two of its trips at
+   rest (abroad, buses). Copies merge only across sources (each of
+   Transitous's feeds; EFA per the data it has a line from, as it carries
+   Karlsruhe's S-lines from DB's data and from KVV's, Kassel's RegioTram
+   from DB's and RMV's): a source lists a train once, so two of its trips at
    identical times are coupled portions and stay separate trains (Entur's
    Snälltåget IC to Malmö C, NT to Berlin and NT from Malmö C). Their
    shared stretch is drawn twice, and going on from one portion to the
