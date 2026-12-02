@@ -110,6 +110,33 @@ fn journeys_become_itineraries() {
     assert_eq!(s3.trip_id.as_deref(), Some("efa:ddb:920S3:D:H:j26:245:20261024"));
 }
 
+/// EFA itself carries Karlsruhe's S-lines twice: from KVV's data and from DB's,
+/// as separate lines with their own run codes. Two requests for the same
+/// journey, Karlsruhe Durlacher Tor → Pforzheim Hbf on 3 Dec 2026 (vrn.de,
+/// recorded 2 Dec), returned the 07:24 S5 once as each: DB's copy
+/// (`ddb:920S5:D:R:j26`, run 1454) to the station Karlsruhe-Durlach, KVV's
+/// (`kvv:22305:E:R:s26`, run 3482) to the tram stop Durlach Bahnhof in front
+/// of it, both at the same minutes at the five stops before.
+#[tokio::test]
+async fn efa_s_line_from_kvv_and_db_data_is_one_trip() {
+    // Origin: recorded — Karlsruhe Durlacher Tor → Pforzheim Hbf, 3 Dec 2026 from 07:00 and from 07:20, EFA (vrn.de), queried 2 Dec 2026.
+    let mut all = itineraries(include_str!("../testdata/efa/trips_durlacher_tor_0700.json"));
+    all.extend(itineraries(include_str!("../testdata/efa/trips_durlacher_tor_0720.json")));
+    let ids: Vec<_> = all.iter().filter_map(|i| i.legs[0].trip_id.as_deref()).collect();
+    assert_eq!(
+        ids,
+        ["efa:ddb:920S5:D:R:j26:1454:20261203", "efa:kvv:22305:E:R:s26:3482:20261203"],
+        "two copies of one run"
+    );
+
+    let motis = crate::motis::Motis::new("http://127.0.0.1:9", "umstieg-test").unwrap();
+    let end = |id: &str, name: &str| crate::motis::Stop { id: id.to_owned(), name: name.to_owned(), position: None };
+    let (from, to) = (end("de:08212:1001", "KA Durlacher Tor/KIT-Campus Süd (U)"), end("de:08231:11", "Pforzheim Hbf"));
+    let built = crate::timetable::build(&motis, None, None, &all, &from, &to, false).await;
+    let labels: Vec<&str> = built.timetable.trips.iter().map(|t| t.label.as_str()).collect();
+    assert_eq!(labels.iter().filter(|l| l.starts_with("S5")).count(), 1, "{labels:?}");
+}
+
 /// A journey of `legs`, each (class, departure, arrival, extra leg fields).
 fn journey(legs: &[(i64, Option<&str>, Option<&str>, serde_json::Value)]) -> String {
     let legs: Vec<serde_json::Value> = legs

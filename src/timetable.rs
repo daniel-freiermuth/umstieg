@@ -2273,14 +2273,17 @@ fn flixtrain_number(trip_id: &str) -> Option<u32> {
 
 /// A trip id's source, which lists each run once, and the run: a Transitous
 /// feed and its trip id ("no-Entur" in
-/// "20261221_16:25_no-Entur_SNT:ServiceJourney:92b4052a-…"), or EFA and its
-/// run, the id without the day it is boarded on (one run ridden on either
-/// side of midnight has two ids); none for other ids.
+/// "20261221_16:25_no-Entur_SNT:ServiceJourney:92b4052a-…"), or the data EFA
+/// has the line from ("efa:ddb" in "efa:ddb:920S5:D:R:j26:1454:20261203",
+/// DB's; it carries Karlsruhe's S-lines from KVV's data as well) and the run,
+/// the id without the day it is boarded on (one run ridden on either side of
+/// midnight has two ids); none for other ids.
 fn source_run(trip_id: &str) -> Option<(&str, &str)> {
-    trip_id
-        .strip_prefix(crate::efa::TRIP_PREFIX)
-        .map(|run| (crate::efa::TRIP_PREFIX, run.rsplit_once(':').map_or(run, |(run, _day)| run)))
-        .or_else(|| transitous_trip(trip_id).map(|(feed, _)| (feed, trip_id)))
+    let Some(run) = trip_id.strip_prefix(crate::efa::TRIP_PREFIX) else {
+        return transitous_trip(trip_id).map(|(feed, _)| (feed, trip_id));
+    };
+    let (data_end, _) = trip_id.match_indices(':').nth(1)?;
+    Some((trip_id.get(..data_end)?, run.rsplit_once(':').map_or(run, |(run, _day)| run)))
 }
 
 /// A Transitous trip id's feed and the feed's own id for the trip: "eu-flixbus"
