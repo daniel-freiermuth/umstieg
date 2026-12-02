@@ -22,6 +22,7 @@ fn flx() -> Timetable {
     tt
 }
 
+// Origin: feature — DB-only trains of the connections looked up, widest gap first, 221767b; data invented
 #[test]
 fn wanted_are_db_only_trains_of_the_connections_widest_gap_first() {
     let mut b = Builder::new();
@@ -37,6 +38,7 @@ fn wanted_are_db_only_trains_of_the_connections_widest_gap_first() {
     assert_eq!(wanted(&tt, &rides), [TripIdx(1), TripIdx(0)]);
 }
 
+// Origin: feature — lookups capped at MAX_TRAINS, 221767b; data invented
 #[test]
 fn wanted_are_capped() {
     let mut b = Builder::new();
@@ -47,6 +49,7 @@ fn wanted_are_capped() {
     assert_eq!(wanted(&tt, &rides).len(), MAX_TRAINS);
 }
 
+// Origin: feature — train numbers match whole runs of digits, 221767b; data invented (trip id modelled on Transitous' FLX 1236, not recorded)
 #[test]
 fn numbers_are_whole_runs_of_digits() {
     assert!(mentions("ICE 614", 614));
@@ -112,6 +115,7 @@ async fn transitous(fake: &Arc<Fake>, scope: &str) -> Motis {
     Motis::new(&format!("{}/{scope}", crate::testkit::serve(router).await), "umstieg-test").unwrap()
 }
 
+// Origin: feature — FLX 1236 (Frankfurt Süd → Hamburg, observed only on DB boards) found in Transitous' departures, 221767b; data invented (times hand-made)
 #[tokio::test]
 async fn lookup_finds_the_train_by_time_and_number_in_its_trip_id() {
     let fake = Arc::new(Fake::default());
@@ -124,6 +128,7 @@ async fn lookup_finds_the_train_by_time_and_number_in_its_trip_id() {
     assert_eq!(asked[0]["time"], "2026-10-24T06:56:00Z", "from two minutes before the departure");
 }
 
+// Origin: feature — lookup needs a Transitous station and the train there, 221767b; data invented
 #[tokio::test]
 async fn lookup_needs_a_station_transitous_knows_and_the_train_there() {
     let fake = Arc::new(Fake::default());
@@ -142,6 +147,7 @@ async fn lookup_needs_a_station_transitous_knows_and_the_train_there() {
     assert!(fake.trips.lock().unwrap().is_empty(), "no trip asked for");
 }
 
+// Origin: feature — found stops fill the gap between known calls, 221767b (renamed 8671f38, PR #144); data invented (FLX 1236 shape, times hand-made)
 #[tokio::test]
 async fn found_stops_fill_the_gap() {
     let fake = Arc::new(Fake::default());
@@ -155,6 +161,7 @@ async fn found_stops_fill_the_gap() {
     assert_eq!(moved, [CallIdx(0), CallIdx(3)]);
 }
 
+// Origin: feature — a copy disagreeing where both stop adds nothing, 221767b; data invented
 #[test]
 fn a_copy_disagreeing_where_both_stop_adds_nothing() {
     let leg = |frankfurt: &str| -> Leg {
@@ -180,6 +187,7 @@ fn a_copy_disagreeing_where_both_stop_adds_nothing() {
     assert!(add_stops(&mut tt, TripIdx(0), &leg("2026-10-24T07:00:00Z")).is_none());
 }
 
+// Origin: bug — inconsistent live times (RE7 Schleswig → Jübek, observed), 70fa85e; data invented (times hand-made)
 #[test]
 fn added_stops_take_on_the_trains_delay() {
     // RE7 (11172): DB has it 5 minutes late at Schleswig and Flensburg;
@@ -205,6 +213,7 @@ fn added_stops_take_on_the_trains_delay() {
     assert_eq!((actual(jubek.arrival), actual(jubek.departure)), (Some(at("16:28")), Some(at("16:29"))));
 }
 
+// Origin: bug — added stops kept live times under --planned, 4187a73 (PR #20, Flourish finding 6179); data invented
 #[test]
 fn with_delays_ignored_added_stops_keep_planned_times() {
     // --planned: Transitous' copy of FLX 1236 is 40 minutes late at Berlin Hbf.
@@ -229,6 +238,7 @@ fn with_delays_ignored_added_stops_keep_planned_times() {
     assert_eq!(actual, planned);
 }
 
+// Origin: bug — filling in stops pushed known calls' times, bf7d68f (PR #27, Flourish finding 6177); data invented
 #[test]
 fn added_stops_leave_the_known_calls_times_alone() {
     // FLX 1236 leaves Frankfurt Süd 40 minutes late and is on time in Hamburg,

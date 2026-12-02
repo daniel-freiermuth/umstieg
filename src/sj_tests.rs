@@ -54,6 +54,7 @@ fn legs(itinerary: &Itinerary) -> Vec<String> {
         .collect()
 }
 
+// Origin: feature — SJ source, 776d177; data invented
 #[test]
 fn uic_codes_from_transitous_stop_ids() {
     let cases = [
@@ -73,6 +74,7 @@ fn uic_codes_from_transitous_stop_ids() {
     }
 }
 
+// Origin: recorded — Göteborg C departures 30 Oct 2026, SJ (testdata/sj/departures.json); test added 776d177
 #[test]
 fn connections_leaving_in_the_span_become_itineraries() {
     let stations = [station("Emmaboda", (56.63, 15.535)), station("Göteborg C", (57.709, 11.974))];
@@ -109,6 +111,7 @@ fn connections_leaving_in_the_span_become_itineraries() {
     );
 }
 
+// Origin: recorded — Göteborg C departures 30 Oct 2026, SJ (testdata/sj/departures.json); test added 776d177
 #[test]
 fn replacement_buses_trams_and_night_connections() {
     let all = itineraries_of(&fixture(), swedish("00:00"), swedish("23:59"), &[]);
@@ -156,6 +159,7 @@ fn towards_goteborg() -> Departure {
     .unwrap()
 }
 
+// Origin: feature — SJ connection ending next to the destination walks there, e658e6a (PR #72, Flourish finding 6305); data invented (real names, hand-made times)
 #[test]
 fn a_connection_ending_next_to_the_destination_walks_there() {
     let stations = [station("Göteborg C", (57.709, 11.974))];
@@ -176,6 +180,7 @@ fn a_connection_ending_next_to_the_destination_walks_there() {
     assert_eq!((walk.name.as_str(), walk.lat, walk.lon), ("Göteborg C", Some(57.709), Some(11.974)));
 }
 
+// Origin: feature — SJ source, 776d177; data invented
 #[test]
 fn dates_cover_the_span_in_swedish_time() {
     let day = |d: i8| date(2026, 10, d);
@@ -235,6 +240,7 @@ fn route(stops: &[(&str, &str)]) -> Itinerary {
     Itinerary { legs: vec![leg] }
 }
 
+// Origin: feature — SJ source, 776d177; data invented
 #[test]
 fn the_swedish_ends_are_the_search_s_or_where_its_routes_cross_the_border() {
     let (g, kh) = ("se-Trafiklab_740000002", "se-Trafiklab_740000073");
@@ -290,6 +296,7 @@ async fn fake(log: Arc<Mutex<Vec<String>>>, fail: bool) -> String {
     testkit::serve(router.with_state(state)).await
 }
 
+// Origin: feature — SJ asked once per day and route, 776d177; data real (testdata/sj/departures.json)
 #[tokio::test]
 async fn sj_is_asked_once_per_day_and_route_with_its_key() {
     let log = Arc::new(Mutex::new(Vec::new()));
@@ -312,6 +319,7 @@ async fn sj_is_asked_once_per_day_and_route_with_its_key() {
     assert_eq!(log.lock().unwrap().len(), 4);
 }
 
+// Origin: feature — rough routes only through Sweden, 776d177; data real (testdata/sj/departures.json)
 #[tokio::test]
 async fn rough_routes_from_sj_only_through_sweden() {
     let log = Arc::new(Mutex::new(Vec::new()));
@@ -326,6 +334,7 @@ async fn rough_routes_from_sj_only_through_sweden() {
     assert!(warnings.is_empty(), "{warnings:?}");
 }
 
+// Origin: feature — SJ source, 776d177; data invented
 #[tokio::test]
 async fn a_refusal_is_an_error() {
     let sj = Sj::new(&fake(Arc::default(), true).await, "umstieg-test").unwrap();
@@ -334,6 +343,7 @@ async fn a_refusal_is_an_error() {
     assert!(format!("{e:#}").contains("403"), "{e:#}");
 }
 
+// Origin: bug — failed Trafikverket station list silently unplaced SJ stops, b700bf2 (PR #117, Flourish finding 8405); data real (testdata/sj/departures.json), failure simulated
 #[tokio::test]
 async fn without_trafikverket_s_stations_the_routes_come_unplaced_with_a_warning() {
     let sj = Sj::new(&fake(Arc::default(), false).await, "umstieg-test").unwrap();
@@ -349,6 +359,7 @@ async fn without_trafikverket_s_stations_the_routes_come_unplaced_with_a_warning
     assert!(warnings[0].starts_with("Trafikverket stations for SJ positions: ") && warnings[0].contains("403"));
 }
 
+// Origin: feature — SJ source, 776d177; data invented
 #[test]
 fn modes_follow_sj_s_transport_methods() {
     let leg = |method: &str, modality: &str| -> SjLeg {

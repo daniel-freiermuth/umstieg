@@ -46,6 +46,7 @@ fn leg(trip_id: Option<&str>, from: serde_json::Value, stops: Vec<serde_json::Va
     serde_json::from_value(leg).unwrap()
 }
 
+// Origin: feature — sketch items serialize as the page reads them, d6caa8b (PR #115); data invented
 #[test]
 fn items_serialize_as_the_page_reads_them() {
     let place = |name: &str| Place { name: name.to_owned(), at: (49.47935, 8.46895) };
@@ -81,6 +82,7 @@ fn items_serialize_as_the_page_reads_them() {
     assert_eq!(json_of(&Item::AskedTrain { trip: 5 }), r#"{"kind":"asked_train","trip":5}"#);
 }
 
+// Origin: feature — sketch hands on what it draws, builds nothing when off, d6caa8b (PR #115); data invented
 #[test]
 fn a_sketch_hands_on_what_it_draws_and_builds_nothing_when_off() {
     let off = Sketch::default();
@@ -96,6 +98,7 @@ fn a_sketch_hands_on_what_it_draws_and_builds_nothing_when_off() {
     assert_eq!(trips, [1, 2, 3].map(|trip| Item::AskedTrain { trip }));
 }
 
+// Origin: feature — ends need both positions, d6caa8b (PR #115); data invented
 #[test]
 fn ends_need_both_positions() {
     let stop = |name: &str, position| motis::Stop { id: name.to_owned(), name: name.to_owned(), position };
@@ -112,6 +115,7 @@ fn ends_need_both_positions() {
     assert_eq!(super::ends(&stop("C", None), &b, at("08:00"), at("09:00")), None);
 }
 
+// Origin: feature — a leg's train with its stops, live times first, d6caa8b (PR #115); data invented
 #[test]
 fn a_legs_train_has_its_stops_with_positions_live_times_first() {
     let from = motis_place("A", Some((50.123_456, 8.000_004)), ("", ""), ("08:00", "08:02"));
@@ -147,6 +151,7 @@ fn a_legs_train_has_its_stops_with_positions_live_times_first() {
     assert_eq!(found, [expected, trip_2], "walks have no train");
 }
 
+// Origin: feature — onward asks at the center else where the first train boards, d6caa8b (PR #115); data invented
 #[test]
 fn onward_asks_at_the_center_else_where_the_first_train_boards() {
     let ride = |id: &str, name: &str, p: (f64, f64)| {
@@ -187,6 +192,7 @@ fn station(name: &str, position: Option<(f64, f64)>) -> crate::timetable::Statio
     }
 }
 
+// Origin: feature — a DB board hour lists its trains, live times first, d6caa8b (PR #115); data invented
 #[test]
 fn a_db_board_hour_lists_its_trains_live_times_first() {
     let event = |planned: &str, changed: &str| db::Event {
@@ -226,6 +232,7 @@ fn run_key(ident: &str) -> trafikverket::RunKey {
     trafikverket::RunKey { ident: ident.to_owned(), date: "2026-10-24".to_owned() }
 }
 
+// Origin: bug — Trafikverket board drew planned time as both arrival and departure, b1c0e29 (PR #133, Flourish finding 9013); data invented
 #[test]
 fn a_trafikverket_board_lists_its_runs_arriving_or_departing_live_times_first() {
     let seen = |ident: &str, planned: &str, live: Option<&str>, departs: bool| trafikverket::Seen {
@@ -250,6 +257,7 @@ fn a_trafikverket_board_lists_its_runs_arriving_or_departing_live_times_first() 
     assert_eq!(tv_board(&tv_station("G", None), span, &seen), None);
 }
 
+// Origin: feature — a Trafikverket run's stops at known stations, live times first, d6caa8b (PR #115); data invented
 #[test]
 fn a_trafikverket_run_has_its_stops_at_known_stations_live_times_first() {
     let moment = |planned: &str, live: &str| {
@@ -286,6 +294,7 @@ fn a_trafikverket_run_has_its_stops_at_known_stations_live_times_first() {
     assert_eq!(tv_run(&run, position), expected);
 }
 
+// Origin: feature — the timetable's stations by index and trains' live times, d6caa8b (PR #115); data invented
 #[test]
 fn the_timetable_has_every_station_by_index_and_its_trains_live_times() {
     let mut b = Builder::new();
