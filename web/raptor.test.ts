@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { Connection, Limits, Need, Step, Stretch } from "./best";
+import { type Connection, ENOUGH_BUFFER, type Limits, type Need, type Step, type Stretch, callsOf } from "./best";
 import { bestConnections } from "./raptor";
 
 // Times are minutes, in the data ms.
@@ -50,7 +50,6 @@ const limits = (over: Partial<Limits> = {}): Limits => ({
   maxChanges: 5,
   missedBy: 5 * M,
   minTransfer: 3 * M,
-  keepDetours: false,
   lowerBound: null,
   ...over,
 });
@@ -825,5 +824,400 @@ describe("bestConnections: picks", () => {
     expect(search(net, [pick])).toEqual(["1:0>1@10 walk 1>2@20 2:2>9@30"]);
     for (const other of [{ from: 5 }, { to: 4 }, { at: 21 * M }])
       expect([other, search(net, [{ ...pick, ...other }])]).toEqual([other, []]);
+  });
+});
+
+describe("callsOf", () => {
+  test("a run's points become stops: departure only first, arrival only last", () => {
+    expect(
+      callsOf([
+        [0, 1],
+        [10, 2],
+        [12, 2],
+        [20, 3],
+      ]),
+    ).toEqual([
+      { station: 1, arr: null, dep: 0 },
+      { station: 2, arr: 10, dep: 12 },
+      { station: 3, arr: 20, dep: null },
+    ]);
+    expect(callsOf([])).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------- reference
+
+/** Whether the whole connection `steps` meets `n`: the picks as the reference checks them. */
+function meets(steps: readonly Step[], n: Need): boolean {
+  switch (n.kind) {
+    case "ride":
+      return steps.some(
+        (s) =>
+          s.kind === "ride" &&
+          s.trip === n.trip &&
+          s.calls.some((c, k) => {
+            const next = s.calls[k + 1];
+            return c.station === n.from && c.dep === n.at && next?.station === n.to && next.arr === n.until;
+          }),
+      );
+    case "walk":
+      return steps.some((s) => s.kind === "walk" && s.from === n.from && s.to === n.to && s.start === n.at);
+    case "station":
+      return steps.some((s) =>
+        s.kind === "walk"
+          ? s.from === n.station || s.to === n.station
+          : s.calls.some((c, k) => c.station === n.station && !s.passes.includes(k)),
+      );
+    case "stay":
+      return presence(steps).some(([s, a, b]) => s === n.station && a <= n.at && n.at <= b);
+  }
+}
+
+/**
+ * Where and when a connection stays: in a train standing at a stop, and
+ * between arriving somewhere (by train or on foot) and the next departure
+ * from there; a missed change from the departure to the arrival.
+ */
+function presence(steps: readonly Step[]): [station: number, from: number, to: number][] {
+  const out: [number, number, number][] = [];
+  let here: [number, number] | null = null;
+  for (const s of steps) {
+    if (s.kind === "walk") {
+      if (here) out.push([here[0], here[1], s.start]);
+      here = [s.to, s.end];
+      continue;
+    }
+    const first = s.calls[0],
+      last = s.calls[s.calls.length - 1];
+    if (!first || !last) continue;
+    if (here && first.dep !== null) out.push([here[0], Math.min(here[1], first.dep), Math.max(here[1], first.dep)]);
+    // Passing a stop (cancelled) is no standing there.
+    s.calls.slice(1, -1).forEach((c, k) => {
+      if (c.arr !== null && c.dep !== null && !s.passes.includes(k + 1)) out.push([c.station, c.arr, c.dep]);
+    });
+    here = last.arr === null ? null : [last.station, last.arr];
+  }
+  return out;
+}
+
+describe("meets", () => {
+  const steps: Step[] = [
+    { kind: "walk", from: 0, to: 5, start: 0, end: 4 },
+    {
+      kind: "ride",
+      trip: 7,
+      passes: [],
+      calls: [
+        { station: 5, arr: null, dep: 10 },
+        { station: 6, arr: 20, dep: 22 },
+        { station: 7, arr: 30, dep: null },
+      ],
+    },
+  ];
+  test("each kind of pick", () => {
+    expect([
+      meets(steps, { kind: "ride", trip: 7, from: 6, at: 22, to: 7, until: 30 }),
+      meets(steps, { kind: "ride", trip: 7, from: 6, at: 22, to: 7, until: 31 }),
+      meets(steps, { kind: "ride", trip: 8, from: 6, at: 22, to: 7, until: 30 }),
+      meets(steps, { kind: "ride", trip: 7, from: 5, at: 22, to: 7, until: 30 }),
+      meets(steps, { kind: "ride", trip: 7, from: 6, at: 21, to: 7, until: 30 }),
+      meets(steps, { kind: "walk", from: 0, to: 6, at: 0 }),
+      meets(steps, { kind: "walk", from: 1, to: 5, at: 0 }),
+      meets(steps, { kind: "station", station: 0 }),
+      meets(steps, { kind: "walk", from: 0, to: 5, at: 0 }),
+      meets(steps, { kind: "walk", from: 0, to: 5, at: 1 }),
+      meets(steps, { kind: "station", station: 6 }),
+      meets(steps, { kind: "station", station: 5 }),
+      meets(steps, { kind: "station", station: 8 }),
+      // Waiting for the train after the walk, standing at 6.
+      meets(steps, { kind: "stay", station: 5, at: 7 }),
+      meets(steps, { kind: "stay", station: 6, at: 21 }),
+      meets(steps, { kind: "stay", station: 6, at: 23 }),
+      meets(steps, { kind: "stay", station: 7, at: 30 }),
+      meets(steps, { kind: "stay", station: 5, at: 4 }),
+      meets(steps, { kind: "stay", station: 5, at: 3 }),
+      meets(steps, { kind: "stay", station: 6, at: 7 }),
+    ]).toEqual([
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      true,
+      true,
+      false,
+      true,
+      true,
+      false,
+      false,
+      true,
+      false,
+      false,
+    ]);
+    // Left where the train stands on: not staying there while it does.
+    const off: Step[] = [
+      {
+        kind: "ride",
+        trip: 7,
+        passes: [],
+        calls: [
+          { station: 5, arr: null, dep: 10 },
+          { station: 6, arr: 20, dep: 22 },
+        ],
+      },
+      { kind: "walk", from: 6, to: 8, start: 20, end: 24 },
+    ];
+    expect([
+      meets(off, { kind: "stay", station: 6, at: 20 }),
+      meets(off, { kind: "stay", station: 6, at: 21 }),
+      // Walked to only.
+      meets(off, { kind: "station", station: 8 }),
+    ]).toEqual([true, false, true]);
+  });
+});
+
+function random(seed: number): (n: number) => number {
+  let x = seed;
+  return (n) => {
+    x = (x * 1103515245 + 12345) % 2147483648;
+    return Math.floor((x / 2147483648) * n);
+  };
+}
+
+/** Trains and walks among stations 0 (origin) to 6 (destination 9 is renamed 6); more `footpaths`, more walks in a row. */
+function randomNet(rnd: (n: number) => number, footpaths = 4): Stretch[] {
+  const pieces: Stretch[] = [];
+  for (let trip = 0; trip < 6 + rnd(10); trip++) {
+    const stops = 2 + rnd(4);
+    let t = rnd(60);
+    const calls: [number, number, number][] = [];
+    let s = rnd(4);
+    for (let k = 0; k < stops; k++) {
+      // Mostly on towards 6, now and then back.
+      s = Math.max(0, Math.min(6, rnd(5) === 0 ? s - 1 - rnd(2) : s + 1 + rnd(2)));
+      if (calls.some((c) => c[0] === s)) continue;
+      const stand = rnd(3);
+      calls.push([s, t, t + stand]);
+      t += stand + 1 + rnd(20);
+    }
+    if (calls.length < 2) continue;
+    pieces.push(
+      ride(
+        trip,
+        calls.map(([s, a, d], k): [number, number] | [number, number, number] =>
+          k === 0 ? [s, d] : k === calls.length - 1 ? [s, a] : [s, a, d],
+        ),
+      ),
+    );
+  }
+  // Footpaths: one length per pair of stations.
+  const paths = new Set<string>();
+  for (let w = 0; w < rnd(footpaths); w++) {
+    const a = rnd(7),
+      b = rnd(7);
+    if (a !== b && !paths.has(`${String(a)}>${String(b)}`)) pieces.push(walk(a, b, 1 + rnd(6)));
+    paths.add(`${String(a)}>${String(b)}`);
+  }
+  return pieces;
+}
+
+/**
+ * Every connection by the four criteria's rules only, built without pruning
+ * and checked as a whole: stations again, trains again, walks after walks,
+ * but never back to the start (the origin, or where the first train is
+ * boarded), and a change missed by at most `missedBy` from the latest time
+ * reached (`looseValid`).
+ */
+function allConnections(pieces: Stretch[], l: Limits): Step[][] {
+  const runs = pieces.flatMap((p) =>
+    p.kind === "ride" && p.trip !== null ? [{ trip: p.trip, calls: callsOf(p.raw) }] : [],
+  );
+  const walks = pieces.flatMap((p) => {
+    const a = p.raw[0],
+      b = p.raw[p.raw.length - 1];
+    return p.kind === "walk" && a && b ? [{ from: a[1], to: b[1], d: b[0] - a[0] }] : [];
+  });
+  const out: Step[][] = [];
+  const grow = (path: Step[], at: number, time: number): void => {
+    if (at === l.destination && path.some((s) => s.kind === "ride")) out.push(path);
+    // Trains only as many as the changes allow; a walk after the last one still.
+    const rides = path.filter((s) => s.kind === "ride").length;
+    if (at === l.destination || path.length > 8) return;
+    for (const w of walks.filter((w) => w.from === at))
+      // Before the first train the time is open: from 0 on.
+      grow([...path, { kind: "walk", from: at, to: w.to, start: time, end: time + w.d }], w.to, time + w.d);
+    if (rides <= l.maxChanges)
+      for (const run of runs)
+        run.calls.forEach((b, i) => {
+          if (b.station !== at || b.dep === null || (rides > 0 && b.dep < time - l.missedBy)) return;
+          for (let j = i + 1; j < run.calls.length; j++) {
+            const a = run.calls[j];
+            if (a === undefined || a.arr === null) break;
+            grow(
+              [...path, { kind: "ride", trip: run.trip, calls: run.calls.slice(i, j + 1), passes: [] }],
+              a.station,
+              a.arr,
+            );
+          }
+        });
+  };
+  grow([], l.origin, 0);
+  return out.flatMap((path) => {
+    // A walk to the first train starts when the connection leaves.
+    const firstRide = path.findIndex((s) => s.kind === "ride");
+    const ride = path[firstRide];
+    if (ride?.kind !== "ride") return [];
+    const dep = ride.calls[0]?.dep ?? 0;
+    const lead = path.slice(0, firstRide).reduce((d, s) => d + (s.kind === "walk" ? s.end - s.start : 0), 0);
+    const fixed = path.map((s, i) =>
+      i < firstRide && s.kind === "walk" ? { ...s, start: dep - lead + s.start, end: dep - lead + s.end } : s,
+    );
+    return looseValid(fixed, l) ? [fixed] : [];
+  });
+}
+
+/** `valid`, but stations again, except the start; trains again too; walks after walks, never to the origin. */
+function looseValid(path: Step[], l: Limits): boolean {
+  const rides = path.filter((s) => s.kind === "ride");
+  const first = rides[0];
+  if (!first) return false;
+  const lead = path.slice(0, path.indexOf(first)).reduce((d, s) => d + (s.kind === "walk" ? s.end - s.start : 0), 0);
+  const leave = (first.calls[0]?.dep ?? 0) - lead;
+  const lastStep = path[path.length - 1];
+  const arrival = lastStep?.kind === "walk" ? lastStep.end : (lastStep?.calls[lastStep.calls.length - 1]?.arr ?? 0);
+  // Walks before the first train one after another from when it leaves, none to the destination.
+  let ready = leave;
+  for (const s of path.slice(0, path.indexOf(first))) {
+    if (s.kind !== "walk" || s.start !== ready || s.to === l.destination) return false;
+    ready = s.end;
+  }
+  if (path.some((s) => s.kind === "walk" && s.to === l.origin)) return false;
+  // After the first train is boarded, nothing comes back to the origin, passing or stopping.
+  const later = path
+    .slice(path.indexOf(first))
+    .flatMap((s) => (s.kind === "walk" ? [s.to] : s.calls.slice(1).map((c) => c.station)));
+  return (
+    leave >= l.from &&
+    leave <= l.until &&
+    arrival - leave <= l.maxDuration &&
+    rides.length - 1 <= l.maxChanges &&
+    !later.includes(l.origin) &&
+    behindOf(path) <= l.missedBy
+  );
+}
+
+interface Key {
+  dep: number;
+  arr: number;
+  changes: number;
+  slack: number;
+}
+
+/**
+ * A whole path's departure (a walk before the first train counts), arrival, changes and buffer,
+ * the buffer from the latest time reached (as McRAPTOR counts it).
+ */
+function keyOfPath(p: Step[]): Key {
+  const firstRide = p.findIndex((s) => s.kind === "ride");
+  const r0 = p[firstRide];
+  const lead = p.slice(0, firstRide).reduce((d, s) => d + (s.kind === "walk" ? s.end - s.start : 0), 0);
+  const last = p[p.length - 1];
+  const rides = p.filter((s) => s.kind === "ride").length;
+  return {
+    dep: (r0?.kind === "ride" ? (r0.calls[0]?.dep ?? 0) : 0) - lead,
+    arr: last?.kind === "walk" ? last.end : (last?.calls[last.calls.length - 1]?.arr ?? 0),
+    changes: rides - 1,
+    slack: rides > 1 ? Math.min(0 - behindOf(p), ENOUGH_BUFFER) : ENOUGH_BUFFER,
+  };
+}
+const beaten = (a: Key, b: Key): boolean =>
+  JSON.stringify(a) !== JSON.stringify(b) &&
+  a.dep >= b.dep &&
+  a.arr <= b.arr &&
+  a.changes <= b.changes &&
+  a.slack >= b.slack;
+
+/** Picks from a random connection of `all`, so that some pass them. */
+function randomNeeds(rnd: (n: number) => number, all: Step[][]): Need[] {
+  const some = all[rnd(Math.max(all.length, 1))];
+  const needs: Need[] = [];
+  some?.forEach((s, i) => {
+    if (rnd(3) > 0) return;
+    if (s.kind === "walk") needs.push({ kind: "walk", from: s.from, to: s.to, at: s.start });
+    else {
+      const [a, b] = s.calls;
+      if (a && b && a.dep !== null && b.arr !== null)
+        needs.push({ kind: "ride", trip: s.trip, from: a.station, at: a.dep, to: b.station, until: b.arr });
+      if (rnd(2) === 0 && b) needs.push({ kind: "station", station: b.station });
+      const [stand, leave] = [b?.arr ?? null, b?.dep ?? null];
+      if (b && stand !== null && leave !== null) needs.push({ kind: "stay", station: b.station, at: stand });
+      // A point of the wait where the connection changes, missed (the next train left before) or not.
+      const end = s.calls[s.calls.length - 1];
+      const next = some[i + 1];
+      const board = next?.kind === "ride" ? next.calls[0] : undefined;
+      const [came, out] = [end?.arr ?? null, board?.dep ?? null];
+      if (end && board?.station === end.station && came !== null && out !== null) {
+        const [lo, hi] = [Math.min(came, out), Math.max(came, out)];
+        needs.push({ kind: "stay", station: end.station, at: lo + rnd(hi - lo + 1) });
+      }
+    }
+  });
+  return needs;
+}
+
+/** How far behind a train's departure the connection is at most when it boards it: the latest time reached before minus that departure. */
+function behindOf(path: Step[]): number {
+  let worst = -Infinity,
+    ready: number | null = null,
+    now = -Infinity;
+  for (const s of path) {
+    if (s.kind === "walk") {
+      if (ready !== null) ready += s.end - s.start;
+      now = Math.max(now, ready ?? now);
+      continue;
+    }
+    if (ready !== null) worst = Math.max(worst, now - (s.calls[0]?.dep ?? 0));
+    ready = s.calls[s.calls.length - 1]?.arr ?? 0;
+    now = Math.max(now, ready);
+  }
+  return worst;
+}
+
+describe("bestConnections on random networks", () => {
+  test("the best by the four criteria passing the picks: every such key, each by a connection that has it", () => {
+    const l = limits({ destination: 6, until: 40 * M, maxDuration: 70 * M, maxChanges: 3, missedBy: 3 * M });
+    let withPicks = 0;
+    for (let seed = 1; seed <= 2000; seed++) {
+      const rnd = random(seed);
+      const pieces = randomNet(rnd, 8);
+      const all = allConnections(pieces, l);
+      const needs = randomNeeds(rnd, all);
+      if (needs.length && all.length > 1) withPicks++;
+      const passing = all.filter((p) => needs.every((n) => meets(p, n)));
+      const best = passing.filter((p) => !passing.some((q) => beaten(keyOfPath(q), keyOfPath(p))));
+      const expected = [...new Set(best.map((p) => JSON.stringify(keyOfPath(p))))].sort();
+      const got = bestConnections(
+        pieces,
+        pieces.map((_, i) => i),
+        l,
+        needs,
+      );
+      // Ties may come as one of them: the keys are what must match.
+      const keys = [...new Set(got.map((c) => JSON.stringify(keyOfPath(c.steps))))].sort();
+      expect([seed, keys]).toEqual([seed, expected]);
+      // Each is a whole connection by the rules, passing the picks, and says what it is.
+      for (const c of got) {
+        expect([seed, looseValid(c.steps, l), needs.every((n) => meets(c.steps, n))]).toEqual([seed, true, true]);
+        const k = keyOfPath(c.steps);
+        const slack = c.slack === null ? ENOUGH_BUFFER : Math.min(c.slack, ENOUGH_BUFFER);
+        expect([seed, c.departure, c.arrival, c.changes, slack]).toEqual([seed, k.dep, k.arr, k.changes, k.slack]);
+      }
+    }
+    expect(withPicks).toBeGreaterThan(300);
   });
 });

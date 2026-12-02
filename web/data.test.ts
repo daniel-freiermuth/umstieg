@@ -98,7 +98,6 @@ describe("load", () => {
       maxChanges: 15,
       missedBy: 5 * MIN,
       minTransfer: 5 * MIN,
-      keepDetours: false,
       lowerBound: null,
     });
     // With forward only, the least remaining times in seconds; a station the destination

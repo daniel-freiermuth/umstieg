@@ -171,8 +171,6 @@ export function load(data: Data): Plot {
     maxChanges: l.max_changes,
     missedBy: l.missed_by * 60e3,
     minTransfer: l.min_transfer * 60e3,
-    // The server keeps no detour rule; the page's fallback search sets its own.
-    keepDetours: false,
     lowerBound: l.lower_bound?.map((s) => (s === null ? -Infinity : s * 1e3)) ?? null,
   };
   const pieces = rawPieces.map(({ kind, info, warn, trip, pts, skips, setdowns, span }): Piece => ({
