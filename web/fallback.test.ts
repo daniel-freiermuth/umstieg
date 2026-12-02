@@ -1070,3 +1070,87 @@ describe("fallbacks, as the server finds them", () => {
     ]);
   });
 });
+
+/** A train from `from` at `dep` to `to` at `arr`, no stops between, for `missedAtB`. */
+const hop = (
+  label: string,
+  from: string,
+  dep: string,
+  to: string,
+  arr: string,
+): [string, [string, string, string][]] => [
+  label,
+  [
+    [from, "", dep],
+    [to, arr, ""],
+  ],
+];
+
+describe("fallbacks: every one no other beats on departure, arrival, changes and buffer, by landing", () => {
+  test("a later departure with the same arrival, changes and worst buffer replaces an earlier one", () => {
+    const { w, plan } = missedAtB(hop("X", "B", "09:05", "D", "10:00"), hop("Y", "B", "09:20", "D", "10:00"));
+    expect(lines(w, plan)).toEqual([["09:20 Y → 10:00 D", "10:00"]]);
+  });
+
+  test("an earlier departure whose worst buffer is bigger stays next to a later one", () => {
+    // To RB 3 at C (09:45): S 1 leaves B at 09:05 (30 minutes at C), S 2 at 09:20 (5 minutes).
+    // S 0 and S 9 leave before S 1 with less time at C: beaten by it, whatever they'd rank.
+    const { w, plan } = missedAtB(
+      hop("S 0", "B", "09:02", "C", "09:25"),
+      hop("S 9", "B", "09:03", "C", "09:30"),
+      hop("S 1", "B", "09:05", "C", "09:15"),
+      hop("S 2", "B", "09:20", "C", "09:40"),
+      hop("RB 3", "C", "09:45", "D", "10:30"),
+    );
+    expect(lines(w, plan)).toEqual([
+      ["09:05 S 1 → 09:15 C ‖30m‖ 09:45 RB 3 → 10:30 D", "10:30"],
+      ["09:20 S 2 → 09:40 C ‖5m‖ 09:45 RB 3 → 10:30 D", "10:30"],
+    ]);
+  });
+
+  test("the next direct train is listed next to an earlier landing with a change", () => {
+    // S 1 to C, then RB 3 lands first; RB 4 to RB 6 land later with less time at C: beaten.
+    const { w, plan } = missedAtB(
+      hop("S 1", "B", "09:05", "C", "09:15"),
+      hop("RB 3", "C", "09:30", "D", "09:50"),
+      hop("RB 4", "C", "09:20", "D", "09:55"),
+      hop("RB 5", "C", "09:22", "D", "09:58"),
+      hop("RB 6", "C", "09:24", "D", "09:59"),
+      hop("ICE 7", "B", "10:00", "D", "10:40"),
+    );
+    expect(lines(w, plan)).toEqual([
+      ["09:05 S 1 → 09:15 C ‖15m‖ 09:30 RB 3 → 09:50 D", "09:50"],
+      ["10:00 ICE 7 → 10:40 D", "10:40"],
+    ]);
+  });
+
+  test("all of them, however many", () => {
+    const { w, plan } = missedAtB(
+      hop("X 1", "B", "09:10", "D", "09:40"),
+      hop("X 2", "B", "09:20", "D", "09:50"),
+      hop("X 3", "B", "09:30", "D", "10:00"),
+      hop("X 4", "B", "09:40", "D", "10:10"),
+    );
+    expect(lines(w, plan)).toEqual([
+      ["09:10 X 1 → 09:40 D", "09:40"],
+      ["09:20 X 2 → 09:50 D", "09:50"],
+      ["09:30 X 3 → 10:00 D", "10:00"],
+      ["09:40 X 4 → 10:10 D", "10:10"],
+    ]);
+  });
+
+  test("the earliest landing first, though it leaves first and changes most", () => {
+    const { w, plan } = missedAtB(
+      hop("S 1", "B", "09:05", "C", "09:10"),
+      hop("S 2", "C", "09:15", "E", "09:20"),
+      hop("RB 3", "E", "09:25", "D", "09:35"),
+      hop("RE 4", "B", "09:20", "D", "09:45"),
+      hop("ICE 5", "B", "09:50", "D", "10:10"),
+    );
+    expect(lines(w, plan)).toEqual([
+      ["09:05 S 1 → 09:10 C ‖5m‖ 09:15 S 2 → 09:20 E ‖5m‖ 09:25 RB 3 → 09:35 D", "09:35"],
+      ["09:20 RE 4 → 09:45 D", "09:45"],
+      ["09:50 ICE 5 → 10:10 D", "10:10"],
+    ]);
+  });
+});
