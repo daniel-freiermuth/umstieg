@@ -86,7 +86,6 @@ class World {
         maxChanges: 0,
         missedBy: 5 * 60e3,
         minTransfer: 5 * 60e3,
-        keepDetours: false,
         lowerBound: null,
       },
       names: this.names,
@@ -206,18 +205,19 @@ const lines = (w: World, plan: Connection, change = 0): [string, string][] =>
     .forChange(plan, change)
     .map((a) => [a.line, clock(a.lands)]);
 
-describe("fallbacks, as the server finds them", () => {
-  test("ranked by landing, back on plan counting its arrival; changes and buffer next", () => {
+describe("fallbacks", () => {
+  test("by landing, back on plan counting its arrival; changes and buffer next", () => {
     const w = hamburg();
     const plan = w.plan([
       ["ICE 2", "Frankfurt", "Hamburg"],
       ["RJ 384", "Hamburg", "København"],
     ]);
-    // 32 min at Schleswig beats 10 at Altona; RJ 386 at 14:01 is the window's end.
+    // 32 min at Schleswig beats 10 at Altona; RJ 386 at 14:01, the window's end, leaves latest.
     expect(lines(w, plan)).toEqual([
       ["12:01 RE 7 → 13:00 Schleswig ‖32m‖ 13:32 RJ 384 (back on plan)", "17:00"],
       ["12:05 S 1 → 12:15 Altona ‖10m‖ 12:25 RJ 384 (back on plan)", "17:00"],
       ["12:01 RE 7 → 13:00 Schleswig ‖40m‖ 13:40 RE 9 → 17:30 København", "17:30"],
+      ["14:01 RJ 386 → 19:00 København", "19:00"],
     ]);
   });
 
@@ -232,6 +232,7 @@ describe("fallbacks, as the server finds them", () => {
       ["12:01 RE 7 → 13:00 Schleswig ‖32m‖ 13:32 RJ 384 → 17:00 København", "17:00"],
       ["12:01 RE 7 → 13:00 Schleswig ‖40m‖ 13:40 RE 9 (back on plan)", "17:30"],
       ["12:05 S 1 → 12:15 Altona ‖10m‖ 12:25 RJ 384 (back on plan)", "17:30"],
+      ["14:01 RJ 386 → 19:00 København", "19:00"],
     ]);
   });
 
@@ -264,10 +265,10 @@ describe("fallbacks, as the server finds them", () => {
       ["ICE 2", "B", "C"],
       ["ICE 3", "C", "D"],
     ]);
+    // RB 5 to ICE 2 at C (11m) is beaten by RB 4 to it at E: later, with more time.
     expect(lines(w, plan)).toEqual([
       ["09:05 RB 5 → 09:20 C ‖20m‖ 09:40 ICE 3 (back on plan)", "10:30"],
       ["09:10 RB 4 → 09:45 E ‖16m‖ 10:01 ICE 2 → 10:40 D", "10:40"],
-      ["09:05 RB 5 → 09:20 C ‖11m‖ 09:31 ICE 2 → 10:40 D", "10:40"],
     ]);
   });
 
@@ -344,9 +345,10 @@ describe("fallbacks, as the server finds them", () => {
       ["Hbf", "", "09:00"],
       ["Ziel", "10:00", ""],
     ]);
+    // RE 5 lands before ICE 3: walking to Hbf for ICE 3 doesn't beat it.
     w.trip("RE 5", [
       ["Zentrum", "", "09:07"],
-      ["Ziel", "10:20", ""],
+      ["Ziel", "10:10", ""],
     ]);
     w.trip("ICE 3", [
       ["Hbf", "", "09:15"],
@@ -363,17 +365,17 @@ describe("fallbacks, as the server finds them", () => {
     ]);
     const found = w.fallbacks().forChange(plan, 0);
     expect(found.map((a) => [a.line, clock(a.lands)])).toEqual([
+      ["09:07 RE 5 → 10:10 Ziel", "10:10"],
       ["09:15 Hbf ICE 3 → 10:15 Ziel", "10:15"],
-      ["09:07 RE 5 → 10:20 Ziel", "10:20"],
       ["09:40 Hbf ICE 9 → 10:40 Ziel", "10:40"],
     ]);
     // RE 5 is drawn from the arrival at Zentrum: a 2m wait, not from after the walk.
-    expect(found[1]?.pieces.map((p) => [p.kind, p.raw.map(([t]) => clock(t))])).toEqual([
+    expect(found[0]?.pieces.map((p) => [p.kind, p.raw.map(([t]) => clock(t))])).toEqual([
       ["wait", ["09:05", "09:07"]],
-      ["ride", ["09:07", "10:20"]],
+      ["ride", ["09:07", "10:10"]],
     ]);
     // ICE 3 boards at Hbf: drawn from when the walk gets there, not from the arrival at Zentrum.
-    expect(found[0]?.pieces.map((p) => [p.kind, p.raw.map(([t]) => clock(t))])).toEqual([
+    expect(found[1]?.pieces.map((p) => [p.kind, p.raw.map(([t]) => clock(t))])).toEqual([
       ["wait", ["09:13", "09:15"]],
       ["ride", ["09:15", "10:15"]],
     ]);
@@ -452,10 +454,11 @@ describe("fallbacks, as the server finds them", () => {
         ],
       ],
     );
+    // RE 6 to Hbf and on by ICE 3 is beaten by RE 6 on: no change, there sooner.
     expect(lines(w, plan)).toEqual([
       ["09:20 RE 6 → 10:30 Ziel", "10:30"],
       ["09:40 Hbf ICE 3 → 10:40 Ziel", "10:40"],
-      ["09:20 RE 6 → 09:24 Hbf ‖16m‖ 09:40 ICE 3 → 10:40 Ziel", "10:40"],
+      ["09:50 Hbf ICE 7 → 10:50 Ziel", "10:50"],
     ]);
     // RE 6 leaving Hbf right after ICE 1: at Zentrum it is out of reach from Hbf.
     const early = walkedChange(
@@ -472,7 +475,7 @@ describe("fallbacks, as the server finds them", () => {
     expect(lines(early.w, early.plan)).toEqual([["09:02 Hbf RE 6 → 10:30 Ziel", "10:30"]]);
   });
 
-  test("after a change with a walk, a train walked to elsewhere is also boarded at Hbf", () => {
+  test("after a change with a walk, a train walked to elsewhere is also boarded at Hbf: two travellers, neither beats the other", () => {
     const bus = (atW: string, atHbf: string, atZiel: string): [string, string][] => {
       const { w, plan } = walkedChange(
         [["Zentrum", "W", 3]],
@@ -491,7 +494,8 @@ describe("fallbacks, as the server finds them", () => {
       ["09:22 Hbf BUS 5 → 10:30 Ziel", "10:30"],
       ["walk 3m to W 09:20 BUS 5 → 10:30 Ziel", "10:30"],
     ]);
-    // At Hbf in the walk's length after ICE 1: who missed it there can't make the walk to W.
+    // At Hbf in the walk's length after ICE 1: who missed it there can't make the walk to W, and
+    // who is at Zentrum at 09:01 can't be at Hbf by 09:06. Leaving Hbf later doesn't beat leaving Zentrum.
     expect(bus("09:04", "09:06", "10:10")).toEqual([
       ["09:06 Hbf BUS 5 → 10:10 Ziel", "10:10"],
       ["walk 3m to W 09:04 BUS 5 → 10:10 Ziel", "10:10"],
@@ -631,9 +635,9 @@ describe("fallbacks, as the server finds them", () => {
     expect(lines(w, plan)).toEqual([["walk 8m to Hbf 09:20 RE S → 11:00 Ziel", "11:00"]]);
   });
 
-  test("bounded by the fastest, a walk to a train boarded where it starts the walk is no detour if boarding there takes too long", () => {
+  test("bounded by the fastest: a train boarded where it starts takes too long, walked to further on it doesn't", () => {
     // From B walking to C for BUS 1 takes 20m; boarding it at B at 09:05 takes 105m, over the
-    // fastest's hour: never listed, so the walk to it is no detour (as the server finds it).
+    // fastest's hour.
     const { w, plan } = missedAtB([
       "BUS 1",
       [
@@ -704,8 +708,8 @@ describe("fallbacks, as the server finds them", () => {
     expect(lines(w, plan)).toEqual([["10:58 Hbf RB 8 → 11:02 Zentrum ‖3m⚠‖ 11:05 STR 9 → 11:40 Ziel", "11:40"]]);
   });
 
-  test("after a change with a walk, the same trains changed elsewhere stay two fallbacks", () => {
-    // X to S, then Y: boarded at S with 2 minutes, or at T after a walk with 7.
+  test("after a change with a walk, the same trains changed elsewhere: the one with more time stays", () => {
+    // X to S, then Y: boarded at S with 2 minutes, or at T after a walk with 7: as soon there, it beats.
     const { w, plan } = walkedChange(
       [["S", "T", 3]],
       [
@@ -724,10 +728,7 @@ describe("fallbacks, as the server finds them", () => {
         ],
       ],
     );
-    expect(lines(w, plan).map(([l]) => l)).toEqual([
-      "09:10 X → 09:30 S ‖7m walk 3m‖ 09:40 T Y → 10:30 Ziel",
-      "09:10 X → 09:30 S ‖2m⚠‖ 09:32 Y → 10:30 Ziel",
-    ]);
+    expect(lines(w, plan).map(([l]) => l)).toEqual(["09:10 X → 09:30 S ‖7m walk 3m‖ 09:40 T Y → 10:30 Ziel"]);
   });
 
   test("a change missed already (missed-by): fallbacks leave once one is there", () => {
@@ -788,8 +789,8 @@ describe("fallbacks, as the server finds them", () => {
     expect(shared.forChange(atAltona, 0).map((f) => f.line)).not.toEqual(first);
   });
 
-  test("no detours: a train is taken where it is first caught", () => {
-    // T calls at B at 09:30 too: S to C for it is a detour.
+  test("a train is taken where it is first caught: changing to it further on leaves earlier and changes more", () => {
+    // T calls at B at 09:30 too: S to C for it is beaten.
     const { w, plan } = missedAtB(
       [
         "T",
@@ -845,21 +846,21 @@ describe("fallbacks, as the server finds them", () => {
       [
         "Direct",
         [
-          ["B", "", "09:30"],
+          ["B", "", "09:10"],
           ["D", "10:30", ""],
         ],
       ],
       [
         "S 1",
         [
-          ["B", "", "09:05"],
+          ["B", "", "09:12"],
           ["C", "09:15", ""],
         ],
       ],
       [
         "S 2",
         [
-          ["B", "", "09:06"],
+          ["B", "", "09:14"],
           ["E", "09:16", ""],
         ],
       ],
@@ -878,11 +879,12 @@ describe("fallbacks, as the server finds them", () => {
         ],
       ],
     );
-    // Both changes land at 10:30: 30 minutes at C beat 10 at E; the direct one first.
+    // All land at 10:30, each leaving later than the one before, which changes less or waits longer:
+    // the direct one first, then 30 minutes at C before 10 at E.
     expect(lines(w, plan)).toEqual([
-      ["09:30 Direct → 10:30 D", "10:30"],
-      ["09:05 S 1 → 09:15 C ‖30m‖ 09:45 RB 3 → 10:30 D", "10:30"],
-      ["09:06 S 2 → 09:16 E ‖10m‖ 09:26 RB 4 → 10:30 D", "10:30"],
+      ["09:10 Direct → 10:30 D", "10:30"],
+      ["09:12 S 1 → 09:15 C ‖30m‖ 09:45 RB 3 → 10:30 D", "10:30"],
+      ["09:14 S 2 → 09:16 E ‖10m‖ 09:26 RB 4 → 10:30 D", "10:30"],
     ]);
     // All else equal, by the line, whatever order they are found in.
     const same: [string, string, string][] = [
@@ -929,11 +931,8 @@ describe("fallbacks, as the server finds them", () => {
       ["T", "C", "X"],
       ["R 4", "X", "D"],
     ]);
-    expect(lines(w, plan)).toEqual([
-      // T from B: back on plan right away, no change; T from X after S would be a detour.
-      ["09:20 T (back on plan)", "10:50"],
-      ["09:05 S → 09:55 X ‖15m‖ 10:10 R 4 (back on plan)", "10:50"],
-    ]);
+    // T from B: back on plan right away, no change; S to X for R 4 or T leaves earlier and changes.
+    expect(lines(w, plan)).toEqual([["09:20 T (back on plan)", "10:50"]]);
     // Without T from B: S to X, then T leaving X as the plan leaves it is on its own.
     const v = new World("D");
     const trains: [string, [string, string, string][]][] = [

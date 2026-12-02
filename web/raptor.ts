@@ -9,6 +9,7 @@
 // connection leave within the window that really starts later), and a change is
 // missed by at most `missedBy` from the latest time reached, so that short loops
 // can't add up missed changes into catching a train long gone. As on the server.
+// The list and a selection's fallbacks (fallback.ts) both come from it.
 
 import {
   type Call,

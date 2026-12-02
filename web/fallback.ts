@@ -1,25 +1,17 @@
-// What to do when a change is missed, for connections the page found itself
-// (best.ts): as the server's src/fallback.rs, over the network it sends, which
-// holds the stretches of every fallback of every change on it.
+// What to do when a change is missed, for connections the page found itself:
+// the connections from the change that no other beats, found by the page's
+// search (raptor.ts) over the network the server sends (src/fallback.rs),
+// which holds the stretches of every fallback of every change on it.
 
-import {
-  type Connection,
-  type Limits,
-  type Step,
-  type Stretch,
-  alightAt,
-  bestThrough,
-  boardAt,
-  everyConnection,
-} from "./best";
+import { type Connection, type Limits, type Step, type Stretch, alightAt, boardAt } from "./best";
 import { type Clock, type Drawn, duration, piecesOf, route, signature } from "./connections";
+import { bestConnections } from "./raptor";
 import { item } from "./util";
 
 /** How long after a missed train fallbacks may leave, and how they're bounded. */
 export const WINDOW = 2 * 60 * 60e3;
 const EXTRA = 60 * 60e3;
 const CHANGES = 3;
-const SHOWN = 3;
 
 /** A change of a connection: where the train arrived and when, the next departure, when one is ready for it. */
 export interface Transfer {
@@ -77,7 +69,12 @@ export class Fallbacks {
   private readonly cache = new Map<string, Connection[]>();
   constructor(private readonly ground: Ground) {}
 
-  /** Every connection from `station` within the window after the missed train, at most an hour above the fastest. */
+  /**
+   * The best connections from `station` within the window after the missed
+   * train, with at most `CHANGES` changes, none missed, at most an hour above
+   * the fastest from there (with any number of changes, as the server bounds
+   * the network it sends).
+   */
   private candidates(station: number, missed: number, ready: number): Connection[] {
     const after = Math.max(missed + 60e3, ready);
     const key = `${String(station)}@${String(after)}`;
@@ -93,25 +90,28 @@ export class Fallbacks {
       maxChanges: CHANGES,
       // What to do once the change is missed: only what still works.
       missedBy: 0,
-      keepDetours: true,
       lowerBound: null,
     };
-    // As the server's: an hour above the fastest with any number of changes and
-    // detours kept bounds the search (the network holds that fastest), and so
-    // which detour's alternative is listed (and prunes it).
-    const best = bestThrough(g.pieces, g.network, g.names.length, { ...limits, maxChanges: Infinity }, []).found;
-    const fastest = Math.min(...best.map((c) => c.arrival - c.departure));
-    const bounded = { ...limits, maxDuration: fastest + EXTRA, keepDetours: false };
-    const found = everyConnection(g.pieces, g.network, g.names.length, bounded);
+    // The fastest is among the best: whatever beats it is as fast.
+    const fastest = Math.min(
+      ...bestConnections(g.pieces, g.network, { ...limits, maxChanges: Infinity }, []).map(
+        (c) => c.arrival - c.departure,
+      ),
+    );
+    const found = bestConnections(g.pieces, g.network, { ...limits, maxDuration: fastest + EXTRA }, []);
     // Stryker disable next-line all: a cache, the same found without it.
     this.cache.set(key, found);
     return found;
   }
 
   /**
-   * The best fallbacks if the train after change `change` of `plan` is missed:
-   * ranked by what happens until the plan is rejoined (from there it goes
-   * on as planned), then changes and buffer; the same line once.
+   * Every fallback if the train after change `change` of `plan` is missed:
+   * from each place the traveller may be, none beaten by another on
+   * departure, arrival, changes and worst buffer (as the list's), so the
+   * next good train and the latest that still works are there, not variants
+   * of the best one a traveller who just missed a train easily misses too.
+   * By when it lands (the plan's arrival once back on it: from there it goes
+   * on as planned), then changes and buffer until then; the same line once.
    */
   forChange(plan: Connection, change: number): Alternative[] {
     const g = this.ground;
@@ -121,22 +121,24 @@ export class Fallbacks {
     // walk, fallbacks walk there too, or elsewhere. And from where the missed
     // train left, once walked there: a walk starting there counts only from after the missed
     // departure, but the traveller already stands there, and may leave right after it.
-    let candidates = this.candidates(t.station, t.departure, t.arrival);
+    // Two travellers, so neither's fallbacks beat the other's: one leaving the
+    // second place later may be out of reach from the first.
+    let found = this.candidates(t.station, t.departure, t.arrival);
     const rides = plan.steps.filter((s) => s.kind === "ride");
     const boardsAt = item(item(rides, change + 1).calls, 0).station;
-    // Stryker disable next-line ConditionalExpression: the same without it, from one station the search lists each chain once.
+    // Stryker disable next-line ConditionalExpression: the same without it: from the same station the same connections twice, each line shown once.
     if (boardsAt !== t.station) {
       // From there, only what boards a train right there, and doesn't come
       // back for what is listed from where the train arrived: the fallbacks
       // are shown from there, so a walk first would be shown as one from
       // there, and the rest is a second copy.
-      const listed = new Set(candidates.map((c) => way(c.steps)));
+      const listed = new Set(found.map((c) => way(c.steps)));
       const fromBoarding = this.candidates(boardsAt, t.departure, t.ready).filter(
         (c) => c.steps[0]?.kind === "ride" && !ridesBack(c, listed),
       );
-      candidates = once([...candidates, ...fromBoarding]);
+      found = once([...found, ...fromBoarding]);
     }
-    const ranked = candidates.map((c) => {
+    const ranked = found.map((c) => {
       const { back, changes, slack, lands } = standing(c, rejoin, plan.arrival);
       // A first train from where the missed one left is named with its station.
       const line = route(c, g.names, g.trips, g.limits.minTransfer, g.clock, back, t.station);
@@ -145,7 +147,7 @@ export class Fallbacks {
     ranked.sort((a, b) => a.lands - b.lands || a.changes - b.changes || b.slack - a.slack || byText(a.line, b.line));
     // The same line is the same route up to the plan (and so ranked alike): once.
     const seen = new Set<string>();
-    const shown = ranked.filter((r) => !seen.has(r.line) && seen.add(r.line)).slice(0, SHOWN);
+    const shown = ranked.filter((r) => !seen.has(r.line) && seen.add(r.line));
     return shown.map((r) => {
       // Drawn from the missed departure on, or, for a missed change, from when
       // the traveller is where the fallback starts: where the train arrived from
