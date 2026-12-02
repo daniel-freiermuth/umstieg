@@ -29,7 +29,7 @@ import {
 } from "./geometry";
 import { type Connection, type Need, bestThrough } from "./best";
 import { type Drawn, duration, header, piecesOf, route, signature, signatureOfPieces } from "./connections";
-import { Fallbacks, arrive } from "./fallback";
+import { Fallbacks, WINDOW, arrive, transfers } from "./fallback";
 import { type Narrowed, type Picked, atHeights, narrow, pinAfter, reachedOver, toggle } from "./picks";
 import {
   type Reach,
@@ -836,19 +836,19 @@ function chainOf(c: Connection): number {
   const missed = c.slack !== null && c.slack < 0;
   D.chains.push({ header: header(c, D.limits.minTransfer, clock), missed, pieces });
   const i = D.chains.length - 1;
-  // Fallbacks per change, as the server computes them for the listed ones.
-  const fallbacks = c.steps
-    .filter((s) => s.kind === "ride")
-    .slice(1)
-    .flatMap((_, change) =>
-      alternatives.forChange(c, change).map((a) => ({
-        at: item(D.names, a.station),
-        line: a.line,
-        pieces: a.pieces.map(add),
-        arrive: arrive(a.lands, c.arrival, clock),
-      })),
-    );
-  D.details.set(i, { route: route(c, D.names, D.trips, D.limits.minTransfer, clock), fallbacks });
+  // Fallbacks per change, as the server computes them for the listed ones; every change named.
+  const changes: { at: string; fallbacks: number }[] = [];
+  const fallbacks = transfers(c).flatMap((t, change) => {
+    const found = alternatives.forChange(c, change).map((a) => ({
+      at: item(D.names, a.station),
+      line: a.line,
+      pieces: a.pieces.map(add),
+      arrive: arrive(a.lands, c.arrival, clock),
+    }));
+    changes.push({ at: item(D.names, t.station), fallbacks: found.length });
+    return found;
+  });
+  D.details.set(i, { route: route(c, D.names, D.trips, D.limits.minTransfer, clock), fallbacks, changes });
   listedBySignature.set(signature(c.steps), i);
   return i;
 }
@@ -1141,13 +1141,14 @@ function renderPanel(): void {
     let html = list.length > 1 ? `<span class="back" id="back">← all ${String(list.length)} connections</span>` : "";
     const route = routeOf(pinned);
     html += `<b>${esc(c.header)}</b>\n${esc(route).replaceAll(" ‖", "\n‖").replaceAll("‖ ", "‖\n")}`;
-    let at: string | null = null;
-    for (const f of d?.fallbacks ?? []) {
-      if (f.at !== at) {
-        html += `\n\n<span class="fb">If the change at ${esc(f.at)} is missed:</span>`;
-        at = f.at;
-      }
-      html += `\n<span class="fb">• ${esc(f.line)} · arrive ${esc(f.arrive)}</span>`;
+    // Every change, also one nothing goes from within the window if missed: the riskiest.
+    let next = 0;
+    for (const ch of d?.changes ?? []) {
+      html += `\n\n<span class="fb">If the change at ${esc(ch.at)} is missed:</span>`;
+      if (ch.fallbacks === 0) html += `\n<span class="fb">nothing within ${esc(duration(WINDOW))}</span>`;
+      for (const f of (d?.fallbacks ?? []).slice(next, next + ch.fallbacks))
+        html += `\n<span class="fb">• ${esc(f.line)} · arrive ${esc(f.arrive)}</span>`;
+      next += ch.fallbacks;
     }
     details.innerHTML = html;
     document.getElementById("back")?.addEventListener("click", () => {

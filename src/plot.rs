@@ -210,6 +210,9 @@ pub struct Detail {
     /// Fallbacks as (index into `Data::fallbacks`, arrival at the destination):
     /// shared routes, but the arrival depends on this connection's plan.
     pub fallbacks: Vec<(usize, String)>,
+    /// Every change in order, as (station, how many of `fallbacks` are its):
+    /// one with none shows that nothing goes on within the window.
+    pub changes: Vec<(String, usize)>,
 }
 
 /// The plot page and the details of its connections, by connection index.
@@ -620,13 +623,16 @@ pub fn render(net: &Network<'_>, fallbacks: &mut Fallbacks<'_>, plot: &Plot<'_>)
             (plot.progress)(chains.len(), total);
         }
         let mut refs = Vec::new();
+        let mut changes = Vec::new();
         for (change, transfer) in chain.transfers(tt)?.iter().enumerate() {
+            let before = refs.len();
             for fallback in fallbacks.for_change(chain, change)? {
                 let late = fallback.lands.duration_since(arrival).max(SignedDuration::ZERO);
                 let arrive = format!("{} (+{})", text::clock(fallback.lands, &plot.zone), text::duration(late));
                 let i = intern_fallback(&mut fallback_out, &mut fallback_index, &mut builder, transfer, fallback)?;
                 refs.push((i, arrive));
             }
+            changes.push((tt.station(transfer.station)?.name.clone(), refs.len().saturating_sub(before)));
         }
         chains.push(ChainOut {
             header: text::header(tt, chain, plot.min_transfer, &plot.zone)?,
@@ -636,6 +642,7 @@ pub fn render(net: &Network<'_>, fallbacks: &mut Fallbacks<'_>, plot: &Plot<'_>)
         details.push(Detail {
             route: text::route(tt, chain, plot.min_transfer, &HashSet::new(), &plot.zone)?,
             fallbacks: refs,
+            changes,
         });
     }
 

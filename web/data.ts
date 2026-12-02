@@ -39,10 +39,11 @@ interface LimitsData {
   keep_detours: boolean;
   lower_bound: (number | null)[] | null;
 }
-/** What a connection's selection shows: its route and fallbacks (index, arrival). */
+/** What a connection's selection shows: its route, fallbacks (index, arrival), and every change (station, how many fallbacks). */
 export interface DetailData {
   route: string;
   fallbacks: [number, string][];
+  changes: [string, number][];
 }
 export interface Metric {
   id: string;
@@ -90,6 +91,7 @@ const decodeDetail: Decoder<DetailData> = (v, path) => {
   return {
     route: field(o, "route", string, path),
     fallbacks: field(o, "fallbacks", array(pair(number, string)), path),
+    changes: field(o, "changes", array(pair(string, number)), path),
   };
 };
 /** Details as `umstieg serve` hands them out (`/job/{id}/chains`). */
@@ -189,7 +191,10 @@ export interface Chain {
 }
 export interface Detail {
   route: string;
+  /** In the order of `changes`, each change's in turn. */
   fallbacks: Fallback[];
+  /** Every change, also one without fallbacks (nothing goes on within the window). */
+  changes: { at: string; fallbacks: number }[];
 }
 export interface Plot extends Omit<Data, "pieces" | "fallbacks" | "chains" | "limits"> {
   /** The search's limits in ms, for searching through picks. */
@@ -240,10 +245,11 @@ export function load(data: Data): Plot {
  * with the connection's arrival.
  */
 export function addDetails(plot: Plot, details: [number, DetailData][]): void {
-  for (const [i, { route, fallbacks }] of details)
+  for (const [i, { route, fallbacks, changes }] of details)
     plot.details.set(i, {
       route,
       fallbacks: fallbacks.map(([f, arrive]) => ({ ...item(plot.fallbacks, f), arrive })),
+      changes: changes.map(([at, n]) => ({ at, fallbacks: n })),
     });
 }
 

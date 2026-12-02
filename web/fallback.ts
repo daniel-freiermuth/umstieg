@@ -16,7 +16,7 @@ import { type Clock, type Drawn, duration, piecesOf, route, signature } from "./
 import { item } from "./util";
 
 /** How long after a missed train fallbacks may leave, and how they're bounded. */
-const WINDOW = 2 * 60 * 60e3;
+export const WINDOW = 2 * 60 * 60e3;
 const EXTRA = 60 * 60e3;
 const CHANGES = 3;
 const SHOWN = 3;

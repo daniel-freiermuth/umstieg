@@ -89,7 +89,8 @@ var decodeDetail = (v, path) => {
   const o = object(v, path);
   return {
     route: field(o, "route", string, path),
-    fallbacks: field(o, "fallbacks", array(pair(number, string)), path)
+    fallbacks: field(o, "fallbacks", array(pair(number, string)), path),
+    changes: field(o, "changes", array(pair(string, number)), path)
   };
 };
 var decodeDetails = array(decodeDetail);
@@ -172,10 +173,11 @@ function load(data) {
   return { ...rest, limits, pieces, fallbacks, chains, details: new Map };
 }
 function addDetails(plot, details) {
-  for (const [i, { route, fallbacks }] of details)
+  for (const [i, { route, fallbacks, changes }] of details)
     plot.details.set(i, {
       route,
-      fallbacks: fallbacks.map(([f, arrive]) => ({ ...item(plot.fallbacks, f), arrive }))
+      fallbacks: fallbacks.map(([f, arrive]) => ({ ...item(plot.fallbacks, f), arrive })),
+      changes: changes.map(([at, n]) => ({ at, fallbacks: n }))
     });
 }
 function applyHeights(plot, metric) {
@@ -2071,13 +2073,18 @@ function chainOf(c) {
   const missed = c.slack !== null && c.slack < 0;
   D.chains.push({ header: header(c, D.limits.minTransfer, clock), missed, pieces });
   const i = D.chains.length - 1;
-  const fallbacks = c.steps.filter((s) => s.kind === "ride").slice(1).flatMap((_, change) => alternatives.forChange(c, change).map((a) => ({
-    at: item(D.names, a.station),
-    line: a.line,
-    pieces: a.pieces.map(add),
-    arrive: arrive(a.lands, c.arrival, clock)
-  })));
-  D.details.set(i, { route: route(c, D.names, D.trips, D.limits.minTransfer, clock), fallbacks });
+  const changes = [];
+  const fallbacks = transfers(c).flatMap((t, change) => {
+    const found = alternatives.forChange(c, change).map((a) => ({
+      at: item(D.names, a.station),
+      line: a.line,
+      pieces: a.pieces.map(add),
+      arrive: arrive(a.lands, c.arrival, clock)
+    }));
+    changes.push({ at: item(D.names, t.station), fallbacks: found.length });
+    return found;
+  });
+  D.details.set(i, { route: route(c, D.names, D.trips, D.limits.minTransfer, clock), fallbacks, changes });
   listedBySignature.set(signature(c.steps), i);
   return i;
 }
@@ -2338,16 +2345,18 @@ function renderPanel() {
 ${esc(route2).replaceAll(" ‖", `
 ‖`).replaceAll("‖ ", `‖
 `)}`;
-    let at = null;
-    for (const f of d?.fallbacks ?? []) {
-      if (f.at !== at) {
-        html += `
-
-<span class="fb">If the change at ${esc(f.at)} is missed:</span>`;
-        at = f.at;
-      }
+    let next = 0;
+    for (const ch of d?.changes ?? []) {
       html += `
+
+<span class="fb">If the change at ${esc(ch.at)} is missed:</span>`;
+      if (ch.fallbacks === 0)
+        html += `
+<span class="fb">nothing within ${esc(duration(WINDOW))}</span>`;
+      for (const f of (d?.fallbacks ?? []).slice(next, next + ch.fallbacks))
+        html += `
 <span class="fb">• ${esc(f.line)} · arrive ${esc(f.arrive)}</span>`;
+      next += ch.fallbacks;
     }
     details.innerHTML = html;
     document.getElementById("back")?.addEventListener("click", () => {
