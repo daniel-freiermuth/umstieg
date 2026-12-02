@@ -321,6 +321,7 @@ function route(c, names, trips, minTransfer, clock, rejoin = null, start = null)
   const parts = walks(c.steps.slice(0, first));
   let last = null;
   let walked = 0;
+  let now = -Infinity;
   let ride = 0;
   for (const s of c.steps) {
     if (s.kind === "walk") {
@@ -333,7 +334,7 @@ function route(c, names, trips, minTransfer, clock, rejoin = null, start = null)
     let from = "";
     if (last !== null) {
       const walk = walked > 0 ? ` walk ${duration(walked)}` : "";
-      parts.push(`‖${buffer(a.dep - last[1] - walked, minTransfer)}${walk}‖`);
+      parts.push(`‖${buffer(a.dep - Math.max(now, last[1] + walked), minTransfer)}${walk}‖`);
       if (name(a.station) !== name(last[0]))
         from = ` ${name(a.station)}`;
     } else if (start !== null && c.steps[0]?.kind === "ride" && name(a.station) !== name(start)) {
@@ -345,6 +346,7 @@ function route(c, names, trips, minTransfer, clock, rejoin = null, start = null)
     }
     parts.push(`${clock(a.dep)}${from} ${trainName(item(trips, s.trip))} → ${clock(b.arr)} ${name(b.station)}`);
     last = [b.station, b.arr];
+    now = Math.max(now, b.arr);
     walked = 0;
     ride++;
   }
@@ -355,6 +357,7 @@ function piecesOf(c, names, trips, minTransfer, clock, fallback = null) {
   const name = (s) => item(names, s);
   const out = [];
   let here = fallback?.start ?? null;
+  let now = here?.[1] ?? -Infinity;
   let ride = 0;
   for (const s of c.steps) {
     if (s.kind === "walk") {
@@ -370,15 +373,17 @@ function piecesOf(c, names, trips, minTransfer, clock, fallback = null) {
           [end, s.to]
         ]
       });
-      if (here !== null)
+      if (here !== null) {
         here = [s.to, end];
+        now = Math.max(now, end);
+      }
       continue;
     }
     const a = s.calls[0], b = s.calls[s.calls.length - 1];
     if (!a || !b || a.dep === null || b.arr === null)
       continue;
     if (here !== null) {
-      const wait = a.dep - here[1];
+      const wait = a.dep - now;
       const missed = ride === 0;
       out.push({
         kind: "wait",
@@ -408,6 +413,7 @@ function piecesOf(c, names, trips, minTransfer, clock, fallback = null) {
       raw
     });
     here = [b.station, b.arr];
+    now = Math.max(now, b.arr);
     ride++;
   }
   return out;
