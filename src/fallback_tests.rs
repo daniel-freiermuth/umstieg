@@ -188,10 +188,8 @@ fn a_change_with_a_two_footpath_walk_gets_its_fallbacks() {
     b.trip("ICE 1", &[("Hbf", "", "09:00"), ("Ziel", "10:00", "")]);
     b.trip("ICE 2", &[("Hbf", "", "09:05"), ("Ziel", "10:05", "")]);
     let tt = b.build("Dorf", "Ziel");
-    let walks = [
-        Walk { footpath: FootpathIdx(0), start: at("08:30") },
-        Walk { footpath: FootpathIdx(1), start: at("08:33") },
-    ];
+    let walks =
+        [Walk { footpath: FootpathIdx(0), start: at("08:30") }, Walk { footpath: FootpathIdx(1), start: at("08:33") }];
     let plan = network(&[run(&tt, "STR 4", "Dorf", "Zentrum"), run(&tt, "ICE 1", "Hbf", "Ziel")], &walks);
     let expected = [(station(&tt, "Zentrum"), at("09:01")), (station(&tt, "Hbf"), at("09:01"))];
     assert_eq!(sources(&tt, &plan, SignedDuration::from_mins(5)).unwrap(), expected);

@@ -9,7 +9,7 @@ use jiff::{SignedDuration, Timestamp};
 
 use crate::checked;
 use crate::reach::{self, Network, Spread};
-use crate::timetable::{CallIdx, StationIdx, Timetable};
+use crate::timetable::{CallIdx, FootpathIdx, PerStation, StationIdx, Timetable};
 use crate::usable::{Pieces, Usable};
 
 /// How long after a missed train fallbacks may leave, and how they're bounded.
@@ -34,19 +34,25 @@ pub fn drawn(net: &Network<'_>, network: &Usable, missed_by: SignedDuration) -> 
 /// there, or one missed by up to `missed_by`): from a minute after the
 /// missed train, once there.
 fn sources(tt: &Timetable, network: &Usable, missed_by: SignedDuration) -> Result<Vec<(StationIdx, Timestamp)>> {
+    // The network's footpaths, each once, as the passes walk them: one or more in a row, the shortest way.
+    let mut out: PerStation<Vec<(FootpathIdx, StationIdx, SignedDuration)>> = tt.per_station(Vec::new());
+    for walk in &network.walks {
+        let fp = tt.footpath(walk.footpath)?;
+        let from = out.get_mut(fp.from)?;
+        if fp.duration >= SignedDuration::ZERO && !from.iter().any(|&(f, _, _)| f == walk.footpath) {
+            from.push((walk.footpath, fp.to, fp.duration));
+        }
+    }
     // Per station where trains leave: where trains arrived, and when.
     let mut ready: HashMap<StationIdx, Vec<Arrived>> = HashMap::new();
     for run in &network.rides {
         for k in run.from.0.saturating_add(1)..=run.to.0 {
             let call = tt.call(run.trip, CallIdx(k))?;
             let Some(arrival) = call.arrival_time() else { continue };
-            ready.entry(call.station).or_default().push((call.station, arrival, arrival));
-            for walk in &network.walks {
-                let fp = tt.footpath(walk.footpath)?;
-                if fp.from == call.station {
-                    let there = checked::later(arrival, fp.duration, "walk after a train")?;
-                    ready.entry(fp.to).or_default().push((call.station, arrival, there));
-                }
+            // Every station reachable on foot, the arrival's own at zero.
+            for (to, d) in reach::shortest_walks(&out, call.station)? {
+                let there = checked::later(arrival, d, "walk after a train")?;
+                ready.entry(to).or_default().push((call.station, arrival, there));
             }
         }
     }

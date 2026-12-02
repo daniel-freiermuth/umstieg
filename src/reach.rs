@@ -514,7 +514,7 @@ impl Walks {
 }
 
 /// Dijkstra over the footpaths `out` from `source`.
-fn shortest_walks(
+pub fn shortest_walks(
     out: &PerStation<Vec<(FootpathIdx, StationIdx, SignedDuration)>>,
     source: StationIdx,
 ) -> Result<HashMap<StationIdx, SignedDuration>> {
