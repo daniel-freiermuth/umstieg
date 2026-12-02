@@ -812,6 +812,42 @@ describe("fallbacks", () => {
     expect(shared.forChange(atAltona, 0).map((f) => f.line)).not.toEqual(first);
   });
 
+  test("candidates boarding right there and all of them, from the same station and time: each its own", () => {
+    // Hbf from 09:01: where the walked change's next train leaves (RB 6 only) and where RE 8 arrives (all).
+    const { w, plan: walked } = walkedChange(
+      [["Hbf", "W", 3]],
+      [
+        "BUS 5",
+        [
+          ["W", "", "09:05"],
+          ["Ziel", "10:00", ""],
+        ],
+      ],
+      [
+        "RB 6",
+        [
+          ["Hbf", "", "09:02"],
+          ["Ziel", "10:05", ""],
+        ],
+      ],
+      [
+        "RE 8",
+        [
+          ["Dorf", "", "08:00"],
+          ["Hbf", "08:50", ""],
+        ],
+      ],
+    );
+    const atHbf = w.plan([
+      ["RE 8", "Dorf", "Hbf"],
+      ["ICE 1", "Hbf", "Ziel"],
+    ]);
+    const shared = w.fallbacks();
+    for (const p of [walked, atHbf, walked])
+      expect(shared.forChange(p, 0).map((f) => f.line)).toEqual(lines(w, p).map(([l]) => l));
+    expect(lines(w, atHbf)).toEqual([["walk 3m to W 09:05 BUS 5 → 10:00 Ziel", "10:00"]]);
+  });
+
   test("a train is taken where it is first caught: changing to it further on leaves earlier and changes more", () => {
     // T calls at B at 09:30 too: S to C for it is beaten.
     const { w, plan } = missedAtB(

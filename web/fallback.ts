@@ -72,12 +72,13 @@ export class Fallbacks {
   /**
    * The best connections from `station` within the window after the missed
    * train, with at most `CHANGES` changes, none missed, at most an hour above
-   * the fastest from there (with any number of changes, as the server bounds
-   * the network it sends).
+   * the fastest from there (with any number of changes, also walking first,
+   * as the server bounds the network it sends); with `rideFirst`, the best of
+   * those boarding a train right there.
    */
-  private candidates(station: number, missed: number, ready: number): Connection[] {
+  private candidates(station: number, missed: number, ready: number, rideFirst = false): Connection[] {
     const after = Math.max(missed + 60e3, ready);
-    const key = `${String(station)}@${String(after)}`;
+    const key = `${String(station)}@${String(after)}${rideFirst ? " ride" : ""}`;
     const known = this.cache.get(key);
     if (known) return known;
     const g = this.ground;
@@ -98,7 +99,7 @@ export class Fallbacks {
         (c) => c.arrival - c.departure,
       ),
     );
-    const found = bestConnections(g.pieces, g.network, { ...limits, maxDuration: fastest + EXTRA }, []);
+    const found = bestConnections(g.pieces, g.network, { ...limits, maxDuration: fastest + EXTRA }, [], { rideFirst });
     // Stryker disable next-line all: a cache, the same found without it.
     this.cache.set(key, found);
     return found;
@@ -128,14 +129,12 @@ export class Fallbacks {
     const boardsAt = item(item(rides, change + 1).calls, 0).station;
     // Stryker disable next-line ConditionalExpression: the same without it: from the same station the same connections twice, each line shown once.
     if (boardsAt !== t.station) {
-      // From there, only what boards a train right there, and doesn't come
-      // back for what is listed from where the train arrived: the fallbacks
-      // are shown from there, so a walk first would be shown as one from
-      // there, and the rest is a second copy.
+      // From there, only what boards a train right there, searched so (a
+      // walk first, beating it, would be shown as one from there), and
+      // doesn't come back for what is listed from where the train arrived:
+      // that is a second copy, and what it beats the listed one beats too.
       const listed = new Set(found.map((c) => way(c.steps)));
-      const fromBoarding = this.candidates(boardsAt, t.departure, t.ready).filter(
-        (c) => c.steps[0]?.kind === "ride" && !ridesBack(c, listed),
-      );
+      const fromBoarding = this.candidates(boardsAt, t.departure, t.ready, true).filter((c) => !ridesBack(c, listed));
       found = once([...found, ...fromBoarding]);
     }
     const ranked = found.map((c) => {
