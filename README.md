@@ -86,25 +86,12 @@ removes it. The list then narrows to the best connections passing every pick,
 also ones beaten overall (marked so): picking
 ICE 593 Ulm → Augsburg lists the 09:21 via Stuttgart, adding ICE 374 Freiburg →
 Offenburg the 08:55 via Mannheim, which the 09:21 beats. The page finds them
-itself, over the drawn network, by McRAPTOR (`web/raptor.ts`, round k boards
-the k-th train): the best by departure, arrival, changes and worst buffer
-within the window, travel time, changes and changes missed by a little. No
-path rules beyond those: the criteria rule out loops and detours, except a
-connection coming back to its start (the origin, or where its first train is
-boarded), which would leave within the window though it really starts later.
-And missed changes don't add up: a train is caught at most `--missed-by`
-before the latest time the connection has reached, not its last arrival, and
-a change's buffer counts from there too (else changing from one S1 to the one
-before it, station by station, missed each change by 5 minutes and ended up 20
-behind). The server's passes keep to the same rule.
-So it also lists walking to the same train's next stop, or riding ahead to
-catch it further on, where that leaves later. Of connections alike in all four
-criteria (the same trains, changing at another station) it lists one; a pick
-of the other finds that. If one is left it is selected. Without picks the
-page lists the best of all, found the same way when it opens. A connection's
-fallbacks are found in the page too, when it is selected (`web/fallback.ts`,
-the server's rules), over the network, which holds every fallback's
-stretches. The
+itself, over the drawn network (`web/raptor.ts`; the rules and how they are
+computed: [ARCHITECTURE.md](ARCHITECTURE.md)). Of connections alike in all
+four criteria (the same trains, changing at another station) it lists one; a
+pick of the other finds that. If one is left it is selected. Without picks
+the page lists the best of all, found the same way when it opens. A
+connection's fallbacks are found in the page too, when it is selected. The
 highlight is what is reachable through every pick; it and the other listed
 connections fade to 30 % once one is selected or previewed. Picks stay marked
 with an orange band. With picks, hovering shows the highlight through the
@@ -190,12 +177,14 @@ and cache hits; `RUST_LOG=debug` also every request to the server itself.
 
 ## How it works
 
-The work is split in two, each defined without reference to how it is
-computed:
+[ARCHITECTURE.md](ARCHITECTURE.md) describes the design in full: the rules,
+how the network and the best connections are computed, why that is exact,
+how it is checked, the known gaps and performance. In short, the work is
+split in two, each defined without reference to how it is computed:
 
 - **The server finds the network:** every ride, wait and walk that *some*
   connection within the limits uses (window, travel time, changes, missed by,
-  walks; below), plus the stretches of every change's fallbacks. It lists no
+  walks), plus the stretches of every change's fallbacks. It lists no
   connections and compares none. Exact and complete, with no effort cap:
   round-based passes from the origin and back from the destination decide
   each step (step 3; `src/reach.rs`).
@@ -204,16 +193,6 @@ computed:
   every pick, by McRAPTOR (`web/raptor.ts`): the list when the plot opens,
   again on each click of a line or station, and a selected connection's
   fallbacks.
-
-Both follow the same rules: the limits, missed changes counted from the
-latest time reached, walks of several footpaths in a row, never back to the
-origin, and no other path rules (no "no station twice", no detour rule). So
-the network is exactly what the page's search can use. Both are checked
-against a brute force trying every path on random timetables.
-
-Not yet alike: the page's fallback search (`web/fallback.ts`, over
-`web/best.ts`) still keeps "no station twice", and the page's McRAPTOR rides
-on past the destination where the server's passes end the ride.
 
 1. **Rough routes** (MOTIS/Transitous): the planner's answers, plus
    origin → hub and hub → destination halves for the stations where those
@@ -262,45 +241,9 @@ on past the destination where the server's passes end the ride.
    (`stoptimes` with `fetchStops`, one request per station) and the report
    says so.
 3. **What the connections use**: every ride, wait and walk some connection
-   within these limits uses, found without listing the connections:
-   - departure inside `--window`, travel time ≤ fastest + `--extra-hours`
-     (the fastest leaving in the window with at most `--max-changes` changes;
-     only if none makes every change, the fastest missing one by up to
-     `--missed-by`); a connection may start with a walk to a nearby stop
-     (Göteborg Central to the bus terminal next door) and then leaves when the
-     walk starts,
-   - at most `--max-changes` changes, any transfer time (short ones flagged;
-     missed by up to `--missed-by` counted too, from the latest time the
-     connection has reached, so that missed changes don't add up),
-   - a walk (to the first train, between trains, into the destination) may
-     take several footpaths in a row, the shortest way,
-   - no other path rules: a connection may pass a station twice (a stop its
-     train doesn't make is no station visited), take a detour (ICE 774 to
-     Kassel, then ICE 772, which also left the origin) or ride away from the
-     destination (S-Bahn Mannheim → Heidelberg for an ECE that skips Mannheim
-     can be worth it). It never comes back to the origin, and arrives where
-     a train first stops at the destination. `--forward-only` requires every
-     train to reduce the best-case remaining travel time (fewer results).
-
-   Round-based passes over the timetable (as RAPTOR's rounds, `src/reach.rs`)
-   find that exactly. Forward from the origin: per train boarded and per
-   place a connection stands ready to go on (a train's arrival, where a walk
-   after it leads), how it can have got there: trains taken, by when it must
-   arrive (its departure plus the travel time limit), the latest time it has
-   reached. Backward from the destination: how it can go on from there:
-   trains still to take, the earliest of them, the latest arrival on the way.
-   A step is drawn iff a way there and a way on fit together (changes, a
-   train not missed by more than allowed, arriving by the deadline). Each
-   place keeps only the ways no other is at least as good as in every
-   respect, so that decision is exact; the property tests check it against
-   every connection found one by one.
-
-   The plot draws what they use, and what the fallbacks of every change on
-   it use: from the change station, leaving within two hours after the
-   missed train, at most three changes, none missed, at most an hour above
-   the fastest from there (with any number of changes, and that fastest
-   too), found by the same passes from every change station at once. The
-   page finds the best connections over that network (above).
+   within the limits uses, and what the fallbacks of every change on it use,
+   found without listing the connections (`src/reach.rs`,
+   `src/fallback.rs`; see [ARCHITECTURE.md](ARCHITECTURE.md)).
 
 4. **Stops of trains only DB boards know**: such a train (no Transitous
    answer rode it) has times only where boards were fetched, and looks like a
@@ -388,6 +331,10 @@ with a key, it is also what tells whether a search passes through Sweden.
 
 ## Development
 
+Before changing the search, read [ARCHITECTURE.md](ARCHITECTURE.md): the
+rules the server and the page share, why the passes are exact, what the
+property tests check and where they fall short.
+
 `just check` runs what must pass: `cargo fmt --check`, clippy with every lint
 as an error, tests and rustdoc. The lint set lives in `Cargo.toml`: clippy's
 `pedantic`, `nursery` and `cargo` groups plus restriction lints against
@@ -416,7 +363,7 @@ Tests: `cargo nextest run` (or `cargo test`) for the Rust code, `cd web && bun
 test` for the page logic; both are part of `just check`. Unit tests sit next to
 each module (`src/<module>_tests.rs`), with timetables written as small tables
 (`src/testkit.rs`) and trimmed real answers of the APIs in `testdata/`; property
-tests compare the search, profile scan and reachability against brute force on
+tests compare the reachability passes and McRAPTOR against brute force on
 random timetables. `src/e2e_tests.rs` runs whole searches and the web front end
 against local stand-ins for Transitous, EFA and the DB API — no test touches the
 network or the user's caches. `just coverage` reports line coverage.
