@@ -77,16 +77,15 @@ class World {
     return new Fallbacks({
       pieces: this.pieces,
       network: this.pieces.map((_, i) => i),
+      // The box is the search's own: fallbacks keep only its tolerance, an hour.
       limits: {
         origin: 0,
         destination: this.station(this.destination),
-        from: 0,
-        until: 0,
-        maxDuration: 0,
-        maxChanges: 0,
+        start: 0,
+        end: 0,
+        extra: 60 * 60e3,
         missedBy: 5 * 60e3,
         minTransfer: 5 * 60e3,
-        lowerBound: null,
       },
       names: this.names,
       trips: this.trips,
@@ -272,7 +271,7 @@ describe("fallbacks", () => {
     ]);
   });
 
-  test("nothing within two hours after the missed train: none", () => {
+  test("no other connection from there: none", () => {
     const w = new World("D");
     w.trip("RE 1", [
       ["A", "", "08:00"],
@@ -282,16 +281,27 @@ describe("fallbacks", () => {
       ["B", "", "09:00"],
       ["D", "09:30", ""],
     ]);
-    w.trip("RE 3", [
-      ["B", "", "11:02"],
-      ["D", "11:30", ""],
-    ]);
     const plan = w.plan([
       ["RE 1", "A", "B"],
       ["RE 2", "B", "D"],
     ]);
     expect(lines(w, plan)).toEqual([]);
     expect(() => w.fallbacks().forChange(plan, 1)).toThrow();
+  });
+
+  test("no window: one leaving hours after the missed train is listed when it lands within the tolerance of the earliest from there", () => {
+    // From B after 09:00: RE 3 at 09:10 lands first, at 12:00; RE 4 leaves at 11:30, two and a
+    // half hours after the missed train, and lands at 12:30, within the hour after; RE 5
+    // lands at 13:01, past it.
+    const { w, plan } = missedAtB(
+      hop("RE 3", "B", "09:10", "D", "12:00"),
+      hop("RE 4", "B", "11:30", "D", "12:30"),
+      hop("RE 5", "B", "12:00", "D", "13:01"),
+    );
+    expect(lines(w, plan)).toEqual([
+      ["09:10 RE 3 → 12:00 D", "12:00"],
+      ["11:30 RE 4 → 12:30 D", "12:30"],
+    ]);
   });
 
   test("after a change with a walk, fallbacks also leave from where the walk led", () => {
@@ -870,7 +880,8 @@ describe("fallbacks", () => {
     expect(lines(w, plan)).toEqual([["09:30 T → 10:30 D", "10:30"]]);
   });
 
-  test("at most an hour slower than the fastest", () => {
+  test("at most the tolerance later than the earliest arrival from there", () => {
+    // X lands first, at 09:40: Y at 10:40 is an hour later, Z at 10:41 a minute past it.
     const { w, plan } = missedAtB(
       [
         "X",
@@ -883,20 +894,20 @@ describe("fallbacks", () => {
         "Y",
         [
           ["B", "", "09:20"],
-          ["D", "10:50", ""],
+          ["D", "10:40", ""],
         ],
       ],
       [
         "Z",
         [
           ["B", "", "09:30"],
-          ["D", "11:01", ""],
+          ["D", "10:41", ""],
         ],
       ],
     );
     expect(lines(w, plan)).toEqual([
       ["09:10 X → 09:40 D", "09:40"],
-      ["09:20 Y → 10:50 D", "10:50"],
+      ["09:20 Y → 10:40 D", "10:40"],
     ]);
   });
 
