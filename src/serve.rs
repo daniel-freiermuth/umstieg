@@ -31,11 +31,10 @@ const KEEP_JOBS: usize = 20;
 /// How long a finished search's sketch waits for its progress page to fetch
 /// the rest (it polls every second) before it is dropped unfetched.
 const SKETCH_KEPT: std::time::Duration = std::time::Duration::from_secs(60);
-/// Options not in the form: text output only, or chosen on the plot page itself
-/// (metric). The services (`Endpoints`) aren't search options at all. `fresh`
-/// is the form's second submit button, not a field.
-const NOT_IN_FORM: [&str; 10] =
-    ["html", "detail", "per_group", "metric", "help", "version", "from_id", "to_id", "via_id", "fresh"];
+/// Options not in the form: clap's own, and the stop ids the form sets itself
+/// for picked stations. The services (`Endpoints`) aren't search options at all.
+/// `fresh` is the form's second submit button, not a field.
+const NOT_IN_FORM: [&str; 6] = ["help", "version", "from_id", "to_id", "via_id", "fresh"];
 /// Options shown folded under "Advanced".
 const ADVANCED: [&str; 6] = ["all", "hubs", "max_nodes", "no_db", "no_trafikverket", "all_stops"];
 
@@ -66,7 +65,7 @@ struct Job {
 /// How a finished search ended.
 enum JobOutcome {
     Plot(plot::Rendered),
-    /// The search ran but found nothing: its text report, which says so.
+    /// The search ran but found nothing: its report, which says so.
     NoConnection {
         report: String,
     },
@@ -430,7 +429,7 @@ async fn run(app: Arc<App>, id: u64, args: SearchArgs) {
                 &args,
                 &app.endpoints,
                 keys,
-                Some(PlotPage { back, details_url: Some(format!("/job/{id}/chains")), sketch }),
+                PlotPage { back, details_url: format!("/job/{id}/chains"), sketch },
                 &events,
             )
             .await
@@ -441,9 +440,9 @@ async fn run(app: Arc<App>, id: u64, args: SearchArgs) {
     let result = match result {
         Ok(outcome) => {
             tracing::info!(secs, "search done");
-            match outcome.plot {
-                Some(plot) => JobOutcome::Plot(plot),
-                None => JobOutcome::NoConnection { report: outcome.text },
+            match outcome {
+                search::Outcome::Plot(plot) => JobOutcome::Plot(plot),
+                search::Outcome::NoConnection { report } => JobOutcome::NoConnection { report },
             }
         }
         Err(e) => {
@@ -480,7 +479,7 @@ async fn status(
         done: bool,
         /// Why the search could not run.
         error: Option<&'a str>,
-        /// The text report of a search that found no connection.
+        /// The report of a search that found no connection.
         no_connection: Option<&'a str>,
         back: String,
         /// What the search has seen since the page last asked.

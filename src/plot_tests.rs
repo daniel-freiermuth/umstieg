@@ -4,11 +4,12 @@ use jiff::SignedDuration;
 use jiff::tz::TimeZone;
 use serde_json::Value;
 
-use super::{Builder, Metric, Plot, heights, render};
+use super::{Builder, Detail, Metric, Plot, heights, render};
 use crate::enumerate::{self, Chain, Limits, Network, Step};
 use crate::fallback::Fallbacks;
 use crate::testkit::{self, at, embedded_json};
 use crate::timetable::{CallIdx, FootpathIdx, StationIdx, Timetable, TripIdx, meters};
+use crate::usable::Usable;
 use crate::zone::berlin;
 
 const MIN: SignedDuration = SignedDuration::from_mins(5);
@@ -152,7 +153,7 @@ fn rides_name_the_cancelled_calls_they_only_pass() {
     // Passed without a time, so without a point to name.
     tt.trips[ice.0].calls[3].cancelled = true;
     let mut network = builder(&tt);
-    let usable = crate::usable::Usable {
+    let usable = Usable {
         rides: vec![crate::usable::RideRun { trip: ice, from: CallIdx(0), to: CallIdx(4) }],
         ..Default::default()
     };
@@ -180,7 +181,7 @@ fn rides_name_the_calls_they_have_no_departure_at() {
     );
     let tt = b.build("X", "C");
     let mut network = builder(&tt);
-    let usable = crate::usable::Usable {
+    let usable = Usable {
         rides: vec![crate::usable::RideRun { trip: ice, from: CallIdx(0), to: CallIdx(4) }],
         ..Default::default()
     };
@@ -215,7 +216,7 @@ fn rides_name_their_first_and_last_call_where_runs_of_the_train_meet() {
         from: CallIdx(from),
         to: CallIdx(to),
     });
-    let usable = crate::usable::Usable { rides: runs.to_vec(), ..Default::default() };
+    let usable = Usable { rides: runs.to_vec(), ..Default::default() };
     let pieces = super::network_pieces(&mut network, &usable).unwrap();
     let spans: Vec<_> = pieces.iter().map(|&i| network.pieces[i].span).collect();
     // Where one run ends and the next starts at the same call, the page counts that call once.
@@ -382,7 +383,8 @@ fn located() -> Timetable {
     tt
 }
 
-fn chains(net: &Network<'_>) -> Vec<enumerate::Group> {
+/// Every connection the enumeration finds from 07:00 to 09:00.
+fn chains(net: &Network<'_>) -> Vec<Chain> {
     let limits = Limits {
         origin: net.tt.origin,
         depart_from: at("07:00"),
@@ -395,28 +397,44 @@ fn chains(net: &Network<'_>) -> Vec<enumerate::Group> {
         forward_only: false,
         max_nodes: 1_000_000,
     };
-    enumerate::group(net.tt, enumerate::enumerate(net, &limits).unwrap().chains).unwrap()
+    enumerate::enumerate(net, &limits).unwrap().chains
+}
+
+fn quiet(_: usize, _: usize) {}
+
+/// The plot of `listed`, shown in Berlin; tests set what they vary.
+fn plot<'a>(listed: &'a [Chain], usable: &'a Usable) -> Plot<'a> {
+    Plot {
+        bounds: bounds(),
+        usable,
+        title: String::new(),
+        subtitle: String::new(),
+        about: Vec::new(),
+        chains: listed,
+        metric: Metric::RemainingTime,
+        min_transfer: MIN,
+        zone: berlin(),
+        back: None,
+        details_url: "/job/1/chains".to_owned(),
+        progress: &quiet,
+    }
+}
+
+/// The page's data for every connection of `tt`, and their details.
+fn rendered(tt: &Timetable, metric: Metric) -> anyhow::Result<(Value, Vec<Detail>)> {
+    let net = Network::new(tt)?;
+    let listed = chains(&net);
+    // Shown in Berlin, whatever the stations' zones (here none).
+    let mut fallbacks = Fallbacks::new(&net, MIN, &berlin());
+    let usable = Usable::default();
+    let plot =
+        Plot { title: "A → C".to_owned(), back: Some("/?from=A&to=C".to_owned()), metric, ..plot(&listed, &usable) };
+    let out = render(&net, &mut fallbacks, &plot)?;
+    Ok((embedded_json(&out.html, "data"), out.details))
 }
 
 fn render_data(tt: &Timetable, metric: Metric) -> anyhow::Result<Value> {
-    let net = Network::new(tt)?;
-    let groups = chains(&net);
-    // Shown in Berlin, whatever the stations' zones (here none).
-    let mut fallbacks = Fallbacks::new(&net, MIN, &berlin());
-    let plot = Plot {
-        bounds: bounds(),
-        usable: &crate::usable::Usable::default(),
-        title: "A → C".to_owned(),
-        subtitle: "sub".to_owned(),
-        groups: &groups,
-        metric,
-        min_transfer: MIN,
-        zone: berlin(),
-        back: Some("/?from=A&to=C".to_owned()),
-        details_url: None,
-        progress: &|_, _| {},
-    };
-    Ok(embedded_json(&render(&net, &mut fallbacks, &plot)?.html, "data"))
+    Ok(rendered(tt, metric)?.0)
 }
 
 fn idx(v: &Value) -> usize {
@@ -434,51 +452,16 @@ fn with_forward_only_the_page_gets_the_least_remaining_times_the_enumeration_kep
     // the page keeps to those the enumeration used, as given, not to its own.
     let mut used = mins([120, 50, 0, 89]);
     used[3] = None;
-    let groups = chains(&net);
+    let listed = chains(&net);
     let mut fallbacks = Fallbacks::new(&net, MIN, &berlin());
+    let usable = Usable::default();
     let plot = Plot {
         bounds: super::Bounds { lower_bound: Some(used.into_iter().collect()), ..bounds() },
-        usable: &crate::usable::Usable::default(),
-        title: "A → C".to_owned(),
-        subtitle: "sub".to_owned(),
-        groups: &groups,
         metric: Metric::Axis,
-        min_transfer: MIN,
-        zone: berlin(),
-        back: None,
-        details_url: None,
-        progress: &|_, _| {},
+        ..plot(&listed, &usable)
     };
     let data = embedded_json(&render(&net, &mut fallbacks, &plot).unwrap().html, "data");
     assert_eq!(data["limits"]["lower_bound"], serde_json::json!([7200, 3000, 0, null]));
-}
-
-#[test]
-fn only_a_served_plot_links_its_logo_to_a_new_search() {
-    let tt = located();
-    let net = Network::new(&tt).unwrap();
-    let groups = chains(&net);
-    for back in [None, Some("/?from=A&to=C".to_owned())] {
-        let served = back.is_some();
-        let mut fallbacks = Fallbacks::new(&net, MIN, &berlin());
-        let plot = Plot {
-            bounds: bounds(),
-            usable: &crate::usable::Usable::default(),
-            title: "A → C".to_owned(),
-            subtitle: "sub".to_owned(),
-            groups: &groups,
-            metric: Metric::Axis,
-            min_transfer: MIN,
-            zone: berlin(),
-            back,
-            details_url: None,
-            progress: &|_, _| {},
-        };
-        let html = render(&net, &mut fallbacks, &plot).unwrap().html;
-        assert_eq!(html.matches("class=\"brand\"").count(), 1);
-        // A file (`umstieg --html`) has no server at `/`: its logo is no link.
-        assert_eq!(html.contains("href=\"/\" title=\"New search\""), served, "served: {served}");
-    }
 }
 
 fn indexes(v: &Value) -> Vec<usize> {
@@ -488,7 +471,7 @@ fn indexes(v: &Value) -> Vec<usize> {
 #[test]
 fn rendered_data_is_consistent() {
     let tt = located();
-    let data = render_data(&tt, Metric::Axis).unwrap();
+    let (data, details) = rendered(&tt, Metric::Axis).unwrap();
     assert_eq!(data["back"], "/?from=A&to=C");
     assert_eq!(data["title"], "A → C");
     assert_eq!(data["tz"], "Europe/Berlin", "the zone of the plot's time axis");
@@ -536,26 +519,21 @@ fn rendered_data_is_consistent() {
     let chains = data["chains"].as_array().unwrap();
     assert_eq!(chains.len(), 3, "ICE with RE 2 or RE 4, and the bus");
     let fallbacks = data["fallbacks"].as_array().unwrap();
-    let details = data["details"].as_array().unwrap();
-    assert_eq!(details.len(), chains.len(), "one per connection, in the page itself");
-    for (c, d) in chains.iter().zip(details) {
+    assert_eq!(details.len(), chains.len(), "one per connection");
+    for (c, d) in chains.iter().zip(&details) {
         assert!(indexes(&c["pieces"]).iter().all(|&i| i < pieces.len()));
-        for r in d["fallbacks"].as_array().unwrap() {
-            assert!(idx(&r[0]) < fallbacks.len());
-        }
+        assert!(d.fallbacks.iter().all(|(i, _)| *i < fallbacks.len()));
     }
     for f in fallbacks {
         assert!(indexes(&f["pieces"]).iter().all(|&i| i < pieces.len()));
     }
 
     // Missing RE 2 at B: RE 4 at 09:40, half an hour late, waited for from 09:10.
-    let (chain, change) =
-        chains.iter().zip(details).find(|(_, d)| d["route"].as_str().unwrap().contains("RE 2")).unwrap();
+    let (chain, change) = chains.iter().zip(&details).find(|(_, d)| d.route.contains("RE 2")).unwrap();
     assert_eq!(chain["header"], "10:00 CEST → 12:00 CEST  2h00  1×  min 10m");
-    let refs = change["fallbacks"].as_array().unwrap();
-    assert_eq!(refs.len(), 1);
-    assert_eq!(refs[0][1], "12:30 CEST (+30m)");
-    let fallback = &fallbacks[idx(&refs[0][0])];
+    assert_eq!(change.fallbacks.len(), 1);
+    assert_eq!(change.fallbacks[0].1, "12:30 CEST (+30m)");
+    let fallback = &fallbacks[change.fallbacks[0].0];
     assert_eq!(fallback["at"], "B");
     let first = &pieces[indexes(&fallback["pieces"])[0]];
     assert_eq!(first["kind"], "wait");
@@ -572,22 +550,9 @@ fn a_missed_changes_fallback_waits_from_the_arrival() {
     let tt = b.build("A", "C");
     let net = Network::new(&tt).unwrap();
     // Listed although missed by four minutes (`--missed-by`).
-    let groups = enumerate::group(&tt, vec![Chain { steps: vec![ride(ice, 0, 1), ride(re, 0, 1)] }]).unwrap();
+    let listed = [Chain { steps: vec![ride(ice, 0, 1), ride(re, 0, 1)] }];
     let mut fallbacks = Fallbacks::new(&net, MIN, &berlin());
-    let plot = Plot {
-        bounds: bounds(),
-        usable: &crate::usable::Usable::default(),
-        title: String::new(),
-        subtitle: String::new(),
-        groups: &groups,
-        metric: Metric::RemainingTime,
-        min_transfer: MIN,
-        zone: berlin(),
-        back: None,
-        details_url: None,
-        progress: &|_, _| {},
-    };
-    let data = embedded_json(&render(&net, &mut fallbacks, &plot).unwrap().html, "data");
+    let data = embedded_json(&render(&net, &mut fallbacks, &plot(&listed, &Usable::default())).unwrap().html, "data");
     let fallbacks = data["fallbacks"].as_array().unwrap();
     assert_eq!(fallbacks.len(), 1);
     let first = &data["pieces"][indexes(&fallbacks[0]["pieces"])[0]];
@@ -601,6 +566,25 @@ fn a_missed_changes_fallback_waits_from_the_arrival() {
 }
 
 #[test]
+fn a_connections_detail_names_every_change_also_one_without_fallbacks() {
+    // ICE 1 A → B, RE 2 B → C, S 3 C → D: if RE 2 is missed at B, RE 6 takes over;
+    // if S 3 is missed at C, nothing goes on within the window.
+    let mut b = testkit::Builder::new();
+    let ice = b.trip("ICE 1", &[("A", "", "08:00"), ("B", "08:50", "")]);
+    let re = b.trip("RE 2", &[("B", "", "09:00"), ("C", "10:00", "")]);
+    let s = b.trip("S 3", &[("C", "", "10:10"), ("D", "10:30", "")]);
+    b.trip("RE 6", &[("B", "", "09:30"), ("D", "11:00", "")]);
+    let tt = b.build("A", "D");
+    let net = Network::new(&tt).unwrap();
+    let listed = [Chain { steps: vec![ride(ice, 0, 1), ride(re, 0, 1), ride(s, 0, 1)] }];
+    let mut fallbacks = Fallbacks::new(&net, MIN, &berlin());
+    let details = render(&net, &mut fallbacks, &plot(&listed, &Usable::default())).unwrap().details;
+    let [detail] = &details[..] else { panic!("one connection: {details:?}") };
+    assert_eq!(detail.changes, [("B".to_owned(), 1), ("C".to_owned(), 0)]);
+    assert_eq!(detail.fallbacks.len(), 1);
+}
+
+#[test]
 fn a_missed_walked_changes_fallbacks_wait_from_when_the_traveller_is_where_they_start() {
     let mut b = testkit::Builder::new();
     let tram = b.trip("STR 4", &[("A", "", "08:00"), ("B", "08:55+10", "")]); // 09:05, at H 09:13
@@ -611,22 +595,9 @@ fn a_missed_walked_changes_fallbacks_wait_from_when_the_traveller_is_where_they_
     let tt = b.build("A", "C");
     let net = Network::new(&tt).unwrap();
     let walk = Step::Walk { footpath: FootpathIdx(0) };
-    let groups = enumerate::group(&tt, vec![Chain { steps: vec![ride(tram, 0, 1), walk, ride(ice, 0, 1)] }]).unwrap();
+    let listed = [Chain { steps: vec![ride(tram, 0, 1), walk, ride(ice, 0, 1)] }];
     let mut fallbacks = Fallbacks::new(&net, MIN, &berlin());
-    let plot = Plot {
-        bounds: bounds(),
-        usable: &crate::usable::Usable::default(),
-        title: String::new(),
-        subtitle: String::new(),
-        groups: &groups,
-        metric: Metric::RemainingTime,
-        min_transfer: MIN,
-        zone: berlin(),
-        back: None,
-        details_url: None,
-        progress: &|_, _| {},
-    };
-    let data = embedded_json(&render(&net, &mut fallbacks, &plot).unwrap().html, "data");
+    let data = embedded_json(&render(&net, &mut fallbacks, &plot(&listed, &Usable::default())).unwrap().html, "data");
     let waits: Vec<_> = data["fallbacks"]
         .as_array()
         .unwrap()
@@ -656,36 +627,52 @@ fn connections_are_listed_feasible_first_then_missed_each_by_departure() {
     let direct = b.trip("RE 1", &[("A", "", "09:00"), ("C", "10:00", "")]);
     let tt = b.build("A", "C");
     let net = Network::new(&tt).unwrap();
-    let chains = vec![
+    let listed = [
         Chain { steps: vec![ride(tram, 0, 1), ride(ice, 0, 1)] },
         Chain { steps: vec![ride(direct, 0, 1)] },
         // Leaves first, but misses ICE 578 by 5 minutes.
         Chain { steps: vec![ride(late, 0, 1), ride(ice, 0, 1)] },
     ];
-    // Grouped, the direct one comes first: it arrives earlier.
-    let groups = enumerate::group(&tt, chains).unwrap();
-    assert_eq!(groups[0].first, direct);
     let mut fallbacks = Fallbacks::new(&net, MIN, &berlin());
-    let plot = Plot {
-        bounds: bounds(),
-        usable: &crate::usable::Usable::default(),
-        title: String::new(),
-        subtitle: String::new(),
-        groups: &groups,
-        metric: Metric::RemainingTime,
-        min_transfer: MIN,
-        zone: berlin(),
-        back: None,
-        details_url: None,
-        progress: &|_, _| {},
-    };
-    let data = embedded_json(&render(&net, &mut fallbacks, &plot).unwrap().html, "data");
+    let data = embedded_json(&render(&net, &mut fallbacks, &plot(&listed, &Usable::default())).unwrap().html, "data");
     let chains = data["chains"].as_array().unwrap();
     let listed: Vec<(&str, bool)> = chains
         .iter()
         .map(|c| (c["header"].as_str().unwrap().split(" →").next().unwrap(), c["missed"].as_bool().unwrap()))
         .collect();
     assert_eq!(listed, [("10:50 CEST", false), ("11:00 CEST", false), ("10:40 CEST", true)], "{chains:?}");
+}
+
+#[test]
+fn connections_alike_in_departure_and_arrival_come_fewer_changes_first_whatever_order_they_were_found_in() {
+    let mut b = testkit::Builder::new();
+    let s1 = b.trip("S1", &[("A", "", "08:50"), ("B", "09:00", "")]);
+    let ice = b.trip("ICE 203", &[("B", "", "09:30"), ("C", "10:30", "")]);
+    let out = b.trip("RB 2", &[("B", "", "09:05"), ("D", "09:10", "")]);
+    let back = b.trip("RB 3", &[("D", "", "09:15"), ("B", "09:20", "")]);
+    let tt = b.build("A", "C");
+    let net = Network::new(&tt).unwrap();
+    let direct = Chain { steps: vec![ride(s1, 0, 1), ride(ice, 0, 1)] };
+    let detour = Chain { steps: vec![ride(s1, 0, 1), ride(out, 0, 1), ride(back, 0, 1), ride(ice, 0, 1)] };
+    for listed in [[direct.clone(), detour.clone()], [detour, direct]] {
+        let mut fallbacks = Fallbacks::new(&net, MIN, &berlin());
+        let data =
+            embedded_json(&render(&net, &mut fallbacks, &plot(&listed, &Usable::default())).unwrap().html, "data");
+        let changes: Vec<usize> = data["chains"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|c| {
+                c["header"]
+                    .as_str()
+                    .unwrap()
+                    .split("  ")
+                    .find(|p| p.ends_with('×'))
+                    .map_or(0, |p| p.trim_end_matches('×').parse().unwrap())
+            })
+            .collect();
+        assert_eq!(changes, [1, 3]);
+    }
 }
 
 #[test]
@@ -744,27 +731,15 @@ proptest::proptest! {
 fn drawing_reports_the_connections_done() {
     let tt = located();
     let net = Network::new(&tt).unwrap();
-    let groups = chains(&net);
+    let listed = chains(&net);
     let mut fallbacks = Fallbacks::new(&net, MIN, &berlin());
     let reports = std::sync::Mutex::new(Vec::new());
     let progress = |done, total| reports.lock().unwrap().push((done, total));
-    let plot = Plot {
-        bounds: bounds(),
-        usable: &crate::usable::Usable::default(),
-        title: String::new(),
-        subtitle: String::new(),
-        groups: &groups,
-        metric: Metric::Axis,
-        min_transfer: MIN,
-        back: None,
-        details_url: Some("/job/1/chains".to_owned()),
-        zone: berlin(),
-        progress: &progress,
-    };
+    let usable = Usable::default();
+    let plot = Plot { progress: &progress, ..plot(&listed, &usable) };
     let rendered = render(&net, &mut fallbacks, &plot).unwrap();
     // Tests report before every connection.
     assert_eq!(*reports.lock().unwrap(), [(0, 3), (1, 3), (2, 3)]);
-    assert_eq!(embedded_json(&rendered.html, "data")["details"], Value::Null, "not embedded");
     assert_eq!(rendered.details.len(), 3);
 }
 
@@ -786,20 +761,7 @@ fn the_network_is_drawn_from_what_the_connections_use() {
     );
     let net = Network::new(&tt).unwrap();
     let mut fallbacks = Fallbacks::new(&net, MIN, &berlin());
-    let plot = Plot {
-        bounds: bounds(),
-        usable: &used,
-        title: String::new(),
-        subtitle: String::new(),
-        groups: &[],
-        metric: Metric::RemainingTime,
-        min_transfer: MIN,
-        zone: berlin(),
-        back: None,
-        details_url: None,
-        progress: &|_, _| {},
-    };
-    let data = embedded_json(&render(&net, &mut fallbacks, &plot).unwrap().html, "data");
+    let data = embedded_json(&render(&net, &mut fallbacks, &plot(&[], &used)).unwrap().html, "data");
     let drawn: Vec<(String, Vec<(i64, usize)>)> = indexes(&data["network"])
         .into_iter()
         .map(|i| {

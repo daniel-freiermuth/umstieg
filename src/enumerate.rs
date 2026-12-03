@@ -1,7 +1,7 @@
 //! Every connection within the limits, not just the Pareto-optimal ones.
 
 use std::cmp::Reverse;
-use std::collections::{BinaryHeap, HashMap, HashSet};
+use std::collections::{BinaryHeap, HashSet};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
@@ -34,7 +34,7 @@ pub struct Limits {
     pub max_nodes: usize,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Step {
     Ride { trip: TripIdx, board: CallIdx, alight: CallIdx },
     Walk { footpath: FootpathIdx },
@@ -1139,40 +1139,6 @@ pub fn best(tt: &Timetable, chains: Vec<Chain>) -> Result<Vec<Chain>> {
         }
     }
     Ok(kept.into_iter().map(|(_, c)| c).collect())
-}
-
-/// Connections sharing first and last train.
-pub struct Group {
-    pub first: TripIdx,
-    pub last: TripIdx,
-    pub chains: Vec<Chain>,
-}
-
-/// Groups by (first train, last train), each sorted feasible first, then by
-/// arrival, changes, buffer; groups ordered by their best connection.
-pub fn group(tt: &Timetable, chains: Vec<Chain>) -> Result<Vec<Group>> {
-    type Key = (bool, Timestamp, usize, Reverse<SignedDuration>);
-    let key = |c: &Chain| -> Result<Key> {
-        let slack = c.min_slack(tt)?.unwrap_or(SignedDuration::MAX);
-        Ok((slack < SignedDuration::ZERO, c.arrival(tt)?, c.changes(), Reverse(slack)))
-    };
-    let mut groups: HashMap<(TripIdx, TripIdx), Vec<(Key, Chain)>> = HashMap::new();
-    for chain in chains {
-        let first = chain.rides().next().context("connection without a train")?.trip;
-        let last = chain.rides().last().map_or(first, |ride| ride.trip);
-        groups.entry((first, last)).or_default().push((key(&chain)?, chain));
-    }
-    let mut out = groups
-        .into_iter()
-        .map(|((first, last), mut chains)| {
-            chains.sort_by_key(|&(key, _)| key);
-            let (best, chain) = chains.first().context("empty group")?;
-            let order = (*best, chain.departure(tt)?);
-            Ok((order, Group { first, last, chains: chains.into_iter().map(|(_, c)| c).collect() }))
-        })
-        .collect::<Result<Vec<_>>>()?;
-    out.sort_by_key(|&(order, _)| order);
-    Ok(out.into_iter().map(|(_, g)| g).collect())
 }
 
 #[cfg(test)]

@@ -4,12 +4,12 @@ use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
 
 use super::{
-    Endpoints, Event, Report, SearchArgs, bundled_zone, check_via_ids, dated_at, etc_timezone_zone, extra_time,
-    machine_zone, parse_time_in, ride_source, time_zone,
+    Endpoints, Event, Outcome, PlotPage, Report, SearchArgs, bundled_zone, check_via_ids, dated_at, etc_timezone_zone,
+    extra_time, machine_zone, parse_time_in, time_zone,
 };
 use crate::enumerate::{self, Limits, Network};
 use crate::testkit::{self, Builder, at};
-use crate::timetable::{CallIdx, StationIdx, TripIdx};
+use crate::timetable::{CallIdx, TripIdx};
 use crate::zone::berlin;
 
 const UTC: &TimeZone = &TimeZone::UTC;
@@ -111,14 +111,45 @@ fn extra_hours_out_of_range_are_an_error() {
     }
 }
 
-/// The search options of `argv` (after the program name).
-fn search_args(argv: &[&str]) -> SearchArgs {
+/// The search options of `argv` (after the program name), as the form's fields parse.
+fn parsed(argv: &[&str]) -> Result<SearchArgs, clap::Error> {
     #[derive(clap::Parser)]
     struct Line {
         #[command(flatten)]
         args: SearchArgs,
     }
-    Line::try_parse_from(std::iter::once("umstieg").chain(argv.iter().copied())).unwrap().args
+    Line::try_parse_from(std::iter::once("umstieg").chain(argv.iter().copied())).map(|l| l.args)
+}
+
+fn search_args(argv: &[&str]) -> SearchArgs {
+    parsed(argv).unwrap()
+}
+
+#[test]
+fn out_of_range_options_are_rejected_instead_of_overflowing() {
+    let cases = [
+        ("--window", "99999999999999"),
+        ("--window", "-1"),
+        ("--window", "10081"),
+        ("--extra-hours", "1e300"),
+        ("--extra-hours", "NaN"),
+        ("--extra-hours", "inf"),
+        ("--extra-hours", "-1"),
+        ("--min-transfer", "99999999999999"),
+        ("--min-transfer", "-5"),
+        ("--missed-by", "99999999999999"),
+        ("--max-changes", "101"),
+        ("--max-nodes", "-1"),
+    ];
+    for (option, value) in cases {
+        let Err(error) = parsed(&["A", "B", &format!("{option}={value}")]) else {
+            panic!("{option} {value} accepted");
+        };
+        assert_eq!(error.kind(), clap::error::ErrorKind::ValueValidation, "{option} {value}: {error}");
+    }
+    let extremes = ["--window=10080", "--extra-hours=168", "--min-transfer=0", "--missed-by=0", "--max-changes=100"];
+    let search = search_args(&["A", "B"].into_iter().chain(extremes).collect::<Vec<_>>());
+    assert_eq!((search.window, search.extra_hours, search.max_changes), (10080, 168.0, 100));
 }
 
 #[test]
@@ -327,13 +358,13 @@ fn with_tz_unset_etc_timezone_names_the_zone_of_the_localtime_copy() {
     with(Some("Europe/Stockholm\n"), None, "none");
 }
 
-/// The report for `tt`, departing 08:00–09:00, changes taking no time at all.
-fn report(tt: crate::timetable::Timetable) -> String {
+/// What the search of `tt` comes to, departing 08:00–09:00, changes taking no time at all.
+fn report(tt: crate::timetable::Timetable) -> Outcome {
     report_with(tt, None)
 }
 
 /// [`report`], the planner's first answer leaving and arriving then.
-fn report_with(tt: crate::timetable::Timetable, planner_first: Option<(Timestamp, Timestamp)>) -> String {
+fn report_with(tt: crate::timetable::Timetable, planner_first: Option<(Timestamp, Timestamp)>) -> Outcome {
     let args = search_args(&["A", "C"]);
     let limits = Limits {
         origin: tt.origin,
@@ -369,10 +400,22 @@ fn report_with(tt: crate::timetable::Timetable, planner_first: Option<(Timestamp
         time: at("08:00"),
         depart_until: at("09:00"),
         min_transfer: SignedDuration::ZERO,
-        plot: None,
+        plot: PlotPage { back: None, details_url: "/details".to_owned(), sketch: crate::sketch::Sketch::default() },
     };
     let (stages, _) = tokio::sync::mpsc::unbounded_channel();
-    report.write(&stages).unwrap().text
+    report.write(&stages).unwrap()
+}
+
+/// The plot's subtitle: when it departs and what was found.
+fn subtitle(outcome: Outcome) -> String {
+    let Outcome::Plot(plot) = outcome else { panic!("no plot") };
+    testkit::embedded_json(&plot.html, "data")["subtitle"].as_str().unwrap().to_owned()
+}
+
+/// The report of no connection found.
+fn no_connection(outcome: Outcome) -> String {
+    let Outcome::NoConnection { report } = outcome else { panic!("a plot") };
+    report
 }
 
 #[test]
@@ -380,17 +423,15 @@ fn a_change_without_slack_is_made_not_missed() {
     let mut b = Builder::new();
     b.trip("RE 1", &[("A", "", "08:00"), ("B", "09:00", "")]);
     b.trip("RE 2", &[("B", "", "09:00"), ("C", "10:00", "")]);
-    let text = report(b.build("A", "C"));
-    let summary = text.lines().find(|l| l.starts_with("fastest ")).unwrap();
-    assert!(summary.contains(" · 1 connections in 1 groups ("), "{text}");
-    assert!(!text.contains("missed"), "{text}");
+    let summary = subtitle(report(b.build("A", "C")));
+    assert!(summary.ends_with(" · 1 connections"), "{summary}");
+    assert!(!summary.contains("missed"), "{summary}");
 
     let mut b = Builder::new();
     b.trip("RE 1", &[("A", "", "08:00"), ("B", "09:00+1", "")]);
     b.trip("RE 2", &[("B", "", "09:00"), ("C", "10:00", "")]);
-    let text = report(b.build("A", "C"));
-    let summary = text.lines().find(|l| l.starts_with("fastest ")).unwrap();
-    assert!(summary.contains(" · 1 connections in 1 groups, 1 with a change missed by ≤ 5m ("), "{text}");
+    let summary = subtitle(report(b.build("A", "C")));
+    assert!(summary.contains(" · 1 connections, 1 with a change missed by ≤ 5m"), "{summary}");
 }
 
 #[test]
@@ -401,9 +442,9 @@ fn without_a_connection_the_report_says_when_the_planners_first_leaves() {
         b.trip("Bus 670", &[("A", "", "18:26"), ("C", "19:09", "")]);
         b.build("A", "C")
     };
-    let plain = report(tt());
+    let plain = no_connection(report(tt()));
     assert!(plain.contains("No connection found."), "{plain}");
-    let told = report_with(tt(), Some((at("18:26"), at("19:09"))));
+    let told = no_connection(report_with(tt(), Some((at("18:26"), at("19:09")))));
     let added: Vec<&str> = told.lines().filter(|l| !plain.lines().any(|p| p == *l)).collect();
     assert!(matches!(added[..], [line] if line.contains("18:26") && line.contains("19:09")), "{told}");
 }
@@ -523,26 +564,4 @@ fn the_drawn_network_holds_the_fallbacks_too() {
     let drawn = super::drawn(&tt, &[chain], &mut fallbacks, SignedDuration::from_mins(5)).unwrap();
     let trips: Vec<TripIdx> = drawn.rides.iter().map(|r| r.trip).collect();
     assert_eq!(trips, [re1, re2, re3]);
-}
-
-#[test]
-fn ride_source_names_the_board_feed_the_times_come_from() {
-    let call = |from_board, trafikverket| crate::timetable::Call {
-        station: StationIdx(0),
-        arrival: None,
-        departure: None,
-        platform: None,
-        cancelled: false,
-        from_board,
-        trafikverket,
-    };
-    let (db, tv, t) = (call(true, false), call(true, true), call(false, false));
-    assert_eq!(ride_source(&db, &db), "DB");
-    assert_eq!(ride_source(&db, &t), "DB/T");
-    assert_eq!(ride_source(&t, &db), "DB/T");
-    assert_eq!(ride_source(&t, &t), "T");
-    // A Swedish train from Trafikverket's run isn't DB's.
-    assert_eq!(ride_source(&tv, &tv), "TV");
-    assert_eq!(ride_source(&tv, &t), "TV/T");
-    assert_eq!(ride_source(&t, &tv), "TV/T");
 }

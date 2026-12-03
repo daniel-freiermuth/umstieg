@@ -30,21 +30,17 @@ mod testkit;
 use std::io::IsTerminal;
 use std::net::SocketAddr;
 
-use anyhow::{Context, Result};
+use anyhow::Result;
 use clap::{Parser, Subcommand};
 use tracing_subscriber::EnvFilter;
 
-/// Lists every public transport connection within limits, including those
-/// journey planners hide, grouped by first and last train.
+/// Finds every public transport connection within limits, including those
+/// journey planners hide, and plots them in the browser.
 #[derive(Parser)]
-#[command(version, args_conflicts_with_subcommands = true, subcommand_negates_reqs = true)]
+#[command(version)]
 struct Cli {
     #[command(subcommand)]
-    command: Option<Command>,
-    #[command(flatten)]
-    search: Option<search::SearchArgs>,
-    #[command(flatten)]
-    endpoints: search::Endpoints,
+    command: Command,
 }
 
 #[derive(Subcommand)]
@@ -72,39 +68,15 @@ fn parallel(s: &str) -> Result<usize, String> {
 }
 
 #[tokio::main]
-#[expect(clippy::print_stdout, clippy::print_stderr, reason = "the command line's report and warnings")]
 async fn main() -> Result<()> {
-    let cli = Cli::parse();
+    let Cli { command: Command::Serve { addr, parallel, endpoints } } = Cli::parse();
     // Operator logs on stderr (the journal under systemd), filtered by RUST_LOG.
-    // The server logs its jobs by default; the command line shows its report and
-    // warnings already, so it logs only when asked.
-    let default = if cli.command.is_some() { "info" } else { "off" };
     tracing_subscriber::fmt()
-        .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new(default)))
+        .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")))
         .with_writer(std::io::stderr)
         .with_ansi(std::io::stderr().is_terminal())
         .init();
-    if let Some(Command::Serve { addr, parallel, endpoints }) = cli.command {
-        return serve::serve(addr, parallel, endpoints).await;
-    }
-    let args = cli.search.context("FROM and TO are required")?;
-    let events = |event: search::Event<'_>| {
-        if let search::Event::Warning(warning) = event {
-            eprintln!("warning: {warning}");
-        }
-    };
-    let plot = args.html.as_ref().map(|_| search::PlotPage {
-        back: None,
-        details_url: None,
-        sketch: sketch::Sketch::default(),
-    });
-    let outcome = search::run(&args, &cli.endpoints, keys::Keys::load()?, plot, &events).await?;
-    print!("{}", outcome.text);
-    if let (Some(path), Some(plot)) = (&args.html, &outcome.plot) {
-        std::fs::write(path, &plot.html).with_context(|| format!("writing {}", path.display()))?;
-        println!("\nPlot written to {}", path.display());
-    }
-    Ok(())
+    serve::serve(addr, parallel, endpoints).await
 }
 
 #[cfg(test)]

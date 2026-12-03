@@ -687,15 +687,12 @@ fn at(hhmm: &str) -> String {
     format!("{} {hhmm}", day())
 }
 
-/// Amsel → Zielhafen Hbf from 08:00 for an hour, every connection listed,
-/// unless `extra` says otherwise.
 /// Amsel → Zielhafen Hbf from 08:00 Berlin time for an hour, every connection
 /// listed, unless `extra` says otherwise.
 fn args(extra: &[&str]) -> SearchArgs {
     let start = start_at();
     let mut argv = vec!["umstieg", "Amsel", "Zielhafen Hbf"];
-    let defaults =
-        [("--at", start.as_str()), ("--time-zone", "Europe/Berlin"), ("--window", "60"), ("--per-group", "0")];
+    let defaults = [("--at", start.as_str()), ("--time-zone", "Europe/Berlin"), ("--window", "60")];
     for (option, default) in defaults {
         if !extra.contains(&option) {
             argv.extend([option, default]);
@@ -722,40 +719,66 @@ fn fake_keys() -> anyhow::Result<Keys> {
     Ok(keys(true))
 }
 
+/// A search's outcome as the page shows it.
 struct Searched {
+    /// The plot's data; null if no connection was found.
+    data: Value,
+    /// The connections' details, as the page fetches them.
+    details: Vec<crate::plot::Detail>,
+    /// Title and subtitle, what the search did and where the data comes from,
+    /// then a line per connection, header and route, in the page's order;
+    /// without a plot, the report of no connection found.
     text: String,
-    html: Option<String>,
     warnings: Vec<String>,
 }
 
-async fn search(stand_in: &StandIn, extra: &[&str], with_credentials: bool, plot: bool) -> anyhow::Result<Searched> {
+fn plot_page(sketch: Sketch) -> PlotPage {
+    PlotPage { back: None, details_url: "/job/1/chains".to_owned(), sketch }
+}
+
+async fn search(stand_in: &StandIn, extra: &[&str], with_credentials: bool) -> anyhow::Result<Searched> {
     let warnings = Mutex::new(Vec::new());
     let events = |event: Event<'_>| {
         if let Event::Warning(w) = event {
             warnings.lock().unwrap().push(w.to_owned());
         }
     };
-    let outcome = search::run(
-        &args(extra),
-        &stand_in.endpoints(),
-        keys(with_credentials),
-        plot.then_some(PlotPage { back: None, details_url: None, sketch: Sketch::default() }),
-        &events,
-    )
-    .await?;
-    Ok(Searched { text: outcome.text, html: outcome.plot.map(|p| p.html), warnings: warnings.into_inner().unwrap() })
+    let outcome =
+        search::run(&args(extra), &stand_in.endpoints(), keys(with_credentials), plot_page(Sketch::default()), &events)
+            .await?;
+    Ok(searched(outcome, warnings.into_inner().unwrap()))
 }
 
-/// Group headers and connection lines of a report.
-fn listing(text: &str) -> Vec<&str> {
-    text.lines().filter(|l| l.starts_with('■') || is_connection(l)).collect()
+/// `outcome` as the page shows it.
+fn searched(outcome: search::Outcome, warnings: Vec<String>) -> Searched {
+    match outcome {
+        search::Outcome::Plot(plot) => {
+            let data = testkit::embedded_json(&plot.html, "data");
+            let about: Vec<&str> = data["about"].as_array().unwrap().iter().map(|l| l.as_str().unwrap()).collect();
+            let lines: Vec<String> = data["chains"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .zip(&plot.details)
+                .map(|(c, d)| format!("  {}   {}", c["header"].as_str().unwrap(), d.route))
+                .collect();
+            let (title, subtitle) = (data["title"].as_str().unwrap(), data["subtitle"].as_str().unwrap());
+            let text = format!("{title}, {subtitle}\n{}\n\n{}\n", about.join("\n"), lines.join("\n"));
+            Searched { data, details: plot.details, text, warnings }
+        }
+        search::Outcome::NoConnection { report } => {
+            Searched { data: Value::Null, details: Vec::new(), text: report, warnings }
+        }
+    }
 }
 
+/// What was found: "fastest 2h01 · limits: … · 6 connections, 1 with a change missed …".
 fn summary(text: &str) -> &str {
-    text.lines().find(|l| l.starts_with("fastest ")).unwrap_or_else(|| panic!("no summary in\n{text}"))
+    let first = text.lines().next().unwrap_or_default();
+    first.find("fastest ").and_then(|at| first.get(at..)).unwrap_or_else(|| panic!("no summary in\n{text}"))
 }
 
-/// "  08:10 CET → 10:30 CET …", not the indented data credits.
+/// "  08:10 CET → 10:30 CET …", not the data credits.
 fn is_connection(line: &str) -> bool {
     line.strip_prefix("  ").is_some_and(|l| l.starts_with(|c: char| c.is_ascii_digit()))
 }
@@ -771,50 +794,42 @@ fn connection_lines(text: &str) -> Vec<&str> {
 async fn live_search_lists_every_connection_with_delays_and_markers() {
     let _serial = SERIAL.lock().await;
     let stand_in = StandIn::start(Efa::Working).await;
-    let found = search(&stand_in, &[], true, false).await.unwrap();
+    let found = search(&stand_in, &[], true).await.unwrap();
     let text = &found.text;
 
     assert!(found.warnings.is_empty(), "{:?}", found.warnings);
     assert!(text.starts_with("Amsel → Zielhafen Hbf, departing "), "{text}");
     assert!(text.contains("rough routes via Bergstadt Hbf ·"), "{text}");
     assert!(text.contains("\nstations found along trains' routes: Kreuzhausen\n"), "{text}");
-    assert!(
-        summary(text).starts_with(
-            "fastest 2h01 · limits: ≤ 5h01 travel time, ≤ 15 changes · 6 connections in 6 groups, \
-             1 with a change missed by ≤ 5m ("
-        ),
-        "{text}"
+    assert_eq!(
+        summary(text),
+        "fastest 2h01 · limits: ≤ 5h01 travel time, ≤ 15 changes · 6 connections, 1 with a change missed by ≤ 5m",
     );
+    // Feasible ones by departure (then arrival), then the missed one.
     let expected = [
-        "■ S1 (31101) … ICE 101  (1)",
-        "  08:10 CET → 10:30 CET  2h20  1×  min 30m   08:10 CET S1 (31101) → 08:40 CET Bergstadt Hbf ‖30m‖ 09:10 CET ICE 101 → 10:30 CET Zielhafen Hbf",
-        "■ STR 4 … ICE 101  (1)",
         "  08:05 CET → 10:30 CET  2h25  1×  min 21m   08:05 CET STR 4 → 08:41 CET Bergstadt Zentrum ‖21m walk 8m‖ \
          09:10 CET Bergstadt Hbf ICE 101 → 10:30 CET Zielhafen Hbf",
-        "■ S1 (31101) … ICE 203  (1)",
-        "  08:10 CET → 10:49 CET  2h39  1×  min 50m   08:10 CET S1 (31101) → 08:40 CET Bergstadt Hbf ‖50m‖ 09:30 CET ICE 203 → 10:49 CET (+4) Zielhafen Hbf",
-        "■ STR 4 … ICE 203  (1)",
         "  08:05 CET → 10:49 CET  2h44  1×  min 41m   08:05 CET STR 4 → 08:41 CET Bergstadt Zentrum ‖41m walk 8m‖ \
          09:30 CET Bergstadt Hbf ICE 203 → 10:49 CET (+4) Zielhafen Hbf",
-        "■ S1 (31103) … ICE 203  (1)",
+        "  08:10 CET → 10:30 CET  2h20  1×  min 30m   08:10 CET S1 (31101) → 08:40 CET Bergstadt Hbf ‖30m‖ 09:10 CET ICE 101 → 10:30 CET Zielhafen Hbf",
+        "  08:10 CET → 10:49 CET  2h39  1×  min 50m   08:10 CET S1 (31101) → 08:40 CET Bergstadt Hbf ‖50m‖ 09:30 CET ICE 203 → 10:49 CET (+4) Zielhafen Hbf",
         "  08:48 CET → 10:49 CET  2h01  1×  min 18m   08:48 CET (+8) S1 (31103) → 09:12 CET (+6) Bergstadt Hbf ‖18m‖ 09:30 CET ICE 203 → 10:49 CET (+4) Zielhafen Hbf",
-        "■ S1 (31103) … ICE 101  (1)",
         "  08:48 CET → 10:30 CET  1h42  1×  min missed 2m✗   08:48 CET (+8) S1 (31103) → 09:12 CET (+6) Bergstadt Hbf ‖missed 2m✗‖ 09:10 CET ICE 101 → 10:30 CET Zielhafen Hbf",
     ];
-    assert_eq!(listing(text), expected, "{text}");
-    assert!(text.ends_with("live data where available.\n      Deutsche Bahn Timetables API.\n"), "{text}");
+    assert_eq!(connection_lines(text), expected, "{text}");
+    assert!(text.contains("\nData: Transitous, https://transitous.org/sources/ — live data where available.\nDeutsche Bahn Timetables API.\n"), "{text}");
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn trains_only_db_boards_know_get_their_stops_from_transitous() {
     let _serial = SERIAL.lock().await;
     let stand_in = StandIn::with_flix().await;
-    let found = search(&stand_in, &[], true, true).await.unwrap();
+    let found = search(&stand_in, &[], true).await.unwrap();
     assert!(found.warnings.is_empty(), "{:?}", found.warnings);
     let flx = "08:55 CET FLX 1236 → 10:40 CET Zielhafen Hbf";
     assert!(found.text.contains(flx), "{}", found.text);
     // In the plot the ride passes the stops only Transitous' trip has.
-    let data = testkit::embedded_json(found.html.as_deref().unwrap(), "data");
+    let data = &found.data;
     let names = data["names"].as_array().unwrap();
     let ride = data["pieces"]
         .as_array()
@@ -858,8 +873,7 @@ async fn a_search_draws_its_ends_answers_timetable_and_the_trains_it_asks_about_
     let _serial = SERIAL.lock().await;
     let stand_in = StandIn::with_flix().await;
     let (sketch, drawn) = testkit::recording();
-    let plot = Some(PlotPage { back: None, details_url: None, sketch });
-    search::run(&args(&[]), &stand_in.endpoints(), keys(true), plot, &|_| {}).await.unwrap();
+    search::run(&args(&[]), &stand_in.endpoints(), keys(true), plot_page(sketch), &|_| {}).await.unwrap();
     let drawn = testkit::taken(&drawn);
     let kinds: Vec<&str> = drawn
         .iter()
@@ -949,22 +963,18 @@ async fn detours_are_pruned_unless_kept() {
     let stand_in = StandIn::start(Efa::Working).await;
     let detour = "  08:10 CET → 10:49 CET  2h39  2×  min 24m   08:10 CET S1 (31101) → 08:40 CET Bergstadt Hbf ‖30m‖ 09:10 CET ICE 101 \
                   → 09:40 CET Kreuzhausen ‖24m‖ 10:04 CET (+4) ICE 203 → 10:49 CET (+4) Zielhafen Hbf";
-    let pruned = search(&stand_in, &[], true, false).await.unwrap();
+    let pruned = search(&stand_in, &[], true).await.unwrap();
     assert!(!pruned.text.contains("09:40 CET Kreuzhausen"), "{}", pruned.text);
 
-    let kept = search(&stand_in, &["--keep-detours"], true, false).await.unwrap();
+    let kept = search(&stand_in, &["--keep-detours"], true).await.unwrap();
     let text = &kept.text;
     // The detour after the missed change misses it too.
-    assert!(summary(text).contains(" · 9 connections in 6 groups, 2 with a change missed"), "{text}");
-    // Same arrival, one change more: after the direct connection of its group.
-    let lines = listing(text);
-    let group = lines.iter().position(|l| *l == "■ S1 (31101) … ICE 203  (2)").unwrap_or_else(|| panic!("{text}"));
-    assert!(lines[group + 1].ends_with("‖50m‖ 09:30 CET ICE 203 → 10:49 CET (+4) Zielhafen Hbf"), "{text}");
-    assert_eq!(lines[group + 2], detour);
-    // A detour after a missed change is listed with it, sorted after the feasible one.
-    let group = lines.iter().position(|l| *l == "■ S1 (31103) … ICE 203  (2)").unwrap_or_else(|| panic!("{text}"));
-    assert!(lines[group + 1].contains("‖18m‖"), "{text}");
-    assert!(lines[group + 2].contains("‖missed 2m✗‖ 09:10 CET ICE 101 → 09:40 CET Kreuzhausen ‖24m‖"), "{text}");
+    assert!(summary(text).contains(" · 9 connections, 2 with a change missed"), "{text}");
+    let lines = connection_lines(text);
+    let at = |part: &str| lines.iter().position(|l| l.contains(part)).unwrap_or_else(|| panic!("no {part} in\n{text}"));
+    let feasible = lines.iter().position(|l| *l == detour).unwrap_or_else(|| panic!("{text}"));
+    // A detour after a missed change is listed with the missed ones, after every feasible one.
+    assert!(feasible < at("‖missed 2m✗‖ 09:10 CET ICE 101 → 09:40 CET Kreuzhausen ‖24m‖"), "{text}");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -973,15 +983,15 @@ async fn missed_by_bounds_the_listed_missed_changes() {
     let stand_in = StandIn::start(Efa::Working).await;
     // S1 31103 reaches Bergstadt at 09:12, ICE 101 leaves at 09:10.
     for (missed_by, listed) in [("0", false), ("1", false), ("2", true), ("5", true)] {
-        let found = search(&stand_in, &["--missed-by", missed_by], true, false).await.unwrap();
+        let found = search(&stand_in, &["--missed-by", missed_by], true).await.unwrap();
         let text = &found.text;
         assert_eq!(text.contains("‖missed 2m✗‖ 09:10 CET ICE 101"), listed, "--missed-by {missed_by}:\n{text}");
         let counts = if listed {
-            format!("6 connections in 6 groups, 1 with a change missed by ≤ {missed_by}m (")
+            format!(" · 6 connections, 1 with a change missed by ≤ {missed_by}m")
         } else {
-            "5 connections in 5 groups (".to_owned()
+            " · 5 connections".to_owned()
         };
-        assert!(summary(text).contains(&counts), "--missed-by {missed_by}:\n{text}");
+        assert!(summary(text).ends_with(&counts), "--missed-by {missed_by}:\n{text}");
     }
 }
 
@@ -990,11 +1000,11 @@ async fn planned_ignores_delays_but_keeps_cancellations() {
     let _serial = SERIAL.lock().await;
     let stand_in = StandIn::start(Efa::Working).await;
     for (min_transfer, buffer) in [("5", "4m⚠"), ("4", "4m")] {
-        let found = search(&stand_in, &["--planned", "--min-transfer", min_transfer], true, false).await.unwrap();
+        let found = search(&stand_in, &["--planned", "--min-transfer", min_transfer], true).await.unwrap();
         let text = &found.text;
-        assert!(text.lines().next().unwrap().ends_with(" · planned times, delays ignored"), "{text}");
+        assert!(text.lines().next().unwrap().contains(" · planned times, delays ignored · "), "{text}");
         assert!(summary(text).starts_with("fastest 1h50 · "), "{text}");
-        assert!(summary(text).contains(" · 6 connections in 6 groups ("), "{text}");
+        assert!(summary(text).ends_with(" · 6 connections"), "{text}");
         let lines = connection_lines(text);
         assert!(
             lines.contains(
@@ -1026,7 +1036,7 @@ async fn without_db_only_transitous_and_efa_trains_count() {
     let mut reports = Vec::new();
     for (extra, with_credentials) in [(&["--no-db"][..], true), (&[][..], false)] {
         let stand_in = StandIn::start(Efa::Working).await;
-        let found = search(&stand_in, extra, with_credentials, false).await.unwrap();
+        let found = search(&stand_in, extra, with_credentials).await.unwrap();
         assert!(stand_in.requests("db").is_empty(), "{:?}", stand_in.requests("db"));
         let warned = found.warnings.iter().any(|w| w.starts_with("no DB_CLIENT_ID/DB_API_KEY"));
         assert_eq!(warned, !with_credentials, "{:?}", found.warnings);
@@ -1034,7 +1044,7 @@ async fn without_db_only_transitous_and_efa_trains_count() {
     }
     let text = &reports[0];
     assert_eq!(&reports[1], text);
-    assert!(summary(text).contains(" · 9 connections in 9 groups ("), "{text}");
+    assert!(summary(text).ends_with(" · 9 connections"), "{text}");
     // Transitous doesn't know the cancellation, the delays or the Kreuzhausen stop.
     assert!(
         connection_lines(text).contains(
@@ -1043,7 +1053,8 @@ async fn without_db_only_transitous_and_efa_trains_count() {
         ),
         "{text}"
     );
-    assert!(text.contains("■ STR 4 … IC 305  (1)"), "EFA's tram missing:\n{text}");
+    let lines = connection_lines(text);
+    assert!(lines.iter().any(|l| l.contains(" STR 4 → ") && l.contains(" IC 305 → ")), "EFA's tram missing:\n{text}");
     assert!(!text.contains("Kreuzhausen") && !text.contains("(+") && !text.contains('✗'), "{text}");
     assert!(!text.contains("DB requests") && !text.contains("Deutsche Bahn"), "{text}");
 }
@@ -1053,11 +1064,11 @@ async fn efa_trouble_costs_its_trams_but_not_the_search() {
     let _serial = SERIAL.lock().await;
     for efa in [Efa::Broken, Efa::Off] {
         let stand_in = StandIn::start(efa).await;
-        let found = search(&stand_in, &[], true, false).await.unwrap();
+        let found = search(&stand_in, &[], true).await.unwrap();
         let text = &found.text;
         assert!(!text.contains("STR 4"), "{text}");
-        assert!(summary(text).contains(" · 4 connections in 4 groups, 1 with a change missed"), "{text}");
-        assert!(text.contains("■ S1 (31103) … ICE 203  (1)"), "{text}");
+        assert!(summary(text).ends_with(" · 4 connections, 1 with a change missed by ≤ 5m"), "{text}");
+        assert!(text.contains("S1 (31103) → 09:12 CET (+6) Bergstadt Hbf ‖18m‖ 09:30 CET ICE 203"), "{text}");
         let efa_warnings: Vec<&String> = found.warnings.iter().filter(|w| w.starts_with("EFA ")).collect();
         if efa == Efa::Broken {
             assert!(
@@ -1078,7 +1089,7 @@ async fn efa_trouble_costs_its_trams_but_not_the_search() {
 async fn transitous_is_asked_for_the_window_in_slices() {
     let _serial = SERIAL.lock().await;
     let stand_in = StandIn::start(Efa::Working).await;
-    search(&stand_in, &["--window", "120"], true, false).await.unwrap();
+    search(&stand_in, &["--window", "120"], true).await.unwrap();
     let plans = stand_in.requests("motis plan");
     // Sent in parallel: in any order.
     let asked = |from: &str, to: &str| -> Vec<String> {
@@ -1102,8 +1113,10 @@ async fn unknown_station_fails_the_search() {
     let stand_in = StandIn::start(Efa::Working).await;
     let mut args = args(&[]);
     args.to = "Atlantis".to_owned();
-    let error =
-        search::run(&args, &stand_in.endpoints(), keys(true), None, &|_| {}).await.err().expect("no such station");
+    let error = search::run(&args, &stand_in.endpoints(), keys(true), plot_page(Sketch::default()), &|_| {})
+        .await
+        .err()
+        .expect("no such station");
     assert!(format!("{error:#}").starts_with("no stop named like \"Atlantis\" found"), "{error:#}");
 }
 
@@ -1117,10 +1130,10 @@ async fn search_runs_on_a_current_thread_runtime() {
             stages.lock().unwrap().push(s.to_owned());
         }
     };
-    let plot = Some(PlotPage { back: None, details_url: None, sketch: Sketch::default() });
-    let outcome = search::run(&args(&[]), &stand_in.endpoints(), keys(true), plot, &events).await.unwrap();
-    assert!(summary(&outcome.text).starts_with("fastest 2h01 "), "{}", outcome.text);
-    assert!(outcome.plot.is_some());
+    let outcome = search::run(&args(&[]), &stand_in.endpoints(), keys(true), plot_page(Sketch::default()), &events)
+        .await
+        .unwrap();
+    assert!(matches!(outcome, search::Outcome::Plot(_)), "no plot");
     let stages = stages.into_inner().unwrap();
     assert_eq!(stages.iter().rev().take(2).collect::<Vec<_>>(), ["Drawing the plot", "Enumerating connections"]);
 }
@@ -1134,30 +1147,22 @@ async fn out_of_range_limits_set_in_code_fail_the_search_before_asking() {
     let mut extra = args(&[]);
     extra.extra_hours = f64::INFINITY;
     for (args, option) in [(window, "--window"), (extra, "--extra-hours")] {
-        let error =
-            search::run(&args, &stand_in.endpoints(), keys(false), None, &|_| {}).await.err().expect("out of range");
+        let error = search::run(&args, &stand_in.endpoints(), keys(false), plot_page(Sketch::default()), &|_| {})
+            .await
+            .err()
+            .expect("out of range");
         assert!(format!("{error:#}").starts_with(option), "{error:#}");
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn plot_embeds_every_connection_of_the_report() {
+async fn the_plot_draws_each_connection_as_it_rides() {
     let _serial = SERIAL.lock().await;
     let stand_in = StandIn::start(Efa::Working).await;
-    let found = search(&stand_in, &[], true, true).await.unwrap();
-    let (text, html) = (&found.text, found.html.as_deref().expect("plot asked for"));
-    let data = testkit::embedded_json(html, "data");
-
-    assert_eq!(data["back"], Value::Null);
+    let found = search(&stand_in, &[], true).await.unwrap();
+    let (data, details) = (&found.data, &found.details);
     assert_eq!(data["title"], "Amsel → Zielhafen Hbf");
     let chains = data["chains"].as_array().unwrap();
-    let details = data["details"].as_array().unwrap();
-    let lines = connection_lines(text);
-    assert_eq!((chains.len(), details.len()), (lines.len(), lines.len()));
-    for (chain, detail) in chains.iter().zip(details) {
-        let line = format!("  {}   {}", chain["header"].as_str().unwrap(), detail["route"].as_str().unwrap());
-        assert!(lines.contains(&line.as_str()), "{line} not in\n{text}");
-    }
 
     let names: Vec<&str> = data["names"].as_array().unwrap().iter().map(|n| n.as_str().unwrap()).collect();
     let trips: Vec<&str> = data["trips"].as_array().unwrap().iter().map(|t| t.as_str().unwrap()).collect();
@@ -1166,10 +1171,7 @@ async fn plot_embeds_every_connection_of_the_report() {
         let (chain, _) = chains
             .iter()
             .zip(details)
-            .find(|(_, d)| {
-                let route = d["route"].as_str().unwrap();
-                route.starts_with(route_start) && route.contains(last)
-            })
+            .find(|(_, d)| d.route.starts_with(route_start) && d.route.contains(last))
             .unwrap_or_else(|| panic!("no chain {route_start} … {last}"));
         chain["pieces"]
             .as_array()
@@ -1361,100 +1363,62 @@ async fn web_front_end_reports_bad_input() {
 }
 
 // ---------------------------------------------------------------------------
-// Report variants
+// Fallbacks, nothing found, and the search's own remarks
 
-/// The lines of the connection whose header is `header`, up to the next one.
-fn block<'a>(text: &'a str, header: &str) -> Vec<&'a str> {
-    let lines: Vec<&str> = text.lines().collect();
-    let start = lines.iter().position(|l| *l == header).unwrap_or_else(|| panic!("no {header:?} in\n{text}"));
-    let end = lines[start + 1..]
+/// The fallbacks of the connection whose header is `header`, as the page
+/// shows them: "change station: fallback · arrive …", per change in order.
+fn fallbacks_of(found: &Searched, header: &str) -> Vec<String> {
+    let chains = found.data["chains"].as_array().unwrap();
+    let i =
+        chains.iter().position(|c| c["header"] == header).unwrap_or_else(|| panic!("no {header:?} in\n{}", found.text));
+    found.details[i]
+        .fallbacks
         .iter()
-        .position(|l| l.is_empty() || l.starts_with('■') || is_connection(l))
-        .map_or(lines.len(), |n| start + 1 + n);
-    lines[start..end].to_vec()
+        .map(|(f, arrive)| {
+            let f = &found.data["fallbacks"][*f];
+            format!("{}: {} · arrive {arrive}", f["at"].as_str().unwrap(), f["line"].as_str().unwrap())
+        })
+        .collect()
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn detail_shows_platforms_sources_and_fallbacks() {
+async fn missed_changes_get_their_fallbacks() {
     let _serial = SERIAL.lock().await;
     let stand_in = StandIn::with_regional().await;
-    let found = search(&stand_in, &["--detail"], true, false).await.unwrap();
-    let text = &found.text;
-    assert!(summary(text).contains(" · 9 connections in 9 groups, 1 with a change missed"), "{text}");
-    assert!(!text.contains('‖'), "one-line routes in the detail report:\n{text}");
-
+    let found = search(&stand_in, &[], true).await.unwrap();
+    assert!(summary(&found.text).ends_with(" · 9 connections, 1 with a change missed by ≤ 5m"), "{}", found.text);
     // Fallbacks for a missed ICE 101: later trains from the change station,
     // earliest arrival first, the lateness against the plan.
     assert_eq!(
-        block(text, "  08:10 CET → 10:30 CET  2h20  1×  min 30m"),
+        fallbacks_of(&found, "08:10 CET → 10:30 CET  2h20  1×  min 30m"),
         [
-            "  08:10 CET → 10:30 CET  2h20  1×  min 30m",
-            "    08:10 CET Amsel [1] → 08:40 CET Bergstadt Hbf [1]   S1 (31101) → Bergstadt Hbf  (DB)",
-            "      ↳ 30m buffer · if missed:",
-            "          09:30 CET ICE 203 → 10:49 CET (+4) Zielhafen Hbf · arrive 10:49 CET (+19m)",
-            "          09:15 CET RE 4711 → 11:10 CET Zielhafen Hbf · arrive 11:10 CET (+40m)",
-            "    09:10 CET Bergstadt Hbf [1] → 10:30 CET Zielhafen Hbf [1]   ICE 101 → Zielhafen Hbf  (DB)",
-        ],
-        "{text}"
+            "Bergstadt Hbf: 09:30 CET ICE 203 → 10:49 CET (+4) Zielhafen Hbf · arrive 10:49 CET (+19m)",
+            "Bergstadt Hbf: 09:15 CET RE 4711 → 11:10 CET Zielhafen Hbf · arrive 11:10 CET (+40m)",
+        ]
     );
-    // RE 4711's arrival comes from Transitous (no platform); a fallback arriving
-    // earlier than the plan is no delay; a short change is flagged.
+    // A fallback arriving earlier than the plan is no delay.
     assert_eq!(
-        block(text, "  08:48 CET → 11:10 CET  2h22  1×  min 3m⚠"),
-        [
-            "  08:48 CET → 11:10 CET  2h22  1×  min 3m⚠",
-            "    08:48 CET (+8) Amsel [1] → 09:12 CET (+6) Bergstadt Hbf [1]   S1 (31103) → Bergstadt Hbf  (DB)",
-            "      ↳ 3m⚠ buffer · if missed:",
-            "          09:30 CET ICE 203 → 10:49 CET (+4) Zielhafen Hbf · arrive 10:49 CET (+0m)",
-            "    09:15 CET Bergstadt Hbf [1] → 11:10 CET Zielhafen Hbf   RE 4711 → Zielhafen Hbf  (DB/T)",
-        ],
-        "{text}"
+        fallbacks_of(&found, "08:48 CET → 11:10 CET  2h22  1×  min 3m⚠"),
+        ["Bergstadt Hbf: 09:30 CET ICE 203 → 10:49 CET (+4) Zielhafen Hbf · arrive 10:49 CET (+0m)"]
     );
     // Nothing leaves Bergstadt after ICE 203 (IC 305 is earlier, and cancelled).
-    assert_eq!(
-        block(text, "  08:10 CET → 10:49 CET  2h39  1×  min 50m")[2..4],
-        ["      ↳ 50m buffer · if missed:", "          nothing within 2h00"],
-        "{text}"
-    );
-    // EFA's tram is Transitous-side ("T"); the walk gets its own line before the next train.
-    let tram = block(text, "  08:05 CET → 10:30 CET  2h25  1×  min 21m");
-    assert_eq!(
-        tram[1], "    08:05 CET Amsel [1] → 08:41 CET Bergstadt Zentrum [1]   STR 4 → Bergstadt Zentrum  (T)",
-        "{text}"
-    );
-    assert_eq!(tram[2], "      ↳ 21m buffer · if missed:", "{text}");
-    assert_eq!(
-        tram[tram.len() - 2..],
-        [
-            "      walk 8m to Bergstadt Hbf",
-            "    09:10 CET Bergstadt Hbf [1] → 10:30 CET Zielhafen Hbf [1]   ICE 101 → Zielhafen Hbf  (DB)",
-        ],
-        "{text}"
-    );
+    assert_eq!(fallbacks_of(&found, "08:10 CET → 10:49 CET  2h39  1×  min 50m"), Vec::<String>::new());
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn detail_fallbacks_end_back_on_plan() {
+async fn fallbacks_end_back_on_plan() {
     let _serial = SERIAL.lock().await;
     let stand_in = StandIn::with_regional().await;
-    let found = search(&stand_in, &["--detail", "--keep-detours"], true, false).await.unwrap();
-    let text = &found.text;
+    let found = search(&stand_in, &["--keep-detours"], true).await.unwrap();
     // Missing ICE 101 on the detour via Kreuzhausen: ICE 203 from Bergstadt is the
     // plan's last train, so the trip continues as planned; RE 4711 is 21 min later.
+    // Nothing is left at Kreuzhausen.
     assert_eq!(
-        block(text, "  08:10 CET → 10:49 CET  2h39  2×  min 24m"),
+        fallbacks_of(&found, "08:10 CET → 10:49 CET  2h39  2×  min 24m"),
         [
-            "  08:10 CET → 10:49 CET  2h39  2×  min 24m",
-            "    08:10 CET Amsel [1] → 08:40 CET Bergstadt Hbf [1]   S1 (31101) → Bergstadt Hbf  (DB)",
-            "      ↳ 30m buffer · if missed:",
-            "          09:30 CET ICE 203 (back on plan) · arrive 10:49 CET (+0m)",
-            "          09:15 CET RE 4711 → 11:10 CET Zielhafen Hbf · arrive 11:10 CET (+21m)",
-            "    09:10 CET Bergstadt Hbf [1] → 09:40 CET Kreuzhausen [1]   ICE 101 → Zielhafen Hbf  (DB)",
-            "      ↳ 24m buffer · if missed:",
-            "          nothing within 2h00",
-            "    10:04 CET (+4) Kreuzhausen [1] → 10:49 CET (+4) Zielhafen Hbf [1]   ICE 203 → Zielhafen Hbf  (DB)",
-        ],
-        "{text}"
+            "Bergstadt Hbf: 09:30 CET ICE 203 (back on plan) · arrive 10:49 CET (+0m)",
+            "Bergstadt Hbf: 09:15 CET RE 4711 → 11:10 CET Zielhafen Hbf · arrive 11:10 CET (+21m)",
+        ]
     );
 }
 
@@ -1463,9 +1427,9 @@ async fn nothing_running_is_reported_without_a_plot() {
     let _serial = SERIAL.lock().await;
     let stand_in = StandIn::start(Efa::Working).await;
     let afternoon = at("14:00");
-    let found = search(&stand_in, &["--at", &afternoon], true, true).await.unwrap();
+    let found = search(&stand_in, &["--at", &afternoon], true).await.unwrap();
     let text = &found.text;
-    assert!(found.html.is_none(), "plot of nothing");
+    assert!(found.data.is_null(), "plot of nothing");
     // The window is printed in --time-zone.
     assert!(text.starts_with("Amsel → Zielhafen Hbf, departing Tue 3 Nov 2026, 14:00 CET–15:00 CET\n"), "{text}");
     assert!(text.ends_with("\n\nNo connection found.\n"), "{text}");
@@ -1473,39 +1437,31 @@ async fn nothing_running_is_reported_without_a_plot() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn effort_cap_and_group_size_are_reported() {
+async fn the_effort_cap_is_reported() {
     let _serial = SERIAL.lock().await;
     let stand_in = StandIn::start(Efa::Working).await;
-    let suffix = |text: &str| summary(text).rsplit_once(" states explored").unwrap().1.to_owned();
 
     // Capped before any connection is complete.
-    let found = search(&stand_in, &["--max-nodes", "1"], true, false).await.unwrap();
-    assert!(summary(&found.text).contains(" · 0 connections in 0 groups ("), "{}", found.text);
-    assert_eq!(suffix(&found.text), ", incomplete even without changes; raise --max-nodes)");
+    let found = search(&stand_in, &["--max-nodes", "1"], true).await.unwrap();
+    assert!(
+        summary(&found.text).ends_with(" · 0 connections, incomplete even without changes; raise --max-nodes"),
+        "{}",
+        found.text
+    );
     assert!(connection_lines(&found.text).is_empty(), "{}", found.text);
 
     // Capped after a few rounds: complete up to some changes, and every
     // connection (all have one change) is listed.
-    let found = search(&stand_in, &["--max-nodes", "60"], true, false).await.unwrap();
-    let rest = suffix(&found.text);
-    let changes: usize = rest
-        .strip_prefix(", complete up to ")
-        .and_then(|r| r.strip_suffix(" changes; raise --max-nodes for more)"))
-        .unwrap_or_else(|| panic!("{rest}"))
-        .parse()
-        .unwrap();
+    let found = search(&stand_in, &["--max-nodes", "60"], true).await.unwrap();
+    let rest = summary(&found.text).split_once(", complete up to ").unwrap_or_else(|| panic!("{}", found.text)).1;
+    let changes: usize =
+        rest.strip_suffix(" changes; raise --max-nodes for more").unwrap_or_else(|| panic!("{rest}")).parse().unwrap();
     assert!((1..15).contains(&changes), "{rest}");
     assert_eq!(connection_lines(&found.text).len(), 6, "{}", found.text);
 
-    // Uncapped: no remark. Limited to one per group: the rest counted.
-    let found = search(&stand_in, &["--keep-detours", "--per-group", "1"], true, false).await.unwrap();
-    let text = &found.text;
-    assert_eq!(suffix(text), ")");
-    let lines: Vec<&str> = text.lines().collect();
-    let group = lines.iter().position(|l| *l == "■ S1 (31101) … ICE 203  (2)").unwrap_or_else(|| panic!("{text}"));
-    assert!(lines[group + 1].ends_with("‖50m‖ 09:30 CET ICE 203 → 10:49 CET (+4) Zielhafen Hbf"), "{text}");
-    assert_eq!(lines[group + 2], "    … 1 more", "{text}");
-    assert_eq!(connection_lines(text).len(), 6, "{text}");
+    // Uncapped: no remark.
+    let found = search(&stand_in, &["--keep-detours"], true).await.unwrap();
+    assert!(!summary(&found.text).contains("max-nodes"), "{}", found.text);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -1515,13 +1471,18 @@ async fn trafikverket_only_looks_whether_a_search_passes_through_sweden() {
     let sweden = testkit::TvWorld::new(vec![("G", "Göteborg C", "SE", 57.709, 11.974)], Vec::new());
     let endpoints = Endpoints { trafikverket_api: testkit::serve_trafikverket(&sweden).await, ..stand_in.endpoints() };
     let with_key = || Keys { db: Some(credentials()), trafikverket: Some("key".to_owned()) };
-    let outcome = search::run(&args(&[]), &endpoints, with_key(), None, &|_| {}).await.unwrap();
+    let found = searched(
+        search::run(&args(&[]), &endpoints, with_key(), plot_page(Sketch::default()), &|_| {}).await.unwrap(),
+        Vec::new(),
+    );
     // The station list (cached from now on) says this German search doesn't: no board asked, no credit.
     assert_eq!(sweden.log(), ["stations"]);
-    assert!(outcome.text.contains(", 1 Trafikverket requests"), "{}", outcome.text);
-    assert!(!outcome.text.contains("Trafikverket open data"), "{}", outcome.text);
+    assert!(found.text.contains(", 1 Trafikverket requests"), "{}", found.text);
+    assert!(!found.text.contains("Trafikverket open data"), "{}", found.text);
 
-    let outcome = search::run(&args(&["--no-trafikverket"]), &endpoints, with_key(), None, &|_| {}).await.unwrap();
-    assert!(!outcome.text.contains("Trafikverket"), "{}", outcome.text);
+    let without = args(&["--no-trafikverket"]);
+    let outcome = search::run(&without, &endpoints, with_key(), plot_page(Sketch::default()), &|_| {});
+    let found = searched(outcome.await.unwrap(), Vec::new());
+    assert!(!found.text.contains("Trafikverket"), "{}", found.text);
     assert_eq!(sweden.log(), ["stations"]);
 }

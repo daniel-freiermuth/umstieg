@@ -54,8 +54,6 @@ pub struct Station {
 pub struct Event {
     pub planned: Option<Timestamp>,
     pub changed: Option<Timestamp>,
-    pub planned_platform: Option<String>,
-    pub changed_platform: Option<String>,
     pub cancelled: bool,
     /// Stations before (arrival) or after (departure) this one.
     pub planned_path: Vec<String>,
@@ -66,12 +64,6 @@ impl Event {
     fn merge(&mut self, change: &Self) {
         self.planned = self.planned.or(change.planned);
         self.changed = change.changed.or(self.changed);
-        if self.planned_platform.is_none() {
-            self.planned_platform.clone_from(&change.planned_platform);
-        }
-        if change.changed_platform.is_some() {
-            self.changed_platform.clone_from(&change.changed_platform);
-        }
         self.cancelled |= change.cancelled;
         if self.planned_path.is_empty() {
             self.planned_path.clone_from(&change.planned_path);
@@ -83,10 +75,6 @@ impl Event {
 
     pub fn path(&self) -> &[String] {
         self.changed_path.as_deref().unwrap_or(&self.planned_path)
-    }
-
-    pub fn platform(&self) -> Option<&str> {
-        self.changed_platform.as_deref().or(self.planned_platform.as_deref())
     }
 }
 
@@ -601,14 +589,11 @@ fn product_class(f: &str) -> Option<ProductClass> {
 }
 
 fn parse_event(n: roxmltree::Node<'_, '_>) -> Event {
-    let text = |a: &str| n.attribute(a).filter(|v| !v.is_empty()).map(str::to_owned);
     let path =
         |a: &str| n.attribute(a).map(|p| p.split('|').filter(|s| !s.is_empty()).map(str::to_owned).collect::<Vec<_>>());
     Event {
         planned: n.attribute("pt").and_then(parse_time),
         changed: n.attribute("ct").and_then(parse_time),
-        planned_platform: text("pp"),
-        changed_platform: text("cp"),
         cancelled: n.attribute("cs") == Some("c"),
         planned_path: path("ppth").unwrap_or_default(),
         changed_path: path("cpth"),

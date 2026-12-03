@@ -34,7 +34,6 @@ pub struct Place {
     pub stop_id: Option<String>,
     pub parent_id: Option<String>,
     pub tz: Option<String>,
-    pub track: Option<String>,
     pub lat: Option<f64>,
     pub lon: Option<f64>,
     pub arrival: Option<Timestamp>,

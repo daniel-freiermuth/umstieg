@@ -263,7 +263,6 @@ fn a_trafikverket_run_has_its_stops_at_known_stations_live_times_first() {
         signature: signature.to_owned(),
         arrival,
         departure,
-        track: None,
     };
     let run = trafikverket::Run {
         key: run_key("1036"),

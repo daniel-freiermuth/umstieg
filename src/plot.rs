@@ -4,6 +4,7 @@
 //! riding goes down, waiting is horizontal, and later departures of the same
 //! line are parallel lines.
 
+use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
@@ -14,7 +15,7 @@ use jiff::{SignedDuration, Timestamp};
 use serde::Serialize;
 
 use crate::checked;
-use crate::enumerate::{self, Chain, Group, Network, Step};
+use crate::enumerate::{self, Chain, Network, Step};
 use crate::fallback::{Fallback, Fallbacks};
 use crate::page;
 use crate::text;
@@ -134,6 +135,8 @@ pub fn remaining_ride_minutes(tt: &Timetable) -> Result<PerStation<Option<i32>>>
 struct Data {
     title: String,
     subtitle: String,
+    /// What was searched and where the data comes from, line by line: the ⓘ's last part.
+    about: Vec<String>,
     /// Link back to the search form, if any.
     back: Option<String>,
     /// The time zone every time is shown in: "Europe/Berlin".
@@ -155,11 +158,8 @@ struct Data {
     network: Vec<usize>,
     fallbacks: Vec<FallbackOut>,
     chains: Vec<ChainOut>,
-    /// The connections' details in the page itself (a file has no server to
-    /// ask); `null` when the page fetches them.
-    details: Option<Vec<Detail>>,
-    /// Where to ask for details (`?ids=` comma-separated), when not in the page.
-    details_url: Option<String>,
+    /// Where to ask for the connections' details (`?ids=` comma-separated).
+    details_url: String,
     limits: LimitsOut,
 }
 
@@ -210,6 +210,9 @@ pub struct Detail {
     /// Fallbacks as (index into `Data::fallbacks`, arrival at the destination):
     /// shared routes, but the arrival depends on this connection's plan.
     pub fallbacks: Vec<(usize, String)>,
+    /// Every change in order, as (station, how many of `fallbacks` are its):
+    /// one with none shows that nothing goes on within the window.
+    pub changes: Vec<(String, usize)>,
 }
 
 /// The plot page and the details of its connections, by connection index.
@@ -429,15 +432,18 @@ pub struct Plot<'a> {
     /// Everything on some connection within the limits, drawn as the network.
     pub usable: &'a Usable,
     pub subtitle: String,
-    pub groups: &'a [Group],
+    /// What was searched and where the data comes from, line by line.
+    pub about: Vec<String>,
+    /// The connections listed.
+    pub chains: &'a [Chain],
     pub metric: Metric,
     pub min_transfer: SignedDuration,
     /// Where every time is shown in.
     pub zone: TimeZone,
-    /// Link back to the search form that produced the plot (`umstieg serve`).
+    /// Link back to the search form that produced the plot.
     pub back: Option<String>,
-    /// Where the page fetches its connections' details; `None` puts them into the page.
-    pub details_url: Option<String>,
+    /// Where the page fetches its connections' details.
+    pub details_url: String,
     /// Told (connections drawn, of how many) about every `REPORT_EVERY`.
     pub progress: &'a dyn Fn(usize, usize),
 }
@@ -578,8 +584,8 @@ fn intern_fallback(
     Ok(i)
 }
 
-/// The plot of all connections in `plot.groups`, listed by departure, with
-/// fallbacks per change, as an HTML page, and the connections' details.
+/// The plot of the connections in `plot.chains`, feasible first, each by
+/// departure, with fallbacks per change, as an HTML page, and their details.
 pub fn render(net: &Network<'_>, fallbacks: &mut Fallbacks<'_>, plot: &Plot<'_>) -> Result<Rendered> {
     let tt = net.tt;
     let (metrics, shown) = metrics(net, plot.metric)?;
@@ -597,32 +603,36 @@ pub fn render(net: &Network<'_>, fallbacks: &mut Fallbacks<'_>, plot: &Plot<'_>)
     let mut chains = Vec::new();
     let mut details = Vec::new();
     // Feasible ones first, then the missed ones, each by departure (then
-    // arrival): the page shows them in this order.
+    // arrival, fewer changes, bigger worst buffer, and the steps, so that the
+    // order never depends on the order found): the page shows them in this order.
     let mut listed = plot
-        .groups
+        .chains
         .iter()
-        .flat_map(|g| &g.chains)
         .map(|c| {
-            let missed = c.min_slack(tt)?.is_some_and(|s| s.is_negative());
-            Ok(((missed, c.departure(tt)?, c.arrival(tt)?), c))
+            let slack = c.min_slack(tt)?;
+            let missed = slack.is_some_and(|s| s.is_negative());
+            Ok(((missed, c.departure(tt)?, c.arrival(tt)?, c.changes(), Reverse(slack), &c.steps), c))
         })
         .collect::<Result<Vec<_>>>()?;
     listed.sort_by_key(|(key, _)| *key);
     let total = listed.len();
     let mut report_at = enumerate::next_report();
-    for ((missed, _, arrival), chain) in listed {
+    for ((missed, _, arrival, ..), chain) in listed {
         if Instant::now() >= report_at {
             report_at = enumerate::next_report();
             (plot.progress)(chains.len(), total);
         }
         let mut refs = Vec::new();
+        let mut changes = Vec::new();
         for (change, transfer) in chain.transfers(tt)?.iter().enumerate() {
+            let before = refs.len();
             for fallback in fallbacks.for_change(chain, change)? {
                 let late = fallback.lands.duration_since(arrival).max(SignedDuration::ZERO);
                 let arrive = format!("{} (+{})", text::clock(fallback.lands, &plot.zone), text::duration(late));
                 let i = intern_fallback(&mut fallback_out, &mut fallback_index, &mut builder, transfer, fallback)?;
                 refs.push((i, arrive));
             }
+            changes.push((tt.station(transfer.station)?.name.clone(), refs.len().saturating_sub(before)));
         }
         chains.push(ChainOut {
             header: text::header(tt, chain, plot.min_transfer, &plot.zone)?,
@@ -632,6 +642,7 @@ pub fn render(net: &Network<'_>, fallbacks: &mut Fallbacks<'_>, plot: &Plot<'_>)
         details.push(Detail {
             route: text::route(tt, chain, plot.min_transfer, &HashSet::new(), &plot.zone)?,
             fallbacks: refs,
+            changes,
         });
     }
 
@@ -642,6 +653,7 @@ pub fn render(net: &Network<'_>, fallbacks: &mut Fallbacks<'_>, plot: &Plot<'_>)
     let data = Data {
         title: plot.title.clone(),
         subtitle: plot.subtitle.clone(),
+        about: plot.about.clone(),
         back: plot.back.clone(),
         tz: plot.zone.iana_name().context("the time zone has no IANA name")?.to_owned(),
         metrics,
@@ -657,7 +669,6 @@ pub fn render(net: &Network<'_>, fallbacks: &mut Fallbacks<'_>, plot: &Plot<'_>)
         network,
         fallbacks: fallback_out,
         chains,
-        details: plot.details_url.is_none().then(|| details.clone()),
         details_url: plot.details_url.clone(),
         limits: LimitsOut {
             origin: tt.origin,
@@ -672,9 +683,7 @@ pub fn render(net: &Network<'_>, fallbacks: &mut Fallbacks<'_>, plot: &Plot<'_>)
             lower_bound: plot.bounds.lower_bound.as_ref().map(|lb| lb.map(|b| b.map(|d| d.as_secs()))),
         },
     };
-    // Without a link back the page is a file (`umstieg --html`), like plot.ts's #new-search.
-    let html = if plot.back.is_some() { page::PLOT.render(&data)? } else { page::PLOT.render_file(&data)? };
-    Ok(Rendered { html, details })
+    Ok(Rendered { html: page::PLOT.render(&data)?, details })
 }
 
 #[cfg(test)]

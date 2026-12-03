@@ -1,9 +1,6 @@
-//! One search, from stations and limits to the text report and the plot:
-//! shared by the command line and `umstieg serve`.
+//! One search, from stations and limits to the plot page (`umstieg serve`).
 
-use std::collections::HashSet;
-use std::fmt::Write as _;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
@@ -13,13 +10,13 @@ use jiff::tz::{TimeZone, TimeZoneDatabase};
 use jiff::{SignedDuration, Timestamp};
 use tokio::sync::mpsc::UnboundedSender;
 
-use crate::enumerate::{self, Chain, Limits, Network, REPORT_EVERY, Step};
-use crate::fallback::{self, Fallbacks};
+use crate::enumerate::{self, Chain, Limits, Network, REPORT_EVERY};
+use crate::fallback::Fallbacks;
 use crate::keys::Keys;
 use crate::motis::{Motis, Stop};
 use crate::sj::{self, Sj};
 use crate::sketch::{self, Sketch};
-use crate::text::{buffer, clock, duration, header, route, timed, window};
+use crate::text::{clock, duration, window};
 use crate::trafikverket::{self, Trafikverket};
 use crate::{checked, complete, db, efa, plot, rough, timetable, usable, zone};
 
@@ -194,18 +191,6 @@ pub struct SearchArgs {
     /// buffer at once). Slow to draw for a busy corridor.
     #[arg(long)]
     pub all: bool,
-    /// Connections listed per (first train, last train) group; 0 = all.
-    #[arg(long, default_value_t = 5)]
-    pub per_group: usize,
-    /// Show every connection with platforms and what happens if a change is missed.
-    #[arg(long)]
-    pub detail: bool,
-    /// Write an interactive time–distance plot of all connections to this HTML file.
-    #[arg(long)]
-    pub html: Option<PathBuf>,
-    /// Height of a station in the plot (first shown; the page can switch).
-    #[arg(long, value_enum, default_value_t = plot::Metric::RemainingTime)]
-    pub metric: plot::Metric,
     /// Station to route the rough search through; repeatable.
     #[arg(long)]
     pub via: Vec<String>,
@@ -252,10 +237,8 @@ pub struct SearchArgs {
     pub fresh: bool,
 }
 
-/// Services asked and how we identify to them: set by whoever runs umstieg
-/// (the command line, or `umstieg serve` for all its searches), not per search
-/// in the web form. Kept out of `SearchArgs`: flattened into it, clap emptied
-/// its argument group and `Option<SearchArgs>` came out `None` (clap 4.6).
+/// Services asked and how we identify to them: set when `umstieg serve`
+/// starts, for all its searches, not per search in the web form.
 #[derive(clap::Args, Clone)]
 pub struct Endpoints {
     /// EFA journey planner asked for local legs between German stops (empty: none).
@@ -294,25 +277,25 @@ pub enum Event<'a> {
     Progress(&'a str),
 }
 
-pub struct Outcome {
-    /// The text report, as the command line prints it.
-    pub text: String,
-    /// The plot page and its connections' details, if asked for.
-    pub plot: Option<plot::Rendered>,
+/// What a search came to: the plot page, or a report of why there is none.
+pub enum Outcome {
+    /// The plot page and its connections' details.
+    Plot(plot::Rendered),
+    /// No connection: the timetable searched and when the planner's first one goes.
+    NoConnection { report: String },
 }
 
-/// Asks `run` for the plot page.
+/// How the plot page links to the server.
 pub struct PlotPage {
     /// Link back to the search form that started the search.
     pub back: Option<String>,
-    /// Where the page fetches its connections' details (`umstieg serve`);
-    /// `None` puts them into the page (a file).
-    pub details_url: Option<String>,
-    /// Where the search draws what it has seen (`umstieg serve`'s progress page).
+    /// Where the page fetches its connections' details.
+    pub details_url: String,
+    /// Where the search draws what it has seen (the progress page).
     pub sketch: Sketch,
 }
 
-/// Runs a search; with `plot`, also renders the plot page. DB and Trafikverket
+/// Runs a search and renders its plot page. DB and Trafikverket
 /// are asked if `keys` has theirs (and `--no-db`/`--no-trafikverket` don't
 /// say otherwise).
 #[tracing::instrument(name = "search", skip_all, fields(from = %args.from, to = %args.to))]
@@ -320,7 +303,7 @@ pub async fn run(
     args: &SearchArgs,
     endpoints: &Endpoints,
     keys: Keys,
-    plot: Option<PlotPage>,
+    plot: PlotPage,
     events: &(dyn Fn(Event<'_>) + Sync),
 ) -> Result<Outcome> {
     // Warnings also go to the operator's log.
@@ -331,7 +314,7 @@ pub async fn run(
         events(event);
     };
     let user_agent = endpoints.user_agent();
-    let sketch = plot.as_ref().map(|p| p.sketch.clone()).unwrap_or_default();
+    let sketch = plot.sketch.clone();
     let motis = Motis::new(&endpoints.api, &user_agent)?.sketching(sketch.clone()).refreshing(args.fresh);
     let feeds = Feeds::new(args, endpoints, keys, &user_agent, &sketch, events)?;
     let (efa, db, tv) = (feeds.efa.as_ref(), feeds.db.as_ref(), feeds.tv.as_ref());
@@ -710,7 +693,7 @@ fn extra_time(hours: f64) -> Result<SignedDuration> {
     Ok(SignedDuration::from_secs(timetable::whole_seconds(seconds).max(0)))
 }
 
-/// Everything the report needs, owned, to be written on a blocking thread.
+/// Everything the plot needs, owned, to be rendered on a blocking thread.
 struct Report {
     args: SearchArgs,
     built: timetable::Build,
@@ -731,11 +714,11 @@ struct Report {
     time: Timestamp,
     depart_until: Timestamp,
     min_transfer: SignedDuration,
-    plot: Option<PlotPage>,
+    plot: PlotPage,
 }
 
 impl Report {
-    /// Writes the report of the enumerated connections, sending the stages
+    /// Renders the plot of the enumerated connections, sending the stages
     /// that follow, and progress, to `updates`.
     fn write(self, updates: &UnboundedSender<Update>) -> Result<Outcome> {
         let Self {
@@ -753,9 +736,51 @@ impl Report {
             time,
             depart_until,
             min_transfer,
-            plot,
+            plot: PlotPage { back, details_url, .. },
         } = self;
         let tt = &built.timetable;
+        let title = format!("{} → {}", tt.station(tt.origin)?.name, tt.station(tt.destination)?.name);
+        let departing = format!(
+            "departing {}{}",
+            window(time, depart_until, zone),
+            if args.planned { " · planned times, delays ignored" } else { "" }
+        );
+        // What was searched and where the data comes from: in the plot's ⓘ, or the report of none found.
+        let mut about = vec![format!(
+            "timetable: {} stations, {} trains · {} · {requests}",
+            tt.stations.len(),
+            tt.trips.len(),
+            if hubs.is_empty() {
+                "no change stations in the rough routes".to_owned()
+            } else {
+                format!("rough routes via {}", hubs.join(", "))
+            },
+        )];
+        if !built.discovered.is_empty() {
+            about.push(format!("stations found along trains' routes: {}", built.discovered.join(", ")));
+        }
+        if built.sweden_from_transitous {
+            about
+                .push("Trafikverket announces trains about two weeks ahead: in Sweden, Transitous's departures".into());
+        }
+        let Some(fastest) = result.fastest else {
+            let later = later(planner_first, zone);
+            let report = format!("{title}, {departing}\n{}\n\nNo connection found.{later}\n", about.join("\n"));
+            return Ok(Outcome::NoConnection { report });
+        };
+        about.push(format!("{} states explored", result.nodes));
+        let times = if args.planned { "planned times" } else { "live data where available" };
+        about.push(format!("Data: Transitous, https://transitous.org/sources/ — {times}."));
+        if with_db {
+            about.push("Deutsche Bahn Timetables API.".into());
+        }
+        if built.trafikverket {
+            about.push("Trafikverket open data (CC0).".into());
+        }
+        if with_sj {
+            about.push("SJ's connection search (sj.se).".into());
+        }
+
         let net = Network::new(tt)?;
         let total = result.chains.len();
         let mut missed = 0_usize;
@@ -765,94 +790,40 @@ impl Report {
             }
         }
         let mut fallbacks = Fallbacks::new(&net, min_transfer, zone);
-        let network =
-            plot.is_some().then(|| drawn(tt, &result.chains, &mut fallbacks, limits.missed_by)).transpose()?;
+        let network = drawn(tt, &result.chains, &mut fallbacks, limits.missed_by)?;
         let listed = if args.all { result.chains } else { enumerate::best(tt, result.chains)? };
-        let groups = enumerate::group(tt, listed)?;
-        let listed = groups.iter().map(|g| g.chains.len()).sum();
+        let (summary, completeness) = summarize(fastest, result.complete_up_to, &limits, (total, listed.len()), missed);
 
-        let mut out = String::new();
-        let title = format!("{} → {}", tt.station(tt.origin)?.name, tt.station(tt.destination)?.name);
-        let departing = format!(
-            "departing {}{}",
-            window(time, depart_until, zone),
-            if args.planned { " · planned times, delays ignored" } else { "" }
-        );
-        writeln!(out, "{title}, {departing}")?;
-        writeln!(
-            out,
-            "timetable: {} stations, {} trains · {} · {requests}",
-            tt.stations.len(),
-            tt.trips.len(),
-            if hubs.is_empty() {
-                "no change stations in the rough routes".to_owned()
-            } else {
-                format!("rough routes via {}", hubs.join(", "))
-            },
-        )?;
-        if !built.discovered.is_empty() {
-            writeln!(out, "stations found along trains' routes: {}", built.discovered.join(", "))?;
-        }
-        if built.sweden_from_transitous {
-            writeln!(out, "Trafikverket announces trains about two weeks ahead: in Sweden, Transitous's departures")?;
-        }
-        let Some(fastest) = result.fastest else {
-            writeln!(out, "\nNo connection found.{}", later(planner_first, zone))?;
-            return Ok(Outcome { text: out, plot: None });
+        // Only fails once `run` has stopped listening.
+        updates.send(Update::Stage("Drawing the plot")).ok();
+        let progress = |done: usize, total: usize| {
+            updates.send(Update::Progress(format!("{done} of {total} connections drawn"))).ok();
         };
-        let summary = |groups| summarize(fastest, result.complete_up_to, &limits, (total, listed, groups), missed);
-        let (text_summary, completeness) = summary(Some(groups.len()));
-        writeln!(out, "{text_summary} ({} states explored{completeness})\n", result.nodes)?;
-
-        write_groups(&mut out, tt, &groups, &args, &mut fallbacks, min_transfer, zone)?;
-        let times = if args.planned { "planned times" } else { "live data where available" };
-        writeln!(out, "Data: Transitous, https://transitous.org/sources/ — {times}.")?;
-        if with_db {
-            writeln!(out, "      Deutsche Bahn Timetables API.")?;
-        }
-        if built.trafikverket {
-            writeln!(out, "      Trafikverket open data (CC0).")?;
-        }
-        if with_sj {
-            writeln!(out, "      SJ's connection search (sj.se).")?;
-        }
-
-        let rendered = match plot {
-            Some(PlotPage { back, details_url, .. }) => {
-                // Only fails once `run` has stopped listening.
-                updates.send(Update::Stage("Drawing the plot")).ok();
-                let progress = |done: usize, total: usize| {
-                    updates.send(Update::Progress(format!("{done} of {total} connections drawn"))).ok();
-                };
-                let plot = plot::Plot {
-                    title,
-                    bounds: bounds(&limits, fastest, lower_bound),
-                    usable: &network.unwrap_or_default(),
-                    subtitle: format!("{departing} · {}{completeness}", summary(None).0),
-                    groups: &groups,
-                    metric: args.metric,
-                    min_transfer,
-                    zone: zone.clone(),
-                    back,
-                    details_url,
-                    progress: &progress,
-                };
-                Some(plot::render(&net, &mut fallbacks, &plot)?)
-            }
-            None => None,
+        let plot = plot::Plot {
+            title,
+            bounds: bounds(&limits, fastest, lower_bound),
+            usable: &network,
+            subtitle: format!("{departing} · {summary}{completeness}"),
+            about,
+            chains: &listed,
+            metric: plot::Metric::RemainingTime,
+            min_transfer,
+            zone: zone.clone(),
+            back,
+            details_url,
+            progress: &progress,
         };
-        Ok(Outcome { text: out, plot: rendered })
+        Ok(Outcome::Plot(plot::render(&net, &mut fallbacks, &plot)?))
     }
 }
 
 /// The summary line, and how complete the enumeration is (", complete up to
-/// 2 changes; raise --max-nodes for more", or nothing when it is). Groups are
-/// counted when given: the text report has them, the plot doesn't.
+/// 2 changes; raise --max-nodes for more", or nothing when it is).
 fn summarize(
     fastest: SignedDuration,
     complete_up_to: Option<usize>,
     limits: &Limits,
-    (total, listed, groups): (usize, usize, Option<usize>),
+    (total, listed): (usize, usize),
     missed: usize,
 ) -> (String, String) {
     let completeness = match complete_up_to {
@@ -860,11 +831,10 @@ fn summarize(
         Some(n) => format!(", complete up to {n} changes; raise --max-nodes for more"),
         None => ", incomplete even without changes; raise --max-nodes".to_owned(),
     };
-    let grouped = groups.map(|g| format!(" in {g} groups")).unwrap_or_default();
     let listing = if listed == total {
-        format!("{total} connections{grouped}")
+        format!("{total} connections")
     } else {
-        format!("{total} connections, the {listed} best{grouped}")
+        format!("{total} connections, the {listed} best")
     };
     let summary = format!(
         "fastest {} · limits: ≤ {} travel time, ≤ {} changes · {listing}{}",
@@ -878,35 +848,6 @@ fn summarize(
         },
     );
     (summary, completeness)
-}
-
-/// Each group, with its first `--per-group` connections, in detail or one line each.
-fn write_groups(
-    out: &mut String,
-    tt: &timetable::Timetable,
-    groups: &[enumerate::Group],
-    args: &SearchArgs,
-    fallbacks: &mut Fallbacks<'_>,
-    min_transfer: SignedDuration,
-    zone: &TimeZone,
-) -> Result<()> {
-    for group in groups {
-        writeln!(out, "■ {} … {}  ({})", tt.trip(group.first)?.label, tt.trip(group.last)?.label, group.chains.len())?;
-        let shown = if args.per_group == 0 { group.chains.len() } else { args.per_group };
-        for chain in group.chains.iter().take(shown) {
-            if args.detail {
-                write_detail(out, tt, chain, fallbacks, min_transfer, zone)?;
-            } else {
-                let route = route(tt, chain, min_transfer, &HashSet::new(), zone)?;
-                writeln!(out, "  {}   {route}", header(tt, chain, min_transfer, zone)?)?;
-            }
-        }
-        if group.chains.len() > shown {
-            writeln!(out, "    … {} more", group.chains.len().saturating_sub(shown))?;
-        }
-        writeln!(out)?;
-    }
-    Ok(())
 }
 
 /// For `at` relative to `now` (nothing, "HH:MM"): the date and time it stands
@@ -950,80 +891,6 @@ fn parse_time_in(at: Option<&str>, zone: &TimeZone, now: Timestamp) -> Result<Ti
     };
     let name = zone.iana_name().unwrap_or("this time zone");
     zone::earliest(zone, wall).with_context(|| format!("{at:?} does not exist in {name}"))
-}
-
-/// Where a ride's times come from: the board feed ("DB", or "TV" for
-/// Trafikverket) at both ends, Transitous ("T") at both, or a mix ("DB/T").
-fn ride_source(board: &timetable::Call, alight: &timetable::Call) -> String {
-    let feed = |c: &timetable::Call| match (c.from_board, c.trafikverket) {
-        (true, true) => "TV",
-        (true, false) => "DB",
-        (false, _) => "T",
-    };
-    let (b, a) = (feed(board), feed(alight));
-    if b == a {
-        b.to_owned()
-    } else if b == "T" {
-        format!("{a}/{b}")
-    } else {
-        format!("{b}/{a}")
-    }
-}
-
-/// One connection with platforms, and the fallbacks if a change is missed.
-fn write_detail(
-    out: &mut String,
-    tt: &timetable::Timetable,
-    chain: &Chain,
-    fallbacks: &mut Fallbacks<'_>,
-    min_transfer: SignedDuration,
-    zone: &TimeZone,
-) -> Result<()> {
-    writeln!(out, "  {}", header(tt, chain, min_transfer, zone)?)?;
-    let transfers = chain.transfers(tt)?;
-    let arrival = chain.arrival(tt)?;
-    let mut ride = 0_usize;
-    for step in &chain.steps {
-        match *step {
-            Step::Walk { footpath } => {
-                let fp = tt.footpath(footpath)?;
-                writeln!(out, "      walk {} to {}", duration(fp.duration), tt.station(fp.to)?.name)?;
-            }
-            Step::Ride { trip, board, alight } => {
-                let t = tt.trip(trip)?;
-                let (b, a) = (tt.call(trip, board)?, tt.call(trip, alight)?);
-                let (bs, as_) = (tt.station(b.station)?, tt.station(a.station)?);
-                let platform = |p: &Option<String>| p.as_deref().map(|p| format!(" [{p}]")).unwrap_or_default();
-                let source = ride_source(b, a);
-                writeln!(
-                    out,
-                    "    {} {}{} → {} {}{}   {}{}  ({source})",
-                    timed(b.departure, zone),
-                    bs.name,
-                    platform(&b.platform),
-                    timed(a.arrival.or(a.departure), zone),
-                    as_.name,
-                    platform(&a.platform),
-                    t.label,
-                    t.headsign.as_deref().map(|h| format!(" → {h}")).unwrap_or_default(),
-                )?;
-                if let Some(tr) = transfers.get(ride) {
-                    writeln!(out, "      ↳ {} buffer · if missed:", buffer(tr.slack, min_transfer))?;
-                    let options = fallbacks.for_change(chain, ride)?;
-                    for f in &options {
-                        let late = f.lands.duration_since(arrival).max(SignedDuration::ZERO);
-                        let lands = clock(f.lands, zone);
-                        writeln!(out, "          {} · arrive {lands} (+{})", f.line, duration(late))?;
-                    }
-                    if options.is_empty() {
-                        writeln!(out, "          nothing within {}", duration(fallback::WINDOW))?;
-                    }
-                }
-                ride = ride.saturating_add(1);
-            }
-        }
-    }
-    Ok(())
 }
 
 #[cfg(test)]

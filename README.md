@@ -1,8 +1,8 @@
 # <img src="web/logo.svg" alt="" width="40" align="center"> umstieg
 
 Finds every public transport connection within limits — including the ones
-journey planners hide —, lists the best of them grouped by first and last
-train, and draws all of them.
+journey planners hide —, lists the best of them and draws all of them, in the
+browser.
 
 Planners return only the Pareto set (departure, arrival, changes) and drop
 everything else, e.g. a trip that waits longer at a change for the same final
@@ -14,45 +14,47 @@ buffer at a change (up to 90 minutes: more counts as enough) — so leaving
 earlier for the same train with 40 minutes to change instead of 4 stays — and
 `--all` lists every one.
 
+```sh
+umstieg serve                     # http://127.0.0.1:8080/
+umstieg serve --addr 127.0.0.1:8765 --parallel 1 --contact you@example.org
 ```
-$ umstieg "Mannheim Hbf" "København H" --at "2026-10-24 06:30"
-fastest 9h39 · limits: ≤ 12h39 travel time, ≤ 15 changes · 1090 connections, the … best in … groups
 
-■ ICE 378 … RJ 384  (49)
-  06:39 CEST → 17:42 CEST  11h03  2×  min 42m   06:39 CEST (+1) ICE 378 → 07:15 CEST (+2) Frankfurt (Main) Südbahnhof ‖49m‖ 08:04 CEST (+12) ICE 2558 + ICE 76 → 11:51 CEST Hamburg Hbf ‖42m‖ 12:33 CEST (+5) RJ 384 → 17:42 CEST (+4) København H
-  06:39 CEST → 17:42 CEST  11h03  2×  min 36m   06:39 CEST (+1) ICE 378 → 08:21 CEST (+10) Fulda Bahnhof ‖48m‖ 09:09 CEST (+5) ICE 886 → 11:57 CEST Hamburg Hbf ‖36m‖ 12:33 CEST (+5) RJ 384 → 17:42 CEST (+4) København H
-  …
+The search options (`--window`, `--missed-by`, …) are the fields of the
+search form; the error messages name them so. A listed connection reads, e.g.
+Mannheim Hbf → København H:
+
+```
+06:39 CEST → 17:42 CEST  11h03  2×  min 42m
+06:39 CEST (+1) ICE 378 → 07:15 CEST (+2) Frankfurt (Main) Südbahnhof ‖49m‖ 08:04 CEST (+12) ICE 2558 + ICE 76 → 11:51 CEST Hamburg Hbf ‖42m‖ 12:33 CEST (+5) RJ 384 → 17:42 CEST (+4) København H
 ```
 
 `‖42m‖` is the buffer at a change, `⚠` marks buffers below `--min-transfer`,
 `(+5)` live delays. `‖missed 2m✗‖` is a change the times (planned or live) miss by
 that much: `--missed-by` (default 5 min, 0 = off) lists those too, since a train
-may still wait or delays shift; they sort after the feasible connections of their
-group (in the plot's list: after all feasible ones, under "Only if a train
-waits"), and their fallbacks show what still works. `umstieg --help` lists all options.
+may still wait or delays shift; they come after all feasible ones, under "Only
+if a train waits", and their fallbacks show what still works.
 
-Times are in `--time-zone` (e.g. `Europe/Berlin`; default: this machine's, from
-`TZ` or `/etc/localtime`, named by `/etc/timezone` where it is a copy rather
-than a link and that name's rules are the copy's, or from `/etc/timezone` where
-there is no `/etc/localtime`), both `--at` as given and
+Times are in `--time-zone` (the form fills in the browser's; without one, the
+server's, from `TZ` or `/etc/localtime`, named by `/etc/timezone` where it is a
+copy rather than a link and that name's rules are the copy's, or from
+`/etc/timezone` where there is no `/etc/localtime`), both `--at` as given and
 every time shown, and each shown time names its zone (`06:39 CEST`). Zone
 rules come from the system's tzdb (`/usr/share/zoneinfo`), so a tzdata update
 applies without a rebuild.
 
-`--detail` adds platforms and, for every change, up to three fallbacks if the
+A selected connection shows, for every change, up to three fallbacks if the
 next train is missed: connections leaving within 2 h with at most 3 changes,
 cut where they catch a train of the plan again ("back on plan"), e.g.
 
 ```
-    08:04 CEST (+12) Frankfurt (Main) Südbahnhof [5] → 11:52 CEST (+1) Hamburg Hbf [12]   ICE 2558 + ICE 76
-      ↳ 48m buffer · if missed:
-          12:42 CEST S1 (41618) → 12:54 CEST Altona ‖14m‖ 13:08 CEST RJ 384 (back on plan) · arrive 22:05 CEST (+0m)
-          12:52 CEST S1 (41620) → 13:04 CEST Altona ‖4m⚠‖ 13:08 CEST RJ 384 (back on plan) · arrive 22:05 CEST (+0m)
+If the change at Hamburg Hbf is missed:
+• 12:42 CEST S1 (41618) → 12:54 CEST Altona ‖14m‖ 13:08 CEST RJ 384 (back on plan) · arrive 22:05 CEST (+0m)
+• 12:52 CEST S1 (41620) → 13:04 CEST Altona ‖4m⚠‖ 13:08 CEST RJ 384 (back on plan) · arrive 22:05 CEST (+0m)
 ```
 
 ### Plot
 
-`--html out.html` writes a self-contained interactive time–distance diagram
+The result is an interactive time–distance diagram
 (a Marey chart generalised to a network): x is time, y a fixed height per
 station with the goal at the bottom. Drawn is everything on some connection
 within the limits, listed or not, and on the fallbacks of every change those
@@ -110,7 +112,7 @@ up and down: height), double-click or "Reset zoom" shows everything again. On a
 phone the plot sits above the lists.
 Station labels and time ticks follow the zoom.
 
-The station height is chosen in the page (`Height`); `--metric` sets the one
+The station height is chosen in the page (`Height`); `remaining-time` is
 shown first. Stations without a height in a metric (no coordinates for the
 distance ones, goal unreachable) are left out of it:
 
@@ -125,26 +127,19 @@ distance ones, goal unreachable) are left out of it:
 With geographic metrics, riding sideways to the axis looks flat and moving away
 from the goal goes up (e.g. København → Malmö on the way to Göteborg).
 
-### In the browser
+### Searching
 
-```sh
-umstieg serve                     # http://127.0.0.1:8080/
-umstieg serve --addr 127.0.0.1:8765 --parallel 1 --contact you@example.org
-```
-
-A form with every search option of the command line (generated from them, so
-new options appear by themselves). Left out: text-only ones like `--detail`,
-`--metric` (the plot page switches it), and the services and contact
-(`--api`, `--efa`, `--contact`), which `umstieg serve` takes and uses for every
-search; the page can't change them. Stations are chosen from Transitous's
-suggestions as one types, each with its municipality (a bus stop "Markaryd"
-lies in Ödeshögs kommun, 200 km from Markaryd station): a field shows "✓ found" once its text names one
-exactly, and the search can't start before every station is chosen (vias become
-removable chips). The chosen stop's id goes with the search, so it runs from
-exactly that stop, not from the best match for the name; the command line
-still takes names. The time zone is the browser's, filled in next to the time
-(changeable): the search and its plot are in the user's time, whatever zone
-the server runs in.
+The search form has every search option (generated from them, so new ones
+appear by themselves), but not the services and contact (`--api`, `--efa`,
+`--contact`), which `umstieg serve` takes and uses for every search; the page
+can't change them. Stations are chosen from Transitous's suggestions as one
+types, each with its municipality (a bus stop "Markaryd" lies in Ödeshögs
+kommun, 200 km from Markaryd station): a field shows "✓ found" once its text
+names one exactly, and the search can't start before every station is chosen
+(vias become removable chips). The chosen stop's id goes with the search, so it
+runs from exactly that stop, not from the best match for the name. The time
+zone is the browser's, filled in next to the time (changeable): the search and
+its plot are in the user's time, whatever zone the server runs in.
 Submitting opens the search's own link (`/search?from=…&to=…&at=…`), which
 shows its progress, updated at least every few seconds (requests sent so far,
 DB's per-minute limit being waited for, states explored, connections drawn),
@@ -165,10 +160,13 @@ with that date and time, so opened tomorrow it runs tomorrow's search instead
 of showing today's. "Search again without cached answers", under Options →
 Advanced, runs the search anew even while the server keeps it, asking
 Transitous, EFA and SJ again instead of reusing their answers from the last 10
-minutes (`--fresh` on the command line), and then shows the usual link; while
+minutes, and then shows the usual link; while
 the link's search still runs, it shows that one instead of starting another. The plot
 page carries the drawing; a connection's route and fallbacks are fetched when it
-is shown (a night search can list 190 000 connections). Searches beyond `--parallel` wait their turn: each loads
+is shown (a night search can list 190 000 connections). The plot's ⓘ also says
+what the search did (the timetable built, the rough routes' change stations,
+the requests sent, states explored) and where the data comes from. Searches
+beyond `--parallel` wait their turn: each loads
 Transitous and the DB quota. The last 20 results stay available. There is no
 login; put it behind an authenticating proxy before exposing it.
 
@@ -177,8 +175,7 @@ server logs at `info` by default: startup, each search asked, done (with its
 duration) or failed (with the error), its warnings, and the requests it sent
 per service plus time spent waiting for the DB quota. `RUST_LOG=umstieg=debug`
 adds every request to Transitous, EFA and DB (URL, status, attempt, duration)
-and cache hits; `RUST_LOG=debug` also every request to the server itself. The
-command line logs nothing unless `RUST_LOG` is set.
+and cache hits; `RUST_LOG=debug` also every request to the server itself.
 
 ## How it works
 
@@ -256,8 +253,8 @@ command line logs nothing unless `RUST_LOG` is set.
 
    Variants riding the same trains but changing at different stations are all
    kept (RNV 4 → S1 changing at Ludwigshafen Hbf or at Ludwigshafen Mitte).
-   If the effort cap (`--max-nodes`) is hit, the output says up to how many
-   changes the list is complete.
+   If the effort cap (`--max-nodes`) is hit, the plot's subtitle says up to
+   how many changes the list is complete.
 
    The listing keeps the connections no other one beats: leaving no earlier,
    arriving no later, changing no more often and with no smaller worst buffer
@@ -361,7 +358,7 @@ The code doesn't panic: `unwrap`/`expect`/`panic!`/`unreachable!`, indexing,
 slicing and arithmetic that can overflow or divide by zero are lint errors
 outside tests, with no exceptions. Bad feed data skips the item or fails the
 search with an error, internal bounds saturate (`src/checked.rs`), and
-command-line and form limits are range-checked (`--window` up to a week, …).
+form limits are range-checked (`--window` up to a week, …).
 
 The pages' scripts are TypeScript in `web/` (`plot.ts`, `form.ts`,
 `progress.ts`, sharing `decode.ts` and `dom.ts`; templates next to them),

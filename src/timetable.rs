@@ -210,13 +210,10 @@ pub struct Call {
     pub station: StationIdx,
     pub arrival: Option<Time>,
     pub departure: Option<Time>,
-    pub platform: Option<String>,
     pub cancelled: bool,
     /// Times from a station board feed (DB, Trafikverket): live data is
     /// authoritative there, elsewhere the last known delay is carried forward.
     pub from_board: bool,
-    /// The board feed is Trafikverket's rather than DB's.
-    pub trafikverket: bool,
 }
 
 impl Call {
@@ -782,9 +779,6 @@ fn add_trip(trips: &mut HashMap<String, Trip>, trip_id: &str, leg: &Leg, calls: 
             Some(known) => {
                 known.arrival = known.arrival.or(call.arrival);
                 known.departure = known.departure.or(call.departure);
-                if known.platform.is_none() {
-                    known.platform = call.platform;
-                }
             }
             None => entry.calls.push(call),
         }
@@ -890,10 +884,8 @@ fn leg_calls(leg: &Leg, resolved: &HashMap<String, db::Station>, stations: &mut 
             }),
             arrival: if k > 0 { Time::new(p.scheduled_arrival, p.arrival) } else { None },
             departure: if k < last { Time::new(p.scheduled_departure, p.departure) } else { None },
-            platform: p.track.clone(),
             cancelled: p.cancelled,
             from_board: false,
-            trafikverket: false,
         })
         // Stops passed without times (Limburg Süd for ICE 616) can't be used.
         .filter(|c| c.arrival.is_some() || c.departure.is_some())
@@ -1389,7 +1381,6 @@ fn onward_run(leg: &Leg, list: &[trafikverket::Station]) -> trafikverket::Run {
             signature: station.signature.clone(),
             arrival: moment(p.scheduled_arrival, p.arrival, p.cancelled),
             departure: moment(p.scheduled_departure, p.departure, p.cancelled),
-            track: p.track.clone(),
         });
     }
     trafikverket::Run {
@@ -1554,10 +1545,8 @@ fn fed_trip(run: &trafikverket::Run, by_sig: &HashMap<&str, &trafikverket::Stati
             station: idx,
             arrival: time(running(stop.arrival)),
             departure: time(running(stop.departure)),
-            platform: stop.track.clone(),
             cancelled,
             from_board: true,
-            trafikverket: true,
         });
     }
     if open && let Some(end) = end {
@@ -1646,15 +1635,8 @@ fn board_trip(stations: &[Station], mut calls: Vec<(StationIdx, &Visit)>) -> Fed
                 station,
                 arrival: running(v.arrival.as_ref()),
                 departure: running(v.departure.as_ref()),
-                platform: v
-                    .departure
-                    .as_ref()
-                    .and_then(Event::platform)
-                    .or_else(|| v.arrival.as_ref().and_then(Event::platform))
-                    .map(str::to_owned),
                 cancelled,
                 from_board: true,
-                trafikverket: false,
             }
         })
         .collect();
