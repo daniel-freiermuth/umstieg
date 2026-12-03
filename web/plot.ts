@@ -216,9 +216,6 @@ const timeFmt = new Intl.DateTimeFormat(undefined, {
 });
 // One colour per train, so a train can be followed across all connections.
 const trainColor = (t: number): string => `hsl(${String((t * 137.508) % 360)}, 70%, 45%)`;
-const HINT =
-  "Hover a line or station name to see what is reachable through it; click it to keep only the best connections passing it.";
-
 // Interaction state. Selection only changes on click; hovering only previews.
 let pinned: number | null = null; // selected connection
 let picks: Picked[] = []; // clicked lines/stations narrowing the list
@@ -230,14 +227,51 @@ byId("title", HTMLHeadingElement).textContent = D.title;
 byId("subtitle", HTMLParagraphElement).textContent = D.subtitle;
 if (D.back) Object.assign(byId("new-search", HTMLAnchorElement), { href: D.back, hidden: false });
 const legend = byId("legend", HTMLDivElement);
+/** A short line in the legend, drawn as the plot draws it. */
+const swatch = (stroke: string, width: number, dash = ""): string =>
+  `<svg width="28" height="8" aria-hidden="true"><line x1="2" y1="4" x2="26" y2="4" stroke="${stroke}" ` +
+  `stroke-width="${String(width)}" stroke-linecap="round"${dash ? ` stroke-dasharray="${dash}"` : ""}/></svg>`;
 function writeLegend(): void {
   const metric = item(D.metrics, metricIndex);
+  const ride = `<svg width="28" height="8" aria-hidden="true"><line x1="2" y1="6" x2="14" y2="2" stroke="${trainColor(1)}" stroke-width="2" stroke-linecap="round"/><line x1="14" y1="6" x2="26" y2="2" stroke="${trainColor(2)}" stroke-width="2" stroke-linecap="round"/></svg>`;
   legend.innerHTML =
-    `x: time (${D.tz}). y: ${metric.description} (${metric.unit}), goal at the bottom.<br>` +
-    `Coloured: riding, one colour per train · thin grey: waiting (red: below minimum transfer, or missed ✗: only if a train waits) · dotted: walking.<br>` +
-    `Parallel lines: same route later. Steeper: faster. Dashed: fallbacks of the selection (orange dots: waiting).<br>` +
-    `Wheel: zoom (<kbd>Shift</kbd> time only, <kbd>Alt</kbd> height only) · drag: pan · two fingers: zoom (sideways time, up and down height) · double-click: reset.`;
+    `<h3>Reading the plot</h3>` +
+    `<p><b>x</b> time (${esc(D.tz)}) · <b>y</b> ${esc(metric.description)} (${esc(metric.unit)}), goal at the bottom</p>` +
+    `<ul>` +
+    `<li>${ride}<span>riding, one colour per train: steeper is faster, parallel is the same route later</span></li>` +
+    `<li>${swatch("var(--wait)", 1.2)}<span>waiting</span></li>` +
+    `<li>${swatch("var(--warn)", 1.6)}<span>a change below the minimum transfer, or missed ✗: works only if a train waits</span></li>` +
+    `<li>${swatch("var(--wait)", 1.2, "3 3")}<span>walking</span></li>` +
+    `<li>${swatch(trainColor(3), 2.2, "7 4")}<span>fallbacks of the selection, <span style="color:var(--accent)">orange dots</span> their waits</span></li>` +
+    `</ul>` +
+    `<h3>Using it</h3>` +
+    `<ul class="muted">` +
+    `<li>Hover a line or station name: what is reachable through it.</li>` +
+    `<li>Click it: only the best connections passing it are listed; click more to narrow down, the background to clear.</li>` +
+    `<li>Wheel zooms (Shift: time only, Alt: height only), drag pans, two fingers zoom, double-click resets.</li>` +
+    `</ul>`;
 }
+// Opens on hover; a click (a tap) keeps it open until the next press elsewhere.
+const info = byId("info", HTMLDivElement);
+const infoBtn = byId("info-btn", HTMLButtonElement);
+infoBtn.addEventListener("click", () => {
+  infoBtn.setAttribute("aria-expanded", String(info.classList.toggle("open")));
+});
+// Captured: the plot stops its clicks from bubbling.
+document.addEventListener(
+  "pointerdown",
+  (e) => {
+    if (e.target instanceof Node && info.contains(e.target)) return;
+    info.classList.remove("open");
+    infoBtn.setAttribute("aria-expanded", "false");
+  },
+  true,
+);
+// Not through to the plot: no panning, zooming or clearing from inside it.
+for (const type of ["pointerdown", "wheel", "dblclick", "click"])
+  info.addEventListener(type, (e) => {
+    e.stopPropagation();
+  });
 
 /** `text` in `t`, cut with "…" to at most `width` pixels; the whole name as its tooltip. */
 function fitText(t: SVGTextElement, text: string, width: number): void {
@@ -443,7 +477,8 @@ function buildModel(): void {
 function render(): void {
   const md = model;
   if (!md) return;
-  plotEl.querySelectorAll("svg").forEach((s) => {
+  // The plot's own drawing only, not the legend's line samples.
+  plotEl.querySelectorAll(":scope > svg").forEach((s) => {
     s.remove();
   });
   const W = plotEl.clientWidth,
@@ -759,7 +794,9 @@ const asPick = (t: Target | Picked): Picked => ({
 });
 function applyPicks(): void {
   candidates = withBest(narrow(picks));
-  pinned = candidates === null ? null : pinAfter(candidates.chains, pinned);
+  // Without picks the list is the server's: a selection from it stays while listed.
+  if (candidates) pinned = pinAfter(candidates.chains, pinned);
+  else if (pinned !== null && pinned >= LISTED) pinned = null;
 }
 
 /**
@@ -1093,11 +1130,12 @@ function renderPanel(): void {
     });
     picksEl.appendChild(row);
   }
-  // Above the heading: how to pick, or how to go on once picked.
-  const hint = document.createElement("div");
-  hint.className = "pick-hint";
-  hint.textContent = picks.length ? "Click more lines or stations to narrow down, the background to clear." : HINT;
-  picksEl.appendChild(hint);
+  if (picks.length) {
+    const hint = document.createElement("div");
+    hint.className = "pick-hint";
+    hint.textContent = "Click more lines or stations to narrow down, the background to clear.";
+    picksEl.appendChild(hint);
+  }
   // Without picks, the server's best connections; with picks, the best passing them all.
   const list = candidates ? candidates.chains : listed;
   if (pinned !== null) {
