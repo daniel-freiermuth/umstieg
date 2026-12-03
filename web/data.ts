@@ -18,12 +18,8 @@ export interface Data {
   names: string[]; // station names by id
   trips: string[]; // "ICE 378 → Berlin Hbf" by trip id
   pieces: PieceData[];
-  /** The pieces on some connection within the limits: what is drawn. */
+  /** The pieces on some connection within the limits, or on its fallbacks: what is drawn and searched. */
   network: number[];
-  fallbacks: { at: string; line: string; pieces: number[] }[];
-  chains: { header: string; missed: boolean; pieces: number[] }[];
-  /** Where to fetch the connections' details (`?ids=`). */
-  details_url: string;
   /** The search's limits: unix minutes, minutes. */
   limits: LimitsData;
 }
@@ -38,12 +34,6 @@ interface LimitsData {
   min_transfer: number;
   keep_detours: boolean;
   lower_bound: (number | null)[] | null;
-}
-/** What a connection's selection shows: its route, fallbacks (index, arrival), and every change (station, how many fallbacks). */
-export interface DetailData {
-  route: string;
-  fallbacks: [number, string][];
-  changes: [string, number][];
 }
 export interface Metric {
   id: string;
@@ -86,16 +76,6 @@ const decodePiece: Decoder<PieceData> = (v, path) => {
     span: field(o, "span", nullable(pair(number, number)), path),
   };
 };
-const decodeDetail: Decoder<DetailData> = (v, path) => {
-  const o = object(v, path);
-  return {
-    route: field(o, "route", string, path),
-    fallbacks: field(o, "fallbacks", array(pair(number, string)), path),
-    changes: field(o, "changes", array(pair(string, number)), path),
-  };
-};
-/** Details as `umstieg serve` hands them out (`/job/{id}/chains`). */
-export const decodeDetails: Decoder<DetailData[]> = array(decodeDetail);
 
 export const decodeData: Decoder<Data> = (v, path) => {
   const o = object(v, path);
@@ -112,33 +92,6 @@ export const decodeData: Decoder<Data> = (v, path) => {
     trips: field(o, "trips", array(string), path),
     pieces: field(o, "pieces", array(decodePiece), path),
     network: field(o, "network", array(number), path),
-    fallbacks: field(
-      o,
-      "fallbacks",
-      array((f, p) => {
-        const of = object(f, p);
-        return {
-          at: field(of, "at", string, p),
-          line: field(of, "line", string, p),
-          pieces: field(of, "pieces", array(number), p),
-        };
-      }),
-      path,
-    ),
-    chains: field(
-      o,
-      "chains",
-      array((c, p) => {
-        const oc = object(c, p);
-        return {
-          header: field(oc, "header", string, p),
-          missed: field(oc, "missed", boolean, p),
-          pieces: field(oc, "pieces", array(number), p),
-        };
-      }),
-      path,
-    ),
-    details_url: field(o, "details_url", string, path),
     limits: field(
       o,
       "limits",
@@ -191,18 +144,16 @@ export interface Chain {
 }
 export interface Detail {
   route: string;
-  /** In the order of `changes`, each change's in turn. */
-  fallbacks: Fallback[];
-  /** Every change, also one without fallbacks (nothing goes on within the window). */
-  changes: { at: string; fallbacks: number }[];
+  /** Per change, in order: where, and its fallbacks (none if nothing goes within the window). */
+  changes: { at: string; fallbacks: Fallback[] }[];
 }
-export interface Plot extends Omit<Data, "pieces" | "fallbacks" | "chains" | "limits"> {
+export interface Plot extends Omit<Data, "pieces" | "limits"> {
   /** The search's limits in ms, for searching through picks. */
   limits: Limits;
   pieces: Piece[];
-  fallbacks: Omit<Fallback, "arrive">[];
+  /** The connections the page found and drew, by index: the listed ones first. */
   chains: Chain[];
-  /** Details by connection, as far as fetched (or found in the page). */
+  /** Their routes and fallbacks, as far as worked out (when shown). */
   details: Map<number, Detail>;
 }
 
@@ -212,7 +163,7 @@ export interface Plot extends Omit<Data, "pieces" | "fallbacks" | "chains" | "li
  * apply to both. `pts` is empty until heights are applied.
  */
 export function load(data: Data): Plot {
-  const { pieces: rawPieces, fallbacks: rawFallbacks, chains, limits: l, ...rest } = data;
+  const { pieces: rawPieces, limits: l, ...rest } = data;
   const limits: Limits = {
     origin: l.origin,
     destination: l.destination,
@@ -236,21 +187,7 @@ export function load(data: Data): Plot {
     span,
     pts: [],
   }));
-  const fallbacks = rawFallbacks.map((f) => ({ at: f.at, line: f.line, pieces: f.pieces.map((i) => item(pieces, i)) }));
-  return { ...rest, limits, pieces, fallbacks, chains, details: new Map() };
-}
-
-/**
- * Details of connections by index, linked up: fallbacks are the plot's,
- * with the connection's arrival.
- */
-export function addDetails(plot: Plot, details: [number, DetailData][]): void {
-  for (const [i, { route, fallbacks, changes }] of details)
-    plot.details.set(i, {
-      route,
-      fallbacks: fallbacks.map(([f, arrive]) => ({ ...item(plot.fallbacks, f), arrive })),
-      changes: changes.map(([at, n]) => ({ at, fallbacks: n })),
-    });
+  return { ...rest, limits, pieces, chains: [], details: new Map() };
 }
 
 /** A station with a row in the plot, at its height. */

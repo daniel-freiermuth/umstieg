@@ -657,6 +657,25 @@ describe("network", () => {
     ]);
   });
 
+  test("a listed connection's walk is the network's walk from and to the same stations at the same times, whatever its piece", () => {
+    // The page makes the listed connections' pieces itself: `own` is `w` again, `later` starts at 20.
+    const plot = new Plot(
+      {
+        T1: ride(1, [
+          [A, 0],
+          [B, 10],
+        ]),
+        w: walk(B, 10, C, 15),
+        own: walk(B, 10, C, 15),
+        later: walk(B, 20, C, 25),
+      },
+      ["T1", "own"],
+      ["T1", "later"],
+    );
+    const net = network(plot.pieces, [plot.index("T1"), plot.index("w")], plot.chains);
+    expect([...net.walks].map(([pi, cs]) => [pi, [...cs]])).toEqual([[plot.index("w"), [0]]]);
+  });
+
   test("the moment at a station changes when a train leaves inside a wait the network merged", () => {
     // Waits 0–10 and 5–30 at B are one wait of the network; T3 leaves B at 10
     // inside it: reachable from B at 2, not from B at 20.

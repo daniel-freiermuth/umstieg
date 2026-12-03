@@ -4,9 +4,8 @@ use jiff::SignedDuration;
 use jiff::tz::TimeZone;
 use serde_json::Value;
 
-use super::{Builder, Detail, Metric, Plot, heights, render};
+use super::{Builder, Metric, Plot, heights, render};
 use crate::enumerate::{self, Chain, Limits, Network, Step};
-use crate::fallback::Fallbacks;
 use crate::testkit::{self, at, embedded_json};
 use crate::timetable::{CallIdx, FootpathIdx, StationIdx, Timetable, TripIdx, meters};
 use crate::usable::Usable;
@@ -31,7 +30,6 @@ fn pt(tt: &Timetable, hhmm: &str, name: &str) -> (i64, StationIdx) {
 fn builder(tt: &Timetable) -> Builder<'_> {
     Builder {
         tt,
-        min_transfer: MIN,
         zone: UTC,
         used: HashSet::from([tt.origin, tt.destination]),
         pieces: Vec::new(),
@@ -128,7 +126,11 @@ fn a_ride_has_a_point_per_arrival_and_departure_between_its_ends() {
     let mut tt = b.build("A", "D");
     tt.trips[ice.0].headsign = Some("D".to_owned());
     let mut plot = builder(&tt);
-    let pieces = plot.pieces(&Chain { steps: vec![ride(ice, 0, 2)] }, None, None).unwrap();
+    let usable = Usable {
+        rides: vec![crate::usable::RideRun { trip: ice, from: CallIdx(0), to: CallIdx(2) }],
+        ..Default::default()
+    };
+    let pieces = super::network_pieces(&mut plot, &usable).unwrap();
     assert_eq!(pieces, [0]);
     let piece = &plot.pieces[0];
     assert_eq!((piece.kind, piece.trip, piece.warn), ("ride", Some(ice), false));
@@ -158,16 +160,13 @@ fn rides_name_the_cancelled_calls_they_only_pass() {
         ..Default::default()
     };
     let pieces = super::network_pieces(&mut network, &usable).unwrap();
-    let mut chain = builder(&tt);
-    let ridden = chain.pieces(&Chain { steps: vec![ride(ice, 0, 4)] }, None, None).unwrap();
-    for piece in [&network.pieces[pieces[0]], &chain.pieces[ridden[0]]] {
-        // Drawn through X, but the page's search must neither board nor alight
-        // there the second time: named by its first point, not by its station.
-        // B has no point; the next one is C's, which is not passed.
-        assert_eq!(piece.pts[3], pt(&tt, "08:30", "X"));
-        assert_eq!(piece.pts[5], pt(&tt, "09:20", "C"));
-        assert_eq!(piece.skips, [3]);
-    }
+    let piece = &network.pieces[pieces[0]];
+    // Drawn through X, but the page's search must neither board nor alight
+    // there the second time: named by its first point, not by its station.
+    // B has no point; the next one is C's, which is not passed.
+    assert_eq!(piece.pts[3], pt(&tt, "08:30", "X"));
+    assert_eq!(piece.pts[5], pt(&tt, "09:20", "C"));
+    assert_eq!(piece.skips, [3]);
 }
 
 #[test]
@@ -186,13 +185,10 @@ fn rides_name_the_calls_they_have_no_departure_at() {
         ..Default::default()
     };
     let pieces = super::network_pieces(&mut network, &usable).unwrap();
-    let mut chain = builder(&tt);
-    let ridden = chain.pieces(&Chain { steps: vec![ride(ice, 0, 4)] }, None, None).unwrap();
-    for piece in [&network.pieces[pieces[0]], &chain.pieces[ridden[0]]] {
-        // Drawn through B, but the page's search must not board there: named by its first point.
-        assert_eq!(piece.pts[3], pt(&tt, "08:30", "B"));
-        assert_eq!(piece.setdowns, [3]);
-    }
+    let piece = &network.pieces[pieces[0]];
+    // Drawn through B, but the page's search must not board there: named by its first point.
+    assert_eq!(piece.pts[3], pt(&tt, "08:30", "B"));
+    assert_eq!(piece.setdowns, [3]);
 }
 
 #[test]
@@ -221,140 +217,6 @@ fn rides_name_their_first_and_last_call_where_runs_of_the_train_meet() {
     let spans: Vec<_> = pieces.iter().map(|&i| network.pieces[i].span).collect();
     // Where one run ends and the next starts at the same call, the page counts that call once.
     assert_eq!(spans, [Some((CallIdx(0), CallIdx(1))), Some((CallIdx(1), CallIdx(2))), Some((CallIdx(3), CallIdx(4)))]);
-    // A connection's ride is the same piece as the run it rides whole.
-    let ridden = network.pieces(&Chain { steps: vec![ride(ice, 1, 2)] }, None, None).unwrap();
-    assert_eq!(ridden, [pieces[1]]);
-}
-
-#[test]
-fn waits_carry_the_buffer_and_warn_below_the_minimum_transfer() {
-    // (departure at B after arriving 09:00, info, warn, drawn from, drawn to)
-    let cases = [
-        ("09:12", "12m at B", false, "09:00", "09:12"),
-        ("09:05", "5m at B", false, "09:00", "09:05"),
-        ("09:03", "3m⚠ at B", true, "09:00", "09:03"),
-        // Missed: drawn forward from the departure to the arrival.
-        ("08:58", "missed 2m✗ at B", true, "08:58", "09:00"),
-    ];
-    for (departure, info, warn, from, to) in cases {
-        let mut b = testkit::Builder::new();
-        let ice = b.trip("ICE 1", &[("A", "", "08:00"), ("B", "09:00", "")]);
-        let re = b.trip("RE 2", &[("B", "", departure), ("C", "10:00", "")]);
-        let tt = b.build("A", "C");
-        let mut plot = builder(&tt);
-        let pieces = plot.pieces(&Chain { steps: vec![ride(ice, 0, 1), ride(re, 0, 1)] }, None, None).unwrap();
-        let kinds: Vec<&str> = pieces.iter().map(|&i| plot.pieces[i].kind).collect();
-        assert_eq!(kinds, ["ride", "wait", "ride"], "{departure}");
-        let wait = &plot.pieces[pieces[1]];
-        assert_eq!((wait.info.as_str(), wait.warn, wait.trip), (info, warn, None), "{departure}");
-        assert_eq!(wait.pts, [pt(&tt, from, "B"), pt(&tt, to, "B")], "{departure}");
-    }
-}
-
-#[test]
-fn a_fallback_starts_waiting_at_the_missed_departure_without_warning() {
-    let mut b = testkit::Builder::new();
-    let x = b.trip("RE 5", &[("B", "", "09:10"), ("C", "10:00", "")]);
-    let y = b.trip("S 6", &[("C", "", "10:02"), ("D", "10:30", "")]);
-    let tt = b.build("A", "D");
-    let mut plot = builder(&tt);
-    let chain = Chain { steps: vec![ride(x, 0, 1), ride(y, 0, 1)] };
-    let pieces = plot.pieces(&chain, None, Some((station(&tt, "B"), at("09:08")))).unwrap();
-    let kinds: Vec<&str> = pieces.iter().map(|&i| plot.pieces[i].kind).collect();
-    assert_eq!(kinds, ["wait", "ride", "wait", "ride"]);
-    let start = &plot.pieces[pieces[0]];
-    // Two minutes, but waiting after a missed train is no change that could be too short.
-    assert_eq!((start.info.as_str(), start.warn), ("2m at B after the missed train", false));
-    assert_eq!(start.pts, [pt(&tt, "09:08", "B"), pt(&tt, "09:10", "B")]);
-    // The fallback's own changes are flagged as usual.
-    let change = &plot.pieces[pieces[2]];
-    assert_eq!((change.info.as_str(), change.warn), ("2m⚠ at C", true));
-}
-
-#[test]
-fn walks_are_drawn_from_the_arrival_and_the_wait_after_them_counts_from_the_walk_end() {
-    let mut b = testkit::Builder::new();
-    let ice = b.trip("ICE 1", &[("A", "", "08:00"), ("B", "09:00", "")]);
-    let s = b.trip("S 2", &[("B2", "", "09:10"), ("C", "09:30", "")]);
-    b.walk("B", "B2", 4);
-    let tt = b.build("A", "C");
-    let mut plot = builder(&tt);
-    let walk = Step::Walk { footpath: FootpathIdx(0) };
-    let pieces = plot.pieces(&Chain { steps: vec![ride(ice, 0, 1), walk, ride(s, 0, 1)] }, None, None).unwrap();
-    let got: Vec<(&str, &str, bool)> =
-        pieces.iter().map(|&i| (plot.pieces[i].kind, plot.pieces[i].info.as_str(), plot.pieces[i].warn)).collect();
-    assert_eq!(got[1..3], [("walk", "walk 4m to B2", false), ("wait", "6m at B2", false)]);
-    assert_eq!(plot.pieces[pieces[1]].pts, [pt(&tt, "09:00", "B"), pt(&tt, "09:04", "B2")]);
-    assert_eq!(plot.pieces[pieces[2]].pts, [pt(&tt, "09:04", "B2"), pt(&tt, "09:10", "B2")]);
-    assert!(plot.used.contains(&station(&tt, "B2")));
-}
-
-#[test]
-fn a_walk_to_the_first_train_starts_at_the_origin_when_the_connection_leaves() {
-    let mut b = testkit::Builder::new();
-    b.walk("A", "A2", 5);
-    let bus = b.trip("Bus 654", &[("A2", "", "07:00"), ("C", "10:25", "")]);
-    let tt = b.build("A", "C");
-    let mut plot = builder(&tt);
-    let pieces = plot
-        .pieces(&Chain { steps: vec![Step::Walk { footpath: FootpathIdx(0) }, ride(bus, 0, 1)] }, None, None)
-        .unwrap();
-    let kinds: Vec<&str> = pieces.iter().map(|&i| plot.pieces[i].kind).collect();
-    assert_eq!(kinds, ["walk", "ride"], "no change, so no wait before the bus");
-    assert_eq!(plot.pieces[pieces[0]].pts, [pt(&tt, "06:55", "A"), pt(&tt, "07:00", "A2")]);
-}
-
-#[test]
-fn until_cuts_before_the_rejoining_ride_but_keeps_the_wait_for_it() {
-    let mut b = testkit::Builder::new();
-    let s1 = b.trip("S1", &[("B", "", "12:42"), ("Altona", "12:54", "")]);
-    let rj = b.trip("RJ 384", &[("Altona", "", "13:08"), ("Flensburg", "15:00", "")]);
-    let tt = b.build("A", "K");
-    let chain = Chain { steps: vec![ride(s1, 0, 1), ride(rj, 0, 1)] };
-    let start = Some((station(&tt, "B"), at("12:30")));
-
-    let mut plot = builder(&tt);
-    let pieces = plot.pieces(&chain, Some(1), start).unwrap();
-    let got: Vec<(&str, &str)> = pieces.iter().map(|&i| (plot.pieces[i].kind, plot.pieces[i].info.as_str())).collect();
-    assert_eq!(
-        got,
-        [
-            ("wait", "12m at B after the missed train"),
-            ("ride", "S1 · 12:42 UTC B → 12:54 UTC Altona"),
-            ("wait", "14m at Altona")
-        ]
-    );
-    assert!(!plot.used.contains(&station(&tt, "Flensburg")));
-
-    let mut plot = builder(&tt);
-    let pieces = plot.pieces(&chain, Some(0), start).unwrap();
-    assert_eq!(pieces.len(), 1);
-    assert_eq!(plot.pieces[pieces[0]].kind, "wait");
-}
-
-#[test]
-fn identical_stretches_are_stored_once() {
-    let mut b = testkit::Builder::new();
-    let ice = b.trip("ICE 1", &[("A", "", "08:00"), ("B", "09:00", "09:02"), ("C", "10:00", "")]);
-    let re = b.trip("RE 2", &[("B", "", "09:10"), ("C", "10:10", "")]);
-    let s = b.trip("S 3", &[("B", "", "09:20"), ("C", "10:20", "")]);
-    let tt = b.build("A", "C");
-    let mut plot = builder(&tt);
-    let first = plot.pieces(&Chain { steps: vec![ride(ice, 0, 1), ride(re, 0, 1)] }, None, None).unwrap();
-    let second = plot.pieces(&Chain { steps: vec![ride(ice, 0, 1), ride(s, 0, 1)] }, None, None).unwrap();
-    let again = plot.pieces(&Chain { steps: vec![ride(ice, 0, 1), ride(re, 0, 1)] }, None, None).unwrap();
-    assert_eq!(first[0], second[0], "same train, same stretch");
-    assert_ne!(first[1], second[1], "waits of different length");
-    assert_eq!(first, again);
-    // The whole run of the train is another stretch than its first part.
-    let whole = plot.pieces(&Chain { steps: vec![ride(ice, 0, 2)] }, None, None).unwrap();
-    assert!(!first.contains(&whole[0]));
-    assert_eq!(plot.pieces.len(), 6);
-    // A fallback's start wait over the same span as a change is another piece.
-    let start =
-        plot.pieces(&Chain { steps: vec![ride(re, 0, 1)] }, None, Some((station(&tt, "B"), at("09:00")))).unwrap();
-    assert_ne!(start[0], first[1]);
-    assert_eq!(plot.pieces[start[0]].pts, plot.pieces[first[1]].pts);
 }
 
 /// Limits of a search from 07:00 to 09:00, five hours, three changes.
@@ -400,41 +262,28 @@ fn chains(net: &Network<'_>) -> Vec<Chain> {
     enumerate::enumerate(net, &limits).unwrap().chains
 }
 
-fn quiet(_: usize, _: usize) {}
-
-/// The plot of `listed`, shown in Berlin; tests set what they vary.
-fn plot<'a>(listed: &'a [Chain], usable: &'a Usable) -> Plot<'a> {
+/// The plot of `usable`, shown in Berlin; tests set what they vary.
+fn plot(usable: &Usable) -> Plot<'_> {
     Plot {
         bounds: bounds(),
         usable,
         title: String::new(),
         subtitle: String::new(),
         about: Vec::new(),
-        chains: listed,
         metric: Metric::RemainingTime,
         min_transfer: MIN,
         zone: berlin(),
         back: None,
-        details_url: "/job/1/chains".to_owned(),
-        progress: &quiet,
     }
 }
 
-/// The page's data for every connection of `tt`, and their details.
-fn rendered(tt: &Timetable, metric: Metric) -> anyhow::Result<(Value, Vec<Detail>)> {
-    let net = Network::new(tt)?;
-    let listed = chains(&net);
-    // Shown in Berlin, whatever the stations' zones (here none).
-    let mut fallbacks = Fallbacks::new(&net, MIN, &berlin());
-    let usable = Usable::default();
-    let plot =
-        Plot { title: "A → C".to_owned(), back: Some("/?from=A&to=C".to_owned()), metric, ..plot(&listed, &usable) };
-    let out = render(&net, &mut fallbacks, &plot)?;
-    Ok((embedded_json(&out.html, "data"), out.details))
-}
-
+/// The page's data, drawing every connection of `tt`.
 fn render_data(tt: &Timetable, metric: Metric) -> anyhow::Result<Value> {
-    Ok(rendered(tt, metric)?.0)
+    let net = Network::new(tt)?;
+    let usable = crate::usable::of_chains(tt, &chains(&net));
+    // Shown in Berlin, whatever the stations' zones (here none).
+    let plot = Plot { title: "A → C".to_owned(), back: Some("/?from=A&to=C".to_owned()), metric, ..plot(&usable) };
+    Ok(embedded_json(&render(&net, &plot)?, "data"))
 }
 
 fn idx(v: &Value) -> usize {
@@ -452,15 +301,13 @@ fn with_forward_only_the_page_gets_the_least_remaining_times_the_enumeration_kep
     // the page keeps to those the enumeration used, as given, not to its own.
     let mut used = mins([120, 50, 0, 89]);
     used[3] = None;
-    let listed = chains(&net);
-    let mut fallbacks = Fallbacks::new(&net, MIN, &berlin());
     let usable = Usable::default();
     let plot = Plot {
         bounds: super::Bounds { lower_bound: Some(used.into_iter().collect()), ..bounds() },
         metric: Metric::Axis,
-        ..plot(&listed, &usable)
+        ..plot(&usable)
     };
-    let data = embedded_json(&render(&net, &mut fallbacks, &plot).unwrap().html, "data");
+    let data = embedded_json(&render(&net, &plot).unwrap(), "data");
     assert_eq!(data["limits"]["lower_bound"], serde_json::json!([7200, 3000, 0, null]));
 }
 
@@ -471,7 +318,7 @@ fn indexes(v: &Value) -> Vec<usize> {
 #[test]
 fn rendered_data_is_consistent() {
     let tt = located();
-    let (data, details) = rendered(&tt, Metric::Axis).unwrap();
+    let data = render_data(&tt, Metric::Axis).unwrap();
     assert_eq!(data["back"], "/?from=A&to=C");
     assert_eq!(data["title"], "A → C");
     assert_eq!(data["tz"], "Europe/Berlin", "the zone of the plot's time axis");
@@ -516,162 +363,11 @@ fn rendered_data_is_consistent() {
             assert!(idx(&p["trip"]) < data["trips"].as_array().unwrap().len());
         }
     }
-    let chains = data["chains"].as_array().unwrap();
-    assert_eq!(chains.len(), 3, "ICE with RE 2 or RE 4, and the bus");
-    let fallbacks = data["fallbacks"].as_array().unwrap();
-    assert_eq!(details.len(), chains.len(), "one per connection");
-    for (c, d) in chains.iter().zip(&details) {
-        assert!(indexes(&c["pieces"]).iter().all(|&i| i < pieces.len()));
-        assert!(d.fallbacks.iter().all(|(i, _)| *i < fallbacks.len()));
-    }
-    for f in fallbacks {
-        assert!(indexes(&f["pieces"]).iter().all(|&i| i < pieces.len()));
-    }
-
-    // Missing RE 2 at B: RE 4 at 09:40, half an hour late, waited for from 09:10.
-    let (chain, change) = chains.iter().zip(&details).find(|(_, d)| d.route.contains("RE 2")).unwrap();
-    assert_eq!(chain["header"], "10:00 CEST → 12:00 CEST  2h00  1×  min 10m");
-    assert_eq!(change.fallbacks.len(), 1);
-    assert_eq!(change.fallbacks[0].1, "12:30 CEST (+30m)");
-    let fallback = &fallbacks[change.fallbacks[0].0];
-    assert_eq!(fallback["at"], "B");
-    let first = &pieces[indexes(&fallback["pieces"])[0]];
-    assert_eq!(first["kind"], "wait");
-    assert_eq!(first["pts"][0], serde_json::json!([at("09:10").as_second().div_euclid(60), station(&tt, "B")]));
-    assert_eq!(first["warn"], false);
-}
-
-#[test]
-fn a_missed_changes_fallback_waits_from_the_arrival() {
-    let mut b = testkit::Builder::new();
-    let ice = b.trip("ICE 1", &[("A", "", "08:00"), ("B", "09:04", "")]);
-    let re = b.trip("RE 2", &[("B", "", "09:00"), ("C", "10:00", "")]);
-    b.trip("RE 6", &[("B", "", "09:10"), ("C", "10:30", "")]);
-    let tt = b.build("A", "C");
-    let net = Network::new(&tt).unwrap();
-    // Listed although missed by four minutes (`--missed-by`).
-    let listed = [Chain { steps: vec![ride(ice, 0, 1), ride(re, 0, 1)] }];
-    let mut fallbacks = Fallbacks::new(&net, MIN, &berlin());
-    let data = embedded_json(&render(&net, &mut fallbacks, &plot(&listed, &Usable::default())).unwrap().html, "data");
-    let fallbacks = data["fallbacks"].as_array().unwrap();
-    assert_eq!(fallbacks.len(), 1);
-    let first = &data["pieces"][indexes(&fallbacks[0]["pieces"])[0]];
-    assert_eq!(
-        (first["kind"].as_str(), first["info"].as_str()),
-        (Some("wait"), Some("6m at B after the missed train"))
-    );
-    // From when the traveller is at B, not from RE 2's departure at 09:00.
-    let from = serde_json::json!([at("09:04").as_second().div_euclid(60), station(&tt, "B")]);
-    assert_eq!(first["pts"][0], from);
-}
-
-#[test]
-fn a_connections_detail_names_every_change_also_one_without_fallbacks() {
-    // ICE 1 A → B, RE 2 B → C, S 3 C → D: if RE 2 is missed at B, RE 6 takes over;
-    // if S 3 is missed at C, nothing goes on within the window.
-    let mut b = testkit::Builder::new();
-    let ice = b.trip("ICE 1", &[("A", "", "08:00"), ("B", "08:50", "")]);
-    let re = b.trip("RE 2", &[("B", "", "09:00"), ("C", "10:00", "")]);
-    let s = b.trip("S 3", &[("C", "", "10:10"), ("D", "10:30", "")]);
-    b.trip("RE 6", &[("B", "", "09:30"), ("D", "11:00", "")]);
-    let tt = b.build("A", "D");
-    let net = Network::new(&tt).unwrap();
-    let listed = [Chain { steps: vec![ride(ice, 0, 1), ride(re, 0, 1), ride(s, 0, 1)] }];
-    let mut fallbacks = Fallbacks::new(&net, MIN, &berlin());
-    let details = render(&net, &mut fallbacks, &plot(&listed, &Usable::default())).unwrap().details;
-    let [detail] = &details[..] else { panic!("one connection: {details:?}") };
-    assert_eq!(detail.changes, [("B".to_owned(), 1), ("C".to_owned(), 0)]);
-    assert_eq!(detail.fallbacks.len(), 1);
-}
-
-#[test]
-fn a_missed_walked_changes_fallbacks_wait_from_when_the_traveller_is_where_they_start() {
-    let mut b = testkit::Builder::new();
-    let tram = b.trip("STR 4", &[("A", "", "08:00"), ("B", "08:55+10", "")]); // 09:05, at H 09:13
-    b.walk("B", "H", 8);
-    let ice = b.trip("ICE 1", &[("H", "", "09:00"), ("C", "10:00", "")]);
-    b.trip("RE 5", &[("B", "", "09:07"), ("C", "10:20", "")]);
-    b.trip("ICE 3", &[("H", "", "09:15"), ("C", "10:15", "")]);
-    let tt = b.build("A", "C");
-    let net = Network::new(&tt).unwrap();
-    let walk = Step::Walk { footpath: FootpathIdx(0) };
-    let listed = [Chain { steps: vec![ride(tram, 0, 1), walk, ride(ice, 0, 1)] }];
-    let mut fallbacks = Fallbacks::new(&net, MIN, &berlin());
-    let data = embedded_json(&render(&net, &mut fallbacks, &plot(&listed, &Usable::default())).unwrap().html, "data");
-    let waits: Vec<_> = data["fallbacks"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|f| {
-            let first = &data["pieces"][indexes(&f["pieces"])[0]];
-            (first["info"].as_str().unwrap().to_owned(), first["pts"][0].clone())
-        })
-        .collect();
-    let from = |time: &str, name: &str| serde_json::json!([at(time).as_second().div_euclid(60), station(&tt, name)]);
-    // At H from the arrival plus the walk; at B from the arrival.
-    assert_eq!(
-        waits,
-        [
-            ("2m at H after the missed train".to_owned(), from("09:13", "H")),
-            ("2m at B after the missed train".to_owned(), from("09:05", "B")),
-        ]
-    );
-}
-
-#[test]
-fn connections_are_listed_feasible_first_then_missed_each_by_departure() {
-    let mut b = testkit::Builder::new();
-    let tram = b.trip("STR 4", &[("A", "", "08:50"), ("B", "09:00", "")]);
-    let late = b.trip("STR 5", &[("A", "", "08:40"), ("B", "09:35", "")]);
-    let ice = b.trip("ICE 578", &[("B", "", "09:30"), ("C", "10:30", "")]);
-    let direct = b.trip("RE 1", &[("A", "", "09:00"), ("C", "10:00", "")]);
-    let tt = b.build("A", "C");
-    let net = Network::new(&tt).unwrap();
-    let listed = [
-        Chain { steps: vec![ride(tram, 0, 1), ride(ice, 0, 1)] },
-        Chain { steps: vec![ride(direct, 0, 1)] },
-        // Leaves first, but misses ICE 578 by 5 minutes.
-        Chain { steps: vec![ride(late, 0, 1), ride(ice, 0, 1)] },
-    ];
-    let mut fallbacks = Fallbacks::new(&net, MIN, &berlin());
-    let data = embedded_json(&render(&net, &mut fallbacks, &plot(&listed, &Usable::default())).unwrap().html, "data");
-    let chains = data["chains"].as_array().unwrap();
-    let listed: Vec<(&str, bool)> = chains
-        .iter()
-        .map(|c| (c["header"].as_str().unwrap().split(" →").next().unwrap(), c["missed"].as_bool().unwrap()))
-        .collect();
-    assert_eq!(listed, [("10:50 CEST", false), ("11:00 CEST", false), ("10:40 CEST", true)], "{chains:?}");
-}
-
-#[test]
-fn connections_alike_in_departure_and_arrival_come_fewer_changes_first_whatever_order_they_were_found_in() {
-    let mut b = testkit::Builder::new();
-    let s1 = b.trip("S1", &[("A", "", "08:50"), ("B", "09:00", "")]);
-    let ice = b.trip("ICE 203", &[("B", "", "09:30"), ("C", "10:30", "")]);
-    let out = b.trip("RB 2", &[("B", "", "09:05"), ("D", "09:10", "")]);
-    let back = b.trip("RB 3", &[("D", "", "09:15"), ("B", "09:20", "")]);
-    let tt = b.build("A", "C");
-    let net = Network::new(&tt).unwrap();
-    let direct = Chain { steps: vec![ride(s1, 0, 1), ride(ice, 0, 1)] };
-    let detour = Chain { steps: vec![ride(s1, 0, 1), ride(out, 0, 1), ride(back, 0, 1), ride(ice, 0, 1)] };
-    for listed in [[direct.clone(), detour.clone()], [detour, direct]] {
-        let mut fallbacks = Fallbacks::new(&net, MIN, &berlin());
-        let data =
-            embedded_json(&render(&net, &mut fallbacks, &plot(&listed, &Usable::default())).unwrap().html, "data");
-        let changes: Vec<usize> = data["chains"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|c| {
-                c["header"]
-                    .as_str()
-                    .unwrap()
-                    .split("  ")
-                    .find(|p| p.ends_with('×'))
-                    .map_or(0, |p| p.trim_end_matches('×').parse().unwrap())
-            })
-            .collect();
-        assert_eq!(changes, [1, 3]);
+    // ICE 1 with RE 2 or RE 4, and the bus: each stretch drawn once.
+    let network = indexes(&data["network"]);
+    let infos: Vec<&str> = network.iter().map(|&i| pieces[i]["info"].as_str().unwrap()).collect();
+    for train in ["ICE 1", "RE 2", "RE 4", "Bus 3"] {
+        assert_eq!(infos.iter().filter(|info| info.starts_with(&format!("{train} "))).count(), 1, "{infos:?}");
     }
 }
 
@@ -707,7 +403,7 @@ proptest::proptest! {
 
     /// No drawn ride or walk changes height by more than it lasts (at most
     /// 45°), whatever delays, cancelled stops, missing times or walks: in the
-    /// data the page draws, connections and fallbacks alike. Every drawn
+    /// network the page draws. Every drawn
     /// station has a height.
     #[test]
     fn remaining_time_never_rises_or_falls_faster_than_the_clock(spec in testkit::spec(true, true)) {
@@ -728,22 +424,6 @@ proptest::proptest! {
 }
 
 #[test]
-fn drawing_reports_the_connections_done() {
-    let tt = located();
-    let net = Network::new(&tt).unwrap();
-    let listed = chains(&net);
-    let mut fallbacks = Fallbacks::new(&net, MIN, &berlin());
-    let reports = std::sync::Mutex::new(Vec::new());
-    let progress = |done, total| reports.lock().unwrap().push((done, total));
-    let usable = Usable::default();
-    let plot = Plot { progress: &progress, ..plot(&listed, &usable) };
-    let rendered = render(&net, &mut fallbacks, &plot).unwrap();
-    // Tests report before every connection.
-    assert_eq!(*reports.lock().unwrap(), [(0, 3), (1, 3), (2, 3)]);
-    assert_eq!(rendered.details.len(), 3);
-}
-
-#[test]
 fn the_network_is_drawn_from_what_the_connections_use() {
     // ICE 1 A–X–B ridden through X; RE 2 B–C; a wait at B; a walk B → B2, S 3 B2–C.
     let mut b = testkit::Builder::new();
@@ -760,8 +440,7 @@ fn the_network_is_drawn_from_what_the_connections_use() {
         ],
     );
     let net = Network::new(&tt).unwrap();
-    let mut fallbacks = Fallbacks::new(&net, MIN, &berlin());
-    let data = embedded_json(&render(&net, &mut fallbacks, &plot(&[], &used)).unwrap().html, "data");
+    let data = embedded_json(&render(&net, &plot(&used)).unwrap(), "data");
     let drawn: Vec<(String, Vec<(i64, usize)>)> = indexes(&data["network"])
         .into_iter()
         .map(|i| {

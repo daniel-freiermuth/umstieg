@@ -199,7 +199,7 @@ fn hitting_the_effort_cap_keeps_fewer_changes_complete() {
         assert_eq!(result.complete_up_to, complete, "cap {max_nodes}");
         if complete == Some(0) {
             let direct: Vec<String> =
-                result.chains.iter().filter(|c| c.changes() == 0).map(|c| show(&tt, &c.steps)).collect();
+                result.chains.iter().filter(|c| c.rides().count() == 1).map(|c| show(&tt, &c.steps)).collect();
             assert_eq!(direct, ["ICE 5 A-D"]);
         }
     }
@@ -334,7 +334,7 @@ fn a_timetable_referring_to_a_missing_station_is_an_error() {
     tt.trips[0].calls[0].station = StationIdx(99);
     assert_eq!(Network::new(&tt).err().map(|e| e.to_string()), Some("no station 99 in the timetable".to_owned()));
     let chain = Chain { steps: vec![Step::Ride { trip: TripIdx(7), board: CallIdx(0), alight: CallIdx(1) }] };
-    assert!(chain.departure(&tt).is_err() && chain.arrival(&tt).is_err() && chain.transfers(&tt).is_err());
+    assert!(chain.departure(&tt).is_err() && chain.arrival(&tt).is_err() && chain.min_slack(&tt).is_err());
 }
 
 #[test]
@@ -738,7 +738,7 @@ fn same_trains_changing_at_different_stations_are_all_kept() {
 }
 
 #[test]
-fn chain_times_transfers_and_buffers() {
+fn chain_times_and_buffers() {
     let mut b = Builder::new();
     b.trip("ICE 1", &[("A", "", "08:00+2"), ("B", "08:30+4", "")]);
     b.walk("B", "B2", 5);
@@ -756,19 +756,12 @@ fn chain_times_transfers_and_buffers() {
         ],
     };
     assert_eq!((chain.departure(&tt).unwrap(), chain.arrival(&tt).unwrap()), (at("08:02"), at("09:38")));
-    assert_eq!(chain.changes(), 2);
-    let transfers: Vec<_> = chain
-        .transfers(&tt)
-        .unwrap()
-        .iter()
-        .map(|t| (tt.stations[t.station.0].name.as_str(), t.departure, t.walk, t.slack))
-        .collect();
-    // At B: arrives 08:34, walks 5 min, RE 2 leaves 08:40.
-    assert_eq!(transfers, [("B", at("08:40"), min(5), min(1)), ("C", at("09:05"), min(0), min(5))]);
+    // At B: arrives 08:34, walks 5 min, RE 2 leaves 08:40; at C 5 min.
     assert_eq!(chain.min_slack(&tt).unwrap(), Some(min(1)));
+    let from_b2 = Chain { steps: vec![ride(&tt, "RE 2", "B2", "C"), ride(&tt, "RE 3", "C", "D")] };
+    assert_eq!(from_b2.min_slack(&tt).unwrap(), Some(min(5)));
 
     let direct = Chain { steps: vec![ride(&tt, "RE 3", "C", "D")] };
-    assert!(direct.transfers(&tt).unwrap().is_empty());
     assert_eq!((direct.min_slack(&tt).unwrap(), direct.arrival(&tt).unwrap()), (None, at("09:31")));
 }
 
@@ -1413,7 +1406,7 @@ proptest! {
         prop_assert!(cut.chains.iter().all(|c| full_set.contains(&c.steps)));
         if let Some(k) = cut.complete_up_to {
             let upto = |chains: &[Chain]| {
-                chains.iter().filter(|c| c.changes() <= k).map(|c| c.steps.clone()).collect::<HashSet<_>>()
+                chains.iter().filter(|c| c.rides().count().saturating_sub(1) <= k).map(|c| c.steps.clone()).collect::<HashSet<_>>()
             };
             prop_assert_eq!(upto(&cut.chains), upto(&full.chains));
         }
@@ -1487,34 +1480,4 @@ fn connections_can_start_with_a_walk() {
     let tt = b.build("A", "D");
     let result = enumerate(&Network::new(&tt).unwrap(), &limits(&tt, "08:00", "08:30")).unwrap();
     assert_eq!(shown(&tt, &result), ["RE 1 A-D"]);
-}
-
-/// The best: none beaten on departure, arrival, changes and worst buffer, a
-/// buffer above `ENOUGH_BUFFER` counting as just enough.
-#[test]
-fn best_keeps_the_connections_no_other_beats() {
-    let mut b = Builder::new();
-    let ice = b.trip("ICE 1", &[("A", "", "08:00"), ("B", "09:00", "")]); // fast, 2 min change
-    let re = b.trip("RE 2", &[("A", "", "07:00"), ("B", "08:50", "")]); // earlier, 12 min change
-    let slow = b.trip("RB 3", &[("A", "", "06:00"), ("B", "06:55", "")]); // 2 h 07 change
-    let early = b.trip("RB 4", &[("A", "", "05:50"), ("B", "06:50", "")]); // 2 h 12 change
-    let on = b.trip("IC 5", &[("B", "", "09:02"), ("C", "10:00", "")]);
-    let direct = b.trip("ICE 6", &[("A", "", "08:30"), ("C", "10:20", "")]);
-    let late = b.trip("ICE 7", &[("A", "", "08:00"), ("C", "10:30", "")]); // beaten by ICE 6
-    let tt = b.build("A", "C");
-    let chain = |steps: Vec<Step>| Chain { steps };
-    let two = |first| {
-        chain(vec![
-            Step::Ride { trip: first, board: CallIdx(0), alight: CallIdx(1) },
-            Step::Ride { trip: on, board: CallIdx(0), alight: CallIdx(1) },
-        ])
-    };
-    let one = |trip| chain(vec![Step::Ride { trip, board: CallIdx(0), alight: CallIdx(1) }]);
-    let all = vec![two(ice), two(re), two(slow), two(early), one(direct), one(late)];
-    let kept: Vec<String> =
-        best(&tt, all).unwrap().iter().map(|c| tt.trips[c.rides().next().unwrap().trip.0].label.clone()).collect();
-    // ICE 6: latest, direct (enough buffer), beats ICE 7. ICE 1 arrives first;
-    // RE 2 leaves earlier for a bigger buffer; RB 3 and RB 4 both have enough
-    // (above 90 minutes), so the later RB 3 beats RB 4.
-    assert_eq!(kept, ["ICE 6", "ICE 1", "RE 2", "RB 3"]);
 }

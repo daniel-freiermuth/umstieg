@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { Connection, Limits, Need, Step, Stretch } from "./best";
-import { bestConnections } from "./raptor";
+import { beats, bestConnections } from "./raptor";
 
 // Times are minutes, in the data ms.
 const M = 60e3;
@@ -575,4 +575,39 @@ describe("bestConnections: picks", () => {
     for (const other of [{ from: 5 }, { to: 4 }, { at: 21 * M }])
       expect([other, search(net, [{ ...pick, ...other }])]).toEqual([other, []]);
   });
+});
+
+// Origin: bug — a tie of a listed connection, found through a pick, was labelled "beaten overall", hunter review round 820 on PR #142; data invented
+test("a tie the list dropped, found through a pick, is beaten by no listed connection; a worse one is", () => {
+  // Train 1 from 0, or a walk to 1 and train 2: both leave at 10, at 5 by 20, train 3 to 9.
+  const net = [
+    ride(1, [
+      [0, 10],
+      [5, 20],
+    ]),
+    walk(0, 1, 5),
+    ride(2, [
+      [1, 15],
+      [5, 20],
+    ]),
+    ride(3, [
+      [5, 25],
+      [9, 40],
+    ]),
+    ride(4, [
+      [1, 15],
+      [5, 22],
+    ]),
+  ];
+  const listed = found(net);
+  expect(listed.map(show)).toEqual(["1:0>5@10 3:5>9@25"]);
+  const throughOne = found(net, [{ kind: "stay", station: 1, at: 15 * M }]);
+  expect(throughOne.map(show)).toEqual(["walk 0>1@10 2:1>5@15 3:5>9@25"]);
+  const [tie] = throughOne;
+  expect(tie !== undefined && listed.some((l) => beats(l, tie))).toBe(false);
+  // Train 4 gets to 5 later: a smaller buffer at the change.
+  const worse = found(net, [{ kind: "ride", trip: 4, from: 1, at: 15 * M, to: 5, until: 22 * M }]);
+  expect(worse.map(show)).toEqual(["walk 0>1@10 4:1>5@15 3:5>9@25"]);
+  const [beaten] = worse;
+  expect(beaten !== undefined && listed.some((l) => beats(l, beaten))).toBe(true);
 });

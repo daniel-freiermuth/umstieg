@@ -186,11 +186,6 @@ pub struct SearchArgs {
     /// minutes (marked ✗): a train may still wait or delays shift. 0 = only feasible ones.
     #[arg(long, default_value_t = 5, value_parser = clap::value_parser!(i64).range(0..=MAX_MINUTES))]
     pub missed_by: i64,
-    /// List every connection within the limits, not only the best ones (none
-    /// leaving later, arriving earlier, with fewer changes and a bigger
-    /// buffer at once). Slow to draw for a busy corridor.
-    #[arg(long)]
-    pub all: bool,
     /// Station to route the rough search through; repeatable.
     #[arg(long)]
     pub via: Vec<String>,
@@ -279,8 +274,8 @@ pub enum Event<'a> {
 
 /// What a search came to: the plot page, or a report of why there is none.
 pub enum Outcome {
-    /// The plot page and its connections' details.
-    Plot(plot::Rendered),
+    /// The plot page.
+    Plot(String),
     /// No connection: the timetable searched and when the planner's first one goes.
     NoConnection { report: String },
 }
@@ -289,8 +284,6 @@ pub enum Outcome {
 pub struct PlotPage {
     /// Link back to the search form that started the search.
     pub back: Option<String>,
-    /// Where the page fetches its connections' details.
-    pub details_url: String,
     /// Where the search draws what it has seen (the progress page).
     pub sketch: Sketch,
 }
@@ -736,7 +729,7 @@ impl Report {
             time,
             depart_until,
             min_transfer,
-            plot: PlotPage { back, details_url, .. },
+            plot: PlotPage { back, .. },
         } = self;
         let tt = &built.timetable;
         let title = format!("{} → {}", tt.station(tt.origin)?.name, tt.station(tt.destination)?.name);
@@ -789,31 +782,24 @@ impl Report {
                 missed = missed.saturating_add(1);
             }
         }
-        let mut fallbacks = Fallbacks::new(&net, min_transfer, zone);
+        let mut fallbacks = Fallbacks::new(&net, min_transfer);
         let network = drawn(tt, &result.chains, &mut fallbacks, limits.missed_by)?;
-        let listed = if args.all { result.chains } else { enumerate::best(tt, result.chains)? };
-        let (summary, completeness) = summarize(fastest, result.complete_up_to, &limits, (total, listed.len()), missed);
+        let (summary, completeness) = summarize(fastest, result.complete_up_to, &limits, total, missed);
 
         // Only fails once `run` has stopped listening.
         updates.send(Update::Stage("Drawing the plot")).ok();
-        let progress = |done: usize, total: usize| {
-            updates.send(Update::Progress(format!("{done} of {total} connections drawn"))).ok();
-        };
         let plot = plot::Plot {
             title,
             bounds: bounds(&limits, fastest, lower_bound),
             usable: &network,
             subtitle: format!("{departing} · {summary}{completeness}"),
             about,
-            chains: &listed,
             metric: plot::Metric::RemainingTime,
             min_transfer,
             zone: zone.clone(),
             back,
-            details_url,
-            progress: &progress,
         };
-        Ok(Outcome::Plot(plot::render(&net, &mut fallbacks, &plot)?))
+        Ok(Outcome::Plot(plot::render(&net, &plot)?))
     }
 }
 
@@ -823,7 +809,7 @@ fn summarize(
     fastest: SignedDuration,
     complete_up_to: Option<usize>,
     limits: &Limits,
-    (total, listed): (usize, usize),
+    total: usize,
     missed: usize,
 ) -> (String, String) {
     let completeness = match complete_up_to {
@@ -831,11 +817,7 @@ fn summarize(
         Some(n) => format!(", complete up to {n} changes; raise --max-nodes for more"),
         None => ", incomplete even without changes; raise --max-nodes".to_owned(),
     };
-    let listing = if listed == total {
-        format!("{total} connections")
-    } else {
-        format!("{total} connections, the {listed} best")
-    };
+    let listing = format!("{total} connections");
     let summary = format!(
         "fastest {} · limits: ≤ {} travel time, ≤ {} changes · {listing}{}",
         duration(fastest),
