@@ -249,6 +249,23 @@ fn changes_missed_by_up_to_missed_by_are_listed_with_negative_buffer() {
 }
 
 #[test]
+fn missed_changes_dont_add_up_a_train_is_caught_at_most_missed_by_before_the_latest_time_reached() {
+    let mut b = Builder::new();
+    b.trip("ICE 1", &[("A", "", "08:10"), ("B", "08:20", "")]);
+    // Each change missed by 4, but RE 3 leaves C 6 minutes before the chain was at B.
+    b.trip("RB 2", &[("B", "", "08:16"), ("C", "08:18", "")]);
+    b.trip("RE 3", &[("C", "", "08:14"), ("D", "08:30", "")]);
+    // Left 4 minutes before the latest time reached (08:20 at B): still caught.
+    b.trip("RE 4", &[("C", "", "08:16"), ("D", "08:40", "")]);
+    let tt = b.build("A", "D");
+    let limits = Limits { missed_by: min(5), ..limits(&tt, "08:00", "08:30") };
+    assert_eq!(listed(&tt, &limits), ["ICE 1 A-B / RB 2 B-C / RE 4 C-D"]);
+    // Its buffer counts from there too: missed by 4.
+    let found = enumerate(&Network::new(&tt).unwrap(), &limits).unwrap();
+    assert_eq!(found.chains[0].min_slack(&tt).unwrap(), Some(min(-4)));
+}
+
+#[test]
 fn no_station_is_visited_twice_not_even_passing_through() {
     let mut b = Builder::new();
     b.trip("RB 1", &[("A", "", "08:00"), ("B", "08:30", "08:31"), ("C", "09:00", "")]);
@@ -1149,14 +1166,15 @@ impl Oracle<'_> {
             found: HashSet::new(),
         };
         o.visited[limits.origin.0] = true;
-        o.go(limits.origin, limits.depart_from, None, 0, false, SignedDuration::ZERO);
+        o.go(limits.origin, (limits.depart_from, Timestamp::MIN), None, 0, false, SignedDuration::ZERO);
         o.found
     }
 
     fn go(
         &mut self,
         station: StationIdx,
-        ready: Timestamp,
+        // When ready to leave here, and the latest time reached: trains leave at most `missed_by` before it.
+        (ready, now): (Timestamp, Timestamp),
         deadline: Option<Timestamp>,
         rides: usize,
         walked: bool,
@@ -1175,7 +1193,7 @@ impl Oracle<'_> {
                 }
                 self.visited[fp.to.0] = true;
                 self.steps.push(Step::Walk { footpath: FootpathIdx(i) });
-                self.go(fp.to, ready + fp.duration, None, rides, true, fp.duration);
+                self.go(fp.to, (ready + fp.duration, now), None, rides, true, fp.duration);
                 self.steps.pop();
                 self.visited[fp.to.0] = false;
             }
@@ -1187,7 +1205,7 @@ impl Oracle<'_> {
                 }
                 self.visited[fp.to.0] = true;
                 self.steps.push(Step::Walk { footpath: FootpathIdx(i) });
-                self.go(fp.to, ready + fp.duration, Some(deadline), rides, true, lead);
+                self.go(fp.to, (ready + fp.duration, now.max(ready + fp.duration)), Some(deadline), rides, true, lead);
                 self.steps.pop();
                 self.visited[fp.to.0] = false;
             }
@@ -1208,7 +1226,7 @@ impl Oracle<'_> {
                     None if (self.limits.depart_from..=self.limits.depart_until).contains(&(departure - lead)) => {
                         departure - lead + self.max_duration
                     }
-                    Some(d) if departure >= ready - self.limits.missed_by => d,
+                    Some(d) if departure >= ready.max(now) - self.limits.missed_by => d,
                     _ => continue,
                 };
                 self.used[trip] = true;
@@ -1227,7 +1245,7 @@ impl Oracle<'_> {
                             board: CallIdx(board),
                             alight: CallIdx(alight),
                         });
-                        self.go(c.station, arrival, Some(deadline), rides + 1, false, lead);
+                        self.go(c.station, (arrival, now.max(arrival)), Some(deadline), rides + 1, false, lead);
                         self.steps.pop();
                     }
                 }
