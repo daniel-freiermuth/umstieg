@@ -1742,7 +1742,6 @@ var bySignature = new Map;
 var listed = inListOrder(bestConnections(D.pieces, D.network, D.limits, []).map(chainOf), listKey);
 var LISTED = D.chains.length;
 var MAX_LISTED = 200;
-var TIP_LISTED = 8;
 var routeOf = (i) => route(item(found, i), D.names, D.trips, D.limits.minTransfer, clock);
 function detailOf(i) {
   const known = D.details.get(i);
@@ -1885,8 +1884,11 @@ function buildModel() {
   picks = reachedOver(picks, net);
   const edges = net.rides.map((r) => {
     const [a, b] = r.pts;
-    const info2 = `${item(D.trips, r.trip)} · ${timeFmt.format(a[0])} ${item(D.names, a[2])} → ${timeFmt.format(b[0])} ${item(D.names, b[2])}`;
-    return { ...r, info: info2 };
+    const lines = [
+      item(D.trips, r.trip),
+      `${timeFmt.format(a[0])} ${item(D.names, a[2])} → ${timeFmt.format(b[0])} ${item(D.names, b[2])}`
+    ];
+    return { ...r, info: lines.join(" · "), lines };
   });
   const targets = [];
   for (const e of edges) {
@@ -1902,6 +1904,7 @@ function buildModel() {
         t ??= {
           id,
           info: e.info,
+          lines: e.lines,
           trip: e.trip,
           chains: [...e.chains],
           pts: e.pts,
@@ -2448,8 +2451,10 @@ function refresh() {
         el("polyline", { points: pts({ pts: points }), class: "hit", "data-f": fbTargets.length - 1 }, fbLayer);
       };
       for (const [p, fs] of byPiece) {
+        const cut = p.kind === "ride" ? p.info.indexOf(" · ") : -1;
         const t = {
           info: p.info,
+          ...cut < 0 ? {} : { lines: [p.info.slice(0, cut), p.info.slice(cut + 3)] },
           ...p.trip === null ? {} : { trip: p.trip },
           chains: [],
           fallbacks: [...fs],
@@ -2485,21 +2490,21 @@ function refresh() {
     }
   }
   if (hoverTarget) {
-    const { info: info2, trip } = hoverTarget;
+    const { info: info2, lines, trip } = hoverTarget;
     const swatch2 = trip === undefined ? "" : `<span style="color:${trainColor(trip)}">■</span> `;
-    const who = whoAt(hoverTarget, pv);
-    tip.innerHTML = `<b>${swatch2}${esc(info2)}</b>${who}`;
+    const name = lines ? `<b>${swatch2}${esc(lines[0])}</b>${esc(lines[1])}` : `<b>${swatch2}${esc(info2)}</b>`;
+    tip.innerHTML = name + whoAt(hoverTarget, pv);
     tip.style.display = "block";
   } else {
     tip.style.display = "none";
   }
   renderPanel();
 }
-var muted = (html) => `<br><span style="color:var(--muted)">${html}</span>`;
+var muted = (html) => `<span style="display:block;color:var(--muted)">${html}</span>`;
 function whoAt(h, pv) {
   if (h.fallbacks) {
     const at = [...new Set(h.fallbacks.map((f) => f.at))];
-    return `<br><span style="color:var(--accent)">If the change at ${esc(at.join(" / "))} is missed:</span>` + h.fallbacks.map((f) => muted(`• ${esc(f.line)} · arrive ${esc(f.arrive)}`)).join("");
+    return `<span style="display:block;color:var(--accent)">If the change at ${esc(at.join(" / "))} is missed:</span>` + h.fallbacks.map((f) => muted(`• ${esc(f.line)} · arrive ${esc(f.arrive)}`)).join("");
   }
   const chains = pv ? pv.chains : h.chains;
   const k = String(chains.length);
@@ -2511,16 +2516,7 @@ function whoAt(h, pv) {
     note = chains.length ? `${k} of the listed connections · click for the best through it` : "none of the listed connections · click for the best through it";
   else
     note = chains.length ? `${k} best connection${chains.length > 1 ? "s pass" : " passes"} your picks and this · click to narrow to ${chains.length > 1 ? "them" : "it"}` : "no connection passes your picks and this";
-  const only = chains.length === 1 ? chains[0] : undefined;
-  if (only !== undefined) {
-    const one = `<br><b>${esc(item(D.chains, only).header)}</b><span style="color:var(--muted)">${esc(routeOf(only))}</span>`;
-    return pv === null && !picked ? one : muted(note) + one;
-  }
-  const shown = inListOrder(chains, listKey).slice(0, TIP_LISTED);
-  const list = shown.map((i) => `• ${esc(item(D.chains, i).header)}`);
-  if (chains.length > shown.length)
-    list.push(`… and ${String(chains.length - shown.length)} more`);
-  return muted(note) + (list.length ? `<br>${list.join("<br>")}` : "");
+  return muted(note);
 }
 function moveTip(e) {
   const r = plotEl.getBoundingClientRect();
