@@ -1,0 +1,150 @@
+{
+ "stopTimes": [
+  {
+   "mode": "LONG_DISTANCE",
+   "tripId": "20261221_16:25_no-Entur_SNT:ServiceJourney:92b4052a-699a-5806-a91c-bcef0c062990",
+   "displayName": "IC",
+   "routeShortName": "IC",
+   "routeLongName": "Hamburg Hbf",
+   "tripShortName": "",
+   "headsign": "Malmö C",
+   "agencyName": "Snälltåget",
+   "place": {
+    "name": "Eslöv station",
+    "stopId": "no-Entur_NSR:Quay:111073",
+    "parentId": "no-Entur_NSR:StopPlace:64093",
+    "tz": "Europe/Berlin",
+    "lat": 55.83757,
+    "lon": 13.304920999999998,
+    "arrival": "2026-12-21T20:03:00Z",
+    "departure": "2026-12-21T20:03:00Z",
+    "scheduledArrival": "2026-12-21T20:03:00Z",
+    "scheduledDeparture": "2026-12-21T20:03:00Z",
+    "pickupType": "NORMAL",
+    "dropoffType": "NORMAL"
+   },
+   "nextStops": [
+    {
+     "name": "Lund Centralstation",
+     "stopId": "no-Entur_NSR:Quay:109057",
+     "parentId": "no-Entur_NSR:StopPlace:63180",
+     "tz": "Europe/Berlin",
+     "lat": 55.707165,
+     "lon": 13.186646000000001,
+     "arrival": "2026-12-21T20:15:00Z",
+     "departure": "2026-12-21T20:15:00Z",
+     "scheduledArrival": "2026-12-21T20:15:00Z",
+     "scheduledDeparture": "2026-12-21T20:15:00Z",
+     "pickupType": "NORMAL",
+     "dropoffType": "NORMAL"
+    },
+    {
+     "name": "Malmö Centralstation",
+     "stopId": "no-Entur_NSR:Quay:100125",
+     "parentId": "no-Entur_NSR:StopPlace:58392",
+     "tz": "Europe/Berlin",
+     "lat": 55.60908,
+     "lon": 13.001485,
+     "arrival": "2026-12-21T20:30:00Z",
+     "scheduledArrival": "2026-12-21T20:30:00Z",
+     "pickupType": "NOT_ALLOWED",
+     "dropoffType": "NORMAL"
+    }
+   ]
+  },
+  {
+   "mode": "NIGHT_RAIL",
+   "tripId": "20261221_16:25_no-Entur_SNT:ServiceJourney:fae5d39f-76c0-50f5-9a77-ad7e858f6497",
+   "displayName": "NT",
+   "routeShortName": "NT",
+   "routeLongName": "Berlin Hbf",
+   "tripShortName": "",
+   "headsign": "Berlin Hbf",
+   "agencyName": "Snälltåget",
+   "place": {
+    "name": "Eslöv station",
+    "stopId": "no-Entur_NSR:Quay:111073",
+    "parentId": "no-Entur_NSR:StopPlace:64093",
+    "tz": "Europe/Berlin",
+    "lat": 55.83757,
+    "lon": 13.304920999999998,
+    "arrival": "2026-12-21T20:03:00Z",
+    "departure": "2026-12-21T20:03:00Z",
+    "scheduledArrival": "2026-12-21T20:03:00Z",
+    "scheduledDeparture": "2026-12-21T20:03:00Z",
+    "pickupType": "NORMAL",
+    "dropoffType": "NOT_ALLOWED"
+   },
+   "nextStops": [
+    {
+     "name": "Lund Centralstation",
+     "stopId": "no-Entur_NSR:Quay:109057",
+     "parentId": "no-Entur_NSR:StopPlace:63180",
+     "tz": "Europe/Berlin",
+     "lat": 55.707165,
+     "lon": 13.186646000000001,
+     "arrival": "2026-12-21T20:15:00Z",
+     "departure": "2026-12-21T20:15:00Z",
+     "scheduledArrival": "2026-12-21T20:15:00Z",
+     "scheduledDeparture": "2026-12-21T20:15:00Z",
+     "pickupType": "NORMAL",
+     "dropoffType": "NOT_ALLOWED"
+    },
+    {
+     "name": "Malmö Centralstation",
+     "stopId": "no-Entur_NSR:Quay:100125",
+     "parentId": "no-Entur_NSR:StopPlace:58392",
+     "tz": "Europe/Berlin",
+     "lat": 55.60908,
+     "lon": 13.001485,
+     "arrival": "2026-12-21T20:30:00Z",
+     "departure": "2026-12-21T20:55:00Z",
+     "scheduledArrival": "2026-12-21T20:30:00Z",
+     "scheduledDeparture": "2026-12-21T20:55:00Z",
+     "pickupType": "NOT_ALLOWED",
+     "dropoffType": "NOT_ALLOWED"
+    },
+    {
+     "name": "København syd station",
+     "stopId": "no-Entur_NSR:Quay:111098",
+     "parentId": "no-Entur_NSR:StopPlace:64109",
+     "tz": "Europe/Berlin",
+     "lat": 55.652744,
+     "lon": 12.515320999999998,
+     "arrival": "2026-12-21T21:33:00Z",
+     "departure": "2026-12-21T21:37:00Z",
+     "scheduledArrival": "2026-12-21T21:33:00Z",
+     "scheduledDeparture": "2026-12-21T21:37:00Z",
+     "pickupType": "NOT_ALLOWED",
+     "dropoffType": "NORMAL"
+    },
+    {
+     "name": "Hamburg Hauptbahnhof",
+     "stopId": "no-Entur_NSR:Quay:111100",
+     "parentId": "no-Entur_NSR:StopPlace:64111",
+     "tz": "Europe/Berlin",
+     "lat": 53.553196,
+     "lon": 10.006501,
+     "arrival": "2026-12-22T04:05:00Z",
+     "departure": "2026-12-22T04:09:00Z",
+     "scheduledArrival": "2026-12-22T04:05:00Z",
+     "scheduledDeparture": "2026-12-22T04:09:00Z",
+     "pickupType": "NOT_ALLOWED",
+     "dropoffType": "NORMAL"
+    },
+    {
+     "name": "Berlin Hauptbahnhof",
+     "stopId": "no-Entur_NSR:Quay:111105",
+     "parentId": "no-Entur_NSR:StopPlace:64116",
+     "tz": "Europe/Berlin",
+     "lat": 52.524937,
+     "lon": 13.3688,
+     "arrival": "2026-12-22T06:51:00Z",
+     "scheduledArrival": "2026-12-22T06:51:00Z",
+     "pickupType": "NOT_ALLOWED",
+     "dropoffType": "NORMAL"
+    }
+   ]
+  }
+ ]
+}
