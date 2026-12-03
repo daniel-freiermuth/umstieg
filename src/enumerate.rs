@@ -34,7 +34,7 @@ pub struct Limits {
     pub max_nodes: usize,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Step {
     Ride { trip: TripIdx, board: CallIdx, alight: CallIdx },
     Walk { footpath: FootpathIdx },
@@ -53,38 +53,12 @@ pub struct Chain {
     pub steps: Vec<Step>,
 }
 
-pub struct Transfer {
-    /// Where the previous train arrives.
-    pub station: StationIdx,
-    pub departure: Timestamp,
-    pub walk: SignedDuration,
-    /// Waiting time left after walking.
-    pub slack: SignedDuration,
-}
-
-impl Transfer {
-    /// When the traveller is there for the next train: the arrival plus the walk.
-    pub fn ready(&self) -> Timestamp {
-        checked::earlier_or_min(self.departure, self.slack)
-    }
-
-    /// When the previous train arrives, where the walk (if any) starts.
-    pub fn arrival(&self) -> Timestamp {
-        checked::earlier_or_min(self.ready(), self.walk)
-    }
-}
-
 impl Chain {
     pub fn rides(&self) -> impl Iterator<Item = Ride> + '_ {
         self.steps.iter().filter_map(|s| match *s {
             Step::Ride { trip, board, alight } => Some(Ride { trip, board, alight }),
             Step::Walk { .. } => None,
         })
-    }
-
-    pub fn changes(&self) -> usize {
-        // A chain without rides (none is ever built) has no changes either.
-        self.rides().count().saturating_sub(1)
     }
 
     /// When the connection leaves the origin: the first train's departure,
@@ -128,9 +102,11 @@ impl Chain {
         Ok(self.arrival(tt)?.duration_since(self.departure(tt)?))
     }
 
-    pub fn transfers(&self, tt: &Timetable) -> Result<Vec<Transfer>> {
-        let mut out = Vec::new();
-        let mut previous: Option<(StationIdx, Timestamp)> = None;
+    /// The smallest waiting time left after walking at any change; `None`
+    /// for a direct connection.
+    pub fn min_slack(&self, tt: &Timetable) -> Result<Option<SignedDuration>> {
+        let mut min: Option<SignedDuration> = None;
+        let mut previous: Option<Timestamp> = None;
         let mut walk = SignedDuration::ZERO;
         for step in &self.steps {
             match *step {
@@ -140,24 +116,20 @@ impl Chain {
                         .call(trip, board)?
                         .departure_time()
                         .with_context(|| format!("trip {} doesn't depart at call {}", trip.0, board.0))?;
-                    if let Some((station, arrival)) = previous {
+                    if let Some(arrival) = previous {
                         let slack = departure.duration_since(arrival).saturating_sub(walk);
-                        out.push(Transfer { station, departure, walk, slack });
+                        min = Some(min.map_or(slack, |m| m.min(slack)));
                     }
-                    let leave = tt.call(trip, alight)?;
-                    let arrival = leave
-                        .arrival_time()
-                        .with_context(|| format!("trip {} doesn't arrive at call {}", trip.0, alight.0))?;
-                    previous = Some((leave.station, arrival));
+                    previous = Some(
+                        tt.call(trip, alight)?
+                            .arrival_time()
+                            .with_context(|| format!("trip {} doesn't arrive at call {}", trip.0, alight.0))?,
+                    );
                     walk = SignedDuration::ZERO;
                 }
             }
         }
-        Ok(out)
-    }
-
-    pub fn min_slack(&self, tt: &Timetable) -> Result<Option<SignedDuration>> {
-        Ok(self.transfers(tt)?.iter().map(|t| t.slack).min())
+        Ok(min)
     }
 }
 
@@ -1109,36 +1081,6 @@ impl Search<'_> {
         self.found.insert(self.steps.clone());
         Ok(())
     }
-}
-
-/// A worst buffer this long is enough: longer ones don't count as better, so
-/// waiting 3 h at Lund for a later train doesn't beat taking the next one.
-pub const ENOUGH_BUFFER: SignedDuration = SignedDuration::from_mins(90);
-
-/// The connections no other one beats: leaving no earlier, arriving no
-/// later, changing no more often and with no smaller worst buffer up to
-/// `ENOUGH_BUFFER` (a direct connection's counts as enough, a missed change's
-/// as negative), better in one of them. Equal ones are all kept (the same
-/// trains changing at Ludwigshafen Hbf or Mitte). Order: latest departure first.
-pub fn best(tt: &Timetable, chains: Vec<Chain>) -> Result<Vec<Chain>> {
-    type Key = (Reverse<Timestamp>, Timestamp, usize, Reverse<SignedDuration>);
-    let mut keyed = chains
-        .into_iter()
-        .map(|c| {
-            let slack = c.min_slack(tt)?.unwrap_or(ENOUGH_BUFFER).min(ENOUGH_BUFFER);
-            Ok(((Reverse(c.departure(tt)?), c.arrival(tt)?, c.changes(), Reverse(slack)), c))
-        })
-        .collect::<Result<Vec<(Key, Chain)>>>()?;
-    // A connection beating another sorts before it.
-    keyed.sort_by_key(|k| k.0);
-    let beats = |a: &Key, b: &Key| a != b && a.0 <= b.0 && a.1 <= b.1 && a.2 <= b.2 && a.3 <= b.3;
-    let mut kept: Vec<(Key, Chain)> = Vec::new();
-    for (key, chain) in keyed {
-        if !kept.iter().any(|(k, _)| beats(k, &key)) {
-            kept.push((key, chain));
-        }
-    }
-    Ok(kept.into_iter().map(|(_, c)| c).collect())
 }
 
 #[cfg(test)]

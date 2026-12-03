@@ -283,6 +283,10 @@ export function network(pieces: readonly Line[], base: readonly number[], chains
     waits: number[] = [],
     walks = new Map<number, Set<number>>(),
     stays = new Map<number, { y: number; spans: Span[] }>();
+  // A walk by where and when (the listed connections' walks are pieces of their own).
+  // Stryker disable next-line StringLiteral: without the separator two walks' keys only meet with times a factor ten apart, never in one plot.
+  const walkKey = (p: Line): string => p.pts.map(([t, , s]) => `${String(s)}@${String(t)}`).join(">");
+  const walkAt = new Map<string, number>();
   const stay = (s: number, y: number, span: Span): void => {
     entry(stays, s, () => ({ y, spans: [] })).spans.push(span);
   };
@@ -306,7 +310,10 @@ export function network(pieces: readonly Line[], base: readonly number[], chains
       if (!first || !last) continue;
       waits.push(pi);
       stay(first[2], first[1], { from: first[0], to: last[0] });
-    } else walks.set(pi, new Set());
+    } else {
+      walks.set(pi, new Set());
+      walkAt.set(walkKey(p), pi);
+    }
   }
 
   // Who of the listed connections passes where.
@@ -329,7 +336,10 @@ export function network(pieces: readonly Line[], base: readonly number[], chains
         const first = p.pts[0],
           last = p.pts[p.pts.length - 1];
         if (first && last) entry(present, first[2], () => []).push({ from: first[0], to: last[0], chain: i });
-      } else walks.get(pi)?.add(i);
+      } else {
+        const w = walkAt.get(walkKey(p));
+        if (w !== undefined) walks.get(w)?.add(i);
+      }
     }
   });
   const chainsAt = (station: number, t: number): number[] => [

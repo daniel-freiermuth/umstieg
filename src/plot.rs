@@ -4,9 +4,7 @@
 //! riding goes down, waiting is horizontal, and later departures of the same
 //! line are parallel lines.
 
-use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
-use std::time::Instant;
 
 use anyhow::{Context, Result, bail};
 use clap::ValueEnum;
@@ -15,11 +13,10 @@ use jiff::{SignedDuration, Timestamp};
 use serde::Serialize;
 
 use crate::checked;
-use crate::enumerate::{self, Chain, Network, Step};
-use crate::fallback::{Fallback, Fallbacks};
+use crate::enumerate::{self, Network};
 use crate::page;
 use crate::text;
-use crate::timetable::{CallIdx, PerStation, StationIdx, Timetable, Trip, TripIdx, meters};
+use crate::timetable::{CallIdx, PerStation, StationIdx, Timetable, TripIdx, meters};
 use crate::usable::Usable;
 
 /// How a station's height is computed; all are "remaining", goal = 0.
@@ -151,15 +148,11 @@ struct Data {
     names: Vec<String>,
     /// "ICE 378 → Berlin Hbf" per trip, indexed by `Piece::trip`.
     trips: Vec<String>,
-    /// Drawable stretches, shared by all connections using them.
+    /// Drawable stretches.
     pieces: Vec<Piece>,
-    /// The pieces lying on some connection within the limits, listed or not:
-    /// what the plot draws and hovering explores.
+    /// The pieces lying on some connection within the limits, or on its
+    /// fallbacks: what the plot draws, and the page searches and explores.
     network: Vec<usize>,
-    fallbacks: Vec<FallbackOut>,
-    chains: Vec<ChainOut>,
-    /// Where to ask for the connections' details (`?ids=` comma-separated).
-    details_url: String,
     limits: LimitsOut,
 }
 
@@ -192,43 +185,6 @@ struct MetricOut {
     heights: PerStation<Option<f64>>,
 }
 
-#[derive(Serialize)]
-struct ChainOut {
-    header: String,
-    /// Whether a change is missed (by up to `--missed-by`): it works only if a train waits.
-    missed: bool,
-    /// Indexes into `Data::pieces`.
-    pieces: Vec<usize>,
-}
-
-/// What a connection's selection shows: by far the bulk of the plot's data
-/// (a night search lists 140 000 connections), so `umstieg serve` hands it out
-/// per connection when asked (`/job/{id}/chains`) instead of in the page.
-#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
-pub struct Detail {
-    pub route: String,
-    /// Fallbacks as (index into `Data::fallbacks`, arrival at the destination):
-    /// shared routes, but the arrival depends on this connection's plan.
-    pub fallbacks: Vec<(usize, String)>,
-    /// Every change in order, as (station, how many of `fallbacks` are its):
-    /// one with none shows that nothing goes on within the window.
-    pub changes: Vec<(String, usize)>,
-}
-
-/// The plot page and the details of its connections, by connection index.
-pub struct Rendered {
-    pub html: String,
-    pub details: Vec<Detail>,
-}
-
-#[derive(Serialize)]
-struct FallbackOut {
-    /// Station where the change is missed.
-    at: String,
-    line: String,
-    pieces: Vec<usize>,
-}
-
 /// A ride, a wait or a walk, as (unix minutes, station) points; heights come
 /// from the metric chosen in the page.
 #[derive(Serialize, Clone, PartialEq, Eq, Hash)]
@@ -258,7 +214,6 @@ struct Piece {
 
 struct Builder<'a> {
     tt: &'a Timetable,
-    min_transfer: SignedDuration,
     zone: &'a TimeZone,
     used: HashSet<StationIdx>,
     pieces: Vec<Piece>,
@@ -267,31 +222,6 @@ struct Builder<'a> {
 
 fn point(station: StationIdx, t: Timestamp) -> (i64, StationIdx) {
     (t.as_second().div_euclid(60), station)
-}
-
-/// A ride's points, its skips and its setdowns, as `Piece` names them.
-type RidePoints = (Vec<(i64, StationIdx)>, Vec<usize>, Vec<usize>);
-
-/// A connection's ride from `board` to `alight` as a piece's points.
-fn ride_points(t: &Trip, board: CallIdx, alight: CallIdx) -> RidePoints {
-    let (mut pts, mut skips, mut setdowns) = (Vec::new(), Vec::new(), Vec::new());
-    for (k, call) in t.calls.iter().enumerate().take(alight.0.saturating_add(1)).skip(board.0) {
-        let k = CallIdx(k);
-        let first = pts.len();
-        let past_board = k > board;
-        if past_board {
-            pts.extend(call.arrival_time().map(|at| point(call.station, at)));
-        }
-        if k < alight {
-            pts.extend(call.departure_time().map(|at| point(call.station, at)));
-        }
-        if call.cancelled && pts.len() > first {
-            skips.push(first);
-        } else if past_board && k < alight && call.departure_time().is_none() && pts.len() > first {
-            setdowns.push(first);
-        }
-    }
-    (pts, skips, setdowns)
 }
 
 impl Builder<'_> {
@@ -303,112 +233,6 @@ impl Builder<'_> {
         self.pieces.push(piece.clone());
         self.index.insert(piece, i);
         i
-    }
-
-    /// Pieces of `chain`, up to boarding ride `until` (exclusive) if given.
-    /// `start`: where and from when the chain's first ride is waited for (a
-    /// fallback, from the missed departure on, or from the arrival if later).
-    fn pieces(
-        &mut self,
-        chain: &Chain,
-        until: Option<usize>,
-        start: Option<(StationIdx, Timestamp)>,
-    ) -> Result<Vec<usize>> {
-        let tt = self.tt;
-        let mut out = Vec::new();
-        // At the origin when the connection leaves: a walk to the first train starts there.
-        let mut here = match start {
-            Some(start) => Some(start),
-            None => Some((tt.origin, chain.departure(tt)?)),
-        };
-        let mut ride = 0_usize;
-        for step in &chain.steps {
-            match *step {
-                Step::Walk { footpath } => {
-                    let fp = tt.footpath(footpath)?;
-                    let Some((from, t)) = here else { continue };
-                    let to_time = checked::later(t, fp.duration, "walk")?;
-                    let pts = vec![point(from, t), point(fp.to, to_time)];
-                    let info = format!("walk {} to {}", text::duration(fp.duration), tt.station(fp.to)?.name);
-                    out.push(self.intern(Piece {
-                        kind: "walk",
-                        info,
-                        warn: false,
-                        trip: None,
-                        pts,
-                        skips: Vec::new(),
-                        setdowns: Vec::new(),
-                        span: None,
-                    }));
-                    self.used.insert(fp.to);
-                    here = Some((fp.to, to_time));
-                }
-                Step::Ride { trip, board, alight } => {
-                    let t = tt.trip(trip)?;
-                    let (b, a) = (tt.call(trip, board)?, tt.call(trip, alight)?);
-                    let departure =
-                        b.departure_time().with_context(|| format!("{} boarded where it doesn't depart", t.label))?;
-                    // No change before a first train walked to: no wait piece.
-                    if let Some((_, since)) = here.filter(|_| ride > 0 || start.is_some()) {
-                        let wait = departure.duration_since(since);
-                        // A missed change (`--missed-by`) leaves before the arrival: drawn
-                        // forward over the gap, red like other too-short changes.
-                        let pts = vec![point(b.station, since.min(departure)), point(b.station, since.max(departure))];
-                        let station = &tt.station(b.station)?.name;
-                        // Waiting after a missed train is no change that could be too short.
-                        let (info, warn) = if ride == 0 && start.is_some() {
-                            (format!("{} at {station} after the missed train", text::duration(wait)), false)
-                        } else {
-                            (
-                                format!("{} at {station}", text::buffer(wait, self.min_transfer)),
-                                wait < self.min_transfer,
-                            )
-                        };
-                        out.push(self.intern(Piece {
-                            kind: "wait",
-                            info,
-                            warn,
-                            trip: None,
-                            pts,
-                            skips: Vec::new(),
-                            setdowns: Vec::new(),
-                            span: None,
-                        }));
-                    }
-                    self.used.insert(b.station);
-                    if until == Some(ride) {
-                        break;
-                    }
-                    let (pts, skips, setdowns) = ride_points(t, board, alight);
-                    let (bs, as_) = (tt.station(b.station)?, tt.station(a.station)?);
-                    let info = format!(
-                        "{}{} · {} {} → {} {}",
-                        t.label,
-                        t.headsign.as_deref().map(|h| format!(" → {h}")).unwrap_or_default(),
-                        text::timed(b.departure, self.zone),
-                        bs.name,
-                        text::timed(a.arrival.or(a.departure), self.zone),
-                        as_.name,
-                    );
-                    out.push(self.intern(Piece {
-                        kind: "ride",
-                        info,
-                        warn: false,
-                        trip: Some(trip),
-                        pts,
-                        skips,
-                        setdowns,
-                        span: Some((board, alight)),
-                    }));
-                    self.used.insert(a.station);
-                    let arrival =
-                        a.arrival_time().with_context(|| format!("{} alighted where it doesn't arrive", t.label))?;
-                    here = Some((a.station, arrival));
-                    ride = ride.saturating_add(1);
-                }
-            }
-        }
-        Ok(out)
     }
 }
 
@@ -434,18 +258,12 @@ pub struct Plot<'a> {
     pub subtitle: String,
     /// What was searched and where the data comes from, line by line.
     pub about: Vec<String>,
-    /// The connections listed.
-    pub chains: &'a [Chain],
     pub metric: Metric,
     pub min_transfer: SignedDuration,
     /// Where every time is shown in.
     pub zone: TimeZone,
     /// Link back to the search form that produced the plot.
     pub back: Option<String>,
-    /// Where the page fetches its connections' details.
-    pub details_url: String,
-    /// Told (connections drawn, of how many) about every `REPORT_EVERY`.
-    pub progress: &'a dyn Fn(usize, usize),
 }
 
 /// Every metric that can be computed, and the index of `requested` among them:
@@ -552,99 +370,18 @@ fn network_pieces(builder: &mut Builder<'_>, usable: &Usable) -> Result<Vec<usiz
     Ok(out)
 }
 
-/// Index of `fallback` (taken when `transfer` is missed) in `out`, added once
-/// per (station, start of the wait, line).
-fn intern_fallback(
-    out: &mut Vec<FallbackOut>,
-    index: &mut HashMap<(StationIdx, Timestamp, String), usize>,
-    builder: &mut Builder<'_>,
-    transfer: &enumerate::Transfer,
-    fallback: Fallback,
-) -> Result<usize> {
-    // A missed change (`--missed-by`): waited from when the traveller is where
-    // the fallback starts, as fallbacks are searched from then on: where the
-    // train arrived from the arrival, where the missed train left once walked there.
-    let first = match fallback.chain.steps.first() {
-        Some(&Step::Ride { trip, board, .. }) => Some(builder.tt.call(trip, board)?.station),
-        _ => None,
-    };
-    let there = if first.is_some_and(|s| s != transfer.station) { transfer.ready() } else { transfer.arrival() };
-    let since = transfer.departure.max(there);
-    let key = (transfer.station, since, fallback.line.clone());
-    if let Some(&i) = index.get(&key) {
-        return Ok(i);
-    }
-    let i = out.len();
-    out.push(FallbackOut {
-        at: builder.tt.station(transfer.station)?.name.clone(),
-        pieces: builder.pieces(&fallback.chain, fallback.rejoins_at, Some((transfer.station, since)))?,
-        line: fallback.line,
-    });
-    index.insert(key, i);
-    Ok(i)
-}
-
-/// The plot of the connections in `plot.chains`, feasible first, each by
-/// departure, with fallbacks per change, as an HTML page, and their details.
-pub fn render(net: &Network<'_>, fallbacks: &mut Fallbacks<'_>, plot: &Plot<'_>) -> Result<Rendered> {
+/// The plot of every connection within the limits and their fallbacks (the
+/// network), as an HTML page; the page finds the best connections itself.
+pub fn render(net: &Network<'_>, plot: &Plot<'_>) -> Result<String> {
     let tt = net.tt;
     let (metrics, shown) = metrics(net, plot.metric)?;
     let mut builder = Builder {
         tt,
-        min_transfer: plot.min_transfer,
         zone: &plot.zone,
         used: HashSet::from([tt.origin, tt.destination]),
         pieces: Vec::new(),
         index: HashMap::new(),
     };
-
-    let mut fallback_out: Vec<FallbackOut> = Vec::new();
-    let mut fallback_index: HashMap<(StationIdx, Timestamp, String), usize> = HashMap::new();
-    let mut chains = Vec::new();
-    let mut details = Vec::new();
-    // Feasible ones first, then the missed ones, each by departure (then
-    // arrival, fewer changes, bigger worst buffer, and the steps, so that the
-    // order never depends on the order found): the page shows them in this order.
-    let mut listed = plot
-        .chains
-        .iter()
-        .map(|c| {
-            let slack = c.min_slack(tt)?;
-            let missed = slack.is_some_and(|s| s.is_negative());
-            Ok(((missed, c.departure(tt)?, c.arrival(tt)?, c.changes(), Reverse(slack), &c.steps), c))
-        })
-        .collect::<Result<Vec<_>>>()?;
-    listed.sort_by_key(|(key, _)| *key);
-    let total = listed.len();
-    let mut report_at = enumerate::next_report();
-    for ((missed, _, arrival, ..), chain) in listed {
-        if Instant::now() >= report_at {
-            report_at = enumerate::next_report();
-            (plot.progress)(chains.len(), total);
-        }
-        let mut refs = Vec::new();
-        let mut changes = Vec::new();
-        for (change, transfer) in chain.transfers(tt)?.iter().enumerate() {
-            let before = refs.len();
-            for fallback in fallbacks.for_change(chain, change)? {
-                let late = fallback.lands.duration_since(arrival).max(SignedDuration::ZERO);
-                let arrive = format!("{} (+{})", text::clock(fallback.lands, &plot.zone), text::duration(late));
-                let i = intern_fallback(&mut fallback_out, &mut fallback_index, &mut builder, transfer, fallback)?;
-                refs.push((i, arrive));
-            }
-            changes.push((tt.station(transfer.station)?.name.clone(), refs.len().saturating_sub(before)));
-        }
-        chains.push(ChainOut {
-            header: text::header(tt, chain, plot.min_transfer, &plot.zone)?,
-            missed,
-            pieces: builder.pieces(chain, None, None)?,
-        });
-        details.push(Detail {
-            route: text::route(tt, chain, plot.min_transfer, &HashSet::new(), &plot.zone)?,
-            fallbacks: refs,
-            changes,
-        });
-    }
 
     let network = network_pieces(&mut builder, plot.usable)?;
     let mut stations: Vec<StationIdx> = builder.used.into_iter().collect();
@@ -667,9 +404,6 @@ pub fn render(net: &Network<'_>, fallbacks: &mut Fallbacks<'_>, plot: &Plot<'_>)
             .collect(),
         pieces: builder.pieces,
         network,
-        fallbacks: fallback_out,
-        chains,
-        details_url: plot.details_url.clone(),
         limits: LimitsOut {
             origin: tt.origin,
             destination: tt.destination,
@@ -683,7 +417,7 @@ pub fn render(net: &Network<'_>, fallbacks: &mut Fallbacks<'_>, plot: &Plot<'_>)
             lower_bound: plot.bounds.lower_bound.as_ref().map(|lb| lb.map(|b| b.map(|d| d.as_secs()))),
         },
     };
-    Ok(Rendered { html: page::PLOT.render(&data)?, details })
+    page::PLOT.render(&data)
 }
 
 #[cfg(test)]

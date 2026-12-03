@@ -65,6 +65,19 @@ interface Aboard {
 }
 
 const capped = (slack: number | null): number => Math.min(slack ?? ENOUGH_BUFFER, ENOUGH_BUFFER);
+
+/**
+ * `a` beats `b`: no worse by departure, arrival, changes and worst buffer
+ * (more than enough counts as enough), and better by one. Ties don't beat
+ * each other.
+ */
+export function beats(a: Connection, b: Connection): boolean {
+  const [x, y] = [
+    [a.departure, a.arrival, a.changes, capped(a.slack)],
+    [b.departure, b.arrival, b.changes, capped(b.slack)],
+  ] as const;
+  return x.some((v, k) => v !== y[k]) && x[0] >= y[0] && x[1] <= y[1] && x[2] <= y[2] && x[3] >= y[3];
+}
 const covers = (a: number, b: number): boolean => (a & b) === b;
 
 /**
@@ -385,14 +398,10 @@ export function bestConnections(
   }
 
   // At the destination: those meeting every need that no other beats, ties all kept.
-  const done = (bags.get(destination) ?? []).filter((l) => arrived.includes(l) && covers(l.met, all));
-  const key = (l: Label): [number, number, number, number] => [l.dep, l.arr, l.rides, capped(l.slack)];
-  const beaten = (b: Label): boolean =>
-    done.some((a) => {
-      const [x, y] = [key(a), key(b)];
-      return x.some((v, k) => v !== y[k]) && x[0] >= y[0] && x[1] <= y[1] && x[2] <= y[2] && x[3] >= y[3];
-    });
-  const found = done.filter((l) => !beaten(l)).map((l) => connection(l));
+  const done = (bags.get(destination) ?? [])
+    .filter((l) => arrived.includes(l) && covers(l.met, all))
+    .map((l) => connection(l));
+  const found = done.filter((b) => !done.some((a) => beats(a, b)));
   found.sort((a, b) => b.departure - a.departure || a.arrival - b.arrival);
   return found;
 

@@ -1,28 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { type Data, addDetails, applyHeights, decodeData, decodeDetails, extent, load } from "./data";
+import { type Data, applyHeights, decodeData, extent, load } from "./data";
 import { type Json, parseJson } from "./decode";
 import { network } from "./reach";
 
-// One connection of a real plot (Mannheim Hbf → Frankfurt Hbf, src/plot.rs
-// output) with two of its fallbacks.
+// A real plot's data (Mannheim Hbf → Frankfurt Hbf, src/plot.rs output): one
+// connection's stretches and two of its fallbacks'.
 const text = await Bun.file(new URL("../testdata/web/plot.json", import.meta.url)).text();
 const json = parseJson(text);
 const fresh = (): Data => decodeData(json, "data");
-// Its details, as the server hands them out (`/job/{id}/chains`).
-const DETAILS = JSON.stringify([
-  {
-    route:
-      "09:29 ICE 692 → 10:06 Frankfurt (Main) Südbahnhof ‖4m⚠‖ 10:10 U1 (10001) → 10:12 Frankfurt (Main) Willy-Brandt-Platz ‖1m⚠‖ 10:13 U5 (2100024) → 10:15 Frankfurt (Main) Hauptbahnhof",
-    fallbacks: [
-      [0, "10:29 (+14m)"],
-      [1, "10:35 (+20m)"],
-    ],
-    changes: [
-      ["Frankfurt (Main) Südbahnhof", 2],
-      ["Frankfurt (Main) Willy-Brandt-Platz", 0],
-    ],
-  },
-]);
 const MIN = 60e3;
 
 /** The fixture with one value replaced at a path of keys and indices. */
@@ -71,11 +56,6 @@ describe("decodeData", () => {
       setdowns: [],
       span: [0, 2],
     });
-    expect(d.chains[0]).toEqual({
-      header: "09:29 → 10:15  46m  2×  min 1m⚠",
-      missed: false,
-      pieces: [0, 1, 2, 3, 4],
-    });
   });
 
   test("rejects malformed data, naming where", () => {
@@ -86,10 +66,8 @@ describe("decodeData", () => {
       [patched(["pieces", 0, "trip"], "0"), "data.pieces[0].trip: expected a number"],
       [patched(["metrics", 1, "heights", 4], "2"), "data.metrics[1].heights[4]: expected a number"],
       [patched(["about", 1], 1), "data.about[1]: expected a string"],
-      [patched(["fallbacks", 1, "pieces", 0], null), "data.fallbacks[1].pieces[0]: expected a number"],
       [patched(["back"], 1), "data.back: expected a string"],
       [without("tz", []), "data.tz: expected a value"],
-      [without("header", ["chains", 0]), "data.chains[0].header: expected a value"],
       [without("warn", ["pieces", 5]), "data.pieces[5].warn: expected a value"],
     ];
     for (const [value, message] of cases) expect(() => decodeData(value, "data")).toThrow(message);
@@ -102,14 +80,12 @@ describe("decodeData", () => {
 });
 
 describe("load", () => {
-  test("minutes become milliseconds; fallbacks are the plot's pieces", () => {
+  test("minutes become milliseconds", () => {
     const plot = load(fresh());
     expect(plot.pieces[0]?.raw).toEqual([
       [29881949 * MIN, 0],
       [29881986 * MIN, 2],
     ]);
-    // Shared, so heights applied to the plot's pieces show in the fallbacks.
-    expect(plot.fallbacks[0]?.pieces.map((p) => plot.pieces.indexOf(p))).toEqual([5, 6]);
   });
 
   test("the search's limits come in milliseconds", () => {
@@ -129,50 +105,6 @@ describe("load", () => {
     // can't be reached from comes before all others, as the server's `None` does.
     const lowerBound = load(decodeData(patched(["limits", "lower_bound"], [7200, null, 0]), "data")).limits.lowerBound;
     expect(lowerBound).toEqual([7200e3, -Infinity, 0]);
-  });
-
-  test("details are added as they arrive: fallbacks are the plot's, with the connection's arrival", () => {
-    const plot = load(fresh());
-    expect(plot.details.size).toBe(0);
-    const [detail] = decodeDetails(parseJson(DETAILS), "details");
-    if (detail === undefined) throw new Error("no detail in the sample");
-    addDetails(plot, [[0, detail]]);
-    expect(plot.details.get(0)?.fallbacks[1]?.line).toBe(
-      "10:28 U3 (30008) → 10:30 Frankfurt (Main) Willy-Brandt-Platz ‖3m⚠‖ 10:33 U4 (40001) → 10:35 Frankfurt (Main) Hauptbahnhof",
-    );
-    expect(plot.details.get(0)?.route).toStartWith("09:29 ICE 692 → 10:06 Frankfurt (Main) Südbahnhof");
-    expect(plot.details.get(0)?.fallbacks.map((f) => [f.arrive, f.pieces.map((p) => plot.pieces.indexOf(p))])).toEqual([
-      ["10:29 (+14m)", [5, 6]],
-      ["10:35 (+20m)", [7, 8, 9, 10]],
-    ]);
-    expect(() => {
-      addDetails(plot, [[1, { route: "x", fallbacks: [[9, "y"]], changes: [] }]]);
-    }).toThrow("index 9 out of range");
-  });
-
-  test("every change is kept with how many fallbacks it has, also one with none", () => {
-    const plot = load(fresh());
-    const [detail] = decodeDetails(parseJson(DETAILS), "details");
-    if (!detail) throw new Error("no detail");
-    addDetails(plot, [[0, detail]]);
-    expect(plot.details.get(0)?.changes).toEqual([
-      { at: "Frankfurt (Main) Südbahnhof", fallbacks: 2 },
-      { at: "Frankfurt (Main) Willy-Brandt-Platz", fallbacks: 0 },
-    ]);
-  });
-
-  test("details as the server hands them out", () => {
-    expect(
-      decodeDetails(parseJson('[{"route": "r", "fallbacks": [[1, "10:00"]], "changes": [["B", 1]]}]'), "details"),
-    ).toEqual([{ route: "r", fallbacks: [[1, "10:00"]], changes: [["B", 1]] }]);
-    expect(() => decodeDetails(parseJson('[{"route": "r"}]'), "details")).toThrow("details[0].fallbacks");
-    expect(() => decodeDetails(parseJson('[{"route": "r", "fallbacks": []}]'), "details")).toThrow(
-      "details[0].changes",
-    );
-  });
-
-  test("an out-of-range piece index fails", () => {
-    expect(() => load(decodeData(patched(["fallbacks", 0, "pieces", 1], 99), "data"))).toThrow("index 99 out of range");
   });
 });
 

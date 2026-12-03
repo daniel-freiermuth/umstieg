@@ -400,7 +400,7 @@ fn report_with(tt: crate::timetable::Timetable, planner_first: Option<(Timestamp
         time: at("08:00"),
         depart_until: at("09:00"),
         min_transfer: SignedDuration::ZERO,
-        plot: PlotPage { back: None, details_url: "/details".to_owned(), sketch: crate::sketch::Sketch::default() },
+        plot: PlotPage { back: None, sketch: crate::sketch::Sketch::default() },
     };
     let (stages, _) = tokio::sync::mpsc::unbounded_channel();
     report.write(&stages).unwrap()
@@ -409,7 +409,7 @@ fn report_with(tt: crate::timetable::Timetable, planner_first: Option<(Timestamp
 /// The plot's subtitle: when it departs and what was found.
 fn subtitle(outcome: Outcome) -> String {
     let Outcome::Plot(plot) = outcome else { panic!("no plot") };
-    testkit::embedded_json(&plot.html, "data")["subtitle"].as_str().unwrap().to_owned()
+    testkit::embedded_json(&plot, "data")["subtitle"].as_str().unwrap().to_owned()
 }
 
 /// The report of no connection found.
@@ -554,7 +554,7 @@ fn the_drawn_network_holds_the_fallbacks_too() {
     let re3 = b.trip("RE 3", &[("B", "", "09:30"), ("C", "10:30", "")]);
     let tt = b.build("A", "C");
     let net = Network::new(&tt).unwrap();
-    let mut fallbacks = crate::fallback::Fallbacks::new(&net, SignedDuration::from_mins(5), UTC);
+    let mut fallbacks = crate::fallback::Fallbacks::new(&net, SignedDuration::from_mins(5));
     let chain = enumerate::Chain {
         steps: vec![
             enumerate::Step::Ride { trip: re1, board: CallIdx(0), alight: CallIdx(1) },

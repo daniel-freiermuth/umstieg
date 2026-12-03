@@ -21,10 +21,10 @@ use tokio::sync::Semaphore;
 
 use crate::keys::Keys;
 use crate::motis::Motis;
+use crate::page;
 use crate::search::{self, Endpoints, Event, PlotPage, SearchArgs};
 use crate::sketch::{self, Sketch};
 use crate::sync::lock;
-use crate::{page, plot};
 
 /// Finished searches kept for their result pages.
 const KEEP_JOBS: usize = 20;
@@ -36,7 +36,7 @@ const SKETCH_KEPT: std::time::Duration = std::time::Duration::from_secs(60);
 /// `fresh` is the form's second submit button, not a field.
 const NOT_IN_FORM: [&str; 6] = ["help", "version", "from_id", "to_id", "via_id", "fresh"];
 /// Options shown folded under "Advanced".
-const ADVANCED: [&str; 6] = ["all", "hubs", "max_nodes", "no_db", "no_trafikverket", "all_stops"];
+const ADVANCED: [&str; 5] = ["hubs", "max_nodes", "no_db", "no_trafikverket", "all_stops"];
 
 /// The search options as a command line, for validation and defaults.
 #[derive(Parser)]
@@ -64,11 +64,10 @@ struct Job {
 
 /// How a finished search ended.
 enum JobOutcome {
-    Plot(plot::Rendered),
+    /// The plot page.
+    Plot(String),
     /// The search ran but found nothing: its report, which says so.
-    NoConnection {
-        report: String,
-    },
+    NoConnection { report: String },
     /// The search could not run (no such stop, a service unreachable, …): why.
     Failed(String),
 }
@@ -147,7 +146,6 @@ fn router(app: Arc<App>) -> Router {
         .route("/stops", get(stops))
         .route("/search", get(search))
         .route("/job/{id}/status", get(status))
-        .route("/job/{id}/chains", get(chains))
         .with_state(app)
         // Every request at debug: the progress page polls its status each second.
         .layer(tower_http::trace::TraceLayer::new_for_http())
@@ -357,8 +355,8 @@ async fn search(
         drop(jobs);
         return Redirect::to(&format!("/search?{query}")).into_response();
     }
-    let page = if let Some(JobOutcome::Plot(plot)) = jobs.get(&id).and_then(|j| j.result.as_ref()) {
-        plot.html.clone()
+    let page = if let Some(JobOutcome::Plot(html)) = jobs.get(&id).and_then(|j| j.result.as_ref()) {
+        html.clone()
     } else {
         let progress = Progress { status: format!("/job/{id}/status") };
         page::PROGRESS.render(&progress).unwrap_or_else(|e| format!("{e:#}"))
@@ -424,16 +422,7 @@ async fn run(app: Arc<App>, id: u64, args: SearchArgs) {
     };
     // The server's services and keys, whatever the URL says.
     let result = match (app.keys)() {
-        Ok(keys) => {
-            search::run(
-                &args,
-                &app.endpoints,
-                keys,
-                PlotPage { back, details_url: format!("/job/{id}/chains"), sketch },
-                &events,
-            )
-            .await
-        }
+        Ok(keys) => search::run(&args, &app.endpoints, keys, PlotPage { back, sketch }, &events).await,
         Err(e) => Err(e),
     };
     let secs = started.elapsed().as_secs();
@@ -441,7 +430,7 @@ async fn run(app: Arc<App>, id: u64, args: SearchArgs) {
         Ok(outcome) => {
             tracing::info!(secs, "search done");
             match outcome {
-                search::Outcome::Plot(plot) => JobOutcome::Plot(plot),
+                search::Outcome::Plot(html) => JobOutcome::Plot(html),
                 search::Outcome::NoConnection { report } => JobOutcome::NoConnection { report },
             }
         }
@@ -508,34 +497,6 @@ async fn status(
     if done {
         job.sketch = Vec::new();
     }
-    drop(jobs);
-    response
-}
-
-/// Connections the plot page asks about at once, at most.
-const MAX_DETAILS: usize = 500;
-
-/// Details of the plot's connections `ids` (comma-separated indexes), in that order.
-async fn chains(
-    State(app): State<Arc<App>>,
-    Path(id): Path<u64>,
-    Query(params): Query<HashMap<String, String>>,
-) -> Response {
-    let ids: Result<Vec<usize>, _> =
-        params.get("ids").map(String::as_str).unwrap_or_default().split(',').map(str::parse).collect();
-    let Ok(ids) = ids else { return (StatusCode::BAD_REQUEST, "ids: comma-separated numbers").into_response() };
-    if ids.len() > MAX_DETAILS {
-        return (StatusCode::BAD_REQUEST, format!("at most {MAX_DETAILS} ids at once")).into_response();
-    }
-    let jobs = lock(&app.jobs);
-    let Some(Some(JobOutcome::Plot(plot))) = jobs.get(&id).map(|j| j.result.as_ref()) else {
-        return (StatusCode::NOT_FOUND, "No plot for this search.").into_response();
-    };
-    let found: Option<Vec<&plot::Detail>> = ids.iter().map(|&i| plot.details.get(i)).collect();
-    let response = found.map_or_else(
-        || (StatusCode::NOT_FOUND, "No such connection.").into_response(),
-        |details| ([(header::CACHE_CONTROL, "private, max-age=3600")], axum::Json(details)).into_response(),
-    );
     drop(jobs);
     response
 }
