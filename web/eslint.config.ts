@@ -4,7 +4,7 @@ import { defineConfig } from "eslint/config";
 import tseslint from "typescript-eslint";
 
 export default defineConfig(
-  { ignores: ["dist/", "node_modules/", ".stryker-tmp/", "reports/"] },
+  { ignores: ["dist/", "node_modules/", ".stryker-tmp/", "reports/", "coverage/"] },
   js.configs.recommended,
   tseslint.configs.strictTypeChecked,
   tseslint.configs.stylisticTypeChecked,
@@ -27,9 +27,9 @@ export default defineConfig(
   },
   // The one place unchecked input (JSON.parse) is looked at.
   { files: ["decode.ts"], rules: { "@typescript-eslint/no-restricted-types": "off" } },
-  // Tests and this config run in Bun/Node: type-checked against their types, not the browser's.
+  // Tests, configs and the build script run in Node: type-checked against their types, not the browser's.
   {
-    files: ["*.test.ts", "eslint.config.ts"],
+    files: ["*.test.ts", "*.config.ts", "build.ts"],
     languageOptions: { parserOptions: { projectService: false, project: "./tsconfig.test.json" } },
   },
 );

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import type { XY } from "./geometry";
 import { type Found, type Hit, againIn } from "./hover";
 

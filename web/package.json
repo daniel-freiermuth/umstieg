@@ -3,19 +3,23 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "bun build plot.ts form.ts progress.ts --outdir dist --target browser --format esm",
+    "build": "node build.ts",
     "check": "tsc -p . && tsc -p tsconfig.test.json && eslint --max-warnings 0 . && prettier --check .",
-    "test": "bun test"
+    "test": "vitest run"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@stryker-mutator/core": "^10.1.1",
     "@stryker-mutator/typescript-checker": "^10.1.1",
-    "@types/bun": "^1.4.4",
+    "@stryker-mutator/vitest-runner": "^10.1.1",
+    "@types/node": "^26.6.11",
+    "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.14.0",
     "jiti": "^2.7.0",
     "prettier": "^3.9.10",
     "typescript": "^5",
-    "typescript-eslint": "^8"
+    "typescript-eslint": "^8",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
   }
 }

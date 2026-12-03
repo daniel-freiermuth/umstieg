@@ -400,8 +400,9 @@ limits are range-checked.
 
 The pages' scripts are TypeScript in `web/` (`plot.ts`, `form.ts`,
 `progress.ts` and the modules they share; templates next to them), bundled by
-Bun into `web/dist/`, which is committed and embedded by the binary —
-building umstieg needs neither Node nor Bun. After changing them: `cd web &&
+Vite (`web/build.ts`: one build per page, so each is a single self-contained,
+unminified ES module) into `web/dist/`, which is committed and embedded by the
+binary — building umstieg needs no Node. After changing them: `cd web &&
 npm install` once, then `just web`. `just check` also type-checks them
 (`strict` plus `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes` &
 co.), lints with typescript-eslint's `strictTypeChecked` and
@@ -410,8 +411,8 @@ matches a fresh bundle. No `any`, no type assertions, and `unknown` only
 where `decode.ts` checks `JSON.parse`'s output: all server data is decoded
 field by field.
 
-Tests: `cargo nextest run` (or `cargo test`) for the Rust code, `cd web && bun
-test` for the page logic; both are part of `just check`. Unit tests sit next
+Tests: `cargo nextest run` (or `cargo test`) for the Rust code, `cd web && npx
+vitest run` (Vitest) for the page logic; both are part of `just check`. Unit tests sit next
 to each module (`src/<module>_tests.rs`, `web/<module>.test.ts`), with
 timetables written as small tables (`src/testkit.rs`) and trimmed real
 answers of the APIs in `testdata/`; property tests compare the reachability
@@ -422,9 +423,12 @@ the network or the user's caches. `just coverage` reports line coverage.
 
 CI (`.github/workflows/ci.yml`) runs the same `just` recipes on every push to
 `main` and every pull request, one job each: rustfmt, clippy, tests, rustdoc,
-web (TypeScript, ESLint, Prettier, `bun test`, `web/dist` up to date) and
+web (TypeScript, ESLint, Prettier, Vitest, `web/dist` up to date) and
 coverage (summary on the run page, lcov as artifact). The Rust toolchain is
-pinned in `rust-toolchain.toml`, Bun in the workflow.
+pinned in `rust-toolchain.toml`, Vite and Vitest in `web/package-lock.json`.
+There is no dev server yet: the pages are templates the server fills in. When
+they move to Svelte, `npm run dev` will run Vite's dev server with hot reload,
+proxying the data endpoints to a running `umstieg serve`.
 
 Pull requests also pass a mutation gate (`.github/workflows/mutants.yml`),
 informed by the diff: a mutant — a small change like `<` → `<=` — in a line

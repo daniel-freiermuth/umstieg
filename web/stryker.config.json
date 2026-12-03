@@ -1,8 +1,8 @@
 {
   "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
-  "testRunner": "command",
-  "commandRunner": {
-    "command": "bun test"
+  "testRunner": "vitest",
+  "vitest": {
+    "configFile": "vitest.config.ts"
   },
   "checkers": ["typescript"],
   "tsconfigFile": "tsconfig.json",

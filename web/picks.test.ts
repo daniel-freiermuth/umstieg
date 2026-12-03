@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import type { Pt } from "./geometry";
 import { type Picked, atHeights, narrow, pinAfter, reachedOver, toggle } from "./picks";
 import { type Line, type Network, type Ride, type Segment, type Source, covers, network, onStretch } from "./reach";

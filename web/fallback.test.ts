@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { type Connection, type Step, type Stretch, callsOf } from "./model";
 import { Fallbacks, arrive, byText, fallbackLines, standing, transfers } from "./fallback";
 

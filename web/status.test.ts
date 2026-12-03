@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { parseJson } from "./decode";
 import { type Status, decodeProgress, decodeStatus, next } from "./status";
 

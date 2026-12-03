@@ -1,6 +1,7 @@
 # One job per check of `just check`, so failures show where they are. The
-# Rust toolchain comes from rust-toolchain.toml; Bun is pinned because the
-# committed web/dist must match its bundling byte for byte.
+# Rust toolchain comes from rust-toolchain.toml; Vite is pinned by
+# web/package-lock.json because the committed web/dist must match its bundling
+# byte for byte.
 name: CI
 
 on:
@@ -67,7 +68,7 @@ jobs:
       - run: just doc
 
   web:
-    name: web (TypeScript, ESLint, Prettier, bun test, dist)
+    name: web (TypeScript, ESLint, Prettier, Vitest, dist)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -76,9 +77,6 @@ jobs:
           node-version: 26
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.0
       - uses: taiki-e/install-action@v2
         with:
           tool: just
@@ -92,9 +90,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions-rust-lang/setup-rust-toolchain@v2
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v7
         with:
-          bun-version: 1.4.0
+          node-version: 26
+          cache: npm
+          cache-dependency-path: web/package-lock.json
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-llvm-cov,cargo-nextest
@@ -113,7 +113,7 @@ jobs:
         working-directory: web
         run: |
           set -o pipefail
-          bun test --coverage --coverage-reporter=text --coverage-reporter=lcov 2>&1 | tee test.log
+          npx vitest run --coverage 2>&1 | tee test.log
           {
             echo '### Web'
             echo '```'
