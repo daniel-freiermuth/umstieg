@@ -778,6 +778,13 @@ scripts in a browser; `web/*.test.ts` test the modules without the DOM.
 - **Minutes and seconds.** The server compares exact timestamps; the plot
   data and the page work in whole minutes (`plot.rs::point`,
   `max_duration.as_mins()`). Not checked where timetables carry seconds.
+- **Planner trains are known only as far as some itinerary rode them.**
+  A planner's trip has the stops of the rides that use it, nothing past
+  them: Entur's NT from Malmö C (to Berlin) is in the answers of Göteborg C →
+  Bad Dürkheim only up to Hamburg Hbf. Past that only another trip knows
+  the train, another source's copy or a coupled portion of the same
+  source; the portion is a train of its own (section 8), so going on there
+  is a change, not staying on.
 - **Denser random timetables** would catch more: the review's bugs above
   all needed hand-written cases.
 
@@ -852,6 +859,7 @@ server (`src/reach.rs`), P page (`web/raptor.ts`).
 | Ties are kept where the search can tell (the final filter keeps equals; a label equal in everything is spared), not where a label only equal in the four criteria is dropped on the way | P | a tie is as good as the one listed; keeping every tie at every station would keep labels no criterion asks for | decided in discussion at #142; the page dropped one of every tie that walked to its first train until the first-boarding-station field went (`4c64e88`) | `raptor.test.ts` "a tie of a listed connection, found through a pick, is beaten by no listed connection; a worse one is" |
 | Hover counts the listed connections passing a line, those a click just found too; no search on hover | P | one behaviour with and without picks; a search per hover was most of its cost | decided in discussion, `5490702`; counting the click's finds at once: bug found in review of #145 (the handlers kept the model drawn before the click until the next zoom) | browser check (no DOM tests) |
 | The hover highlight follows any change with a buffer ≥ 0, no limits, no missed changes | P | inherited from before McRAPTOR (`web/reach.ts`) | not decided anew; differs from the searches (section 6) | `reach.test.ts` |
+| Copies merge only across sources; within a source, trip ids at identical times are coupled portions (separate trains). Sources: each Transitous feed (in the trip id), EFA (its ids of one run, dated by the day boarded, are one) | S (timetable, `merge`) | a source lists each train once, so another of its trips is another train: Entur lists the Snälltåget Stockholm–Berlin as three trips (IC to Malmö C, NT to Berlin, NT from Malmö C), at the same times as far as they run together; merged by those times, the IC to Malmö C ran on to Hamburg and Berlin. The cost: coupled stretches are drawn twice, and a ride known only as far as Hamburg can't stay on past it: going on is a change between portions | bug found in review of #147 (Göteborg C → Bad Dürkheim, 21 Dec 2026, past Trafikverket's horizon); decided in discussion | `coupled_portions_of_one_feed_stay_separate_trains` (recorded), `northbound_portions_and_the_day_train_they_meet_stay_three_trains` (recorded) |
 
 ## 9. Trade-offs: what the design costs
 

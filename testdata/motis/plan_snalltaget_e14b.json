@@ -1,0 +1,101 @@
+{
+ "itineraries": [
+  {
+   "legs": [
+    {
+     "mode": "NIGHT_RAIL",
+     "startTime": "2026-12-21T20:55:00Z",
+     "endTime": "2026-12-22T04:05:00Z",
+     "displayName": "NT",
+     "routeShortName": "NT",
+     "routeLongName": "Berlin Hbf",
+     "tripId": "20261221_21:55_no-Entur_SNT:ServiceJourney:e14b9d82-dd9a-5d47-927a-2d8d12c70589",
+     "tripShortName": "",
+     "headsign": "Berlin Hbf",
+     "agencyName": "Snälltåget",
+     "from": {
+      "name": "Malmö Centralstation",
+      "stopId": "no-Entur_NSR:Quay:100125",
+      "parentId": "no-Entur_NSR:StopPlace:58392",
+      "tz": "Europe/Berlin",
+      "lat": 55.60908,
+      "lon": 13.001485,
+      "departure": "2026-12-21T20:55:00Z",
+      "scheduledDeparture": "2026-12-21T20:55:00Z",
+      "pickupType": "NORMAL",
+      "dropoffType": "NOT_ALLOWED"
+     },
+     "to": {
+      "name": "Hamburg Hauptbahnhof",
+      "stopId": "no-Entur_NSR:Quay:111100",
+      "parentId": "no-Entur_NSR:StopPlace:64111",
+      "tz": "Europe/Berlin",
+      "lat": 53.553196,
+      "lon": 10.006501,
+      "arrival": "2026-12-22T04:05:00Z",
+      "scheduledArrival": "2026-12-22T04:05:00Z",
+      "pickupType": "NORMAL",
+      "dropoffType": "NORMAL"
+     },
+     "intermediateStops": [
+      {
+       "name": "København syd station",
+       "stopId": "no-Entur_NSR:Quay:111098",
+       "parentId": "no-Entur_NSR:StopPlace:64109",
+       "tz": "Europe/Berlin",
+       "lat": 55.652744,
+       "lon": 12.515320999999998,
+       "arrival": "2026-12-21T21:33:00Z",
+       "departure": "2026-12-21T21:37:00Z",
+       "scheduledArrival": "2026-12-21T21:33:00Z",
+       "scheduledDeparture": "2026-12-21T21:37:00Z",
+       "pickupType": "NORMAL",
+       "dropoffType": "NORMAL"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "legs": [
+    {
+     "mode": "NIGHT_RAIL",
+     "startTime": "2026-12-21T21:37:00Z",
+     "endTime": "2026-12-22T04:05:00Z",
+     "displayName": "NT",
+     "routeShortName": "NT",
+     "routeLongName": "Berlin Hbf",
+     "tripId": "20261221_21:55_no-Entur_SNT:ServiceJourney:e14b9d82-dd9a-5d47-927a-2d8d12c70589",
+     "tripShortName": "",
+     "headsign": "Berlin Hbf",
+     "agencyName": "Snälltåget",
+     "from": {
+      "name": "København syd station",
+      "stopId": "no-Entur_NSR:Quay:111098",
+      "parentId": "no-Entur_NSR:StopPlace:64109",
+      "tz": "Europe/Berlin",
+      "lat": 55.652744,
+      "lon": 12.515320999999998,
+      "departure": "2026-12-21T21:37:00Z",
+      "scheduledDeparture": "2026-12-21T21:37:00Z",
+      "pickupType": "NORMAL",
+      "dropoffType": "NORMAL"
+     },
+     "to": {
+      "name": "Hamburg Hauptbahnhof",
+      "stopId": "no-Entur_NSR:Quay:111100",
+      "parentId": "no-Entur_NSR:StopPlace:64111",
+      "tz": "Europe/Berlin",
+      "lat": 53.553196,
+      "lon": 10.006501,
+      "arrival": "2026-12-22T04:05:00Z",
+      "scheduledArrival": "2026-12-22T04:05:00Z",
+      "pickupType": "NORMAL",
+      "dropoffType": "NORMAL"
+     },
+     "intermediateStops": []
+    }
+   ]
+  }
+ ]
+}

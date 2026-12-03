@@ -7,9 +7,9 @@ use proptest::prelude::*;
 
 use super::ProductClass::{LongDistance, Regional, SBahn};
 use super::{
-    Boards, Call, Footpath, ProductClass, Sighting, Station, Stations, Time, Trip, angle_between, bearing,
-    change_points, db_places, fed_trip, finish, footpaths, from_motis, hours, merge, meters, propagate_delays, swedish,
-    tv_station, whole_seconds,
+    Boards, Call, Footpath, ProductClass, Sighting, Station, Stations, Time, Trip, add_departures, angle_between,
+    bearing, change_points, db_places, fed_trip, finish, footpaths, from_motis, hours, merge, meters, propagate_delays,
+    swedish, tv_station, whole_seconds,
 };
 use crate::db::{Coverage, Event, Visit};
 use crate::motis::{Itinerary, Leg, Mode, Place, Stop};
@@ -2610,8 +2610,10 @@ fn feed_copies_without_a_shared_number_merge_by_the_same_times_at_two_stations()
         ("bare rail copies", trip("RE2", None, &[], &three), trip("RE2 (10234)", None, &[10234], &three)),
         ("tram copies", trip("RNV 4", None, &[], &three), trip("RNV 4 (12345)", None, &[12345], &three)),
     ];
+    // Copies of one train come from two feeds (EFA's, or two of Transitous's):
+    // one feed lists a run once.
     let ids =
-        [("efa:x:1:20261024", "20261024_08:00_de-DELFI_1"), ("20261024_08:00_de-DELFI_1", "20261024_08:00_de-DELFI_2")];
+        [("efa:x:1:20261024", "20261024_08:00_de-DELFI_1"), ("20261024_08:00_de-DELFI_1", "20261024_08:00_de-VRN_2")];
     let mut apart = Vec::new();
     for (what, a, b) in cases {
         for (id_a, id_b) in ids {
@@ -2623,6 +2625,143 @@ fn feed_copies_without_a_shared_number_merge_by_the_same_times_at_two_stations()
         }
     }
     assert!(apart.is_empty(), "{apart:#?}");
+}
+
+#[test]
+fn coupled_portions_of_one_feed_stay_separate_trains() {
+    // Origin: recorded — Göteborg C → Bad Dürkheim, 21 Dec 2026 18:30, Transitous departures at Hässleholm/Eslöv/Lund and itineraries (queried 4 Dec 2026); the phantom "IC → Malmö C" of PR #147.
+    // Past Trafikverket's horizon the boards are Transitous's. Entur lists
+    // the Snälltåget from Stockholm as three trips, numbered none: the IC to
+    // Malmö C (92b4) and the NT to Berlin (fae5) at the very same times up
+    // to Malmö C, and the NT from Malmö C (e14b), the itineraries' ride, at
+    // fae5's times from there. One feed lists a run once: three trains.
+    let boards = [
+        include_str!("../testdata/motis/stoptimes_hassleholm_snalltaget.json"),
+        include_str!("../testdata/motis/stoptimes_eslov_snalltaget.json"),
+        include_str!("../testdata/motis/stoptimes_lund_snalltaget.json"),
+    ];
+    let departures: Vec<Leg> = boards
+        .iter()
+        .flat_map(|text| {
+            let answer: serde_json::Value = serde_json::from_str(text).unwrap();
+            serde_json::from_value::<Vec<crate::motis::StopTime>>(answer["stopTimes"].clone()).unwrap()
+        })
+        .filter_map(crate::motis::StopTime::onward)
+        .collect();
+    let plan: serde_json::Value =
+        serde_json::from_str(include_str!("../testdata/motis/plan_snalltaget_e14b.json")).unwrap();
+    let itineraries: Vec<Itinerary> = serde_json::from_value(plan["itineraries"].clone()).unwrap();
+    let (mut stations, mut rough) = rough(&itineraries, false);
+    add_departures(&mut rough, &departures, &HashMap::new(), &mut stations);
+    let trips = merge(&stations.list, &Boards::new(), rough.trips, Vec::new(), false);
+
+    let names = |t: &Trip| t.calls.iter().map(|c| stations.list[c.station.0].name.as_str()).collect::<Vec<_>>();
+    let mut runs: Vec<_> = trips.iter().map(|t| (t.label.as_str(), t.headsign.as_deref(), names(t))).collect();
+    runs.sort();
+    let to_malmo = ["Hässleholm Centralstation", "Eslöv station", "Lund Centralstation", "Malmö Centralstation"];
+    let from_malmo = ["Malmö Centralstation", "København syd station", "Hamburg Hauptbahnhof"];
+    assert_eq!(
+        runs,
+        [
+            // 92b4, ending at Malmö C: no "IC → Malmö C" beyond it.
+            ("IC", Some("Malmö C"), to_malmo.to_vec()),
+            // fae5, on to Berlin.
+            ("NT", Some("Berlin Hbf"), [&to_malmo[..], &from_malmo[1..], &["Berlin Hauptbahnhof"]].concat()),
+            // e14b, known as far as the itineraries ride it.
+            ("NT", Some("Berlin Hbf"), from_malmo.to_vec()),
+        ]
+    );
+}
+
+#[test]
+fn northbound_portions_and_the_day_train_they_meet_stay_three_trains() {
+    // Origin: recorded — Snälltåget northbound, Berlin Hbf → Malmö C / Stockholm C
+    // and 3940 Malmö C → Stockholm C, Transitous (Entur, Trafiklab), night
+    // 21/22 Dec 2026 (queried 3 Dec); the case of review finding 4776980356 on
+    // PR #147. Entur's two NTs, neither numbered, part after København syd:
+    // one ends at Malmö C, the other passes it by for Lund and Stockholm.
+    // Trafiklab's 3940 starts at Malmö C and has the Stockholm NT's very times
+    // from Lund. Each has stops of its own on the same side of the stations it
+    // shares (`one_run`): three trains. No Entur IC joins the NT at its times.
+    let to_malmo = [
+        ("Berlin Hbf", "", "20:52"),
+        ("Hamburg Hbf", "23:45", "23:59"),
+        ("København syd", "30:11", "30:14"),
+        ("Malmö C", "30:45", ""),
+    ];
+    let sweden = [
+        ("Lund C", "32:28", "32:30"),
+        ("Eslöv", "32:41", "32:41"),
+        ("Hässleholm C", "33:05", "33:05"),
+        ("Alvesta", "33:45", "33:45"),
+        ("Nässjö C", "34:25", "34:25"),
+        ("Linköping C", "35:20", "35:20"),
+        ("Norrköping C", "35:47", "35:47"),
+        ("Södertälje syd", "36:55", "36:55"),
+        ("Stockholm C", "37:17", ""),
+    ];
+    let to_stockholm: Vec<_> = to_malmo[..3].iter().chain(&sweden).copied().collect();
+    let day: Vec<_> = std::iter::once(("Malmö C", "", "32:18")).chain(sweden).collect();
+    let run = |id, mode, name, number, headsign: &str, stops: &[(&str, &str, &str)]| {
+        let mut leg = service(id, mode, name, number, stops);
+        leg.headsign = Some(headsign.to_owned());
+        Itinerary { legs: vec![leg] }
+    };
+    // Either NT's trip id may sort first.
+    let (one, other) = (
+        "20261221_20:52_no-Entur_SNT:ServiceJourney:0f1b41f7-764f-52a6-9f0f-b1583b8aa85e",
+        "20261221_20:52_no-Entur_SNT:ServiceJourney:006acd4b-978f-56d9-a958-f133caaaec6a",
+    );
+    for (malmo_id, stockholm_id) in [(one, other), (other, one)] {
+        let itineraries = [
+            run(malmo_id, Mode::NightRail, "NT", None, "Malmö C", &to_malmo),
+            run(stockholm_id, Mode::NightRail, "NT", None, "Stockholm C", &to_stockholm),
+            run(
+                "20261222_08:18_se-Trafiklab_783940003940000020",
+                Mode::LongDistance,
+                "3940",
+                Some("3940"),
+                "Stockholm Centralstation",
+                &day,
+            ),
+        ];
+        let (stations, rough) = rough(&itineraries, false);
+        let trips = merge(&stations.list, &Boards::new(), rough.trips, Vec::new(), false);
+        let names = |t: &Trip| t.calls.iter().map(|c| stations.list[c.station.0].name.clone()).collect::<Vec<_>>();
+        let mut runs: Vec<_> = trips.iter().map(|t| (t.label.as_str(), t.headsign.as_deref(), names(t))).collect();
+        runs.sort();
+        let stops = |stops: &[(&str, &str, &str)]| -> Vec<String> { stops.iter().map(|s| s.0.to_owned()).collect() };
+        assert_eq!(
+            runs,
+            [
+                ("3940", Some("Stockholm Centralstation"), stops(&day)),
+                ("NT", Some("Malmö C"), stops(&to_malmo)),
+                ("NT", Some("Stockholm C"), stops(&to_stockholm))
+            ],
+            "NT to Malmö C {malmo_id}"
+        );
+    }
+}
+
+#[test]
+fn coupled_portions_of_one_feed_ending_together_stay_two_trains() {
+    // Invented shape, not observed: the guard of PR #147's first rule, which
+    // let a feed's trip go into another of its trips where neither goes on.
+    // ICE 2558, boarded at B, runs coupled to ICE 76 up to C, where both end:
+    // two trips of one feed at the same times are coupled portions, two trains.
+    let ice_76 = [("A", "", "08:00"), ("B", "09:00", "09:05"), ("C", "10:00", "")];
+    let ice_2558 = [("B", "", "09:05"), ("C", "10:00", "")];
+    let itineraries = [
+        Itinerary {
+            legs: vec![service("20261024_08:00_de-DELFI_1", Mode::HighspeedRail, "ICE 76", Some("76"), &ice_76)],
+        },
+        Itinerary {
+            legs: vec![service("20261024_08:00_de-DELFI_2", Mode::HighspeedRail, "ICE 2558", Some("2558"), &ice_2558)],
+        },
+    ];
+    let (stations, rough) = rough(&itineraries, false);
+    let trips = merge(&stations.list, &Boards::new(), rough.trips, Vec::new(), false);
+    assert_eq!(labels(&trips), ["ICE 76", "ICE 2558"]);
 }
 
 // ---------------------------------------------------------------- DB boards
