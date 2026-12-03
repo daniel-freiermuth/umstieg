@@ -98,10 +98,9 @@ fn only_a_departure_completes_a_stop() {
 }
 
 #[test]
-fn live_times_cancellations_tracks_and_deletions() {
+fn live_times_cancellations_and_deletions() {
     let mut late = announcement("1", "A", "Avgang", "08:00");
     late["EstimatedTimeAtLocation"] = json!(at("08:04").to_string());
-    late["TrackAtLocation"] = json!("3a");
     let mut passed = announcement("1", "B", "Ankomst", "09:00");
     passed["EstimatedTimeAtLocation"] = json!(at("09:04").to_string());
     passed["TimeAtLocation"] = json!(at("09:06").to_string());
@@ -112,7 +111,7 @@ fn live_times_cancellations_tracks_and_deletions() {
     let runs = runs_of(&[late, passed, cancelled, deleted]);
     let run = &runs[0];
     let a = run.stops[0].departure.unwrap();
-    assert_eq!((a.live, a.cancelled, run.stops[0].track.as_deref()), (Some(at("08:04")), false, Some("3a")));
+    assert_eq!((a.live, a.cancelled), (Some(at("08:04")), false));
     let b = &run.stops[1];
     assert_eq!(b.arrival.unwrap().live, Some(at("09:06")), "the actual time wins over the forecast");
     assert_eq!((b.departure.unwrap().live, b.departure.unwrap().cancelled), (None, true));

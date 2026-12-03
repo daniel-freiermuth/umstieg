@@ -208,7 +208,6 @@ fn route(stops: &[(&str, &str)]) -> Itinerary {
         stop_id: Some(id.to_owned()),
         parent_id: None,
         tz: None,
-        track: None,
         lat: None,
         lon: None,
         arrival: None,

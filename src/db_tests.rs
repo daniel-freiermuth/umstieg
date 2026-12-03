@@ -83,7 +83,7 @@ fn by_label(visits: &[Visit]) -> HashMap<String, &Visit> {
 // ---- parsing ----
 
 #[test]
-fn plan_board_parses_trains_times_platforms_and_paths() {
+fn plan_board_parses_trains_times_and_paths() {
     let visits = parse_visits(PLAN).unwrap();
     assert_eq!(visits.len(), 6);
     for (id, visit) in &visits {
@@ -102,7 +102,6 @@ fn plan_board_parses_trains_times_platforms_and_paths() {
     let arrival = ice.arrival.as_ref().unwrap();
     assert_eq!(arrival.planned, Some(at("06:30")), "08:30 CEST");
     assert_eq!(arrival.changed, None);
-    assert_eq!(arrival.platform(), Some("5"));
     assert_eq!(arrival.path(), ["Erfurt Hbf", "Eisenach Hbf", "Fulda", "Frankfurt(Main)Süd"]);
     assert_eq!(ice.departure.as_ref().unwrap().planned, Some(at("06:33")));
 
@@ -114,7 +113,6 @@ fn plan_board_parses_trains_times_platforms_and_paths() {
     // Trains ending here have no departure, trains starting here no arrival.
     let ending = labels["RE70 (4557)"];
     assert!(ending.arrival.is_some() && ending.departure.is_none());
-    assert_eq!(ending.arrival.as_ref().unwrap().platform(), Some("7 A-C"));
     let starting = labels["S3 (38314)"];
     assert!(starting.arrival.is_none() && starting.departure.is_some());
 
@@ -154,8 +152,8 @@ fn trains_without_class_or_with_a_bare_line_number_get_category_labels() {
 fn events_distinguish_planned_and_changed_data() {
     let doc = roxmltree::Document::parse(
         r#"<x>
-            <ar pt="2610240830" ct="2610240842" pp="" cp="7" ppth="A||B" cpth="" cs="c"/>
-            <dp pt="2610240833" pp="5" ppth="C|D" cs="p"/>
+            <ar pt="2610240830" ct="2610240842" ppth="A||B" cpth="" cs="c"/>
+            <dp pt="2610240833" ppth="C|D" cs="p"/>
             <ar/>
         </x>"#,
     )
@@ -165,8 +163,6 @@ fn events_distinguish_planned_and_changed_data() {
 
     let changed = &events[0];
     assert_eq!((changed.planned, changed.changed), (Some(at("06:30")), Some(at("06:42"))));
-    assert_eq!(changed.planned_platform, None, "empty platform is none");
-    assert_eq!(changed.platform(), Some("7"));
     assert_eq!(changed.planned_path, ["A", "B"], "empty path entries dropped");
     assert_eq!(changed.changed_path, Some(Vec::new()), "a changed path can be empty");
     assert!(changed.path().is_empty(), "the changed path wins even when empty");
@@ -174,11 +170,10 @@ fn events_distinguish_planned_and_changed_data() {
 
     let planned = &events[1];
     assert!(!planned.cancelled, "only cs=c cancels");
-    assert_eq!(planned.platform(), Some("5"));
     assert_eq!(planned.path(), ["C", "D"]);
 
     let bare = &events[2];
-    assert_eq!((bare.planned, bare.changed, bare.platform()), (None, None, None));
+    assert_eq!((bare.planned, bare.changed), (None, None));
     assert_eq!(bare.path(), Vec::<String>::new());
 }
 
@@ -229,12 +224,7 @@ fn merging_a_change_keeps_the_plan_and_applies_live_data() {
         class: Some(ProductClass::LongDistance),
         category: Some("ICE".to_owned()),
         line: None,
-        arrival: Some(Event {
-            planned: Some(at("06:30")),
-            planned_platform: Some("5".to_owned()),
-            planned_path: vec!["Fulda".to_owned()],
-            ..Event::default()
-        }),
+        arrival: Some(Event { planned: Some(at("06:30")), planned_path: vec!["Fulda".to_owned()], ..Event::default() }),
         departure: None,
     };
     let change = Visit {
@@ -247,7 +237,6 @@ fn merging_a_change_keeps_the_plan_and_applies_live_data() {
         arrival: Some(Event {
             planned: Some(at("06:31")),
             changed: Some(at("06:42")),
-            changed_platform: Some("6".to_owned()),
             cancelled: true,
             changed_path: Some(vec!["Kassel".to_owned()]),
             ..Event::default()
@@ -265,8 +254,6 @@ fn merging_a_change_keeps_the_plan_and_applies_live_data() {
     let arrival = plan.arrival.as_ref().unwrap();
     assert_eq!(arrival.planned, Some(at("06:30")), "planned time from the plan");
     assert_eq!(arrival.changed, Some(at("06:42")));
-    assert_eq!(arrival.planned_platform.as_deref(), Some("5"));
-    assert_eq!(arrival.platform(), Some("6"));
     assert!(arrival.cancelled);
     assert_eq!(arrival.planned_path, ["Fulda"]);
     assert_eq!(arrival.path(), ["Kassel"]);
@@ -276,7 +263,7 @@ fn merging_a_change_keeps_the_plan_and_applies_live_data() {
     // A later change without new data keeps the earlier live data.
     let mut event = arrival.clone();
     event.merge(&Event::default());
-    assert_eq!((event.changed, event.platform(), event.cancelled), (Some(at("06:42")), Some("6"), true));
+    assert_eq!((event.changed, event.cancelled), (Some(at("06:42")), true));
     assert_eq!(event.path(), ["Kassel"]);
 }
 
@@ -677,8 +664,6 @@ async fn visits_apply_live_changes_to_the_planned_board() {
     let (arrival, departure) = (ice.arrival.as_ref().unwrap(), ice.departure.as_ref().unwrap());
     assert_eq!((arrival.planned, arrival.changed), (Some(at("06:30")), Some(at("06:42"))));
     assert_eq!((departure.planned, departure.changed), (Some(at("06:33")), Some(at("06:45"))));
-    assert_eq!((departure.planned_platform.as_deref(), departure.platform()), (Some("5"), Some("6")));
-    assert_eq!(arrival.platform(), Some("5"));
 
     let cancelled = labels["RE70 (4557)"].arrival.as_ref().unwrap();
     assert!(cancelled.cancelled);
@@ -687,9 +672,9 @@ async fn visits_apply_live_changes_to_the_planned_board() {
     assert!(!labels["RE70 (4558)"].departure.as_ref().unwrap().cancelled);
 
     let ece = labels["ECE 151"].departure.as_ref().unwrap();
-    assert_eq!((ece.planned, ece.changed, ece.platform()), (Some(at("06:27")), Some(at("06:29")), Some("4")));
+    assert_eq!((ece.planned, ece.changed), (Some(at("06:27")), Some(at("06:29"))));
     let s3 = labels["S3 (38314)"].departure.as_ref().unwrap();
-    assert_eq!((s3.changed, s3.platform()), (None, Some("2")));
+    assert_eq!(s3.changed, None);
 
     let added = labels["ICE 9999"];
     assert_eq!(added.class, Some(ProductClass::LongDistance));

@@ -82,7 +82,6 @@ fn journeys_become_itineraries() {
     assert_eq!(rnv4.from.name, "Bad Dürkheim, Bahnhof");
     assert_eq!(rnv4.from.stop_id.as_deref(), Some("de:07332:116:2:Tram"));
     assert_eq!((rnv4.from.lat, rnv4.from.lon), (Some(49.461_452), Some(8.170_438)), "EFA coordinates are [lat, lon]");
-    assert_eq!(rnv4.from.track.as_deref(), Some("G1"));
     assert_eq!(names(&rnv4.intermediate_stops), ["Bad Dürkheim, Ost", "Friedelsheim, Bahnhof"], "ends excluded");
     assert_eq!(rnv4.intermediate_stops[0].departure, Some(at("02:16")));
     assert_eq!(rnv6.trip_id.as_deref(), Some("efa:vrn:08006:s:R:j26:125:20261024"));
@@ -215,18 +214,18 @@ fn trains_are_labelled_with_the_category_in_their_name() {
 }
 
 #[test]
-fn places_drop_unusable_coordinates_and_platforms() {
+fn places_drop_unusable_coordinates() {
     let text = journey(&[(
         0,
         Some("2026-10-24T08:00:00Z"),
         Some("2026-10-24T08:30:00Z"),
         json!({
-            "origin": { "name": "A", "departureTimePlanned": "2026-10-24T08:00:00Z", "coord": [1.0, 2.0, 3.0], "properties": { "platform": "" } },
+            "origin": { "name": "A", "departureTimePlanned": "2026-10-24T08:00:00Z", "coord": [1.0, 2.0, 3.0] },
             "transportation": { "product": { "class": 0 } },
         }),
     )]);
     let leg = &itineraries(&text)[0].legs[0];
-    assert_eq!((leg.from.lat, leg.from.lon, leg.from.track.as_deref()), (None, None, None));
+    assert_eq!((leg.from.lat, leg.from.lon), (None, None));
     assert!(leg.is_transit());
 }
 

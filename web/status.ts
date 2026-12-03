@@ -10,7 +10,7 @@ export interface Status {
   done: boolean;
   /** Why the search could not run. */
   error: string | null;
-  /** The text report of a search that found no connection. */
+  /** The report of a search that found no connection. */
   no_connection: string | null;
   back: string;
   /** What the search has seen from the item asked for on (`?sketch=N`). */

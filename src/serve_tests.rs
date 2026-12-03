@@ -13,7 +13,6 @@ use tower::ServiceExt;
 use super::{
     ADVANCED, App, FieldKind, Form, Job, JobOutcome, KEEP_JOBS, MAX_DETAILS, NOT_IN_FORM, admit, fields, parse, router,
 };
-use crate::plot::Metric;
 use crate::plot::{Detail, Rendered};
 use crate::search::Endpoints;
 use crate::sync::lock;
@@ -27,8 +26,12 @@ fn plotted(html: &str) -> JobOutcome {
     JobOutcome::Plot(Rendered {
         html: html.to_owned(),
         details: vec![
-            Detail { route: "08:00 ICE 1 → 09:00 B".to_owned(), fallbacks: vec![(0, "10:00 (+1h)".to_owned())] },
-            Detail { route: "08:30 RE 2 → 10:00 B".to_owned(), fallbacks: Vec::new() },
+            Detail {
+                route: "08:00 ICE 1 → 09:00 B".to_owned(),
+                fallbacks: vec![(0, "10:00 (+1h)".to_owned())],
+                changes: vec![("B".to_owned(), 1)],
+            },
+            Detail { route: "08:30 RE 2 → 10:00 B".to_owned(), fallbacks: Vec::new(), changes: Vec::new() },
         ],
     })
 }
@@ -174,12 +177,11 @@ fn picked_stations_carry_their_transitous_ids() {
 #[test]
 fn parse_takes_values_literally_even_if_they_look_like_options() {
     let args =
-        parse(&params(&[("from", "-Nord"), ("to", "--html=/tmp/x"), ("via", "--detail;-x"), ("at", "--html=/tmp/y")]))
-            .unwrap();
-    assert_eq!((args.from.as_str(), args.to.as_str()), ("-Nord", "--html=/tmp/x"));
-    assert_eq!(args.via, ["--detail", "-x"]);
-    assert_eq!(args.at.as_deref(), Some("--html=/tmp/y"));
-    assert!(args.html.is_none() && !args.detail);
+        parse(&params(&[("from", "-Nord"), ("to", "--window=5"), ("via", "--all;-x"), ("at", "--planned")])).unwrap();
+    assert_eq!((args.from.as_str(), args.to.as_str()), ("-Nord", "--window=5"));
+    assert_eq!(args.via, ["--all", "-x"]);
+    assert_eq!(args.at.as_deref(), Some("--planned"));
+    assert!(args.window == 120 && !args.all && !args.planned);
 }
 
 #[test]
@@ -188,18 +190,13 @@ fn parse_ignores_options_the_form_does_not_offer() {
         ("from", "A"),
         ("to", "B"),
         ("html", "/tmp/plot.html"),
-        ("detail", "on"),
-        ("per_group", "0"),
-        ("metric", "ratio"),
         ("api", "http://evil.example"),
         ("contact", "x"),
         ("help", "on"),
         ("bogus", "1"),
     ]))
     .unwrap();
-    assert!(args.html.is_none() && !args.detail);
-    assert_eq!(args.per_group, 5);
-    assert_eq!(args.metric, Metric::RemainingTime);
+    assert_eq!((args.from.as_str(), args.to.as_str()), ("A", "B"));
 }
 
 #[test]
@@ -611,13 +608,14 @@ async fn connection_details_are_handed_out_by_index() {
     let (code, headers, body) = get_page(&app, "/job/3/chains?ids=1,0,1").await;
     assert_eq!(code, StatusCode::OK);
     assert_eq!(headers[header::CACHE_CONTROL.as_str()], "private, max-age=3600");
-    let route = |r: &str, fallbacks: Value| json!({"route": r, "fallbacks": fallbacks});
+    let route =
+        |r: &str, fallbacks: Value, changes: Value| json!({"route": r, "fallbacks": fallbacks, "changes": changes});
     assert_eq!(
         serde_json::from_str::<Value>(&body).unwrap(),
         json!([
-            route("08:30 RE 2 → 10:00 B", json!([])),
-            route("08:00 ICE 1 → 09:00 B", json!([[0, "10:00 (+1h)"]])),
-            route("08:30 RE 2 → 10:00 B", json!([]))
+            route("08:30 RE 2 → 10:00 B", json!([]), json!([])),
+            route("08:00 ICE 1 → 09:00 B", json!([[0, "10:00 (+1h)"]]), json!([["B", 1]])),
+            route("08:30 RE 2 → 10:00 B", json!([]), json!([]))
         ])
     );
     for (uri, code) in [

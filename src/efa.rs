@@ -60,12 +60,6 @@ struct EfaStop {
     arrival_time_estimated: Option<Timestamp>,
     departure_time_planned: Option<Timestamp>,
     departure_time_estimated: Option<Timestamp>,
-    properties: Option<StopProperties>,
-}
-
-#[derive(Deserialize)]
-struct StopProperties {
-    platform: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -207,7 +201,6 @@ fn place(s: &EfaStop) -> Place {
         stop_id: s.id.clone(),
         parent_id: None,
         tz: None,
-        track: s.properties.as_ref().and_then(|p| p.platform.clone()).filter(|p| !p.is_empty()),
         lat: coord.and_then(|c| c.first().copied()),
         lon: coord.and_then(|c| c.get(1).copied()),
         arrival: s.arrival_time_estimated.or(s.arrival_time_planned),

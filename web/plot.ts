@@ -39,7 +39,7 @@ import {
   signature,
   signatureOfPieces,
 } from "./connections";
-import { Fallbacks, arrive } from "./fallback";
+import { Fallbacks, WINDOW, arrive, transfers } from "./fallback";
 import { type Narrowed, type Picked, atHeights, narrow, pinAfter, reachedOver, toggle } from "./picks";
 import {
   type Reach,
@@ -168,13 +168,13 @@ function want(chains: readonly number[]): void {
     for (const i of ids) asked.add(i);
     void (async () => {
       try {
-        const response = D.details_url === null ? null : await fetch(`${D.details_url}?ids=${ids.join(",")}`);
+        const response = await fetch(`${D.details_url}?ids=${ids.join(",")}`);
         // The server answers only 200, 400 or 404: any other failure is its
         // proxy's (a 502 or 504 while the server is slow), not a gone search.
-        if (response && !response.ok && response.status !== 400 && response.status !== 404)
+        if (!response.ok && response.status !== 400 && response.status !== 404)
           throw new Error(`status ${String(response.status)}`);
         // Asked once only: a plot whose search is gone has no details left to give.
-        if (response?.ok) {
+        if (response.ok) {
           const got = decodeDetails(parseJson(await response.text()), "details");
           addDetails(
             D,
@@ -249,7 +249,16 @@ function writeLegend(): void {
     `<li>Hover a line or station name: what is reachable through it.</li>` +
     `<li>Click it: only the best connections passing it are listed; click more to narrow down, the background to clear.</li>` +
     `<li>Wheel zooms (Shift: time only, Alt: height only), drag pans, two fingers zoom, double-click resets.</li>` +
-    `</ul>`;
+    `</ul>` +
+    `<h3>This search</h3>` +
+    `<ul class="muted">${D.about.map((line) => `<li><span>${linked(line)}</span></li>`).join("")}</ul>`;
+}
+/** `text` escaped, its web addresses as links. */
+function linked(text: string): string {
+  return esc(text).replace(
+    /https:\/\/[^\s<]+[^\s<.,)]/g,
+    (url) => `<a href="${url}" target="_blank" rel="noopener">${url}</a>`,
+  );
 }
 // Opens on hover; a click (a tap) keeps it open until the next press elsewhere.
 const info = byId("info", HTMLDivElement);
@@ -840,19 +849,19 @@ function chainOf(c: Connection): number {
   const missed = c.slack !== null && c.slack < 0;
   D.chains.push({ header: header(c, D.limits.minTransfer, clock), missed, pieces });
   const i = D.chains.length - 1;
-  // Fallbacks per change, as the server computes them for the listed ones.
-  const fallbacks = c.steps
-    .filter((s) => s.kind === "ride")
-    .slice(1)
-    .flatMap((_, change) =>
-      alternatives.forChange(c, change).map((a) => ({
-        at: item(D.names, a.station),
-        line: a.line,
-        pieces: a.pieces.map(add),
-        arrive: arrive(a.lands, c.arrival, clock),
-      })),
-    );
-  D.details.set(i, { route: route(c, D.names, D.trips, D.limits.minTransfer, clock), fallbacks });
+  // Fallbacks per change, as the server computes them for the listed ones; every change named.
+  const changes: { at: string; fallbacks: number }[] = [];
+  const fallbacks = transfers(c).flatMap((t, change) => {
+    const found = alternatives.forChange(c, change).map((a) => ({
+      at: item(D.names, a.station),
+      line: a.line,
+      pieces: a.pieces.map(add),
+      arrive: arrive(a.lands, c.arrival, clock),
+    }));
+    changes.push({ at: item(D.names, t.station), fallbacks: found.length });
+    return found;
+  });
+  D.details.set(i, { route: route(c, D.names, D.trips, D.limits.minTransfer, clock), fallbacks, changes });
   listedBySignature.set(signature(c.steps), i);
   return i;
 }
@@ -1145,13 +1154,14 @@ function renderPanel(): void {
     let html = list.length > 1 ? `<span class="back" id="back">← all ${String(list.length)} connections</span>` : "";
     const route = routeOf(pinned);
     html += `<b>${esc(c.header)}</b>\n${esc(route).replaceAll(" ‖", "\n‖").replaceAll("‖ ", "‖\n")}`;
-    let at: string | null = null;
-    for (const f of d?.fallbacks ?? []) {
-      if (f.at !== at) {
-        html += `\n\n<span class="fb">If the change at ${esc(f.at)} is missed:</span>`;
-        at = f.at;
-      }
-      html += `\n<span class="fb">• ${esc(f.line)} · arrive ${esc(f.arrive)}</span>`;
+    // Every change, also one nothing goes from within the window if missed: the riskiest.
+    let next = 0;
+    for (const ch of d?.changes ?? []) {
+      html += `\n\n<span class="fb">If the change at ${esc(ch.at)} is missed:</span>`;
+      if (ch.fallbacks === 0) html += `\n<span class="fb">nothing within ${esc(duration(WINDOW))}</span>`;
+      for (const f of (d?.fallbacks ?? []).slice(next, next + ch.fallbacks))
+        html += `\n<span class="fb">• ${esc(f.line)} · arrive ${esc(f.arrive)}</span>`;
+      next += ch.fallbacks;
     }
     details.innerHTML = html;
     document.getElementById("back")?.addEventListener("click", () => {

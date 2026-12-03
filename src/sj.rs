@@ -228,7 +228,6 @@ fn place(station: &SjStation, stations: &[trafikverket::Station]) -> Place {
         parent_id: None,
         // Not German: no DB lookups for these.
         tz: Some(SWEDISH_TIME_ZONE.to_owned()),
-        track: None,
         lat: position.map(|p| p.0),
         lon: position.map(|p| p.1),
         arrival: None,
