@@ -184,12 +184,14 @@ fn parse_ignores_options_the_form_does_not_offer() {
 }
 
 #[test]
-fn parse_reports_invalid_values_in_one_paragraph() {
-    let cases = [("window", "abc"), ("max_changes", "-1"), ("extra_hours", "lots")];
-    for (name, value) in cases {
+fn parse_reports_invalid_values_in_one_paragraph_naming_the_field() {
+    let cases =
+        [("window", "abc", "Window"), ("max_changes", "-1", "Max changes"), ("extra_hours", "lots", "Extra hours")];
+    for (name, value, label) in cases {
         let Err(err) = parse(&params(&[("from", "A"), ("to", "B"), (name, value)])) else { panic!("{name} accepted") };
-        let option = format!("--{}", name.replace('_', "-"));
-        assert!(err.contains(&option) && err.contains(value), "{name}: {err}");
+        assert!(err.contains(&format!("\"{label}\"")) && err.contains(value), "{name}: {err}");
+        // The form has no command line: no option names, nor clap's pointers to one.
+        assert!(!err.contains("--") && !err.contains('<'), "{name}: {err}");
         assert!(!err.starts_with("error:") && !err.contains("\n\n") && !err.contains("--help"), "{name}: {err:?}");
     }
 }
@@ -290,7 +292,7 @@ async fn invalid_search_shows_the_form_again_with_the_error() {
     let (status, _, html) = get_page(&app, "/search?from=A&to=B&window=soon").await;
     assert_eq!(status, StatusCode::OK);
     let spec = embedded_json(&html, "spec");
-    assert!(spec["error"].as_str().unwrap().contains("--window"), "{}", spec["error"]);
+    assert!(spec["error"].as_str().unwrap().contains("\"Window\""), "{}", spec["error"]);
     assert_eq!(spec["values"]["window"], "soon");
     assert!(lock(&app.jobs).is_empty());
     assert_eq!(transitous.requests.load(Ordering::SeqCst), 0);
@@ -300,15 +302,16 @@ async fn invalid_search_shows_the_form_again_with_the_error() {
 async fn out_of_range_values_show_the_form_again_with_the_error() {
     let (api, transitous) = stand_in(json!([])).await;
     let app = app(&api);
-    for (name, value, option) in [
-        ("window", "99999999999999", "--window"),
-        ("extra_hours", "1e300", "--extra-hours"),
-        ("min_transfer", "-1", "--min-transfer"),
+    for (name, value, label) in [
+        ("window", "99999999999999", "Window"),
+        ("extra_hours", "1e300", "Extra hours"),
+        ("min_transfer", "-1", "Min transfer"),
     ] {
         let (status, _, html) = get_page(&app, &format!("/search?from=A&to=B&{name}={value}")).await;
         assert_eq!(status, StatusCode::OK);
         let spec = embedded_json(&html, "spec");
-        assert!(spec["error"].as_str().unwrap().contains(option), "{}", spec["error"]);
+        let error = spec["error"].as_str().unwrap();
+        assert!(error.contains(&format!("\"{label}\"")) && !error.contains("--"), "{error}");
         assert_eq!(spec["values"][name], value);
     }
     assert!(lock(&app.jobs).is_empty());

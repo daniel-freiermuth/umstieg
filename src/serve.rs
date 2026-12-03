@@ -254,8 +254,35 @@ fn parse(params: &[(String, String)]) -> Result<SearchArgs, String> {
     argv.extend(stations);
     Form::try_parse_from(argv).map(|f| f.args).map_err(|e| {
         // The first paragraph; the rest points to `--help`.
-        e.render().to_string().split("\n\n").next().unwrap_or_default().trim_start_matches("error: ").to_owned()
+        let first = e.render().to_string();
+        let first = first.split("\n\n").next().unwrap_or_default().trim_start_matches("error: ");
+        named_as_in_form(first)
     })
+}
+
+/// `message` with clap's option names (`'--window <WINDOW>'`, `'--forward-only'`)
+/// as the form labels its fields ("Window", "Forward only"): the form has no command line.
+fn named_as_in_form(message: &str) -> String {
+    let mut out = message.to_owned();
+    for f in fields() {
+        let option = format!("--{}", f.name.replace('_', "-"));
+        let label = format!("\"{}\"", label(&f.name));
+        out = out
+            .replace(&format!("'{option} <{}>'", f.name.to_uppercase()), &label)
+            .replace(&format!("'{option}'"), &label);
+    }
+    out
+}
+
+/// A field's name as the form shows it (`web/fields.ts::label`): `max_changes` → "Max changes";
+/// the time field is "Departure".
+fn label(name: &str) -> String {
+    if name == "at" {
+        return "Departure".to_owned();
+    }
+    let spaced = name.replace('_', " ");
+    let mut chars = spaced.chars();
+    chars.next().map(|c| c.to_uppercase().chain(chars).collect()).unwrap_or_default()
 }
 
 fn form_page(params: &[(String, String)], error: Option<&str>) -> Html<String> {
