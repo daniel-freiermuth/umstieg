@@ -158,9 +158,11 @@ describe("bestConnections: the rules", () => {
     expect(search(net)).toEqual(["2:0>9@20"]);
   });
 
-  test("walking back to where the first train was boarded, after a walk from the origin, is cut", () => {
+  test("walking back to where the first train was boarded, after a walk from the origin, is allowed, as on the server", () => {
     // Walk 0 to 1, train 1 to 2 (the connection leaves at 8), walk back to 1 at 17
-    // and train 3 from 1 at 20: it really leaves at 18, after the window.
+    // and train 3 from 1 at 20. Only the origin is never come back to: within a window
+    // ending at 15 this loop is the one connection; with a later window walking straight
+    // to train 3 (leaving at 18, no change) beats it.
     const net = [
       walk(0, 1, 2),
       ride(1, [
@@ -173,13 +175,13 @@ describe("bestConnections: the rules", () => {
         [9, 30],
       ]),
     ];
-    expect(search(net, [], { until: 15 * M })).toEqual([]);
+    expect(search(net, [], { until: 15 * M })).toEqual(["walk 0>1@8 1:1>2@10 walk 2>1@15 3:1>9@20"]);
     expect(search(net)).toEqual(["walk 0>1@18 3:1>9@20"]);
   });
 
-  test("arriving on foot doesn't beat arriving by train: only the one by train walks on", () => {
-    // At 2 on foot at 25 (train 1, walk) or by train at 30 (train 1, train 2):
-    // only by train may the walk to 9 follow.
+  test("arriving on foot beats arriving later by train: it walks on as well", () => {
+    // At 2 on foot at 25 (train 1, walk) or by train at 30 (train 1, train 2): the
+    // walk to 9 follows either, on foot sooner and without a change.
     expect(
       search([
         ride(1, [
@@ -193,7 +195,7 @@ describe("bestConnections: the rules", () => {
         ]),
         walk(2, 9, 5),
       ]),
-    ).toEqual(["1:0>1@10 2:1>2@22 walk 2>9@30"]);
+    ).toEqual(["1:0>1@10 walk 1>2@20 walk 2>9@25"]);
   });
 
   test("latest departure first, then earliest arrival, whatever the order of the trains", () => {
@@ -224,6 +226,255 @@ describe("bestConnections: the rules", () => {
     const expected = ["24:0>9@30", "22:0>1@5 23:1>9@25", "22:0>1@5 26:1>9@40", "21:0>9@5"];
     expect(search(net)).toEqual(expected);
     expect(search([...net].reverse())).toEqual(expected);
+  });
+});
+
+describe("bestConnections: walks on from walks", () => {
+  test("between two trains: several footpaths in a row", () => {
+    expect(
+      search([
+        ride(1, [
+          [0, 10],
+          [1, 20],
+        ]),
+        walk(1, 2, 3),
+        walk(2, 3, 4),
+        ride(2, [
+          [3, 30],
+          [9, 40],
+        ]),
+      ]),
+    ).toEqual(["1:0>1@10 walk 1>2@20 walk 2>3@23 2:3>9@30"]);
+  });
+
+  test("from the origin: the connection leaves when the first walk starts, the first train's departure less both", () => {
+    const [c] = found([
+      walk(0, 1, 2),
+      walk(1, 2, 3),
+      ride(1, [
+        [2, 10],
+        [9, 20],
+      ]),
+    ]);
+    expect([c && show(c), (c?.departure ?? 0) / M]).toEqual(["walk 0>1@5 walk 1>2@7 1:2>9@10", 5]);
+    expect(c?.steps.map((s) => (s.kind === "walk" ? [s.start / M, s.end / M] : null))).toEqual([[5, 7], [7, 10], null]);
+  });
+
+  test("after the last train, into the destination", () => {
+    const [c] = found([
+      ride(1, [
+        [0, 10],
+        [1, 20],
+      ]),
+      walk(1, 2, 3),
+      walk(2, 9, 4),
+    ]);
+    expect([c && show(c), (c?.arrival ?? 0) / M]).toEqual(["1:0>1@10 walk 1>2@20 walk 2>9@23", 27]);
+  });
+
+  test("walks only are no connection, over several footpaths too", () => {
+    expect(search([walk(0, 9, 5)])).toEqual([]);
+    expect(search([walk(0, 1, 2), walk(1, 2, 3), walk(2, 9, 4)])).toEqual([]);
+  });
+
+  test("walks never lead back to the origin, before the first train or after", () => {
+    // Out to 1 and back would be the only way to be at 1.
+    const before = [
+      walk(0, 1, 2),
+      walk(1, 0, 2),
+      ride(1, [
+        [0, 10],
+        [9, 20],
+      ]),
+    ];
+    expect(search(before)).toEqual(["1:0>9@10"]);
+    expect(search(before, [{ kind: "station", station: 1 }])).toEqual([]);
+    // Train 1 to 1 (the connection leaves at 10), walks back to 0 by 17 and train 2 from
+    // 0 at 20: it really leaves at 20, after the window.
+    const after = [
+      ride(1, [
+        [0, 10],
+        [1, 15],
+      ]),
+      walk(1, 2, 1),
+      walk(2, 0, 1),
+      ride(2, [
+        [0, 20],
+        [9, 30],
+      ]),
+    ];
+    expect(search(after, [], { until: 15 * M })).toEqual([]);
+    expect(search(after)).toEqual(["2:0>9@20"]);
+  });
+
+  test("walks on after a train may lead back to where the first train was boarded, and a train through it", () => {
+    // Walk 0 to 1, train 1 to 2 (the connection leaves at 8), walk to 3; back to 1 on foot
+    // (train 3 from 1 at 20) or on train 2 through 1: within a window ending at 15 both count.
+    const net = [
+      walk(0, 1, 2),
+      ride(1, [
+        [1, 10],
+        [2, 15],
+      ]),
+      walk(2, 3, 1),
+      walk(3, 1, 1),
+      ride(3, [
+        [1, 20],
+        [9, 30],
+      ]),
+      ride(2, [
+        [3, 20],
+        [1, 25],
+        [9, 35],
+      ]),
+    ];
+    // Train 2 boarded back at 1 at 25 lands as boarded at 3 at 20, with 8 minutes to change instead of 4.
+    expect(search(net, [], { until: 15 * M })).toEqual([
+      "walk 0>1@8 1:1>2@10 walk 2>3@15 walk 3>1@16 3:1>9@20",
+      "walk 0>1@8 1:1>2@10 walk 2>3@15 walk 3>1@16 2:1>9@25",
+    ]);
+    expect(search(net)).toEqual(["walk 0>1@23 2:1>9@25", "walk 0>1@18 3:1>9@20"]);
+  });
+
+  test("never on from the destination", () => {
+    // On to 5 and back by train 2 would be the only way to be at 5.
+    const net = [
+      ride(1, [
+        [0, 10],
+        [1, 15],
+      ]),
+      walk(1, 9, 2),
+      walk(9, 5, 2),
+      ride(2, [
+        [5, 25],
+        [9, 35],
+      ]),
+    ];
+    expect(search(net)).toEqual(["1:0>1@10 walk 1>9@15"]);
+    expect(search(net, [{ kind: "station", station: 5 }])).toEqual([]);
+  });
+
+  test("picked walks and stays before the first train: met when the connection leaves at the right time", () => {
+    // It leaves at 5: walks 0 to 1 at 5, stands at 1 at 7 and walks on to 2, boards at 10.
+    const net = [
+      walk(0, 1, 2),
+      walk(1, 2, 3),
+      ride(1, [
+        [2, 10],
+        [9, 20],
+      ]),
+    ];
+    const all = ["walk 0>1@5 walk 1>2@7 1:2>9@10"];
+    const pick = { kind: "walk", from: 1, to: 2, at: 7 * M } as const;
+    expect(search(net, [pick])).toEqual(all);
+    for (const other of [{ from: 5 }, { to: 4 }, { at: 8 * M }])
+      expect([other, search(net, [{ ...pick, ...other }])]).toEqual([other, []]);
+    expect(search(net, [{ kind: "walk", from: 0, to: 1, at: 5 * M }])).toEqual(all);
+    const stay = { kind: "stay", station: 1, at: 7 * M } as const;
+    expect(search(net, [stay])).toEqual(all);
+    for (const other of [{ station: 3 }, { at: 8 * M }])
+      expect([other, search(net, [{ ...stay, ...other }])]).toEqual([other, []]);
+    // Where the first train is boarded, when it leaves; at the origin, not before walking off.
+    expect(search(net, [{ ...stay, station: 2, at: 10 * M }])).toEqual(all);
+    expect(search(net, [{ ...stay, station: 2, at: 9 * M }])).toEqual([]);
+    expect(search(net, [{ ...stay, station: 0, at: 5 * M }])).toEqual([]);
+    // Not at the times the walks have before the train fixes them (from 0).
+    expect(search(net, [{ ...pick, from: 0, to: 1, at: 0 }])).toEqual([]);
+    expect(search(net, [{ ...stay, at: 2 * M }])).toEqual([]);
+    // Several at once.
+    expect(search(net, [pick, { ...stay, station: 2, at: 10 * M }])).toEqual(all);
+  });
+
+  test("a longer way on foot to the first train is kept: it leaves earlier, maybe within the window", () => {
+    // To 1 in 2 minutes, or in 4 via 2: for train 1 at 10, leaving at 8 or at 6.
+    const net = [
+      walk(0, 1, 2),
+      walk(0, 2, 1),
+      walk(2, 1, 3),
+      ride(1, [
+        [1, 10],
+        [9, 20],
+      ]),
+    ];
+    expect(search(net)).toEqual(["walk 0>1@8 1:1>9@10"]);
+    expect(search(net, [], { until: 7 * M })).toEqual(["walk 0>2@6 walk 2>1@7 1:1>9@10"]);
+  });
+
+  test("of two walks as long to where the first train is boarded, the one meeting a picked walk is kept", () => {
+    // To 3 in 5 minutes via 1 or via 2.
+    const net = [
+      walk(0, 1, 2),
+      walk(0, 2, 3),
+      walk(1, 3, 3),
+      walk(2, 3, 2),
+      ride(1, [
+        [3, 10],
+        [9, 20],
+      ]),
+    ];
+    expect(search(net, [{ kind: "walk", from: 0, to: 1, at: 5 * M }])).toEqual(["walk 0>1@5 walk 1>3@7 1:3>9@10"]);
+    expect(search(net, [{ kind: "walk", from: 0, to: 2, at: 5 * M }])).toEqual(["walk 0>2@5 walk 2>3@8 1:3>9@10"]);
+  });
+
+  test("a stay picked between two walks after a train", () => {
+    const net = [
+      ride(1, [
+        [0, 10],
+        [1, 20],
+      ]),
+      walk(1, 2, 3),
+      walk(2, 3, 4),
+      ride(2, [
+        [3, 30],
+        [9, 40],
+      ]),
+    ];
+    expect(search(net, [{ kind: "stay", station: 2, at: 23 * M }])).toEqual([
+      "1:0>1@10 walk 1>2@20 walk 2>3@23 2:3>9@30",
+    ]);
+    expect(search(net, [{ kind: "stay", station: 2, at: 24 * M }])).toEqual([]);
+  });
+
+  test("loops of walks taking no time end: round one, only where they pass a pick", () => {
+    const net = [
+      ride(1, [
+        [0, 10],
+        [1, 20],
+      ]),
+      walk(1, 2, 0),
+      walk(2, 1, 0),
+      ride(2, [
+        [1, 25],
+        [9, 40],
+      ]),
+    ];
+    expect(search(net)).toEqual(["1:0>1@10 2:1>9@25"]);
+    expect(search(net, [{ kind: "station", station: 2 }])).toEqual(["1:0>1@10 walk 1>2@20 walk 2>1@20 2:1>9@25"]);
+    // Among labels the loop's don't beat (train 3 leaves later): coming back equal, a label
+    // is still dropped, not kept as a tie (train 4 after train 1: a longer buffer).
+    const among = [
+      ...net,
+      ride(3, [
+        [0, 15],
+        [1, 40],
+      ]),
+      ride(4, [
+        [1, 45],
+        [9, 60],
+      ]),
+    ];
+    expect(search(among)).toEqual(["3:0>1@15 4:1>9@45", "1:0>1@10 2:1>9@25", "1:0>1@10 4:1>9@45"]);
+    // Before the first train, with a picked walk on the loop.
+    const lead = [
+      walk(0, 1, 2),
+      walk(1, 2, 0),
+      walk(2, 1, 0),
+      ride(1, [
+        [2, 10],
+        [9, 20],
+      ]),
+    ];
+    expect(search(lead, [{ kind: "walk", from: 1, to: 2, at: 10 * M }])).toEqual(["walk 0>1@8 walk 1>2@10 1:2>9@10"]);
   });
 });
 
@@ -578,8 +829,9 @@ describe("bestConnections: picks", () => {
 });
 
 // Origin: bug — a tie of a listed connection, found through a pick, was labelled "beaten overall", hunter review round 820 on PR #142; data invented
-test("a tie the list dropped, found through a pick, is beaten by no listed connection; a worse one is", () => {
-  // Train 1 from 0, or a walk to 1 and train 2: both leave at 10, at 5 by 20, train 3 to 9.
+test("a tie of a listed connection, found through a pick, is beaten by no listed connection; a worse one is", () => {
+  // Train 1 from 0, or a walk to 1 and train 2: both leave at 10, at 5 by 20, train 3 to 9. With
+  // no path rule but never back to the origin, the list keeps both (ties all kept).
   const net = [
     ride(1, [
       [0, 10],
@@ -600,7 +852,7 @@ test("a tie the list dropped, found through a pick, is beaten by no listed conne
     ]),
   ];
   const listed = found(net);
-  expect(listed.map(show)).toEqual(["1:0>5@10 3:5>9@25"]);
+  expect(listed.map(show).sort()).toEqual(["1:0>5@10 3:5>9@25", "walk 0>1@10 2:1>5@15 3:5>9@25"]);
   const throughOne = found(net, [{ kind: "stay", station: 1, at: 15 * M }]);
   expect(throughOne.map(show)).toEqual(["walk 0>1@10 2:1>5@15 3:5>9@25"]);
   const [tie] = throughOne;
