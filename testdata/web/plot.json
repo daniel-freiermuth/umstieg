@@ -135,14 +135,6 @@
   "U4 (40001) → Frankfurt (Main) Bockenheimer Warte",
   "U3 (30008) → Oberursel (Taunus)-Hohemark"
  ],
- "groups": [
-  {
-   "label": "ICE 692 … U5 (2100024)",
-   "count": 11,
-   "first": 0,
-   "last": 2
-  }
- ],
  "pieces": [
   {
    "kind": "ride",
@@ -417,8 +409,8 @@
  ],
  "chains": [
   {
-   "group": 0,
    "header": "09:29 → 10:15  46m  2×  min 1m⚠",
+   "missed": false,
    "pieces": [
     0,
     1,

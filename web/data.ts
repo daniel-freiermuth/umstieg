@@ -15,12 +15,11 @@ export interface Data {
   stations: number[]; // station ids with a row
   names: string[]; // station names by id
   trips: string[]; // "ICE 378 → Berlin Hbf" by trip id
-  groups: Group[];
   pieces: PieceData[];
   /** The pieces on some connection within the limits: what is drawn. */
   network: number[];
   fallbacks: { at: string; line: string; pieces: number[] }[];
-  chains: { group: number; header: string; pieces: number[] }[];
+  chains: { header: string; missed: boolean; pieces: number[] }[];
   /** The connections' details, if in the page; otherwise fetched by connection. */
   details: DetailData[] | null;
   /** Where to fetch details (`?ids=`), when not in the page. */
@@ -39,13 +38,6 @@ interface LimitsData {
   min_transfer: number;
   keep_detours: boolean;
   lower_bound: (number | null)[] | null;
-}
-/** Connections with the same first and last trip (ids), as the server groups them. */
-export interface Group {
-  label: string;
-  count: number;
-  first: number;
-  last: number;
 }
 /** What a connection's selection shows: its route and fallbacks (index, arrival). */
 export interface DetailData {
@@ -115,20 +107,6 @@ export const decodeData: Decoder<Data> = (v, path) => {
     stations: field(o, "stations", array(number), path),
     names: field(o, "names", array(string), path),
     trips: field(o, "trips", array(string), path),
-    groups: field(
-      o,
-      "groups",
-      array((g, p) => {
-        const og = object(g, p);
-        return {
-          label: field(og, "label", string, p),
-          count: field(og, "count", number, p),
-          first: field(og, "first", number, p),
-          last: field(og, "last", number, p),
-        };
-      }),
-      path,
-    ),
     pieces: field(o, "pieces", array(decodePiece), path),
     network: field(o, "network", array(number), path),
     fallbacks: field(
@@ -150,8 +128,8 @@ export const decodeData: Decoder<Data> = (v, path) => {
       array((c, p) => {
         const oc = object(c, p);
         return {
-          group: field(oc, "group", number, p),
           header: field(oc, "header", string, p),
+          missed: field(oc, "missed", boolean, p),
           pieces: field(oc, "pieces", array(number), p),
         };
       }),
@@ -204,8 +182,9 @@ export interface Fallback {
   arrive: string;
 }
 export interface Chain {
-  group: number;
   header: string;
+  /** A change is missed (by up to the limit): it works only if a train waits. */
+  missed: boolean;
   pieces: number[];
 }
 export interface Detail {

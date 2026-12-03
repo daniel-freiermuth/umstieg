@@ -1,11 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import type { Connection } from "./best";
-import type { Group } from "./data";
 import {
   buffer,
   duration,
-  groupOf,
   header,
+  inListOrder,
   piecesOf,
   route,
   signature,
@@ -100,44 +99,6 @@ describe("words", () => {
     expect(route(direct, names, trips, 5 * M, clock)).toBe(
       "09:00 ICE 374 → 11:00 Mannheim, Hauptbahnhof ‖3m⚠‖ 11:03 ICE 593 → 14:00 Hamburg Hbf",
     );
-  });
-});
-
-describe("groupOf", () => {
-  // Two runs of a numberless tram line, both feeding ICE 578: the server
-  // groups by first and last trip, so their groups share a label.
-  const runs = ["STR 4 → Hbf", "STR 4 → Hbf", "ICE 578 → Berlin"];
-  const riding = (...ids: number[]): Connection => ({
-    ...trip,
-    steps: ids.map((id) => ({ kind: "ride", trip: id, passes: [], calls: [] })),
-  });
-  const listed = (): Group[] => [
-    { label: "STR 4 … ICE 578", count: 3, first: 0, last: 2 },
-    { label: "STR 4 … ICE 578", count: 1, first: 1, last: 2 },
-  ];
-
-  test("a connection joins the group of its first and last trip, not the first with its label", () => {
-    const groups = listed();
-    expect(groupOf(groups, runs, riding(1, 2))).toBe(1);
-    expect(groupOf(groups, runs, riding(0, 2))).toBe(0);
-    expect(groups).toEqual(listed());
-  });
-
-  test("trips no group has get a new group, labelled as the server labels them", () => {
-    const groups = listed().slice(0, 1);
-    expect(groupOf(groups, runs, riding(1, 2))).toBe(1);
-    expect(groups[1]).toEqual({ label: "STR 4 … ICE 578", count: 0, first: 1, last: 2 });
-    // Found again, not added twice; the same first trip ending elsewhere is
-    // another group; a single ride is its own first and last.
-    expect(groupOf(groups, runs, riding(1, 2))).toBe(1);
-    expect(groupOf(groups, runs, riding(1))).toBe(2);
-    expect(groupOf(groups, runs, riding(2))).toBe(3);
-    expect(groups.map((g) => g.label)).toEqual([
-      "STR 4 … ICE 578",
-      "STR 4 … ICE 578",
-      "STR 4 … STR 4",
-      "ICE 578 … ICE 578",
-    ]);
   });
 });
 
@@ -274,4 +235,23 @@ describe("pieces", () => {
     const later = { ...trip, steps: trip.steps.slice(1) };
     expect(signature(later.steps)).not.toBe(signature(trip.steps));
   });
+});
+
+// Origin: bug — connections found through picks came after a listed one leaving in the same minute, review finding 4777207390 on PR #137; data invented
+test("the list orders feasible connections first, then those missing a change, each by departure, then arrival", () => {
+  // [missed, departure, arrival] by index; 1 and 2 leave with 0 at 09:00.
+  const keys = [
+    { missed: false, departure: 9 * 60 * M, arrival: 10.5 * 60 * M }, // listed X, 09:00 → 10:30
+    { missed: true, departure: 8 * 60 * M, arrival: 9 * 60 * M },
+    { missed: false, departure: 9 * 60 * M, arrival: 10 * 60 * M }, // found through a pick, 09:00 → 10:00
+    { missed: false, departure: 8.5 * 60 * M, arrival: 11 * 60 * M },
+  ];
+  const none = { missed: true, departure: Infinity, arrival: Infinity };
+  expect(inListOrder([0, 1, 2, 3], (i) => keys[i] ?? none)).toEqual([3, 2, 0, 1]);
+});
+
+// Origin: mutant — kills `i - j → i + j` in inListOrder (Stryker on PR #137); data invented
+test("connections alike in all of that keep the server's order, their index, whatever order they come in", () => {
+  const alike = { missed: false, departure: 9 * 60 * M, arrival: 10 * 60 * M };
+  expect(inListOrder([5, 2, 7], () => alike)).toEqual([2, 5, 7]);
 });
