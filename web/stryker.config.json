@@ -15,6 +15,7 @@
     "fields.ts",
     "geometry.ts",
     "picks.ts",
+    "raptor.ts",
     "reach.ts",
     "sketch.ts",
     "status.ts",

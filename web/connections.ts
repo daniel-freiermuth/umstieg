@@ -104,13 +104,17 @@ export function route(
     steps.flatMap((s) => (s.kind === "walk" ? [`walk ${duration(s.end - s.start)} to ${name(s.to)}`] : []));
   // Walks before the first train and after the last are listed; between trains they belong to the change.
   const parts = walks(c.steps.slice(0, first));
-  // Where the last train arrived, when, and the walk since (counted in the next change).
+  // Where the last train arrived, when, and the walk since (counted in the next change);
+  // the latest time reached so far, train arrivals and walk ends, which a change's buffer
+  // counts from (after a loop the arrival is earlier, but the traveller isn't), as McRAPTOR's.
   let last: [station: number, at: number] | null = null;
   let walked = 0;
+  let now = -Infinity;
   let ride = 0;
   for (const s of c.steps) {
     if (s.kind === "walk") {
       walked += s.end - s.start;
+      now = Math.max(now, s.end);
       continue;
     }
     const a = item(s.calls, 0),
@@ -119,7 +123,7 @@ export function route(
     let from = "";
     if (last !== null) {
       const walk = walked > 0 ? ` walk ${duration(walked)}` : "";
-      parts.push(`‖${buffer(a.dep - last[1] - walked, minTransfer)}${walk}‖`);
+      parts.push(`‖${buffer(a.dep - now, minTransfer)}${walk}‖`);
       if (name(a.station) !== name(last[0])) from = ` ${name(a.station)}`;
     } else if (start !== null && c.steps[0]?.kind === "ride" && name(a.station) !== name(start)) {
       from = ` ${name(a.station)}`;
@@ -131,6 +135,7 @@ export function route(
     }
     parts.push(`${clock(a.dep)}${from} ${trainName(item(trips, s.trip))} → ${clock(b.arr)} ${name(b.station)}`);
     last = [b.station, b.arr];
+    now = Math.max(now, b.arr);
     walked = 0;
     ride++;
   }
@@ -156,6 +161,8 @@ export function piecesOf(
   // Where and since when the connection is, once a train has been taken; a
   // fallback from where the change was missed, waiting from the missed train.
   let here: [station: number, since: number] | null = fallback?.start ?? null;
+  // The latest time reached, which a change's buffer counts from (as McRAPTOR's).
+  let now = here?.[1] ?? -Infinity;
   let ride = 0;
   for (const s of c.steps) {
     if (s.kind === "walk") {
@@ -171,14 +178,17 @@ export function piecesOf(
           [end, s.to],
         ],
       });
-      if (here !== null) here = [s.to, end];
+      if (here !== null) {
+        here = [s.to, end];
+        now = Math.max(now, end);
+      }
       continue;
     }
     const a = s.calls[0],
       b = s.calls[s.calls.length - 1];
     if (!a || !b || a.dep === null || b.arr === null) continue;
     if (here !== null) {
-      const wait = a.dep - here[1];
+      const wait = a.dep - now;
       // Before the first train only a fallback waits (after the missed train):
       // no change that could be too short.
       const missed = ride === 0;
@@ -209,6 +219,7 @@ export function piecesOf(
       raw,
     });
     here = [b.station, b.arr];
+    now = Math.max(now, b.arr);
     ride++;
   }
   return out;
