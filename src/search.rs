@@ -163,11 +163,11 @@ pub struct SearchArgs {
     pub from: String,
     /// Destination station: its name; the best-matching stop is taken.
     pub to: String,
-    /// Earliest departure in --time-zone: "HH:MM" (today) or "YYYY-MM-DD HH:MM". Default: now.
+    /// Earliest departure in the time zone below: "HH:MM" (today) or "YYYY-MM-DD HH:MM". Default: now.
     #[arg(long)]
     pub at: Option<String>,
-    /// Time zone of --at and of every time shown, e.g. "Europe/Berlin". Default:
-    /// this machine's (TZ, else the system's).
+    /// Time zone of the departure and of every time shown, e.g. "Europe/Berlin". Default:
+    /// the server's (TZ, else the system's); the form fills in the browser's.
     #[arg(long, value_parser = time_zone)]
     pub time_zone: Option<TimeZone>,
     /// Departure window in minutes.
@@ -853,7 +853,7 @@ fn parse_time_in(at: Option<&str>, zone: &TimeZone, now: Timestamp) -> Result<Ti
     } else if let Ok(d) = civil::Date::strptime("%Y-%m-%d", at) {
         d.to_datetime(civil::Time::midnight())
     } else {
-        bail!("cannot parse --at {at:?}; use \"HH:MM\" or \"YYYY-MM-DD HH:MM\"");
+        bail!("cannot parse {at:?} for \"Departure\"; use \"HH:MM\" or \"YYYY-MM-DD HH:MM\"");
     };
     let name = zone.iana_name().unwrap_or("this time zone");
     zone::earliest(zone, wall).with_context(|| format!("{at:?} does not exist in {name}"))
