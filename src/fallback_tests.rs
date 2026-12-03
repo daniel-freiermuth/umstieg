@@ -1,11 +1,9 @@
 use jiff::SignedDuration;
 
 use super::*;
-use crate::enumerate::Step;
-use crate::testkit::{Builder, at, ride, show};
-use crate::timetable::{FootpathIdx, StationIdx, Timetable};
-
-const MIN_TRANSFER: SignedDuration = SignedDuration::from_mins(5);
+use crate::testkit::{Builder, at, run};
+use crate::timetable::{FootpathIdx, StationIdx};
+use crate::usable::{RideRun, Walk};
 
 /// Hamburg Hbf around RJ 384 (12:00), which plans change to.
 fn hamburg() -> Timetable {
@@ -34,30 +32,36 @@ fn hamburg() -> Timetable {
     b.build("Frankfurt", "København")
 }
 
-fn plan(tt: &Timetable, rides: &[(&str, &str, &str)]) -> Chain {
-    Chain { steps: rides.iter().map(|&(label, from, to)| ride(tt, label, from, to)).collect() }
+/// The network of one connection: its rides and walks.
+fn network(rides: &[RideRun], walks: &[Walk]) -> Usable {
+    Usable { rides: rides.to_vec(), waits: Vec::new(), walks: walks.to_vec() }
+}
+
+fn station(tt: &Timetable, name: &str) -> StationIdx {
+    StationIdx(tt.stations.iter().position(|s| s.name == name).unwrap())
+}
+
+/// The trains the fallbacks of every change on `network` use, as "RE 1 A-C" per run.
+fn fallback_rides(tt: &Timetable, network: &Usable, missed_by: SignedDuration) -> Vec<String> {
+    let pieces = drawn(&Network::new(tt).unwrap(), network, missed_by).unwrap();
+    crate::testkit::drawn(tt, &pieces.usable()).into_iter().filter(|d| !d.starts_with('w')).collect()
 }
 
 /// From the change station, leaving after the missed train (not with it)
-/// up to two hours later, only what still works; detours pruned.
+/// up to two hours later, only what still works, at most an hour above the
+/// fastest from there.
 #[test]
-fn candidates_leave_after_the_missed_train_within_the_window() {
+fn fallbacks_leave_after_the_missed_train_within_the_window() {
     let tt = hamburg();
-    let net = Network::new(&tt).unwrap();
-    let mut fallbacks = Fallbacks::new(&net, MIN_TRANSFER);
-    let hamburg = StationIdx(tt.stations.iter().position(|s| s.name == "Hamburg").unwrap());
-    let mut got: Vec<String> =
-        fallbacks.searched(hamburg, at("12:00"), at("11:51")).unwrap().0.iter().map(|c| show(&tt, &c.steps)).collect();
-    got.sort();
-    let mut expected = vec![
-        "RE 7 Hamburg-Schleswig / RJ 384 Schleswig-København",
-        "RE 7 Hamburg-Schleswig / RE 9 Schleswig-København",
-        "S 1 Hamburg-Altona / RJ 384 Altona-København",
-        "S 1 Hamburg-Altona / RJ 384 Altona-Schleswig / RE 9 Schleswig-København",
+    let plan = network(&[run(&tt, "ICE 2", "Frankfurt", "Hamburg"), run(&tt, "IC 1", "Hamburg", "København")], &[]);
+    let expected = [
+        "RE 7 Hamburg-Schleswig",
+        "RE 9 Schleswig-København",
+        "RJ 384 Altona-København",
         "RJ 386 Hamburg-København", // 14:01, the window's end
+        "S 1 Hamburg-Altona",
     ];
-    expected.sort_unstable();
-    assert_eq!(got, expected);
+    assert_eq!(fallback_rides(&tt, &plan, SignedDuration::ZERO), expected);
 }
 
 /// STR 4 from Dorf arriving at Zentrum at `str4_arrives`, the 8-minute walk
@@ -70,17 +74,10 @@ fn walked_change_world(str4_arrives: &str) -> Builder {
     b
 }
 
-/// STR 4 to Zentrum, the walk to Hbf, ICE 1 from there.
-fn walked_change(tt: &Timetable) -> Chain {
-    let named = |s: StationIdx, name: &str| tt.stations[s.0].name == name;
-    let walk = FootpathIdx(tt.footpaths.iter().position(|f| named(f.from, "Zentrum") && named(f.to, "Hbf")).unwrap());
-    Chain {
-        steps: vec![
-            ride(tt, "STR 4", "Dorf", "Zentrum"),
-            Step::Walk { footpath: walk },
-            ride(tt, "ICE 1", "Hbf", "Ziel"),
-        ],
-    }
+/// STR 4 to Zentrum, the walk to Hbf (from `walk_starts`), ICE 1 from there.
+fn walked_change(tt: &Timetable, walk_starts: &str) -> Usable {
+    let walk = Walk { footpath: FootpathIdx(0), start: at(walk_starts) };
+    network(&[run(tt, "STR 4", "Dorf", "Zentrum"), run(tt, "ICE 1", "Hbf", "Ziel")], &[walk])
 }
 
 /// The network the page gets holds a missed walked change's fallbacks that
@@ -90,42 +87,24 @@ fn the_network_of_a_missed_change_with_a_walk_holds_its_fallbacks_from_the_arriv
     let mut b = walked_change_world("08:55+10"); // STR 4 at 09:05, at Hbf 09:13
     b.trip("RE 5", &[("Zentrum", "", "09:07"), ("Ziel", "10:20", "")]);
     let tt = b.build("Dorf", "Ziel");
-    let net = Network::new(&tt).unwrap();
-    let chain = walked_change(&tt);
-    let mut fallbacks = Fallbacks::new(&net, MIN_TRANSFER);
-    let all = fallbacks.for_network(&crate::usable::of_chains(&tt, [&chain]), SignedDuration::from_mins(15)).unwrap();
-    let shown: Vec<String> = all.iter().map(|c| show(&tt, &c.steps)).collect();
-    assert!(shown.iter().any(|s| s == "RE 5 Zentrum-Ziel"), "{shown:?}");
+    let rides = fallback_rides(&tt, &walked_change(&tt, "09:05"), SignedDuration::from_mins(15));
+    assert!(rides.iter().any(|s| s == "RE 5 Zentrum-Ziel"), "{rides:?}");
 }
 
-/// The fallbacks of every change a connection on the network can make: at
-/// Hamburg after ICE 2, and wherever RJ 384 stands (Altona, Schleswig), also
-/// when arriving a little late (missed by up to `missed_by`); nothing at the
-/// origin, where nothing arrives.
+/// Every change a connection on the network can make: at Hamburg after ICE
+/// 2, and wherever RJ 384 stands (Altona, Schleswig), from a minute after the
+/// train missed, also when arriving a little late (missed by up to
+/// `missed_by`); nothing at the origin, where nothing arrives.
 #[test]
 fn every_change_on_the_network_gets_its_fallbacks() {
     let tt = hamburg();
-    let net = Network::new(&tt).unwrap();
-    let p = plan(&tt, &[("ICE 2", "Frankfurt", "Hamburg"), ("RJ 384", "Hamburg", "København")]);
-    let network = crate::usable::of_chains(&tt, [&p]);
-    let station = |name: &str| StationIdx(tt.stations.iter().position(|s| s.name == name).unwrap());
-    let shows = |chains: &[Chain]| {
-        let mut out: Vec<String> = chains.iter().map(|c| show(&tt, &c.steps)).collect();
-        out.sort();
-        out.dedup();
-        out
-    };
-    let mut fallbacks = Fallbacks::new(&net, MIN_TRANSFER);
-    let all = fallbacks.for_network(&network, SignedDuration::from_mins(5)).unwrap();
-    let mut expected = Vec::new();
-    for (name, missed, ready) in
-        [("Hamburg", "12:00", "11:51"), ("Altona", "12:25", "12:20"), ("Schleswig", "13:32", "13:30")]
-    {
-        let (chains, fastest_beyond) = fallbacks.searched(station(name), at(missed), at(ready)).unwrap();
-        expected.extend(chains.iter().chain(fastest_beyond).cloned());
-    }
-    assert!(!expected.is_empty());
-    assert_eq!(shows(&all), shows(&expected));
+    let plan = network(&[run(&tt, "ICE 2", "Frankfurt", "Hamburg"), run(&tt, "RJ 384", "Hamburg", "København")], &[]);
+    let expected = [
+        (station(&tt, "Hamburg"), at("12:01")),
+        (station(&tt, "Altona"), at("12:26")),
+        (station(&tt, "Schleswig"), at("13:33")),
+    ];
+    assert_eq!(sources(&tt, &plan, SignedDuration::from_mins(5)).unwrap(), expected);
 
     // ICE 2 arriving at 12:04, four minutes after RJ 384 left: still a change, the fallbacks from then.
     let mut b = Builder::new();
@@ -133,30 +112,28 @@ fn every_change_on_the_network_gets_its_fallbacks() {
     b.trip("RJ 384", &[("Hamburg", "", "12:00"), ("København", "17:00", "")]);
     b.trip("S 1", &[("Hamburg", "", "12:05"), ("København", "17:20", "")]);
     let late = b.build("Frankfurt", "København");
-    let net = Network::new(&late).unwrap();
-    let p = plan(&late, &[("ICE 2", "Frankfurt", "Hamburg"), ("RJ 384", "Hamburg", "København")]);
-    let mut fallbacks = Fallbacks::new(&net, MIN_TRANSFER);
-    let missed = fallbacks.for_network(&crate::usable::of_chains(&late, [&p]), SignedDuration::from_mins(5)).unwrap();
-    assert_eq!(missed.iter().map(|c| show(&late, &c.steps)).collect::<Vec<_>>(), ["S 1 Hamburg-København"]);
-    let strict = fallbacks.for_network(&crate::usable::of_chains(&late, [&p]), SignedDuration::from_mins(3)).unwrap();
-    assert!(strict.is_empty(), "missed by more than allowed: no change there");
+    let plan =
+        network(&[run(&late, "ICE 2", "Frankfurt", "Hamburg"), run(&late, "RJ 384", "Hamburg", "København")], &[]);
+    assert_eq!(
+        sources(&late, &plan, SignedDuration::from_mins(5)).unwrap(),
+        [(station(&late, "Hamburg"), at("12:04"))]
+    );
+    assert_eq!(fallback_rides(&late, &plan, SignedDuration::from_mins(5)), ["S 1 Hamburg-København"]);
+    assert!(sources(&late, &plan, SignedDuration::from_mins(3)).unwrap().is_empty(), "missed by more than allowed");
 }
 
 /// After a walked change also from where the next train leaves: ICE 2 leaves
-/// Hbf within the walk's length after ICE 1, so only the search from Hbf finds it.
+/// Hbf within the walk's length after ICE 1, so only the fallbacks from Hbf hold it.
 #[test]
 fn a_change_with_a_walk_gets_the_fallbacks_from_both_stations() {
     let mut b = walked_change_world("08:30");
     b.trip("ICE 2", &[("Hbf", "", "09:05"), ("Ziel", "10:05", "")]);
     b.trip("ICE 3", &[("Hbf", "", "09:30"), ("Ziel", "10:30", "")]);
     let tt = b.build("Dorf", "Ziel");
-    let net = Network::new(&tt).unwrap();
-    let chain = walked_change(&tt);
-    let mut fallbacks = Fallbacks::new(&net, MIN_TRANSFER);
-    let all = fallbacks.for_network(&crate::usable::of_chains(&tt, [&chain]), SignedDuration::from_mins(5)).unwrap();
-    let shown: Vec<String> = all.iter().map(|c| show(&tt, &c.steps)).collect();
-    assert!(shown.iter().any(|s| s.contains("ICE 3")), "{shown:?}");
-    assert!(shown.iter().any(|s| s == "ICE 2 Hbf-Ziel"), "{shown:?}");
+    let plan = walked_change(&tt, "08:30");
+    let expected = [(station(&tt, "Zentrum"), at("09:01")), (station(&tt, "Hbf"), at("09:01"))];
+    assert_eq!(sources(&tt, &plan, SignedDuration::from_mins(5)).unwrap(), expected);
+    assert_eq!(fallback_rides(&tt, &plan, SignedDuration::from_mins(5)), ["ICE 2 Hbf-Ziel", "ICE 3 Hbf-Ziel"]);
 }
 
 /// The page bounds what it lists from Hbf by the fastest from there, walking
@@ -168,16 +145,14 @@ fn a_change_with_a_walk_sends_from_where_the_train_leaves_what_walks_first_too()
     b.trip("BUS F", &[("W", "", "09:10"), ("Ziel", "09:40", "")]);
     b.trip("RE S", &[("Hbf", "", "09:20"), ("Ziel", "11:00", "")]);
     let tt = b.build("Dorf", "Ziel");
-    let net = Network::new(&tt).unwrap();
-    let mut fallbacks = Fallbacks::new(&net, MIN_TRANSFER);
-    let chain = walked_change(&tt);
-    let all = fallbacks.for_network(&crate::usable::of_chains(&tt, [&chain]), SignedDuration::from_mins(5)).unwrap();
-    let shown: Vec<String> = all.iter().map(|c| show(&tt, &c.steps)).collect();
-    assert!(shown.iter().any(|s| s == "walk Hbf-W / BUS F W-Ziel"), "{shown:?}");
+    let pieces =
+        drawn(&Network::new(&tt).unwrap(), &walked_change(&tt, "08:30"), SignedDuration::from_mins(5)).unwrap();
+    let all = crate::testkit::drawn(&tt, &pieces.usable());
+    assert!(all.iter().any(|s| s == "BUS F W-Ziel") && all.iter().any(|s| s == "walk Hbf-W 09:07"), "{all:?}");
 }
 
 /// The fallbacks are bounded by the fastest with any number of changes: from B
-/// the fastest changes four times (35m), so RB 6 (70m) is sent and BUS 1
+/// the fastest changes four times (35m), so RB 6 (70m) is drawn and BUS 1
 /// (105m) not, though it is within an hour of the fastest with at most three
 /// changes (RB 6). The page bounds them the same: the network holds that fastest.
 #[test]
@@ -197,12 +172,26 @@ fn fallbacks_are_bounded_by_the_fastest_with_any_number_of_changes() {
     b.trip("RB 6", &[("B", "", "09:10"), ("D", "10:20", "")]);
     b.trip("BUS 1", &[("B", "", "09:05"), ("D", "10:50", "")]);
     let tt = b.build("A", "D");
-    let net = Network::new(&tt).unwrap();
-    let p = plan(&tt, &[("RE 1", "A", "B"), ("RE 2", "B", "D")]);
-    let mut fallbacks = Fallbacks::new(&net, MIN_TRANSFER);
-    let all = fallbacks.for_network(&crate::usable::of_chains(&tt, [&p]), SignedDuration::ZERO).unwrap();
-    let shown: Vec<String> = all.iter().map(|c| show(&tt, &c.steps)).collect();
-    assert!(shown.iter().any(|s| s == "RB 6 B-D"), "{shown:?}");
-    assert!(!shown.iter().any(|s| s.contains("BUS 1")), "{shown:?}");
-    assert!(shown.iter().any(|s| s == "H 1 B-C / H 2 C-E / H 3 E-F / H 4 F-G / H 5 G-D"), "{shown:?}");
+    let plan = network(&[run(&tt, "RE 1", "A", "B"), run(&tt, "RE 2", "B", "D")], &[]);
+    let expected = ["H 1 B-C", "H 2 C-E", "H 3 E-F", "H 4 F-G", "H 5 G-D", "RB 6 B-D"];
+    assert_eq!(fallback_rides(&tt, &plan, SignedDuration::ZERO), expected);
+}
+
+/// A change with a walk over two footpaths (Zentrum to Mitte to Hbf) gets its
+/// fallbacks too: from both ends of the walk, as with one footpath.
+#[test]
+fn a_change_with_a_two_footpath_walk_gets_its_fallbacks() {
+    let mut b = Builder::new();
+    b.trip("STR 4", &[("Dorf", "", "08:00"), ("Zentrum", "08:30", "")]);
+    b.walk("Zentrum", "Mitte", 3);
+    b.walk("Mitte", "Hbf", 5);
+    b.trip("ICE 1", &[("Hbf", "", "09:00"), ("Ziel", "10:00", "")]);
+    b.trip("ICE 2", &[("Hbf", "", "09:05"), ("Ziel", "10:05", "")]);
+    let tt = b.build("Dorf", "Ziel");
+    let walks =
+        [Walk { footpath: FootpathIdx(0), start: at("08:30") }, Walk { footpath: FootpathIdx(1), start: at("08:33") }];
+    let plan = network(&[run(&tt, "STR 4", "Dorf", "Zentrum"), run(&tt, "ICE 1", "Hbf", "Ziel")], &walks);
+    let expected = [(station(&tt, "Zentrum"), at("09:01")), (station(&tt, "Hbf"), at("09:01"))];
+    assert_eq!(sources(&tt, &plan, SignedDuration::from_mins(5)).unwrap(), expected);
+    assert_eq!(fallback_rides(&tt, &plan, SignedDuration::from_mins(5)), ["ICE 2 Hbf-Ziel"]);
 }

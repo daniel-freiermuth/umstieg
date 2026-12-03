@@ -11,3 +11,11 @@ fail-fast = { max-fail = 1, terminate = "immediate" }
 [[profile.mutants.overrides]]
 filter = 'test(/^e2e_tests::/)'
 priority = -100
+
+# The direct tests of `improve` and `shortest_walks` first: nearly every reach
+# test builds a `Network` with them, so a mutant there sends all of those into
+# a loop, and they fill every slot before the unit test catching it in
+# milliseconds gets one.
+[[profile.mutants.overrides]]
+filter = 'test(/^reach::tests::(improve_keeps_the_smaller_value|shortest_walks_take_the_shorter_detour)$/)'
+priority = 100

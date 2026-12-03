@@ -13,8 +13,8 @@ use jiff::{SignedDuration, Timestamp};
 use serde::Serialize;
 
 use crate::checked;
-use crate::enumerate::{self, Network};
 use crate::page;
+use crate::reach::{self, Network};
 use crate::text;
 use crate::timetable::{CallIdx, PerStation, StationIdx, Timetable, TripIdx, meters};
 use crate::usable::Usable;
@@ -69,7 +69,7 @@ fn heights(net: &Network<'_>, metric: Metric) -> Result<PerStation<Option<f64>>>
         Metric::RemainingTime => {
             return Ok(remaining_ride_minutes(tt)?.into_iter().map(|m| m.map(f64::from)).collect());
         }
-        Metric::FastestReal => return Ok(enumerate::fastest_journeys(tt)?.map(minutes)),
+        Metric::FastestReal => return Ok(reach::fastest_journeys(tt)?.map(minutes)),
         Metric::Hyperbolic => |a, b, total| f64::midpoint(b - a, total),
         Metric::Axis => |a, b, total| total - f64::mul_add(b, -b, f64::mul_add(a, a, total * total)) / (2.0 * total),
         Metric::Ratio => |a, b, _| 100.0 * b / (a + b).max(f64::EPSILON),
@@ -124,7 +124,7 @@ pub fn remaining_ride_minutes(tt: &Timetable) -> Result<PerStation<Option<i32>>>
     for fp in &tt.footpaths {
         connect(fp.from, fp.to, fp.duration.as_mins().max(0))?;
     }
-    let best = enumerate::shortest_paths(&edges, tt.destination, 0_i64, i64::saturating_add)?;
+    let best = reach::shortest_paths(&edges, tt.destination, 0_i64, i64::saturating_add)?;
     Ok(best.into_iter().map(|b| b.map(|m| i32::try_from(m).unwrap_or(i32::MAX))).collect())
 }
 
@@ -168,7 +168,6 @@ struct LimitsOut {
     max_changes: usize,
     missed_by: i64,
     min_transfer: i64,
-    keep_detours: bool,
     /// With `--forward-only`, the least remaining travel time from each station
     /// in seconds (`null` where the destination is out of reach): rides are only
     /// left where it is less than where they were boarded.
@@ -244,9 +243,8 @@ pub struct Bounds {
     pub max_duration: SignedDuration,
     pub max_changes: usize,
     pub missed_by: SignedDuration,
-    pub keep_detours: bool,
     /// With `--forward-only`, each station's least remaining time as the
-    /// enumeration saw it (before stops were completed on the found trains).
+    /// search saw it, on the timetable with the stops it filled in.
     pub lower_bound: Option<PerStation<Option<SignedDuration>>>,
 }
 
@@ -413,7 +411,6 @@ pub fn render(net: &Network<'_>, plot: &Plot<'_>) -> Result<String> {
             max_changes: plot.bounds.max_changes,
             missed_by: plot.bounds.missed_by.as_mins(),
             min_transfer: plot.min_transfer.as_mins(),
-            keep_detours: plot.bounds.keep_detours,
             lower_bound: plot.bounds.lower_bound.as_ref().map(|lb| lb.map(|b| b.map(|d| d.as_secs()))),
         },
     };
