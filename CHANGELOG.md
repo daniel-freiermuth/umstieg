@@ -90,6 +90,8 @@ Pull requests #137, #140, #142, #143, #144, #145 (December 2026).
   server's list and its details endpoint, the server's per-change fallbacks,
   the connection count in the subtitle, and the page's depth-first search
   (`best.ts` is `model.ts`, its types only).
+- The web toolchain is Vite (bundling `web/dist`) and Vitest (tests,
+  coverage, Stryker's runner) instead of Bun; npm and Node stay.
 
 ### What turned up on the way
 

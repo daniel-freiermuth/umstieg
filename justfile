@@ -21,14 +21,14 @@ web-check:
     set -euo pipefail
     cd web
     npm run --silent check
-    bun test
+    npx vitest run
     fresh=$(mktemp -d)
     trap 'rm -rf "$fresh"' EXIT
-    bun build plot.ts form.ts progress.ts --outdir "$fresh" --target browser --format esm > /dev/null
+    node build.ts "$fresh"
     diff -r "$fresh" dist || { echo "web/dist is stale: run 'just web'"; exit 1; }
     if grep -qi '</script' dist/*.js; then echo "a script contains </script"; exit 1; fi
 
-# Bundle web/*.ts into web/dist (committed: building umstieg needs no Node or Bun).
+# Bundle web/*.ts into web/dist (committed: building umstieg needs no Node).
 web:
     cd web && npm run --silent build
 
@@ -36,7 +36,7 @@ web:
 coverage:
     cargo llvm-cov nextest --locked --html
     cargo llvm-cov report --summary-only
-    cd web && bun test --coverage
+    cd web && npx vitest run --coverage
 
 # Mutation testing: only exit 0 passes; a missed mutant (2), a timeout (3) or a
 # failed baseline (4) fails. All Rust mutants (about an hour):

@@ -1,11 +1,12 @@
-import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { describe, expect, test } from "vitest";
 import { type Data, applyHeights, decodeData, extent, load } from "./data";
 import { type Json, parseJson } from "./decode";
 import { network } from "./reach";
 
 // A real plot's data (Mannheim Hbf → Frankfurt Hbf, src/plot.rs output): one
 // connection's stretches and two of its fallbacks'.
-const text = await Bun.file(new URL("../testdata/web/plot.json", import.meta.url)).text();
+const text = readFileSync(new URL("../testdata/web/plot.json", import.meta.url), "utf8");
 const json = parseJson(text);
 const fresh = (): Data => decodeData(json, "data");
 const MIN = 60e3;
@@ -41,7 +42,7 @@ describe("decodeData", () => {
     expect(d.title).toBe("Mannheim Hbf → Frankfurt (Main) Hauptbahnhof");
     expect(d.metrics.map((m) => m.id)).toEqual(["remaining-time", "fastest-real", "hyperbolic", "axis", "ratio"]);
     const { info, ...piece } = d.pieces[2] ?? { info: "" };
-    expect(info).toStartWith("U1 (10001) → Frankfurt (Main) Ginnheim Mitte");
+    expect(info).toMatch(/^U1 \(10001\) → Frankfurt \(Main\) Ginnheim Mitte/);
     expect(piece).toEqual({
       kind: "ride",
       warn: false,

@@ -1,6 +1,6 @@
 {
   "extends": "./tsconfig.json",
-  "compilerOptions": { "types": ["bun"] },
-  "include": ["*.test.ts", "eslint.config.ts"],
+  "compilerOptions": { "types": ["node"] },
+  "include": ["*.test.ts", "*.config.ts", "build.ts"],
   "exclude": []
 }
