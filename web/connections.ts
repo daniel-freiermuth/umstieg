@@ -2,7 +2,7 @@
 // describes its listed ones: header, route line, and pieces to draw.
 
 import type { Connection, Step } from "./best";
-import type { Group, Kind } from "./data";
+import type { Kind } from "./data";
 import { item } from "./util";
 
 /** A piece to draw: points as (ms, station). */
@@ -31,22 +31,6 @@ export function buffer(ms: number, minTransfer: number): string {
 
 /** A train's name without where it goes: "ICE 593" of "ICE 593 → München Hbf". */
 export const trainName = (trip: string): string => trip.split(" → ")[0] ?? trip;
-
-/**
- * The index of `c`'s group in `groups`, a new one appended if none matches:
- * by first and last trip, as the server groups, not by label (runs of a line
- * without train numbers share one).
- */
-export function groupOf(groups: Group[], trips: readonly string[], c: Connection): number {
-  const rides = c.steps.flatMap((s) => (s.kind === "ride" ? [s.trip] : []));
-  // The page's search never walks to the destination without riding.
-  const first = item(rides, 0),
-    last = item(rides, rides.length - 1);
-  const found = groups.findIndex((g) => g.first === first && g.last === last);
-  if (found >= 0) return found;
-  const label = `${trainName(item(trips, first))} … ${trainName(item(trips, last))}`;
-  return groups.push({ label, count: 0, first, last }) - 1;
-}
 
 /** One key per way of travelling: the same trains, stops, times and walks. */
 export function signature(steps: readonly Step[]): string {
@@ -78,6 +62,23 @@ export function header(c: Connection, minTransfer: number, clock: Clock): string
   const min = c.slack === null ? "direct" : `min ${buffer(c.slack, minTransfer)}`;
   return `${clock(c.departure)} → ${clock(c.arrival)}  ${duration(c.arrival - c.departure)}  ${String(c.changes)}×  ${min}`;
 }
+
+/** Where a connection stands in the list: whether it misses a change, when it leaves and arrives. */
+export interface ListKey {
+  missed: boolean;
+  departure: number;
+  arrival: number;
+}
+
+/** Feasible connections first, then those missing a change, each by departure, then arrival: the server's order. */
+export const inListOrder = (chains: readonly number[], keyOf: (i: number) => ListKey): number[] =>
+  chains
+    .map((i) => [keyOf(i), i] as const)
+    .sort(
+      ([a, i], [b, j]) =>
+        Number(a.missed) - Number(b.missed) || a.departure - b.departure || a.arrival - b.arrival || i - j,
+    )
+    .map(([, i]) => i);
 
 /**
  * Trains, change stations and buffers on one line, from a walk to the first

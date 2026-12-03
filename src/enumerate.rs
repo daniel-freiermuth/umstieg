@@ -21,8 +21,8 @@ pub struct Limits {
     pub extra_time: SignedDuration,
     /// Changes shorter than this are flagged; detour pruning assumes it.
     pub min_transfer: SignedDuration,
-    /// Changes live data says are missed by up to this much are listed too:
-    /// delays may still shift either way.
+    /// Changes the times (planned or live) miss by up to this much are listed
+    /// too: a train may still wait, delays may still shift.
     pub missed_by: SignedDuration,
     /// Keep chains that take a train they could have boarded at an earlier stop.
     pub keep_detours: bool,

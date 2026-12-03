@@ -28,9 +28,19 @@ import {
   zoom,
 } from "./geometry";
 import { type Connection, type Need, bestThrough } from "./best";
-import { type Drawn, groupOf, header, piecesOf, route, signature, signatureOfPieces } from "./connections";
+import {
+  type Drawn,
+  type ListKey,
+  duration,
+  header,
+  inListOrder,
+  piecesOf,
+  route,
+  signature,
+  signatureOfPieces,
+} from "./connections";
 import { Fallbacks, arrive } from "./fallback";
-import { type Narrowed, type Picked, atHeights, narrow, pinAfter, reachedOver, step, toggle } from "./picks";
+import { type Narrowed, type Picked, atHeights, narrow, pinAfter, reachedOver, toggle } from "./picks";
 import {
   type Reach,
   type Ride,
@@ -96,8 +106,9 @@ interface View {
 }
 
 const D = load(decodeData(parseJson(byId("data", HTMLScriptElement).text), "data"));
-/** The server's best connections come first in `D.chains`; those found through picks follow. */
+/** The server's best connections come first in `D.chains`, by departure; those found through picks follow. */
 const LISTED = D.chains.length;
+const listed = Array.from({ length: LISTED }, (_, i) => i);
 const listedBySignature = new Map(
   D.chains.map((c, i) => [signatureOfPieces(c.pieces.map((pi) => item(D.pieces, pi))), i]),
 );
@@ -109,6 +120,18 @@ const clockFmt = new Intl.DateTimeFormat("en-GB", {
   timeZoneName: "short",
 });
 const clock = (ms: number): string => clockFmt.format(ms);
+/** When connection `i` leaves: the earliest point of its pieces. */
+const departureOf = (i: number): number =>
+  Math.min(...item(D.chains, i).pieces.map((pi) => item(D.pieces, pi).raw[0]?.[0] ?? Infinity));
+/** When connection `i` arrives: the latest point of its pieces. */
+const arrivalOf = (i: number): number =>
+  Math.max(...item(D.chains, i).pieces.map((pi) => item(D.pieces, pi).raw.at(-1)?.[0] ?? -Infinity));
+/** Connection `i`'s place in the list. */
+const listKey = (i: number): ListKey => ({
+  missed: item(D.chains, i).missed,
+  departure: departureOf(i),
+  arrival: arrivalOf(i),
+});
 /** Fallbacks of connections found through picks, over the network (which holds every fallback's stretches). */
 const alternatives = new Fallbacks({
   pieces: D.pieces,
@@ -125,6 +148,8 @@ const alternatives = new Fallbacks({
 const DETAILS_AT_ONCE = 500;
 /** Connections listed in the panel at most. */
 const MAX_LISTED = 200;
+/** Connections listed in a tooltip at most. */
+const TIP_LISTED = 8;
 const asked = new Set<number>(),
   lost = new Set<number>();
 /** A connection's route, or what stands in for it until (unless) it arrives. */
@@ -192,20 +217,14 @@ const timeFmt = new Intl.DateTimeFormat(undefined, {
 // One colour per train, so a train can be followed across all connections.
 const trainColor = (t: number): string => `hsl(${String((t * 137.508) % 360)}, 70%, 45%)`;
 const HINT =
-  "Drawn is everything on some connection within the limits, or on its fallbacks; listed are the best " +
-  "connections. Hover a line " +
-  "or station name to see what is reachable through it. Click it to pick it: the best connections passing it " +
-  "are shown, also ones beaten overall (one alone is selected). Click more to narrow down (hovering previews " +
-  "it; grey parts and faded station names lead past your picks), a pick again to remove it.";
+  "Hover a line or station name to see what is reachable through it; click it to keep only the best connections passing it.";
 
 // Interaction state. Selection only changes on click; hovering only previews.
-const hidden = new Set<number>(); // hidden groups
 let pinned: number | null = null; // selected connection
 let picks: Picked[] = []; // clicked lines/stations narrowing the list
 let candidates: Candidates | null = null; // the picks and the best connections passing them all
 let hoverTarget: Hover | null = null; // line under the mouse
 let preview: number | null = null; // connection hovered in the candidate list
-let softGroup: number | null = null; // group hovered in the group list
 
 byId("title", HTMLHeadingElement).textContent = D.title;
 byId("subtitle", HTMLParagraphElement).textContent = D.subtitle;
@@ -215,9 +234,8 @@ function writeLegend(): void {
   const metric = item(D.metrics, metricIndex);
   legend.innerHTML =
     `x: time (${D.tz}). y: ${metric.description} (${metric.unit}), goal at the bottom.<br>` +
-    `Coloured: riding, one colour per train · thin grey: waiting (red: below minimum transfer, or missed by live data ✗) · dotted: walking.<br>` +
+    `Coloured: riding, one colour per train · thin grey: waiting (red: below minimum transfer, or missed ✗: only if a train waits) · dotted: walking.<br>` +
     `Parallel lines: same route later. Steeper: faster. Dashed: fallbacks of the selection (orange dots: waiting).<br>` +
-    `<kbd>↑</kbd> <kbd>↓</kbd> step through listed connections, <kbd>Esc</kbd> clears the selection.<br>` +
     `Wheel: zoom (<kbd>Shift</kbd> time only, <kbd>Alt</kbd> height only) · drag: pan · two fingers: zoom (sideways time, up and down height) · double-click: reset.`;
 }
 
@@ -289,9 +307,9 @@ applyMetric(D.metric);
 
 // The network's smallest units (reach.ts), each drawn once and used as hover
 // target; stays are resolved by the time under the mouse. Depends only on
-// the heights and which groups are hidden, not on zoom.
+// the heights, not on zoom.
 function buildModel(): void {
-  const net = network(D.pieces, D.network, D.chains.slice(0, LISTED), (i) => !hidden.has(item(D.chains, i).group));
+  const net = network(D.pieces, D.network, D.chains.slice(0, LISTED));
   const { stays, walks, touching, chainsAt, reach: closure, moment } = net;
   // Which stations one changes trains at depends on the heights: the picks
   // reach over this network what picking them here does, named as here.
@@ -741,12 +759,6 @@ const asPick = (t: Target | Picked): Picked => ({
 });
 function applyPicks(): void {
   candidates = withBest(narrow(picks));
-  // A group none of the listed connections is in gets its row too, to hide it,
-  // once picks list one of its connections: not when a hover's preview finds one.
-  for (const i of candidates?.chains ?? []) {
-    const { group } = item(D.chains, i);
-    if (!rowed.has(group)) groupRow(group);
-  }
   pinned = candidates === null ? null : pinAfter(candidates.chains, pinned);
 }
 
@@ -767,11 +779,11 @@ function withBest(n: Narrowed | null): Candidates | null {
   let found = searched.get(key);
   if (found === undefined) {
     const { found: conns, complete } = bestThrough(D.pieces, D.network, D.names.length, D.limits, n.needs);
-    found = { chains: conns.map(chainOf), complete };
+    found = { chains: inListOrder(conns.map(chainOf), listKey), complete };
     searched.set(key, found);
     applyHeights(D, metricIndex);
   }
-  return { ...n, chains: found.chains.filter((i) => !hidden.has(item(D.chains, i).group)), complete: found.complete };
+  return { ...n, ...found };
 }
 
 /** The connection's index in `D.chains`: a listed one's, else a new one, drawn and described here. */
@@ -788,8 +800,8 @@ function chainOf(c: Connection): number {
     add(p);
     return D.pieces.length - 1;
   });
-  const group = groupOf(D.groups, D.trips, c);
-  D.chains.push({ group, header: header(c, D.limits.minTransfer, clock), pieces });
+  const missed = c.slack !== null && c.slack < 0;
+  D.chains.push({ header: header(c, D.limits.minTransfer, clock), missed, pieces });
   const i = D.chains.length - 1;
   // Fallbacks per change, as the server computes them for the listed ones.
   const fallbacks = c.steps
@@ -848,7 +860,7 @@ let hoverPick: { key: string; result: Candidates | null } | null = null;
 function previewOf(h: Hover | null): Candidates | null {
   if (h === null || !("id" in h) || typeof h.id !== "string" || picks.length === 0) return null;
   const target = asPick({ ...h, id: h.id });
-  const key = JSON.stringify([target.id, target.reach?.key, picks.map((p) => p.id), [...hidden], metricIndex]);
+  const key = JSON.stringify([target.id, target.reach?.key, picks.map((p) => p.id), metricIndex]);
   if (hoverPick?.key !== key) hoverPick = { key, result: withBest(narrow(toggle(picks, target))) };
   return hoverPick.result;
 }
@@ -857,8 +869,8 @@ function refresh(): void {
   if (!view) return;
   const { svg, x, y, pts, overlay, hoverLayer, fbLayer, labels } = view;
   const strong = [pinned, preview].filter((i): i is number => i !== null);
-  // Hovered stretch and hovered group show at full strength; the rest of a
-  // clicked list recedes once one of its connections is selected or previewed.
+  // Hovered stretch shows at full strength; the rest of a clicked list
+  // recedes once one of its connections is selected or previewed.
   const soft = new Set<number>(),
     faded = new Set<number>();
   // Hovering shows what is reachable through the point; a clicked point keeps
@@ -871,10 +883,6 @@ function refresh(): void {
   if (pv) pv.chains.forEach((i) => soft.add(i));
   else if (hoverTarget && !hoverTarget.reach) hoverTarget.chains.forEach((i) => soft.add(i));
   else if (hoverTarget?.reach?.with) hoverTarget.reach.with.forEach((i) => soft.add(i));
-  if (softGroup !== null)
-    D.chains.forEach((c, i) => {
-      if (i < LISTED && c.group === softGroup && !hidden.has(c.group)) soft.add(i);
-    });
   if (candidates)
     candidates.chains.forEach((i) => {
       if (!soft.has(i)) (strong.length || pv ? faded : soft).add(i);
@@ -1036,11 +1044,6 @@ function whoAt(h: Hover, pv: Candidates | null): string {
     );
   }
   const chains = pv ? pv.chains : h.chains;
-  const groups = new Map<number, number>();
-  for (const i of chains) {
-    const g = item(D.chains, i).group;
-    groups.set(g, (groups.get(g) ?? 0) + 1);
-  }
   const k = String(chains.length);
   let note: string;
   const picked = "id" in h && picks.some((p) => p.id === h.id);
@@ -1049,7 +1052,7 @@ function whoAt(h: Hover, pv: Candidates | null): string {
     note = pv ? `picked · click to remove it: ${k} best connections pass the others` : "picked · click to remove it";
   else if (pv === null)
     note = chains.length
-      ? `${k} of the listed connections in ${String(groups.size)} group${groups.size > 1 ? "s" : ""} · click for the best through it`
+      ? `${k} of the listed connections · click for the best through it`
       : "none of the listed connections · click for the best through it";
   else
     note = chains.length
@@ -1061,11 +1064,10 @@ function whoAt(h: Hover, pv: Candidates | null): string {
     const one = `<br><b>${esc(item(D.chains, only).header)}</b><span style="color:var(--muted)">${esc(routeOf(only))}</span>`;
     return pv === null && !picked ? one : muted(note) + one;
   }
-  const list = [...groups]
-    .sort((a, b) => b[1] - a[1])
-    .map(([g, n]) => `• ${esc(item(D.groups, g).label)} (${String(n)})`)
-    .join("<br>");
-  return muted(note) + (list ? `<br>${list}` : "");
+  const shown = inListOrder(chains, listKey).slice(0, TIP_LISTED);
+  const list = shown.map((i) => `• ${esc(item(D.chains, i).header)}`);
+  if (chains.length > shown.length) list.push(`… and ${String(chains.length - shown.length)} more`);
+  return muted(note) + (list.length ? `<br>${list.join("<br>")}` : "");
 }
 
 function moveTip(e: MouseEvent): void {
@@ -1091,20 +1093,18 @@ function renderPanel(): void {
     });
     picksEl.appendChild(row);
   }
-  if (picks.length) {
-    const hint = document.createElement("div");
-    hint.className = "pick-hint";
-    hint.textContent = "Click more lines or stations to narrow down; Esc clears.";
-    picksEl.appendChild(hint);
-  }
+  // Above the heading: how to pick, or how to go on once picked.
+  const hint = document.createElement("div");
+  hint.className = "pick-hint";
+  hint.textContent = picks.length ? "Click more lines or stations to narrow down, the background to clear." : HINT;
+  picksEl.appendChild(hint);
+  // Without picks, the server's best connections; with picks, the best passing them all.
+  const list = candidates ? candidates.chains : listed;
   if (pinned !== null) {
     panelTitle.textContent = "Selected connection";
     const c = item(D.chains, pinned);
     const d = detailOf(pinned);
-    let html =
-      candidates && candidates.chains.length > 1
-        ? `<span class="back" id="back">← all ${String(candidates.chains.length)} connections</span>`
-        : "";
+    let html = list.length > 1 ? `<span class="back" id="back">← all ${String(list.length)} connections</span>` : "";
     const route = routeOf(pinned);
     html += `<b>${esc(c.header)}</b>\n${esc(route).replaceAll(" ‖", "\n‖").replaceAll("‖ ", "‖\n")}`;
     let at: string | null = null;
@@ -1120,96 +1120,62 @@ function renderPanel(): void {
       pinned = null;
       refresh();
     });
-  } else if (candidates) {
-    const n = String(candidates.chains.length);
-    panelTitle.textContent =
-      (picks.length > 1 ? `${n} best connections pass all ${String(picks.length)}` : `${n} best connections pass it`) +
-      (candidates.complete ? "" : " (search cut short)");
-    details.replaceChildren();
-    // The first ones: the rest takes picks to narrow down, not scrolling.
-    const shown = candidates.chains.slice(0, MAX_LISTED);
-    want(shown);
-    for (const i of shown) {
-      const c = item(D.chains, i);
-      const row = document.createElement("div");
-      row.className = "candidate";
-      const route = routeOf(i);
-      // Found through the picks: not among the best overall.
-      const note = i < LISTED ? "" : ` <span class="unlisted">· beaten overall</span>`;
-      row.innerHTML = `<b>${esc(c.header)}</b>${note}<div class="route">${esc(route)}</div>`;
-      row.addEventListener("mouseenter", () => {
-        preview = i;
-        refresh();
-      });
-      row.addEventListener("mouseleave", () => {
-        preview = null;
-        refresh();
-      });
-      row.addEventListener("click", () => {
-        preview = null;
-        pinned = i;
-        refresh();
-      });
-      details.appendChild(row);
+    return;
+  }
+  const n = String(list.length);
+  panelTitle.textContent = candidates
+    ? (picks.length > 1 ? `${n} best connections pass all ${String(picks.length)}` : `${n} best connections pass it`) +
+      (candidates.complete ? "" : " (search cut short)")
+    : `${n} best connections`;
+  details.replaceChildren();
+  // The first ones: the rest takes picks to narrow down, not scrolling.
+  const shown = list.slice(0, MAX_LISTED);
+  want(shown);
+  // Feasible ones come first: the missed ones get a label above them.
+  let labelled = false;
+  for (const i of shown) {
+    const c = item(D.chains, i);
+    if (c.missed && !labelled) {
+      labelled = true;
+      const label = document.createElement("div");
+      label.className = "missed-label";
+      label.textContent = `Only if a train waits: a change missed by up to ${duration(D.limits.missedBy)} ✗`;
+      details.appendChild(label);
     }
-    const more = candidates.chains.length - shown.length;
-    if (more > 0) {
-      const note = document.createElement("div");
-      note.className = "pick-hint";
-      note.textContent = `… and ${String(more)} more: click lines or stations to narrow down.`;
-      details.appendChild(note);
-    }
-  } else {
-    panelTitle.textContent = "Selection";
-    details.textContent = HINT;
+    const row = document.createElement("div");
+    row.className = "candidate";
+    const route = routeOf(i);
+    // Found through the picks: not among the best overall.
+    const note = i < LISTED ? "" : ` <span class="unlisted">· beaten overall</span>`;
+    row.innerHTML = `<b>${esc(c.header)}</b>${note}<div class="route">${esc(route)}</div>`;
+    row.addEventListener("mouseenter", () => {
+      preview = i;
+      refresh();
+    });
+    row.addEventListener("mouseleave", () => {
+      preview = null;
+      refresh();
+    });
+    row.addEventListener("click", () => {
+      preview = null;
+      pinned = i;
+      refresh();
+    });
+    details.appendChild(row);
+  }
+  const more = list.length - shown.length;
+  if (more > 0) {
+    const note = document.createElement("div");
+    note.className = "pick-hint";
+    note.textContent = `… and ${String(more)} more: click lines or stations to narrow down.`;
+    details.appendChild(note);
   }
 }
 
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") {
-    clearPicks();
-    refresh();
-    return;
-  }
-  if (!candidates || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return;
-  e.preventDefault();
-  pinned = step(candidates.chains, pinned, e.key === "ArrowDown");
+  if (e.key !== "Escape") return;
+  clearPicks();
   refresh();
-});
-
-const groupsEl = byId("groups", HTMLDivElement);
-/** The groups with a row in the group list. */
-const rowed = new Set<number>();
-/** Group `i`'s row in the group list: hovering highlights its listed connections, clicking hides it. */
-function groupRow(i: number): void {
-  rowed.add(i);
-  const g = item(D.groups, i);
-  const row = document.createElement("div");
-  row.className = "group";
-  row.innerHTML = `<span>${esc(g.label)}</span><span class="count">${String(g.count)}</span>`;
-  row.addEventListener("mouseenter", () => {
-    softGroup = hidden.has(i) ? null : i;
-    refresh();
-  });
-  row.addEventListener("mouseleave", () => {
-    softGroup = null;
-    refresh();
-  });
-  row.addEventListener("click", () => {
-    if (hidden.has(i)) hidden.delete(i);
-    else hidden.add(i);
-    row.classList.toggle("off", hidden.has(i));
-    softGroup = null;
-    if (pinned !== null && item(D.chains, pinned).group === i) pinned = null;
-    applyPicks();
-    panelKey = null;
-    buildModel();
-    render();
-  });
-  groupsEl.appendChild(row);
-}
-D.groups.forEach((_, i) => {
-  groupRow(i);
 });
 
 buildModel();

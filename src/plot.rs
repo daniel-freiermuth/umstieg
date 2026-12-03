@@ -148,7 +148,6 @@ struct Data {
     names: Vec<String>,
     /// "ICE 378 → Berlin Hbf" per trip, indexed by `Piece::trip`.
     trips: Vec<String>,
-    groups: Vec<GroupOut>,
     /// Drawable stretches, shared by all connections using them.
     pieces: Vec<Piece>,
     /// The pieces lying on some connection within the limits, listed or not:
@@ -194,19 +193,10 @@ struct MetricOut {
 }
 
 #[derive(Serialize)]
-struct GroupOut {
-    label: String,
-    count: usize,
-    /// The first and last trip of its connections, what they're grouped by:
-    /// runs of a line without train numbers share a label.
-    first: TripIdx,
-    last: TripIdx,
-}
-
-#[derive(Serialize)]
 struct ChainOut {
-    group: usize,
     header: String,
+    /// Whether a change is missed (by up to `--missed-by`): it works only if a train waits.
+    missed: bool,
     /// Indexes into `Data::pieces`.
     pieces: Vec<usize>,
 }
@@ -588,8 +578,8 @@ fn intern_fallback(
     Ok(i)
 }
 
-/// The plot of all connections in `plot.groups`, with fallbacks per change, as
-/// an HTML page, and the connections' details.
+/// The plot of all connections in `plot.groups`, listed by departure, with
+/// fallbacks per change, as an HTML page, and the connections' details.
 pub fn render(net: &Network<'_>, fallbacks: &mut Fallbacks<'_>, plot: &Plot<'_>) -> Result<Rendered> {
     let tt = net.tt;
     let (metrics, shown) = metrics(net, plot.metric)?;
@@ -606,34 +596,43 @@ pub fn render(net: &Network<'_>, fallbacks: &mut Fallbacks<'_>, plot: &Plot<'_>)
     let mut fallback_index: HashMap<(StationIdx, Timestamp, String), usize> = HashMap::new();
     let mut chains = Vec::new();
     let mut details = Vec::new();
-    let total: usize = plot.groups.iter().map(|g| g.chains.len()).sum();
+    // Feasible ones first, then the missed ones, each by departure (then
+    // arrival): the page shows them in this order.
+    let mut listed = plot
+        .groups
+        .iter()
+        .flat_map(|g| &g.chains)
+        .map(|c| {
+            let missed = c.min_slack(tt)?.is_some_and(|s| s.is_negative());
+            Ok(((missed, c.departure(tt)?, c.arrival(tt)?), c))
+        })
+        .collect::<Result<Vec<_>>>()?;
+    listed.sort_by_key(|(key, _)| *key);
+    let total = listed.len();
     let mut report_at = enumerate::next_report();
-    for (g, group) in plot.groups.iter().enumerate() {
-        for chain in &group.chains {
-            if Instant::now() >= report_at {
-                report_at = enumerate::next_report();
-                (plot.progress)(chains.len(), total);
-            }
-            let arrival = chain.arrival(tt)?;
-            let mut refs = Vec::new();
-            for (change, transfer) in chain.transfers(tt)?.iter().enumerate() {
-                for fallback in fallbacks.for_change(chain, change)? {
-                    let late = fallback.lands.duration_since(arrival).max(SignedDuration::ZERO);
-                    let arrive = format!("{} (+{})", text::clock(fallback.lands, &plot.zone), text::duration(late));
-                    let i = intern_fallback(&mut fallback_out, &mut fallback_index, &mut builder, transfer, fallback)?;
-                    refs.push((i, arrive));
-                }
-            }
-            chains.push(ChainOut {
-                group: g,
-                header: text::header(tt, chain, plot.min_transfer, &plot.zone)?,
-                pieces: builder.pieces(chain, None, None)?,
-            });
-            details.push(Detail {
-                route: text::route(tt, chain, plot.min_transfer, &HashSet::new(), &plot.zone)?,
-                fallbacks: refs,
-            });
+    for ((missed, _, arrival), chain) in listed {
+        if Instant::now() >= report_at {
+            report_at = enumerate::next_report();
+            (plot.progress)(chains.len(), total);
         }
+        let mut refs = Vec::new();
+        for (change, transfer) in chain.transfers(tt)?.iter().enumerate() {
+            for fallback in fallbacks.for_change(chain, change)? {
+                let late = fallback.lands.duration_since(arrival).max(SignedDuration::ZERO);
+                let arrive = format!("{} (+{})", text::clock(fallback.lands, &plot.zone), text::duration(late));
+                let i = intern_fallback(&mut fallback_out, &mut fallback_index, &mut builder, transfer, fallback)?;
+                refs.push((i, arrive));
+            }
+        }
+        chains.push(ChainOut {
+            header: text::header(tt, chain, plot.min_transfer, &plot.zone)?,
+            missed,
+            pieces: builder.pieces(chain, None, None)?,
+        });
+        details.push(Detail {
+            route: text::route(tt, chain, plot.min_transfer, &HashSet::new(), &plot.zone)?,
+            fallbacks: refs,
+        });
     }
 
     let network = network_pieces(&mut builder, plot.usable)?;
@@ -654,18 +653,6 @@ pub fn render(net: &Network<'_>, fallbacks: &mut Fallbacks<'_>, plot: &Plot<'_>)
             .iter()
             .map(|t| format!("{}{}", t.label, t.headsign.as_deref().map(|h| format!(" → {h}")).unwrap_or_default()))
             .collect(),
-        groups: plot
-            .groups
-            .iter()
-            .map(|g| {
-                Ok(GroupOut {
-                    label: format!("{} … {}", tt.trip(g.first)?.label, tt.trip(g.last)?.label),
-                    count: g.chains.len(),
-                    first: g.first,
-                    last: g.last,
-                })
-            })
-            .collect::<Result<_>>()?,
         pieces: builder.pieces,
         network,
         fallbacks: fallback_out,

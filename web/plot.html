@@ -87,23 +87,10 @@
         padding-top: 0;
         border-top: 0;
       }
-      .group {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        padding: 2px 4px;
-        border-radius: 4px;
-        cursor: pointer;
-      }
-      .group:hover {
-        background: var(--grid);
-      }
-      .group.off {
-        opacity: 0.35;
-      }
-      .count {
-        margin-left: auto;
-        color: var(--muted);
+      .missed-label {
+        color: var(--warn);
+        font-size: 11px;
+        margin: 10px 0 4px;
       }
       #details {
         white-space: pre-wrap;
@@ -352,8 +339,6 @@
       <div id="picks"></div>
       <h2 id="panel-title">Selection</h2>
       <div id="details"></div>
-      <h2>First … last train (hover to highlight, click to hide)</h2>
-      <div id="groups"></div>
       <h2>Reading the plot</h2>
       <div id="legend"></div>
     </aside>

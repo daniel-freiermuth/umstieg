@@ -1150,22 +1150,6 @@ async fn plot_embeds_every_connection_of_the_report() {
 
     assert_eq!(data["back"], Value::Null);
     assert_eq!(data["title"], "Amsel → Zielhafen Hbf");
-    let groups: Vec<(String, u64)> = data["groups"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|g| (g["label"].as_str().unwrap().to_owned(), g["count"].as_u64().unwrap()))
-        .collect();
-    let reported: Vec<(String, u64)> = text
-        .lines()
-        .filter_map(|l| l.strip_prefix("■ "))
-        .map(|l| {
-            let (label, count) = l.rsplit_once("  (").unwrap();
-            (label.to_owned(), count.trim_end_matches(')').parse().unwrap())
-        })
-        .collect();
-    assert_eq!(groups, reported);
-
     let chains = data["chains"].as_array().unwrap();
     let details = data["details"].as_array().unwrap();
     let lines = connection_lines(text);
@@ -1314,7 +1298,8 @@ async fn web_front_end_runs_a_search_to_its_plot() {
     assert_eq!(data["chains"].as_array().unwrap().len(), 4);
     let subtitle = data["subtitle"].as_str().unwrap();
     assert!(subtitle.starts_with("departing Tue 3 Nov 2026, 02:00 EST–03:00 EST · "), "{data}");
-    assert!(subtitle.contains(" · 6 connections, the 4 best in "), "{subtitle}");
+    // The page has no groups: the subtitle doesn't count them.
+    assert!(subtitle.contains(" · 6 connections, the 4 best,"), "{subtitle}");
     // Details aren't in the page: it asks for them by connection. ICE 203 at 10:49 in Berlin.
     assert_eq!(data["details"], Value::Null);
     let details_url = format!("{site}{}?ids=0,1,2,3", data["details_url"].as_str().unwrap());
