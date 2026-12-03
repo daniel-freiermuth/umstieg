@@ -53,9 +53,7 @@ fn form_fields_are_the_search_options_minus_text_only_ones() {
             "missed_by",
             "via",
             "hubs",
-            "keep_detours",
             "forward_only",
-            "max_nodes",
             "no_db",
             "no_trafikverket",
             "all_stops",
@@ -71,7 +69,7 @@ fn form_fields_are_the_search_options_minus_text_only_ones() {
         ("time_zone", FieldKind::Zone, ""),
         ("window", FieldKind::Number, "120"),
         ("extra_hours", FieldKind::Number, "3"),
-        ("max_nodes", FieldKind::Number, "20000000"),
+        ("hubs", FieldKind::Number, "6"),
         ("forward_only", FieldKind::Flag, ""),
         ("no_db", FieldKind::Flag, ""),
     ];
@@ -139,7 +137,7 @@ fn parse_builds_the_search_from_form_values() {
     assert_eq!(args.via, ["Hamburg Hbf", "Fulda"]);
     assert_eq!(args.at.as_deref(), Some("2026-10-24T06:30"));
     assert_eq!((args.window, args.extra_hours), (60, 1.5));
-    assert!(args.forward_only && !args.all_stops && !args.keep_detours);
+    assert!(args.forward_only && !args.all_stops && !args.planned);
     assert_eq!((args.hubs, args.max_changes, args.min_transfer), (6, 15, 5));
 }
 
@@ -623,15 +621,15 @@ fn job_ids_continue_from_the_clock_across_restarts() {
 #[tokio::test]
 async fn progress_replaces_progress_until_the_next_stage() {
     let mut j = job(None);
-    j.note("Enumerating connections", false);
-    j.note("up to 1 changes: 10 states", true);
-    j.note("up to 2 changes: 99 states", true);
-    assert_eq!((j.log.len(), j.now.as_deref()), (1, Some("  0s  up to 2 changes: 99 states")));
+    j.note("Asking Transitous and EFA for rough routes", false);
+    j.note("10 requests to Transitous", true);
+    j.note("99 requests to Transitous", true);
+    assert_eq!((j.log.len(), j.now.as_deref()), (1, Some("  0s  99 requests to Transitous")));
     let app = app("http://127.0.0.1:9");
     lock(&app.jobs).insert(1, j);
     let (_, _, body) = get_page(&app, "/job/1/status").await;
     let status: Value = serde_json::from_str(&body).unwrap();
-    assert_eq!(status["now"], "  0s  up to 2 changes: 99 states");
+    assert_eq!(status["now"], "  0s  99 requests to Transitous");
     let mut j = lock(&app.jobs).remove(&1).unwrap();
     j.note("Drawing the plot", false);
     assert_eq!((j.log.len(), j.now), (2, None));

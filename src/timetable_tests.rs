@@ -1193,7 +1193,6 @@ fn a_db_train_turned_short_can_be_left_at_its_new_end_and_boarded_at_its_new_sta
 
 #[test]
 fn a_db_train_turned_short_isnt_ridden_across_the_stretch_it_doesnt_run() {
-    use crate::enumerate::{Limits, Network, enumerate};
     let mut b = Builder::new();
     for name in ["A", "B", "X", "C", "D"] {
         b.station(name);
@@ -1213,27 +1212,12 @@ fn a_db_train_turned_short_isnt_ridden_across_the_stretch_it_doesnt_run() {
     b.trips = merge(&b.stations, &boards(visits), HashMap::new(), Vec::new(), false);
     b.trip("Bus 1", &[("B", "", "08:16"), ("C", "08:30", "")]);
     let mut tt = b.build("A", "D");
-    let limits = Limits {
-        origin: tt.origin,
-        depart_from: at("08:00"),
-        depart_until: at("08:00"),
-        max_changes: 5,
-        extra_time: SignedDuration::from_hours(12),
-        min_transfer: SignedDuration::from_mins(5),
-        missed_by: SignedDuration::ZERO,
-        keep_detours: false,
-        forward_only: false,
-        max_nodes: 1_000_000,
-    };
-    let mut listed = |destination: usize| {
+    let mut ridden = |destination: usize| {
         tt.destination = StationIdx(destination);
-        let found = enumerate(&Network::new(&tt).unwrap(), &limits).unwrap();
-        let mut shown: Vec<String> = found.chains.iter().map(|c| crate::testkit::show(&tt, &c.steps)).collect();
-        shown.sort();
-        shown
+        crate::testkit::ridden(&tt, "08:00", "08:00")
     };
-    assert_eq!(listed(3), ["RE 70 A-B / Bus 1 B-C"], "C, where the RE starts again, isn't reached on it");
-    assert_eq!(listed(4), ["RE 70 A-B / Bus 1 B-C / RE 70 C-D"], "nor D, past the stretch it doesn't run");
+    assert_eq!(ridden(3), ["Bus 1 B-C", "RE 70 A-B"], "C, where the RE starts again, isn't reached on it");
+    assert_eq!(ridden(4), ["Bus 1 B-C", "RE 70 A-B", "RE 70 C-D"], "nor D, past the stretch it doesn't run");
 }
 
 #[test]
@@ -1841,7 +1825,6 @@ fn a_db_train_cancelled_at_every_board_call_isnt_ridden_between_its_boards() {
 
 #[test]
 fn a_db_train_cancelled_at_every_board_call_isnt_ridden_across_its_boards() {
-    use crate::enumerate::{Limits, Network, enumerate};
     // As above, with boards at A and B: the train runs neither into its first
     // board nor out of its last, so nobody rides it from X, before them, to
     // C, past them. With A's board alone, a stop cancelled both ways is only
@@ -1874,21 +1857,7 @@ fn a_db_train_cancelled_at_every_board_call_isnt_ridden_across_its_boards() {
         b.stations = ["O", "X", "A", "G", "H", "B", "C", "D"].iter().map(|&n| station(n, Some(n))).collect();
         b.trips = finish(merge(&b.stations, &boards(visits), raw(vec![("m", motis)]), Vec::new(), false));
         let tt = b.build("X", "C");
-        let limits = Limits {
-            origin: tt.origin,
-            depart_from: at("07:00"),
-            depart_until: at("07:05"),
-            max_changes: 5,
-            extra_time: SignedDuration::from_hours(12),
-            min_transfer: SignedDuration::from_mins(5),
-            missed_by: SignedDuration::ZERO,
-            keep_detours: false,
-            forward_only: false,
-            max_nodes: 1_000_000,
-        };
-        let found = enumerate(&Network::new(&tt).unwrap(), &limits).unwrap();
-        let shown: Vec<String> = found.chains.iter().map(|c| crate::testkit::show(&tt, &c.steps)).collect();
-        assert_eq!(shown, expected, "boards {boarded:?}");
+        assert_eq!(crate::testkit::ridden(&tt, "07:00", "07:05"), expected, "boards {boarded:?}");
     }
 }
 
@@ -3395,7 +3364,6 @@ fn a_train_turned_short_can_be_left_at_its_new_end_and_boarded_at_its_new_start(
 /// The journeys from A to B, to C and to D on Trafikverket's train `run` along
 /// A–B–X–C–D, with a bus B–C.
 fn tv_journeys(run: &crate::trafikverket::Run) -> [Vec<String>; 3] {
-    use crate::enumerate::{Limits, Network, enumerate};
     let stations = tv_stations(&[
         ("A", (57.0, 15.0)),
         ("B", (56.8, 15.0)),
@@ -3411,24 +3379,9 @@ fn tv_journeys(run: &crate::trafikverket::Run) -> [Vec<String>; 3] {
     b.trips = merge(&b.stations, &Boards::new(), HashMap::new(), vec![fed], false);
     b.trip("Bus 1", &[("B", "", "08:15"), ("C", "08:25", "")]);
     let mut tt = b.build("A", "D");
-    let limits = Limits {
-        origin: tt.origin,
-        depart_from: at("08:00"),
-        depart_until: at("08:00"),
-        max_changes: 5,
-        extra_time: SignedDuration::from_hours(12),
-        min_transfer: SignedDuration::from_mins(5),
-        missed_by: SignedDuration::ZERO,
-        keep_detours: false,
-        forward_only: false,
-        max_nodes: 1_000_000,
-    };
     [1, 3, 4].map(|destination| {
         tt.destination = StationIdx(destination);
-        let found = enumerate(&Network::new(&tt).unwrap(), &limits).unwrap();
-        let mut shown: Vec<String> = found.chains.iter().map(|c| crate::testkit::show(&tt, &c.steps)).collect();
-        shown.sort();
-        shown
+        crate::testkit::ridden(&tt, "08:00", "08:00")
     })
 }
 
@@ -3457,10 +3410,15 @@ fn a_train_turned_short_isnt_ridden_across_the_stretch_it_doesnt_run() {
         let label = run.label();
         let [b, c, d] = tv_journeys(&run);
         assert_eq!(b, [format!("{label} A-B")], "{case}: B, where it ends, is reached on it");
-        assert_eq!(c, [format!("{label} A-B / Bus 1 B-C")], "{case}: C, where it starts again, isn't");
+        let sorted = |mut drawn: Vec<String>| {
+            drawn.sort();
+            drawn
+        };
+        let bus = "Bus 1 B-C".to_owned();
+        assert_eq!(c, sorted(vec![bus.clone(), format!("{label} A-B")]), "{case}: C, where it starts again, isn't");
         assert_eq!(
             d,
-            [format!("{label} A-B / Bus 1 B-C / {label} C-D")],
+            sorted(vec![bus, format!("{label} A-B"), format!("{label} C-D")]),
             "{case}: nor D, past the stretch it doesn't run"
         );
     }
@@ -3498,9 +3456,14 @@ fn a_train_skipping_a_stop_is_ridden_through_it() {
         }
         let label = run.label();
         let [_, c, d] = tv_journeys(&run);
-        // The bus gets there earlier, with a change.
-        assert_eq!(c, [format!("{label} A-B / Bus 1 B-C"), format!("{label} A-C")], "{case}: C is reached on it");
-        assert_eq!(d, [format!("{label} A-D")], "{case}: so is D");
+        // The bus gets there earlier, with a change, and on with the train again.
+        let bus = "Bus 1 B-C".to_owned();
+        let mut c_drawn = vec![bus.clone(), format!("{label} A-C")];
+        c_drawn.sort();
+        assert_eq!(c, c_drawn, "{case}: C is reached on it");
+        let mut d_drawn = vec![bus, format!("{label} A-D")];
+        d_drawn.sort();
+        assert_eq!(d, d_drawn, "{case}: so is D");
     }
 }
 

@@ -8,8 +8,9 @@ use axum::routing::get;
 use serde_json::{Value, json};
 
 use super::*;
-use crate::testkit::{Builder, at, ride};
-use crate::timetable::{CallIdx, StationIdx, TripIdx, add_stops};
+use crate::testkit::{Builder, at, run};
+use crate::timetable::{CallIdx, TripIdx, add_stops};
+use crate::usable::RideRun;
 
 /// FLX 1236 as DB boards know it: Frankfurt Süd and Hamburg Hbf only.
 fn flx() -> Timetable {
@@ -19,10 +20,6 @@ fn flx() -> Timetable {
     let mut tt = b.build("Frankfurt Süd", "Hamburg Hbf");
     tt.stations[0].motis_id = Some("de-DELFI_de:06412:912_G".to_owned());
     tt
-}
-
-fn chain(steps: Vec<Step>) -> Chain {
-    Chain { steps }
 }
 
 #[test]
@@ -35,9 +32,9 @@ fn wanted_are_db_only_trains_of_the_connections_widest_gap_first() {
     let merged = b.trip("EC 5", &[("A", "", "08:00"), ("B", "10:00", "")]);
     let mut tt = b.build("A", "B");
     tt.trips[merged.0].transitous = true; // its stops are known already
-    let chains: Vec<Chain> =
-        ["RE 1", "ICE 2", "S 3", "EC 5", "RE 1"].iter().map(|&train| chain(vec![ride(&tt, train, "A", "B")])).collect();
-    assert_eq!(wanted(&tt, &chains), [TripIdx(1), TripIdx(0)]);
+    let rides: Vec<RideRun> =
+        ["RE 1", "ICE 2", "S 3", "EC 5", "RE 1"].iter().map(|&train| run(&tt, train, "A", "B")).collect();
+    assert_eq!(wanted(&tt, &rides), [TripIdx(1), TripIdx(0)]);
 }
 
 #[test]
@@ -46,9 +43,8 @@ fn wanted_are_capped() {
     let trips: Vec<TripIdx> =
         (0..MAX_TRAINS + 5).map(|i| b.trip(&format!("RE {i}"), &[("A", "", "08:00"), ("B", "09:00", "")])).collect();
     let tt = b.build("A", "B");
-    let chains: Vec<Chain> =
-        trips.iter().map(|&trip| chain(vec![Step::Ride { trip, board: CallIdx(0), alight: CallIdx(1) }])).collect();
-    assert_eq!(wanted(&tt, &chains).len(), MAX_TRAINS);
+    let rides: Vec<RideRun> = trips.iter().map(|&trip| RideRun { trip, from: CallIdx(0), to: CallIdx(1) }).collect();
+    assert_eq!(wanted(&tt, &rides).len(), MAX_TRAINS);
 }
 
 #[test]
@@ -147,27 +143,16 @@ async fn lookup_needs_a_station_transitous_knows_and_the_train_there() {
 }
 
 #[tokio::test]
-async fn found_stops_fill_the_gap_and_connections_keep_their_rides() {
+async fn found_stops_fill_the_gap() {
     let fake = Arc::new(Fake::default());
     let motis = transitous(&fake, "complete-fill").await;
     let mut tt = flx();
-    let mut chains = vec![chain(vec![ride(&tt, "FLX 1236", "Frankfurt Süd", "Hamburg Hbf")])];
     let leg = lookup(&motis, &tt, TripIdx(0)).await.unwrap().unwrap();
     let moved = add_stops(&mut tt, TripIdx(0), &leg).unwrap();
-    remap(&mut chains, TripIdx(0), &moved);
     let names: Vec<&str> = tt.trips[0].calls.iter().map(|c| tt.stations[c.station.0].name.as_str()).collect();
     // Only between the known calls; Stuttgart is before Frankfurt Süd.
     assert_eq!(names, ["Frankfurt Süd", "Fulda (FlixTrain)", "Berlin Hbf (FlixTrain)", "Hamburg Hbf"]);
     assert_eq!(moved, [CallIdx(0), CallIdx(3)]);
-    let Step::Ride { board, alight, .. } = chains[0].steps[0] else { panic!("a ride") };
-    assert_eq!(
-        (tt.trips[0].calls[board.0].station, tt.trips[0].calls[alight.0].station),
-        (StationIdx(0), StationIdx(1))
-    );
-    // Other trains' rides are untouched.
-    let mut other = vec![chain(vec![Step::Ride { trip: TripIdx(1), board: CallIdx(0), alight: CallIdx(1) }])];
-    remap(&mut other, TripIdx(0), &moved);
-    assert!(matches!(other[0].steps[0], Step::Ride { trip: TripIdx(1), board: CallIdx(0), alight: CallIdx(1) }));
 }
 
 #[test]

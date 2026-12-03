@@ -45,8 +45,8 @@ export interface Limits {
   /**
    * With forward only, the least remaining travel time from each station in ms
    * (-Infinity where the destination is out of reach, as the server orders it):
-   * a ride is left only where this is less than where it was boarded. The
-   * server's bounds, so stations added after its search are missing.
+   * a ride is left only where this is less than where it was boarded: the
+   * server's bounds.
    */
   lowerBound: readonly number[] | null;
 }

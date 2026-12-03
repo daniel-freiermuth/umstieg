@@ -44,14 +44,6 @@ the single hub. Both trains are in Transitous.
 
 ## Plot page
 
-- **The best connections without enumerating them all**: the listing is the
-  enumeration filtered to the connections no other one beats; McRAPTOR (rounds
-  of RAPTOR with departure, arrival, changes and worst buffer as criteria)
-  computes that set directly. The drawn network still needs the detour rule
-  and "no station twice", which depend on the path: two sweeps (latest origin
-  departure forward, earliest arrival backward, per stretch and round) mark
-  3× the stretches on Göteborg → Karlshamn without them (tried 2026-10-30).
-  As pruning bounds for the enumeration they would speed it up exactly.
 - **Highlight from the found connections**: through picks, the highlight is
   still everything reachable over the network (loops included, e.g. Eslöv ↔
   Lund C); the union of the best connections found would be exact.

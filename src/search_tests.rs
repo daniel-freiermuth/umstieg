@@ -7,9 +7,10 @@ use super::{
     Endpoints, Event, Outcome, PlotPage, Report, SearchArgs, bundled_zone, check_via_ids, dated_at, etc_timezone_zone,
     extra_time, machine_zone, parse_time_in, time_zone,
 };
-use crate::enumerate::{self, Limits, Network};
+use crate::reach::{self, Limits, Network};
 use crate::testkit::{self, Builder, at};
 use crate::timetable::{CallIdx, TripIdx};
+use crate::usable::Pieces;
 use crate::zone::berlin;
 
 const UTC: &TimeZone = &TimeZone::UTC;
@@ -139,7 +140,6 @@ fn out_of_range_options_are_rejected_instead_of_overflowing() {
         ("--min-transfer", "-5"),
         ("--missed-by", "99999999999999"),
         ("--max-changes", "101"),
-        ("--max-nodes", "-1"),
     ];
     for (option, value) in cases {
         let Err(error) = parsed(&["A", "B", &format!("{option}={value}")]) else {
@@ -372,13 +372,14 @@ fn report_with(tt: crate::timetable::Timetable, planner_first: Option<(Timestamp
         depart_until: at("09:00"),
         max_changes: args.max_changes,
         extra_time: SignedDuration::from_hours(1),
-        min_transfer: SignedDuration::ZERO,
         missed_by: SignedDuration::from_mins(5),
-        keep_detours: false,
         forward_only: false,
-        max_nodes: args.max_nodes,
     };
-    let enumeration = enumerate::enumerate(&Network::new(&tt).unwrap(), &limits).unwrap();
+    let net = Network::new(&tt).unwrap();
+    let (fastest, network) = match reach::connections(&net, &limits).unwrap() {
+        Some(found) => (Some(found.fastest), super::drawn(&net, found.pieces, limits.missed_by).unwrap()),
+        None => (None, crate::usable::Usable::default()),
+    };
     let report = Report {
         args,
         lower_bound: None,
@@ -389,7 +390,8 @@ fn report_with(tt: crate::timetable::Timetable, planner_first: Option<(Timestamp
             trafikverket: false,
             sweden_from_transitous: false,
         },
-        enumeration,
+        fastest,
+        network,
         limits,
         hubs: Vec::new(),
         planner_first,
@@ -418,20 +420,55 @@ fn no_connection(outcome: Outcome) -> String {
     report
 }
 
-#[test]
-fn a_change_without_slack_is_made_not_missed() {
-    let mut b = Builder::new();
-    b.trip("RE 1", &[("A", "", "08:00"), ("B", "09:00", "")]);
-    b.trip("RE 2", &[("B", "", "09:00"), ("C", "10:00", "")]);
-    let summary = subtitle(report(b.build("A", "C")));
-    assert!(summary.ends_with(" · 1 connections"), "{summary}");
-    assert!(!summary.contains("missed"), "{summary}");
+/// The rides the plot draws, as their tooltips' first line ("RE 1 · 08:00 UTC A → 08:20 UTC Y"), sorted.
+fn drawn_rides(outcome: &Outcome) -> Vec<String> {
+    let Outcome::Plot(plot) = outcome else { panic!("no plot") };
+    let data = testkit::embedded_json(plot, "data");
+    let mut rides: Vec<String> = data["network"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| &data["pieces"][usize::try_from(i.as_u64().unwrap()).unwrap()])
+        .filter(|p| p["kind"] == "ride")
+        .map(|p| p["info"].as_str().unwrap().to_owned())
+        .collect();
+    rides.sort();
+    rides
+}
 
+/// The fastest connection rides through X, where RE 1's stop is cancelled,
+/// and comes back there for RE 3: a station passed without stopping isn't
+/// one visited, so it counts, and the travel time limit is an hour above it.
+/// IC 4, the fastest connection never passing a station twice, is slower
+/// than that and isn't drawn.
+#[test]
+fn the_fastest_connection_may_come_back_to_a_stop_it_passed_cancelled() {
+    let mut b = Builder::new();
+    let re1 = b.trip("RE 1", &[("A", "", "08:00"), ("X", "08:10", "08:11"), ("Y", "08:20", "")]);
+    b.cancel(re1, "X");
+    b.trip("RB 2", &[("Y", "", "08:25"), ("X", "08:35", "")]);
+    b.trip("RE 3", &[("X", "", "08:40"), ("C", "09:00", "")]);
+    b.trip("IC 4", &[("A", "", "08:00"), ("C", "10:30", "")]);
+    let outcome = report(b.build("A", "C"));
+    assert_eq!(
+        drawn_rides(&outcome),
+        ["RB 2 · 08:25 UTC Y → 08:35 UTC X", "RE 1 · 08:00 UTC A → 08:20 UTC Y", "RE 3 · 08:40 UTC X → 09:00 UTC C",]
+    );
+    let summary = subtitle(outcome);
+    assert!(summary.contains(" · fastest 1h00 · limits: ≤ 2h00 travel time, "), "{summary}");
+}
+
+/// The subtitle names the fastest and the limits: how many connections there
+/// are, or miss a change, the page finds itself. The fastest misses none
+/// where one such connection exists (RE 3, not RE 2 missed by a minute).
+#[test]
+fn the_subtitle_names_the_fastest_and_the_limits() {
     let mut b = Builder::new();
     b.trip("RE 1", &[("A", "", "08:00"), ("B", "09:00+1", "")]);
     b.trip("RE 2", &[("B", "", "09:00"), ("C", "10:00", "")]);
+    b.trip("RE 3", &[("B", "", "09:30"), ("C", "10:10", "")]);
     let summary = subtitle(report(b.build("A", "C")));
-    assert!(summary.contains(" · 1 connections, 1 with a change missed by ≤ 5m"), "{summary}");
+    assert!(summary.ends_with(" · fastest 2h10 · limits: ≤ 3h10 travel time, ≤ 15 changes"), "{summary}");
 }
 
 #[test]
@@ -545,6 +582,55 @@ async fn sj_adds_rough_routes_only_through_sweden_and_its_failures_are_warnings(
     assert!(!super::with_sj(&off, &sweden, &mut empty(), &events, asked).await);
 }
 
+/// A change at a stop filled in from Transitous counts like any other: FLX 1,
+/// known from DB boards at A and C only, gets its stop at B (09:00), and
+/// changing there to RB 3 (09:10) is drawn, as the page offers it: the network
+/// is found on the completed timetable.
+#[tokio::test]
+async fn changes_at_stops_filled_in_after_the_search_count() {
+    let mut b = Builder::new();
+    let flx = b.trip("FLX 1", &[("A", "", "08:00"), ("C", "10:00", "")]);
+    let re2 = b.trip("RE 2", &[("A", "", "08:00"), ("B", "09:05", "")]);
+    let rb3 = b.trip("RB 3", &[("B", "", "09:10"), ("C", "09:30", "")]);
+    let mut tt = b.build("A", "C");
+    for known in [re2, rb3] {
+        tt.trips[known.0].transitous = true;
+    }
+    let built = crate::timetable::Build {
+        timetable: tt,
+        discovered: Vec::new(),
+        warnings: Vec::new(),
+        trafikverket: false,
+        sweden_from_transitous: false,
+    };
+    let limits = Limits {
+        origin: built.timetable.origin,
+        depart_from: at("08:00"),
+        depart_until: at("09:00"),
+        max_changes: 15,
+        extra_time: SignedDuration::from_hours(1),
+        missed_by: SignedDuration::from_mins(5),
+        forward_only: false,
+    };
+    let asked = std::sync::Mutex::new(Vec::new());
+    let complete = async |tt: &mut crate::timetable::Timetable, wanted: &[TripIdx]| {
+        asked.lock().unwrap().extend_from_slice(wanted);
+        let station = crate::timetable::StationIdx(tt.stations.iter().position(|s| s.name == "B").unwrap());
+        let stop = crate::timetable::Call {
+            station,
+            arrival: testkit::time("09:00"),
+            departure: testkit::time("09:01"),
+            cancelled: false,
+            from_board: false,
+        };
+        tt.trips[flx.0].calls.insert(1, stop);
+    };
+    let (built, _, found) = super::searched(built, limits, &|_| {}, complete).await.unwrap();
+    assert_eq!(*asked.lock().unwrap(), [flx]);
+    let drawn = testkit::drawn(&built.timetable, &found.network);
+    assert!(drawn.contains(&"wait B 09:00-09:10".to_owned()), "{drawn:?}");
+}
+
 /// The network drawn holds the connections and their changes' fallbacks.
 #[test]
 fn the_drawn_network_holds_the_fallbacks_too() {
@@ -554,14 +640,8 @@ fn the_drawn_network_holds_the_fallbacks_too() {
     let re3 = b.trip("RE 3", &[("B", "", "09:30"), ("C", "10:30", "")]);
     let tt = b.build("A", "C");
     let net = Network::new(&tt).unwrap();
-    let mut fallbacks = crate::fallback::Fallbacks::new(&net, SignedDuration::from_mins(5));
-    let chain = enumerate::Chain {
-        steps: vec![
-            enumerate::Step::Ride { trip: re1, board: CallIdx(0), alight: CallIdx(1) },
-            enumerate::Step::Ride { trip: re2, board: CallIdx(0), alight: CallIdx(1) },
-        ],
-    };
-    let drawn = super::drawn(&tt, &[chain], &mut fallbacks, SignedDuration::from_mins(5)).unwrap();
-    let trips: Vec<TripIdx> = drawn.rides.iter().map(|r| r.trip).collect();
-    assert_eq!(trips, [re1, re2, re3]);
+    let mut pieces = Pieces::default();
+    pieces.stretches.extend([(re1, CallIdx(0)), (re2, CallIdx(0))]);
+    let drawn = super::drawn(&net, pieces, SignedDuration::from_mins(5)).unwrap();
+    assert_eq!(drawn.rides.iter().map(|r| r.trip).collect::<Vec<TripIdx>>(), [re1, re2, re3]);
 }
