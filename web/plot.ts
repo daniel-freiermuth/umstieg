@@ -33,6 +33,7 @@ import {
   stationsOf,
   stayAt,
 } from "./reach";
+import { againIn } from "./hover";
 import { entry, item } from "./util";
 
 // What the mouse is over: a line, a station, a fallback.
@@ -315,9 +316,10 @@ applyMetric(D.metric);
 
 // The network's smallest units (reach.ts), each drawn once and used as hover
 // target; stays are resolved by the time under the mouse. Depends only on
-// the heights, not on zoom.
+// the heights, not on zoom, and on the connections found so far (those
+// through picks too), which the hovered ones count among.
 function buildModel(): void {
-  const net = network(D.pieces, D.network, D.chains.slice(0, LISTED));
+  const net = network(D.pieces, D.network, D.chains);
   const { stays, walks, touching, chainsAt, reach: closure, moment } = net;
   // Which stations one changes trains at depends on the heights: the picks
   // reach over this network what picking them here does, named as here.
@@ -758,9 +760,16 @@ byId("reset", HTMLButtonElement).addEventListener("click", () => {
 // what is reachable through each. One connection left is selected directly.
 function choose(target: Target | Picked): void {
   picks = toggle(picks, asPick(target));
-  applyPicks();
-  refresh();
+  // A rebuilt model is drawn: the hover handlers use the drawn one, and so
+  // does the hover, so the connections just found count on it at once.
+  if (applyPicks()) {
+    if (model && hoverTarget && isTarget(hoverTarget))
+      hoverTarget = againIn(hoverTarget, model.targets, model.stationTarget);
+    render();
+  } else refresh();
 }
+/** A line's or station's hover, not a fallback's: the model has it. */
+const isTarget = (h: Hover): h is Target => "id" in h;
 const asPick = (t: Target | Picked): Picked => ({
   id: t.id,
   info: t.info,
@@ -770,11 +779,17 @@ const asPick = (t: Target | Picked): Picked => ({
   reach: t.reach ?? null,
   ...(t.spot === undefined ? {} : { spot: t.spot }),
 });
-function applyPicks(): void {
+/** Whether the model was rebuilt (the click's search found connections). */
+function applyPicks(): boolean {
+  const known = D.chains.length;
   candidates = withBest(narrow(picks));
+  // Connections found now are counted on hover too.
+  const found = D.chains.length > known;
+  if (found) buildModel();
   // Without picks the list is the server's: a selection from it stays while listed.
   if (candidates) pinned = pinAfter(candidates.chains, pinned);
   else if (pinned !== null && pinned >= LISTED) pinned = null;
+  return found;
 }
 
 /**
@@ -846,18 +861,27 @@ function touchedBy(segments: readonly Segment[]): Set<number> {
 }
 
 /**
- * With picks, what clicking the hovered line or station would leave: the
- * connections passing all picks and it, and their shared highlight (without
- * it, if it is picked). Cached while the target and its highlight stay.
+ * With picks, the highlight a click on the hovered line or station would
+ * leave: reachable through all picks and it (without it, if it is picked).
+ * No search: which connections a click would list is found on the click.
+ * Cached while the target and its highlight stay.
  */
-let hoverPick: { key: string; result: Candidates | null } | null = null;
-function previewOf(h: Hover | null): Candidates | null {
+let hoverPick: { key: string; result: Narrowed | null } | null = null;
+function narrowedOf(h: Hover | null): Narrowed | null {
   if (h === null || !("id" in h) || typeof h.id !== "string" || picks.length === 0) return null;
   const target = asPick({ ...h, id: h.id });
   const key = JSON.stringify([target.id, target.reach?.key, picks.map((p) => p.id), metricIndex]);
-  if (hoverPick?.key !== key) hoverPick = { key, result: withBest(narrow(toggle(picks, target))) };
+  if (hoverPick?.key !== key) hoverPick = { key, result: narrow(toggle(picks, target)) };
   return hoverPick.result;
 }
+
+/** Of `chains`, those in the list shown: the best through the picks, or without picks the best overall. */
+function shownOf(chains: Iterable<number>): number[] {
+  const list = new Set(candidates?.chains ?? listed);
+  return [...chains].filter((i) => list.has(i));
+}
+/** The listed connections passing the hovered line or station. */
+const ridingOf = (h: Hover): number[] => shownOf(h.chains);
 
 function refresh(): void {
   if (!view) return;
@@ -869,17 +893,16 @@ function refresh(): void {
     faded = new Set<number>();
   // Hovering shows what is reachable through the point; a clicked point keeps
   // showing it, receding once one of its connections is selected or previewed.
-  // With picks, hovering previews the click: what remains with the hovered
-  // line or station picked too (or unpicked), the connections dropped faded.
-  const pv = previewOf(hoverTarget);
-  const reach = pv ? pv.reach : (hoverTarget?.reach ?? candidates?.reach ?? null);
+  // With picks, hovering shows what reaching through the hovered line or
+  // station too would leave, the listed connections not passing it faded.
+  const nr = narrowedOf(hoverTarget);
+  const reach = nr ? nr.reach : (hoverTarget?.reach ?? candidates?.reach ?? null);
   const reachFaded = !hoverTarget?.reach && strong.length > 0;
-  if (pv) pv.chains.forEach((i) => soft.add(i));
-  else if (hoverTarget && !hoverTarget.reach) hoverTarget.chains.forEach((i) => soft.add(i));
-  else if (hoverTarget?.reach?.with) hoverTarget.reach.with.forEach((i) => soft.add(i));
+  if (hoverTarget && (nr || !hoverTarget.reach)) ridingOf(hoverTarget).forEach((i) => soft.add(i));
+  else if (hoverTarget?.reach?.with) shownOf(hoverTarget.reach.with).forEach((i) => soft.add(i));
   if (candidates)
     candidates.chains.forEach((i) => {
-      if (!soft.has(i)) (strong.length || pv ? faded : soft).add(i);
+      if (!soft.has(i)) (strong.length || nr ? faded : soft).add(i);
     });
   svg.classList.toggle("focus", strong.length > 0 || soft.size > 0 || faded.size > 0 || reach !== null);
 
@@ -1019,7 +1042,7 @@ function refresh(): void {
     const swatch = trip === undefined ? "" : `<span style="color:${trainColor(trip)}">■</span> `;
     // A ride: the train and where it goes, then the stretch on its own line (`b` is a block).
     const name = lines ? `<b>${swatch}${esc(lines[0])}</b>${esc(lines[1])}` : `<b>${swatch}${esc(info)}</b>`;
-    tip.innerHTML = name + whoAt(hoverTarget, pv);
+    tip.innerHTML = name + whoAt(hoverTarget);
     tip.style.display = "block";
   } else {
     tip.style.display = "none";
@@ -1032,9 +1055,9 @@ const muted = (html: string): string => `<span style="display:block;color:var(--
 
 /**
  * The tooltip below the hovered thing's name: the fallbacks there, or how
- * many listed connections pass it; with picks, what a click would leave.
+ * many listed connections pass it (with picks, of those they left).
  */
-function whoAt(h: Hover, pv: Candidates | null): string {
+function whoAt(h: Hover): string {
   if (h.fallbacks) {
     const at = [...new Set(h.fallbacks.map((f) => f.at))];
     return (
@@ -1042,22 +1065,13 @@ function whoAt(h: Hover, pv: Candidates | null): string {
       h.fallbacks.map((f) => muted(`• ${esc(f.line)} · arrive ${esc(f.arrive)}`)).join("")
     );
   }
-  const chains = pv ? pv.chains : h.chains;
-  const k = String(chains.length);
-  let note: string;
-  const picked = "id" in h && picks.some((p) => p.id === h.id);
-  // The only pick leaves nothing to preview when removed.
-  if (picked)
-    note = pv ? `picked · click to remove it: ${k} best connections pass the others` : "picked · click to remove it";
-  else if (pv === null)
-    note = chains.length
-      ? `${k} of the listed connections · click for the best through it`
-      : "none of the listed connections · click for the best through it";
-  else
-    note = chains.length
-      ? `${k} best connection${chains.length > 1 ? "s pass" : " passes"} your picks and this · click to narrow to ${chains.length > 1 ? "them" : "it"}`
-      : "no connection passes your picks and this";
-  return muted(note);
+  if ("id" in h && picks.some((p) => p.id === h.id)) return muted("picked · click to remove it");
+  const riding = ridingOf(h).length;
+  return muted(
+    riding
+      ? `${String(riding)} of the listed connections · click for the best through it`
+      : "none of the listed connections · click for the best through it",
+  );
 }
 
 function moveTip(e: MouseEvent): void {
