@@ -1714,6 +1714,25 @@ function bestConnections(pieces, network2, limits, needs) {
   }
 }
 
+// hover.ts
+function againIn(old, targets, stationTarget) {
+  if (old.need?.kind === "station")
+    return stationTarget(old.need.station);
+  const spot = old.spot;
+  if (spot === undefined)
+    return null;
+  const [time, station] = "station" in spot ? [spot.t, spot.station] : [spot.from, old.pts[0]?.[2]];
+  for (const h of targets) {
+    const first = h.pts[0], last = h.pts[h.pts.length - 1];
+    if (!first || !last || first[2] !== station || time < first[0] || time > last[0])
+      continue;
+    const t = h.at(time);
+    if (t.id === old.id || "station" in spot && t.spot !== undefined && "station" in t.spot)
+      return t;
+  }
+  return null;
+}
+
 // plot.ts
 var D = load(decodeData(parseJson(byId("data", HTMLScriptElement).text), "data"));
 var clockFmt = new Intl.DateTimeFormat("en-GB", {
@@ -1881,7 +1900,7 @@ metricSelect.addEventListener("change", () => {
 });
 applyMetric(D.metric);
 function buildModel() {
-  const net = network(D.pieces, D.network, D.chains.slice(0, LISTED));
+  const net = network(D.pieces, D.network, D.chains);
   const { stays, walks, touching, chainsAt, reach: closure, moment } = net;
   picks = reachedOver(picks, net);
   const edges = net.rides.map((r) => {
@@ -2263,9 +2282,14 @@ byId("reset", HTMLButtonElement).addEventListener("click", () => {
 });
 function choose(target) {
   picks = toggle(picks, asPick(target));
-  applyPicks();
-  refresh();
+  if (applyPicks()) {
+    if (model && hoverTarget && isTarget(hoverTarget))
+      hoverTarget = againIn(hoverTarget, model.targets, model.stationTarget);
+    render();
+  } else
+    refresh();
 }
+var isTarget = (h) => ("id" in h);
 var asPick = (t) => ({
   id: t.id,
   info: t.info,
@@ -2276,11 +2300,16 @@ var asPick = (t) => ({
   ...t.spot === undefined ? {} : { spot: t.spot }
 });
 function applyPicks() {
+  const known = D.chains.length;
   candidates = withBest(narrow(picks));
+  const found2 = D.chains.length > known;
+  if (found2)
+    buildModel();
   if (candidates)
     pinned = pinAfter(candidates.chains, pinned);
   else if (pinned !== null && pinned >= LISTED)
     pinned = null;
+  return found2;
 }
 var searched = new Map;
 function withBest(n) {
@@ -2338,34 +2367,37 @@ function touchedBy(segments) {
   return found2;
 }
 var hoverPick = null;
-function previewOf(h) {
+function narrowedOf(h) {
   if (h === null || !("id" in h) || typeof h.id !== "string" || picks.length === 0)
     return null;
   const target = asPick({ ...h, id: h.id });
   const key = JSON.stringify([target.id, target.reach?.key, picks.map((p) => p.id), metricIndex]);
   if (hoverPick?.key !== key)
-    hoverPick = { key, result: withBest(narrow(toggle(picks, target))) };
+    hoverPick = { key, result: narrow(toggle(picks, target)) };
   return hoverPick.result;
 }
+function shownOf(chains) {
+  const list = new Set(candidates?.chains ?? listed);
+  return [...chains].filter((i) => list.has(i));
+}
+var ridingOf = (h) => shownOf(h.chains);
 function refresh() {
   if (!view)
     return;
   const { svg, x, y, pts, overlay, hoverLayer, fbLayer, labels } = view;
   const strong = [pinned, preview].filter((i) => i !== null);
   const soft = new Set, faded = new Set;
-  const pv = previewOf(hoverTarget);
-  const reach2 = pv ? pv.reach : hoverTarget?.reach ?? candidates?.reach ?? null;
+  const nr = narrowedOf(hoverTarget);
+  const reach2 = nr ? nr.reach : hoverTarget?.reach ?? candidates?.reach ?? null;
   const reachFaded = !hoverTarget?.reach && strong.length > 0;
-  if (pv)
-    pv.chains.forEach((i) => soft.add(i));
-  else if (hoverTarget && !hoverTarget.reach)
-    hoverTarget.chains.forEach((i) => soft.add(i));
+  if (hoverTarget && (nr || !hoverTarget.reach))
+    ridingOf(hoverTarget).forEach((i) => soft.add(i));
   else if (hoverTarget?.reach?.with)
-    hoverTarget.reach.with.forEach((i) => soft.add(i));
+    shownOf(hoverTarget.reach.with).forEach((i) => soft.add(i));
   if (candidates)
     candidates.chains.forEach((i) => {
       if (!soft.has(i))
-        (strong.length || pv ? faded : soft).add(i);
+        (strong.length || nr ? faded : soft).add(i);
     });
   svg.classList.toggle("focus", strong.length > 0 || soft.size > 0 || faded.size > 0 || reach2 !== null);
   const key = JSON.stringify([
@@ -2495,7 +2527,7 @@ function refresh() {
     const { info: info2, lines, trip } = hoverTarget;
     const swatch2 = trip === undefined ? "" : `<span style="color:${trainColor(trip)}">■</span> `;
     const name = lines ? `<b>${swatch2}${esc(lines[0])}</b>${esc(lines[1])}` : `<b>${swatch2}${esc(info2)}</b>`;
-    tip.innerHTML = name + whoAt(hoverTarget, pv);
+    tip.innerHTML = name + whoAt(hoverTarget);
     tip.style.display = "block";
   } else {
     tip.style.display = "none";
@@ -2503,22 +2535,15 @@ function refresh() {
   renderPanel();
 }
 var muted = (html) => `<span style="display:block;color:var(--muted)">${html}</span>`;
-function whoAt(h, pv) {
+function whoAt(h) {
   if (h.fallbacks) {
     const at = [...new Set(h.fallbacks.map((f) => f.at))];
     return `<span style="display:block;color:var(--accent)">If the change at ${esc(at.join(" / "))} is missed:</span>` + h.fallbacks.map((f) => muted(`• ${esc(f.line)} · arrive ${esc(f.arrive)}`)).join("");
   }
-  const chains = pv ? pv.chains : h.chains;
-  const k = String(chains.length);
-  let note;
-  const picked = "id" in h && picks.some((p) => p.id === h.id);
-  if (picked)
-    note = pv ? `picked · click to remove it: ${k} best connections pass the others` : "picked · click to remove it";
-  else if (pv === null)
-    note = chains.length ? `${k} of the listed connections · click for the best through it` : "none of the listed connections · click for the best through it";
-  else
-    note = chains.length ? `${k} best connection${chains.length > 1 ? "s pass" : " passes"} your picks and this · click to narrow to ${chains.length > 1 ? "them" : "it"}` : "no connection passes your picks and this";
-  return muted(note);
+  if ("id" in h && picks.some((p) => p.id === h.id))
+    return muted("picked · click to remove it");
+  const riding = ridingOf(h).length;
+  return muted(riding ? `${String(riding)} of the listed connections · click for the best through it` : "none of the listed connections · click for the best through it");
 }
 function moveTip(e) {
   const r = plotEl.getBoundingClientRect();
