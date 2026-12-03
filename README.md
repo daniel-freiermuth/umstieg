@@ -93,9 +93,10 @@ path rules beyond those: the criteria rule out loops and detours, except a
 connection coming back to its start (the origin, or where its first train is
 boarded), which would leave within the window though it really starts later.
 And missed changes don't add up: a train is caught at most `--missed-by`
-before the latest time the connection has reached, not its last arrival
-(else changing from one S1 to the one before it, station by station, missed
-each change by 5 minutes and ended up 20 behind).
+before the latest time the connection has reached, not its last arrival, and
+a change's buffer counts from there too (else changing from one S1 to the one
+before it, station by station, missed each change by 5 minutes and ended up 20
+behind). The server's enumeration keeps to the same rule.
 So it also lists walking to the same train's next stop, or riding ahead to
 catch it further on, where that leaves later. Of connections alike in all four
 criteria (the same trains, changing at another station) it lists one; a pick
@@ -241,7 +242,8 @@ and cache hits; `RUST_LOG=debug` also every request to the server itself.
      a connection may start with a walk to a nearby stop (Göteborg Central to
      the bus terminal next door) and then leaves when the walk starts,
    - at most `--max-changes` changes, any transfer time (short ones flagged;
-     missed by up to `--missed-by` listed as ✗),
+     missed by up to `--missed-by` listed as ✗, counted from the latest time
+     the chain has reached, so that missed changes don't add up),
    - no station twice (also not passing through). Riding away from the
      destination is allowed: S-Bahn Mannheim → Heidelberg for an ECE that skips
      Mannheim can be worth it. `--forward-only` requires every train to reduce
