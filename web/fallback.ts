@@ -21,7 +21,12 @@ const EXTRA = 60 * 60e3;
 const CHANGES = 3;
 const SHOWN = 3;
 
-/** A change of a connection: where the train arrived and when, the next departure, when one is ready for it. */
+/**
+ * A change of a connection: where the train arrived and when the traveller is
+ * there, the next departure, when one is ready for it. Times count from the
+ * latest time reached, train arrivals and walk ends (after a loop an arrival
+ * is earlier, but the traveller isn't), as McRAPTOR's and the route line's.
+ */
 export interface Transfer {
   station: number;
   arrival: number;
@@ -29,22 +34,23 @@ export interface Transfer {
   ready: number;
 }
 
-/** A connection's changes, in order (a walk between trains counts into `ready`). */
+/** A connection's changes, in order (a walk between trains moves `ready` to its end). */
 export function transfers(c: Connection): Transfer[] {
   const out: Transfer[] = [];
   let arrived: [station: number, at: number] | null = null;
-  let walked = 0;
+  let now = -Infinity;
   for (const s of c.steps) {
     if (s.kind === "walk") {
-      walked += s.end - s.start;
+      now = Math.max(now, s.end);
       continue;
     }
     const board = item(s.calls, 0),
       alight = item(s.calls, s.calls.length - 1);
     if (arrived !== null && board.dep !== null)
-      out.push({ station: arrived[0], arrival: arrived[1], departure: board.dep, ready: arrived[1] + walked });
-    arrived = alight.arr === null ? null : [alight.station, alight.arr];
-    walked = 0;
+      out.push({ station: arrived[0], arrival: arrived[1], departure: board.dep, ready: now });
+    // The search alights only where trains arrive.
+    if (alight.arr !== null) now = Math.max(now, alight.arr);
+    arrived = [alight.station, now];
   }
   return out;
 }

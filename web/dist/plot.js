@@ -325,6 +325,147 @@ function distanceToLine(px, py, p) {
   return best;
 }
 
+// connections.ts
+function duration(ms) {
+  const m = Math.round(ms / 60000);
+  return m >= 60 ? `${String(Math.floor(m / 60))}h${String(m % 60).padStart(2, "0")}` : `${String(m)}m`;
+}
+function buffer(ms, minTransfer) {
+  if (ms < 0)
+    return `missed ${duration(-ms)}✗`;
+  return `${duration(ms)}${ms < minTransfer ? "⚠" : ""}`;
+}
+var trainName = (trip) => trip.split(" → ")[0] ?? trip;
+function signature(steps) {
+  return steps.map((s) => {
+    if (s.kind === "walk")
+      return `w${String(s.from)}>${String(s.to)}@${String(s.start)}`;
+    const a = s.calls[0], b = s.calls[s.calls.length - 1];
+    return `${String(s.trip)}:${String(a?.station)}@${String(a?.dep)}>${String(b?.station)}@${String(b?.arr)}`;
+  }).join(" ");
+}
+function signatureOfPieces(pieces) {
+  return pieces.flatMap((p) => {
+    const a = p.raw[0], b = p.raw[p.raw.length - 1];
+    if (!a || !b || p.kind === "wait")
+      return [];
+    if (p.kind === "walk")
+      return [`w${String(a[1])}>${String(b[1])}@${String(a[0])}`];
+    return [`${String(p.trip)}:${String(a[1])}@${String(a[0])}>${String(b[1])}@${String(b[0])}`];
+  }).join(" ");
+}
+function header(c, minTransfer, clock) {
+  const min = c.slack === null ? "direct" : `min ${buffer(c.slack, minTransfer)}`;
+  return `${clock(c.departure)} → ${clock(c.arrival)}  ${duration(c.arrival - c.departure)}  ${String(c.changes)}×  ${min}`;
+}
+var inListOrder = (chains, keyOf) => chains.map((i) => [keyOf(i), i]).sort(([a, i], [b, j]) => Number(a.missed) - Number(b.missed) || a.departure - b.departure || a.arrival - b.arrival || i - j).map(([, i]) => i);
+function route(c, names, trips, minTransfer, clock, rejoin = null, start = null) {
+  const name = (s) => item(names, s);
+  const rides = c.steps.flatMap((s, i) => s.kind === "ride" ? [i] : []);
+  const [first, final] = [rides[0] ?? 0, rides[rides.length - 1] ?? 0];
+  const walks = (steps) => steps.flatMap((s) => s.kind === "walk" ? [`walk ${duration(s.end - s.start)} to ${name(s.to)}`] : []);
+  const parts = walks(c.steps.slice(0, first));
+  let last = null;
+  let walked = 0;
+  let now = -Infinity;
+  let ride = 0;
+  for (const s of c.steps) {
+    if (s.kind === "walk") {
+      walked += s.end - s.start;
+      now = Math.max(now, s.end);
+      continue;
+    }
+    const a = item(s.calls, 0), b = item(s.calls, s.calls.length - 1);
+    if (a.dep === null || b.arr === null)
+      continue;
+    let from = "";
+    if (last !== null) {
+      const walk = walked > 0 ? ` walk ${duration(walked)}` : "";
+      parts.push(`‖${buffer(a.dep - now, minTransfer)}${walk}‖`);
+      if (name(a.station) !== name(last[0]))
+        from = ` ${name(a.station)}`;
+    } else if (start !== null && c.steps[0]?.kind === "ride" && name(a.station) !== name(start)) {
+      from = ` ${name(a.station)}`;
+    }
+    if (ride === rejoin) {
+      parts.push(`${clock(a.dep)}${from} ${trainName(item(trips, s.trip))} (back on plan)`);
+      return parts.join(" ");
+    }
+    parts.push(`${clock(a.dep)}${from} ${trainName(item(trips, s.trip))} → ${clock(b.arr)} ${name(b.station)}`);
+    last = [b.station, b.arr];
+    now = Math.max(now, b.arr);
+    walked = 0;
+    ride++;
+  }
+  parts.push(...walks(c.steps.slice(final + 1)));
+  return parts.join(" ");
+}
+function piecesOf(c, names, trips, minTransfer, clock, fallback = null) {
+  const name = (s) => item(names, s);
+  const out = [];
+  let here = fallback?.start ?? null;
+  let now = here?.[1] ?? -Infinity;
+  let ride = 0;
+  for (const s of c.steps) {
+    if (s.kind === "walk") {
+      const start = here === null ? s.start : here[1];
+      const end = start + s.end - s.start;
+      out.push({
+        kind: "walk",
+        info: `walk ${duration(s.end - s.start)} to ${name(s.to)}`,
+        warn: false,
+        trip: null,
+        raw: [
+          [start, s.from],
+          [end, s.to]
+        ]
+      });
+      if (here !== null) {
+        here = [s.to, end];
+        now = Math.max(now, end);
+      }
+      continue;
+    }
+    const a = s.calls[0], b = s.calls[s.calls.length - 1];
+    if (!a || !b || a.dep === null || b.arr === null)
+      continue;
+    if (here !== null) {
+      const wait = a.dep - now;
+      const missed = ride === 0;
+      out.push({
+        kind: "wait",
+        info: missed ? `${duration(wait)} at ${name(a.station)} after the missed train` : `${buffer(wait, minTransfer)} at ${name(a.station)}`,
+        warn: !missed && wait < minTransfer,
+        trip: null,
+        raw: [
+          [Math.min(here[1], a.dep), a.station],
+          [Math.max(here[1], a.dep), a.station]
+        ]
+      });
+    }
+    if (ride === fallback?.until)
+      break;
+    const raw = [];
+    s.calls.forEach((call, k) => {
+      if (k > 0 && call.arr !== null)
+        raw.push([call.arr, call.station]);
+      if (k < s.calls.length - 1 && call.dep !== null)
+        raw.push([call.dep, call.station]);
+    });
+    out.push({
+      kind: "ride",
+      info: `${item(trips, s.trip)} · ${clock(a.dep)} ${name(a.station)} → ${clock(b.arr)} ${name(b.station)}`,
+      warn: false,
+      trip: s.trip,
+      raw
+    });
+    here = [b.station, b.arr];
+    now = Math.max(now, b.arr);
+    ride++;
+  }
+  return out;
+}
+
 // best.ts
 function boardAt(s) {
   const t = item(s.calls, 0).dep;
@@ -803,140 +944,6 @@ function search(pieces, network, stations, limits, needs, maxNodes, every) {
   return { found, complete };
 }
 
-// connections.ts
-function duration(ms) {
-  const m = Math.round(ms / 60000);
-  return m >= 60 ? `${String(Math.floor(m / 60))}h${String(m % 60).padStart(2, "0")}` : `${String(m)}m`;
-}
-function buffer(ms, minTransfer) {
-  if (ms < 0)
-    return `missed ${duration(-ms)}✗`;
-  return `${duration(ms)}${ms < minTransfer ? "⚠" : ""}`;
-}
-var trainName = (trip) => trip.split(" → ")[0] ?? trip;
-function signature(steps) {
-  return steps.map((s) => {
-    if (s.kind === "walk")
-      return `w${String(s.from)}>${String(s.to)}@${String(s.start)}`;
-    const a = s.calls[0], b = s.calls[s.calls.length - 1];
-    return `${String(s.trip)}:${String(a?.station)}@${String(a?.dep)}>${String(b?.station)}@${String(b?.arr)}`;
-  }).join(" ");
-}
-function signatureOfPieces(pieces) {
-  return pieces.flatMap((p) => {
-    const a = p.raw[0], b = p.raw[p.raw.length - 1];
-    if (!a || !b || p.kind === "wait")
-      return [];
-    if (p.kind === "walk")
-      return [`w${String(a[1])}>${String(b[1])}@${String(a[0])}`];
-    return [`${String(p.trip)}:${String(a[1])}@${String(a[0])}>${String(b[1])}@${String(b[0])}`];
-  }).join(" ");
-}
-function header(c, minTransfer, clock) {
-  const min = c.slack === null ? "direct" : `min ${buffer(c.slack, minTransfer)}`;
-  return `${clock(c.departure)} → ${clock(c.arrival)}  ${duration(c.arrival - c.departure)}  ${String(c.changes)}×  ${min}`;
-}
-var inListOrder = (chains, keyOf2) => chains.map((i) => [keyOf2(i), i]).sort(([a, i], [b, j]) => Number(a.missed) - Number(b.missed) || a.departure - b.departure || a.arrival - b.arrival || i - j).map(([, i]) => i);
-function route(c, names, trips, minTransfer, clock, rejoin = null, start = null) {
-  const name = (s) => item(names, s);
-  const rides = c.steps.flatMap((s, i) => s.kind === "ride" ? [i] : []);
-  const [first, final] = [rides[0] ?? 0, rides[rides.length - 1] ?? 0];
-  const walks = (steps) => steps.flatMap((s) => s.kind === "walk" ? [`walk ${duration(s.end - s.start)} to ${name(s.to)}`] : []);
-  const parts = walks(c.steps.slice(0, first));
-  let last = null;
-  let walked = 0;
-  let ride = 0;
-  for (const s of c.steps) {
-    if (s.kind === "walk") {
-      walked += s.end - s.start;
-      continue;
-    }
-    const a = item(s.calls, 0), b = item(s.calls, s.calls.length - 1);
-    if (a.dep === null || b.arr === null)
-      continue;
-    let from = "";
-    if (last !== null) {
-      const walk = walked > 0 ? ` walk ${duration(walked)}` : "";
-      parts.push(`‖${buffer(a.dep - last[1] - walked, minTransfer)}${walk}‖`);
-      if (name(a.station) !== name(last[0]))
-        from = ` ${name(a.station)}`;
-    } else if (start !== null && c.steps[0]?.kind === "ride" && name(a.station) !== name(start)) {
-      from = ` ${name(a.station)}`;
-    }
-    if (ride === rejoin) {
-      parts.push(`${clock(a.dep)}${from} ${trainName(item(trips, s.trip))} (back on plan)`);
-      return parts.join(" ");
-    }
-    parts.push(`${clock(a.dep)}${from} ${trainName(item(trips, s.trip))} → ${clock(b.arr)} ${name(b.station)}`);
-    last = [b.station, b.arr];
-    walked = 0;
-    ride++;
-  }
-  parts.push(...walks(c.steps.slice(final + 1)));
-  return parts.join(" ");
-}
-function piecesOf(c, names, trips, minTransfer, clock, fallback = null) {
-  const name = (s) => item(names, s);
-  const out = [];
-  let here = fallback?.start ?? null;
-  let ride = 0;
-  for (const s of c.steps) {
-    if (s.kind === "walk") {
-      const start = here === null ? s.start : here[1];
-      const end = start + s.end - s.start;
-      out.push({
-        kind: "walk",
-        info: `walk ${duration(s.end - s.start)} to ${name(s.to)}`,
-        warn: false,
-        trip: null,
-        raw: [
-          [start, s.from],
-          [end, s.to]
-        ]
-      });
-      if (here !== null)
-        here = [s.to, end];
-      continue;
-    }
-    const a = s.calls[0], b = s.calls[s.calls.length - 1];
-    if (!a || !b || a.dep === null || b.arr === null)
-      continue;
-    if (here !== null) {
-      const wait = a.dep - here[1];
-      const missed = ride === 0;
-      out.push({
-        kind: "wait",
-        info: missed ? `${duration(wait)} at ${name(a.station)} after the missed train` : `${buffer(wait, minTransfer)} at ${name(a.station)}`,
-        warn: !missed && wait < minTransfer,
-        trip: null,
-        raw: [
-          [Math.min(here[1], a.dep), a.station],
-          [Math.max(here[1], a.dep), a.station]
-        ]
-      });
-    }
-    if (ride === fallback?.until)
-      break;
-    const raw = [];
-    s.calls.forEach((call, k) => {
-      if (k > 0 && call.arr !== null)
-        raw.push([call.arr, call.station]);
-      if (k < s.calls.length - 1 && call.dep !== null)
-        raw.push([call.dep, call.station]);
-    });
-    out.push({
-      kind: "ride",
-      info: `${item(trips, s.trip)} · ${clock(a.dep)} ${name(a.station)} → ${clock(b.arr)} ${name(b.station)}`,
-      warn: false,
-      trip: s.trip,
-      raw
-    });
-    here = [b.station, b.arr];
-    ride++;
-  }
-  return out;
-}
-
 // fallback.ts
 var WINDOW = 2 * 60 * 60000;
 var EXTRA = 60 * 60000;
@@ -945,17 +952,18 @@ var SHOWN = 3;
 function transfers(c) {
   const out = [];
   let arrived = null;
-  let walked = 0;
+  let now = -Infinity;
   for (const s of c.steps) {
     if (s.kind === "walk") {
-      walked += s.end - s.start;
+      now = Math.max(now, s.end);
       continue;
     }
     const board = item(s.calls, 0), alight = item(s.calls, s.calls.length - 1);
     if (arrived !== null && board.dep !== null)
-      out.push({ station: arrived[0], arrival: arrived[1], departure: board.dep, ready: arrived[1] + walked });
-    arrived = alight.arr === null ? null : [alight.station, alight.arr];
-    walked = 0;
+      out.push({ station: arrived[0], arrival: arrived[1], departure: board.dep, ready: now });
+    if (alight.arr !== null)
+      now = Math.max(now, alight.arr);
+    arrived = [alight.station, now];
   }
   return out;
 }
@@ -1469,6 +1477,275 @@ function stretch(raw, heights, from, to) {
     push(b.k > to ? on(a.pt, b.pt, item(raw, to)[0]) : b.pt);
   }
   return cut;
+}
+
+// raptor.ts
+var capped = (slack) => Math.min(slack ?? ENOUGH_BUFFER, ENOUGH_BUFFER);
+var covers2 = (a, b) => (a & b) === b;
+function dominates(a, b, timed, origin) {
+  return a.dep >= b.dep && (covers2(b.met, timed) ? a.arr <= b.arr : a.arr === b.arr) && a.now <= b.now && a.rides <= b.rides && capped(a.slack) >= capped(b.slack) && covers2(a.met, b.met) && (!a.walked || b.walked) && (a.first === origin || a.first === b.first);
+}
+var same = (a, b) => a.dep === b.dep && a.arr === b.arr && a.now === b.now && a.rides === b.rides && capped(a.slack) === capped(b.slack) && a.met === b.met && a.walked === b.walked && a.first === b.first;
+function joinedRuns(pieces, network2) {
+  const byTrip = new Map;
+  for (const p of network2.map((pi) => item(pieces, pi))) {
+    if (p.trip === null)
+      continue;
+    const calls = callsOf(p.raw);
+    const at = (points) => {
+      const out = new Set;
+      let call = -1;
+      p.raw.forEach(([, s], i) => {
+        if (p.raw[i - 1]?.[1] !== s)
+          call++;
+        if (points.includes(i))
+          out.add(call);
+      });
+      return out;
+    };
+    const list = byTrip.get(p.trip) ?? [];
+    byTrip.set(p.trip, list);
+    list.push({ span: p.span, run: { trip: p.trip, calls, skips: at(p.skips), setdowns: at(p.setdowns) } });
+  }
+  const runs = [];
+  for (const list of byTrip.values()) {
+    list.sort((a, b) => (a.span?.[0] ?? 0) - (b.span?.[0] ?? 0));
+    let current = null;
+    for (const next of list) {
+      const end = current?.span?.[1];
+      if (current && end !== undefined && end === next.span?.[0]) {
+        const n = current.run.calls.length - 1;
+        const joint = { ...item(current.run.calls, n), dep: item(next.run.calls, 0).dep };
+        current.run = {
+          trip: current.run.trip,
+          calls: [...current.run.calls.slice(0, n), joint, ...next.run.calls.slice(1)],
+          skips: new Set([...current.run.skips, ...[...next.run.skips].map((k) => k + n)]),
+          setdowns: new Set([
+            ...[...current.run.setdowns].filter((k) => k !== n),
+            ...[...next.run.setdowns].map((k) => k + n)
+          ])
+        };
+        current.span = [current.span?.[0] ?? 0, next.span[1]];
+      } else {
+        if (current)
+          runs.push(current.run);
+        current = { span: next.span, run: next.run };
+      }
+    }
+    if (current)
+      runs.push(current.run);
+  }
+  return runs;
+}
+function bestConnections(pieces, network2, limits, needs) {
+  const runs = joinedRuns(pieces, network2);
+  const walks = new Map;
+  for (const p of network2.map((pi) => item(pieces, pi))) {
+    if (p.kind !== "walk")
+      continue;
+    const [a, b] = [item(p.raw, 0), item(p.raw, p.raw.length - 1)];
+    const from = walks.get(a[1]) ?? new Map;
+    walks.set(a[1], from);
+    from.set(b[1], Math.min(from.get(b[1]) ?? Infinity, b[0] - a[0]));
+  }
+  const { origin, destination, missedBy, maxDuration, maxChanges, lowerBound: lb } = limits;
+  const bit = (k) => 1 << k;
+  const all = (1 << needs.length) - 1;
+  const atStation = (s) => needs.reduce((m, n, k) => n.kind === "station" && n.station === s ? m | bit(k) : m, 0);
+  const staying = (s, from, to) => needs.reduce((m, n, k) => n.kind === "stay" && n.station === s && from <= n.at && n.at <= to ? m | bit(k) : m, 0);
+  const stretch2 = (trip, a, b) => needs.reduce((m, n, k) => n.kind === "ride" && n.trip === trip && n.from === a.station && n.at === a.dep && n.to === b.station && n.until === b.arr ? m | bit(k) : m, 0);
+  const walking = (from, to, start2) => needs.reduce((m, n, k) => n.kind === "walk" && n.from === from && n.to === to && n.at === start2 ? m | bit(k) : m, 0);
+  const timedAt = new Map;
+  const walkedFrom = new Map;
+  for (const [from, tos] of walks)
+    for (const to of tos.keys())
+      entry(walkedFrom, to, () => []).push(from);
+  needs.forEach((n, k) => {
+    if (n.kind !== "walk" && n.kind !== "stay")
+      return;
+    const at = n.kind === "walk" ? n.from : n.station;
+    const seen = new Set([at]);
+    for (const queue = [at];queue.length > 0; ) {
+      const s = item(queue, queue.length - 1);
+      queue.pop();
+      timedAt.set(s, (timedAt.get(s) ?? 0) | bit(k));
+      for (const f of walkedFrom.get(s) ?? []) {
+        if (seen.has(f))
+          continue;
+        seen.add(f);
+        queue.push(f);
+      }
+    }
+  });
+  const timedFor = (l) => timedAt.get(l.station) ?? 0;
+  const bags = new Map;
+  const keep = (l) => {
+    const bag = bags.get(l.station) ?? [];
+    if (bag.some((o) => dominates(o, l, timedFor(l), origin) && !same(o, l)))
+      return false;
+    bags.set(l.station, bag.filter((o) => !(dominates(l, o, timedFor(o), origin) && !same(l, o))));
+    bags.get(l.station)?.push(l);
+    return true;
+  };
+  const arrived = [];
+  const start = {
+    dep: 0,
+    arr: 0,
+    now: 0,
+    rides: 0,
+    slack: null,
+    met: atStation(origin),
+    walked: false,
+    station: origin,
+    first: origin,
+    step: null,
+    prev: null
+  };
+  let fresh = [start];
+  for (const [to, d] of walks.get(origin) ?? []) {
+    if (to === destination)
+      continue;
+    fresh.push({
+      ...start,
+      arr: d,
+      met: start.met | atStation(to),
+      walked: true,
+      station: to,
+      first: to,
+      step: { kind: "walk", from: origin, to, start: 0, end: d },
+      prev: start
+    });
+  }
+  for (let round = 1;round <= maxChanges + 1 && fresh.length > 0; round++) {
+    const boarding = new Map;
+    for (const l of fresh)
+      (boarding.get(l.station) ?? boarding.set(l.station, []).get(l.station))?.push(l);
+    const next = [];
+    for (const run of runs) {
+      let aboard = [];
+      run.calls.forEach((c, j) => {
+        if (aboard.length) {
+          const prev = item(run.calls, j - 1);
+          const arr = c.arr;
+          if (arr === null || c.station === origin)
+            aboard = [];
+          else
+            aboard = aboard.filter((a) => arr >= a.boarded && arr <= a.dep + maxDuration && c.station !== a.from.first);
+          const passed = run.skips.has(j);
+          for (const a of aboard) {
+            a.met |= stretch2(run.trip, prev, c);
+            if (!passed)
+              a.met |= atStation(c.station);
+          }
+          for (const a of aboard) {
+            if (passed || arr === null)
+              continue;
+            if (lb !== null && !((lb[c.station] ?? Infinity) < a.bound))
+              continue;
+            const calls = run.calls.slice(a.board, j + 1);
+            const step = {
+              kind: "ride",
+              trip: run.trip,
+              calls,
+              passes: calls.flatMap((_, k) => run.skips.has(a.board + k) ? [k] : [])
+            };
+            const label = {
+              dep: a.dep,
+              arr,
+              now: Math.max(a.now, arr),
+              rides: round,
+              slack: a.slack,
+              met: a.met,
+              walked: false,
+              station: c.station,
+              first: a.from.first,
+              step,
+              prev: a.from
+            };
+            if (!keep(label))
+              continue;
+            if (c.station === destination)
+              arrived.push(label);
+            else
+              next.push(label);
+          }
+          if (!passed && arr !== null && c.dep !== null)
+            for (const a of aboard)
+              a.met |= staying(c.station, arr, c.dep);
+        }
+        const boarded = c.dep;
+        if (boarded === null || run.skips.has(j) || run.setdowns.has(j))
+          return;
+        for (const l of boarding.get(c.station) ?? []) {
+          let dep, now, slack, met;
+          if (l.rides === 0) {
+            const out = boarded - (l.walked ? l.arr : 0);
+            if (out < limits.from || out > limits.until)
+              continue;
+            dep = out;
+            now = boarded;
+            slack = null;
+            met = l.walked ? l.met | walking(origin, l.station, out) | staying(l.station, boarded, boarded) : l.met;
+          } else {
+            if (boarded < l.now - missedBy)
+              continue;
+            dep = l.dep;
+            now = l.now;
+            slack = Math.min(l.slack ?? Infinity, boarded - l.now);
+            met = l.met | staying(l.station, Math.min(l.arr, boarded), Math.max(l.arr, boarded));
+          }
+          met |= atStation(c.station);
+          const bound = lb === null ? Infinity : lb[c.station] ?? -Infinity;
+          aboard.push({ from: l, board: j, boarded, dep, now, slack, met, bound });
+        }
+      });
+    }
+    const walked = [];
+    for (const l of next) {
+      for (const [to, d] of walks.get(l.station) ?? []) {
+        const end = l.arr + d;
+        if (end > l.dep + maxDuration || to === origin || to === l.first)
+          continue;
+        const label = {
+          dep: l.dep,
+          arr: end,
+          now: Math.max(l.now, end),
+          rides: l.rides,
+          slack: l.slack,
+          met: l.met | staying(l.station, l.arr, l.arr) | walking(l.station, to, l.arr) | atStation(to),
+          walked: true,
+          station: to,
+          first: l.first,
+          step: { kind: "walk", from: l.station, to, start: l.arr, end },
+          prev: l
+        };
+        if (to === destination) {
+          if (keep(label))
+            arrived.push(label);
+        } else if (keep(label))
+          walked.push(label);
+      }
+    }
+    fresh = [...next, ...walked].filter((l) => bags.get(l.station)?.includes(l));
+  }
+  const done = (bags.get(destination) ?? []).filter((l) => arrived.includes(l) && covers2(l.met, all));
+  const key = (l) => [l.dep, l.arr, l.rides, capped(l.slack)];
+  const beaten = (b) => done.some((a) => {
+    const [x, y] = [key(a), key(b)];
+    return x.some((v, k) => v !== y[k]) && x[0] >= y[0] && x[1] <= y[1] && x[2] <= y[2] && x[3] >= y[3];
+  });
+  const found = done.filter((l) => !beaten(l)).map((l) => connection(l));
+  found.sort((a, b) => b.departure - a.departure || a.arrival - b.arrival);
+  return found;
+  function connection(l) {
+    const steps = [];
+    for (let at = l;at?.step; at = at.prev)
+      steps.unshift(at.step);
+    const first = steps[0];
+    if (first?.kind === "walk")
+      steps[0] = { ...first, start: l.dep, end: l.dep + first.end };
+    return { steps, departure: l.dep, arrival: l.arr, changes: l.rides - 1, slack: l.slack };
+  }
 }
 
 // plot.ts
@@ -2054,14 +2331,13 @@ function withBest(n) {
   if (n === null)
     return null;
   const key = JSON.stringify(n.needs);
-  let found = searched.get(key);
-  if (found === undefined) {
-    const { found: conns, complete } = bestThrough(D.pieces, D.network, D.names.length, D.limits, n.needs);
-    found = { chains: inListOrder(conns.map(chainOf), listKey), complete };
-    searched.set(key, found);
+  let chains = searched.get(key);
+  if (chains === undefined) {
+    chains = inListOrder(bestConnections(D.pieces, D.network, D.limits, n.needs).map(chainOf), listKey);
+    searched.set(key, chains);
     applyHeights(D, metricIndex);
   }
-  return { ...n, ...found };
+  return { ...n, chains };
 }
 function chainOf(c) {
   const listed2 = listedBySignature.get(signature(c.steps));
@@ -2372,7 +2648,7 @@ ${esc(route2).replaceAll(" ‖", `
     return;
   }
   const n = String(list.length);
-  panelTitle.textContent = candidates ? (picks.length > 1 ? `${n} best connections pass all ${String(picks.length)}` : `${n} best connections pass it`) + (candidates.complete ? "" : " (search cut short)") : `${n} best connections`;
+  panelTitle.textContent = candidates ? picks.length > 1 ? `${n} best connections pass all ${String(picks.length)}` : `${n} best connections pass it` : `${n} best connections`;
   details.replaceChildren();
   const shown = list.slice(0, MAX_LISTED);
   want(shown);

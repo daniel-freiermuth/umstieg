@@ -1070,3 +1070,33 @@ describe("fallbacks, as the server finds them", () => {
     ]);
   });
 });
+
+// Origin: bug — transfers() put a change at its own arrival, not the latest time reached, hunter review round 788 on PR #142; data invented
+test("a change after a walk ending later than the next train's arrival is there from the walk's end", () => {
+  // 10:00 → 10:30 at 1, walk 10m to 2 (10:40), 10:38 → 10:39 at 4, 10:35 → 10:50: at 4 from 10:40.
+  const ride = (trip: number, from: number, dep: string, to: number, arr: string): Step => ({
+    kind: "ride",
+    trip,
+    passes: [],
+    calls: [
+      { station: from, arr: null, dep: ms(dep) },
+      { station: to, arr: ms(arr), dep: null },
+    ],
+  });
+  const walked: Connection = {
+    steps: [
+      ride(0, 0, "10:00", 1, "10:30"),
+      { kind: "walk", from: 1, to: 2, start: ms("10:30"), end: ms("10:40") },
+      ride(1, 2, "10:38", 4, "10:39"),
+      ride(2, 4, "10:35", 3, "10:50"),
+    ],
+    departure: ms("10:00"),
+    arrival: ms("10:50"),
+    changes: 2,
+    slack: -ms("00:05"),
+  };
+  expect(transfers(walked)).toEqual([
+    { station: 1, arrival: ms("10:30"), departure: ms("10:38"), ready: ms("10:40") },
+    { station: 4, arrival: ms("10:40"), departure: ms("10:35"), ready: ms("10:40") },
+  ]);
+});

@@ -100,6 +100,73 @@ describe("words", () => {
       "09:00 ICE 374 → 11:00 Mannheim, Hauptbahnhof ‖3m⚠‖ 11:03 ICE 593 → 14:00 Hamburg Hbf",
     );
   });
+
+  test("a change's buffer counts from the latest time reached, as the header's: a loop doesn't make a miss look less missed", () => {
+    // ICE 374 reaches Mannheim at 12:00; out and back (11:59 → 12:00 Hamburg, 11:58 → 11:59
+    // Mannheim) and ICE 593 at 11:56, missed by 4 after 12:00, not by 3 after 11:59.
+    const ride = (trip: number, from: number, dep: number, to: number, arr: number): Connection["steps"][number] => ({
+      kind: "ride",
+      trip,
+      passes: [],
+      calls: [
+        { station: from, arr: null, dep: dep * M },
+        { station: to, arr: arr * M, dep: null },
+      ],
+    });
+    const loop: Connection = {
+      steps: [ride(0, 1, 600, 2, 720), ride(1, 2, 719, 4, 720), ride(0, 4, 718, 2, 719), ride(1, 2, 716, 4, 840)],
+      departure: 600 * M,
+      arrival: 840 * M,
+      changes: 3,
+      slack: -4 * M,
+    };
+    expect(header(loop, 5 * M, clock)).toContain("min missed 4m✗");
+    expect(route(loop, names, trips, 5 * M, clock)).toBe(
+      "10:00 ICE 374 → 12:00 Mannheim, Hauptbahnhof ‖missed 1m✗‖ 11:59 ICE 593 → 12:00 Hamburg Hbf ‖missed 2m✗‖ 11:58 ICE 374 → 11:59 Mannheim, Hauptbahnhof ‖missed 4m✗‖ 11:56 ICE 593 → 14:00 Hamburg Hbf",
+    );
+    const waits = piecesOf(loop, names, trips, 5 * M, clock).filter((p) => p.kind === "wait");
+    expect(waits.map((p) => [p.info, p.warn])).toEqual([
+      ["missed 1m✗ at Mannheim, Hauptbahnhof", true],
+      ["missed 2m✗ at Hamburg Hbf", true],
+      ["missed 4m✗ at Mannheim, Hauptbahnhof", true],
+    ]);
+  });
+
+  test("a change's buffer counts from the end of an earlier walk too, as McRAPTOR's slack and the drawn waits", () => {
+    // Origin: bug — route() forgot a walk end at the next change, review finding 4776743879 on PR #142; data invented
+    // 10:00 → 10:30 Bus stop, walk 10m to Mannheim (10:40), 10:38 → 10:39 Hamburg, 10:35 →
+    // 10:50: the last change is missed by 5 after 10:40, not by 4 after 10:39.
+    const ride = (trip: number, from: number, dep: number, to: number, arr: number): Connection["steps"][number] => ({
+      kind: "ride",
+      trip,
+      passes: [],
+      calls: [
+        { station: from, arr: null, dep: dep * M },
+        { station: to, arr: arr * M, dep: null },
+      ],
+    });
+    const walked: Connection = {
+      steps: [
+        ride(0, 0, 600, 1, 630),
+        { kind: "walk", from: 1, to: 2, start: 630 * M, end: 640 * M },
+        ride(1, 2, 638, 4, 639),
+        ride(0, 4, 635, 3, 650),
+      ],
+      departure: 600 * M,
+      arrival: 650 * M,
+      changes: 2,
+      slack: -5 * M,
+    };
+    expect(header(walked, 3 * M, clock)).toContain("min missed 5m✗");
+    expect(route(walked, names, trips, 3 * M, clock)).toBe(
+      "10:00 ICE 374 → 10:30 Bus stop ‖missed 2m✗ walk 10m‖ 10:38 Mannheim, Hauptbahnhof ICE 593 → 10:39 Hamburg Hbf ‖missed 5m✗‖ 10:35 ICE 374 → 10:50 Mannheim Bahnsteig 9",
+    );
+    const waits = piecesOf(walked, names, trips, 3 * M, clock).filter((p) => p.kind === "wait");
+    expect(waits.map((p) => [p.info, p.warn])).toEqual([
+      ["missed 2m✗ at Mannheim, Hauptbahnhof", true],
+      ["missed 5m✗ at Hamburg Hbf", true],
+    ]);
+  });
 });
 
 describe("pieces", () => {

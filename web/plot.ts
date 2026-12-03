@@ -27,7 +27,7 @@ import {
   tickStep,
   zoom,
 } from "./geometry";
-import { type Connection, type Need, bestThrough } from "./best";
+import type { Connection, Need } from "./best";
 import {
   type Drawn,
   type ListKey,
@@ -41,6 +41,7 @@ import {
 } from "./connections";
 import { Fallbacks, WINDOW, arrive, transfers } from "./fallback";
 import { type Narrowed, type Picked, atHeights, narrow, pinAfter, reachedOver, toggle } from "./picks";
+import { bestConnections } from "./raptor";
 import {
   type Reach,
   type Ride,
@@ -810,26 +811,23 @@ function applyPicks(): void {
 
 /**
  * The picks together with the best connections passing all of them, found
- * in the page over the drawn network (best.ts): the server's listed ones,
+ * in the page over the drawn network (raptor.ts): the server's listed ones,
  * and others beaten overall but best through the picks. Searches are kept.
  */
 interface Candidates extends Narrowed {
   chains: number[];
-  /** Whether the search finished (it is cut short past a step limit). */
-  complete: boolean;
 }
-const searched = new Map<string, { chains: number[]; complete: boolean }>();
+const searched = new Map<string, number[]>();
 function withBest(n: Narrowed | null): Candidates | null {
   if (n === null) return null;
   const key = JSON.stringify(n.needs);
-  let found = searched.get(key);
-  if (found === undefined) {
-    const { found: conns, complete } = bestThrough(D.pieces, D.network, D.names.length, D.limits, n.needs);
-    found = { chains: inListOrder(conns.map(chainOf), listKey), complete };
-    searched.set(key, found);
+  let chains = searched.get(key);
+  if (chains === undefined) {
+    chains = inListOrder(bestConnections(D.pieces, D.network, D.limits, n.needs).map(chainOf), listKey);
+    searched.set(key, chains);
     applyHeights(D, metricIndex);
   }
-  return { ...n, ...found };
+  return { ...n, chains };
 }
 
 /** The connection's index in `D.chains`: a listed one's, else a new one, drawn and described here. */
@@ -1172,8 +1170,9 @@ function renderPanel(): void {
   }
   const n = String(list.length);
   panelTitle.textContent = candidates
-    ? (picks.length > 1 ? `${n} best connections pass all ${String(picks.length)}` : `${n} best connections pass it`) +
-      (candidates.complete ? "" : " (search cut short)")
+    ? picks.length > 1
+      ? `${n} best connections pass all ${String(picks.length)}`
+      : `${n} best connections pass it`
     : `${n} best connections`;
   details.replaceChildren();
   // The first ones: the rest takes picks to narrow down, not scrolling.
