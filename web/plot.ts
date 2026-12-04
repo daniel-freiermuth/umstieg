@@ -20,9 +20,12 @@ import {
 } from "./geometry";
 import type { Connection, Need } from "./model";
 import { type Drawn, type ListKey, duration, header, inListOrder, piecesOf, route, signature } from "./connections";
-import { Fallbacks, arrive, fallbackLines, transfers } from "./fallback";
+import { arrive, fallbackLines, transfers } from "./fallback";
+import { Lanes, type Reply } from "./lanes";
 import { type Narrowed, type Picked, atHeights, narrow, pinAfter, reachedOver, toggle } from "./picks";
-import { beats, bestConnections } from "./raptor";
+import { beats } from "./raptor";
+import { type Answer, type Ask, type ToWorker, clockIn } from "./search";
+import SearchWorker from "./search.worker?worker&inline";
 import {
   type Reach,
   type Ride,
@@ -93,14 +96,7 @@ interface View {
 }
 
 const D = load(decodeData(parseJson(byId("data", HTMLScriptElement).text), "data"));
-const clockFmt = new Intl.DateTimeFormat("en-GB", {
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-  timeZone: D.tz,
-  timeZoneName: "short",
-});
-const clock = (ms: number): string => clockFmt.format(ms);
+const clock = clockIn(D.tz);
 /** When connection `i` leaves: the earliest point of its pieces. */
 const departureOf = (i: number): number =>
   Math.min(...item(D.chains, i).pieces.map((pi) => item(D.pieces, pi).raw[0]?.[0] ?? Infinity));
@@ -113,50 +109,95 @@ const listKey = (i: number): ListKey => ({
   departure: departureOf(i),
   arrival: arrivalOf(i),
 });
-/** Fallbacks of the connections, over the network (which holds every fallback's stretches). */
-const alternatives = new Fallbacks({
-  pieces: D.pieces,
-  network: D.network,
-  limits: D.limits,
-  names: D.names,
-  trips: D.trips,
-  clock,
+/**
+ * The searches (McRAPTOR for the list and the picks, the selection's
+ * fallbacks) run in a worker (search.worker.ts), so the page stays
+ * responsive while they do. Each lane takes only the answer to its latest
+ * request: "list" (the best connections, once), "picks" (the best through
+ * the picks), "detail" (the selection's fallbacks). A search that fails says
+ * so where its answer would show, until asked again.
+ */
+const worker = new SearchWorker();
+const lanes = new Lanes<Ask, Answer>((request) => {
+  worker.postMessage({ kind: "ask", ...request } satisfies ToWorker);
 });
+worker.addEventListener("message", (e: MessageEvent<Reply<Answer>>) => {
+  lanes.receive(e.data);
+});
+// The worker failing outside a search (it could not start, say): no answer awaited will come.
+worker.addEventListener("error", (e) => {
+  lanes.failAll(e.message);
+});
+worker.postMessage({
+  kind: "ground",
+  ground: {
+    pieces: D.pieces.map(({ kind, trip, raw, skips, setdowns, span }) => ({ kind, trip, raw, skips, setdowns, span })),
+    network: D.network,
+    limits: D.limits,
+    names: D.names,
+    trips: D.trips,
+    tz: D.tz,
+  },
+} satisfies ToWorker);
 
 /** Each connection as found, by its index in `D.chains`: its route and fallbacks are worked out when shown. */
 const found: Connection[] = [];
 const bySignature = new Map<string, number>();
 /**
  * The best connections, feasible first, each by departure: what the panel
- * lists without picks. They come first in `D.chains`; those found through
- * picks follow.
+ * lists without picks, null until found. They come first in `D.chains`
+ * (`nListed` of them); those found through picks follow.
  */
-const listed = inListOrder(bestConnections(D.pieces, D.network, D.limits, []).map(chainOf), listKey);
-const LISTED = D.chains.length;
+let listed: number[] | null = null;
+let nListed = 0;
+/** Why the list's search failed, if it did. */
+let listFailed: string | null = null;
 
 /** Connections listed in the panel at most. */
 const MAX_LISTED = 200;
 const routeOf = (i: number): string => route(item(found, i), D.names, D.trips, D.limits.minTransfer, clock);
-/** The connection's route and fallbacks per change (over the network, which holds every fallback's stretches), worked out when first shown. */
-function detailOf(i: number): Detail {
+/** The connection whose fallbacks were asked for last. */
+let detailAsked: number | null = null;
+/** The connection whose fallbacks' search failed, and why: asked again once it is selected again. */
+let detailFailed: { i: number; why: string } | null = null;
+/**
+ * The connection's route and fallbacks per change (over the network, which
+ * holds every fallback's stretches), asked of the worker when first shown:
+ * null until they come, or if their search failed (`detailFailed`).
+ */
+function detailOf(i: number): Detail | null {
   const known = D.details.get(i);
   if (known) return known;
+  if (detailFailed?.i === i || (detailAsked === i && lanes.pending("detail"))) return null;
+  detailAsked = i;
+  detailFailed = null;
   const c = item(found, i);
-  const changes = transfers(c).map((t, change) => ({
-    at: item(D.names, t.station),
-    fallbacks: alternatives.forChange(c, change).map((a) => ({
-      at: item(D.names, a.station),
-      line: a.line,
-      pieces: a.pieces.map(addPiece),
-      arrive: arrive(a.lands, c.arrival, clock),
-      missed: a.missed,
-    })),
-  }));
-  const detail = { route: routeOf(i), changes };
-  D.details.set(i, detail);
-  // The fallbacks' pieces drawn at the chosen heights.
-  applyHeights(D, metricIndex);
-  return detail;
+  lanes.ask(
+    "detail",
+    { kind: "fallbacks", plan: c },
+    (answer) => {
+      if (answer.kind !== "fallbacks") return;
+      const changes = transfers(c).map((t, change) => ({
+        at: item(D.names, t.station),
+        fallbacks: (answer.changes[change] ?? []).map((a) => ({
+          at: item(D.names, a.station),
+          line: a.line,
+          pieces: a.pieces.map(addPiece),
+          arrive: arrive(a.lands, c.arrival, clock),
+          missed: a.missed,
+        })),
+      }));
+      D.details.set(i, { route: routeOf(i), changes });
+      // The fallbacks' pieces drawn at the chosen heights.
+      applyHeights(D, metricIndex);
+      refresh();
+    },
+    (why) => {
+      detailFailed = { i, why };
+      refresh();
+    },
+  );
+  return null;
 }
 /** A piece the page draws itself; the search runs over `D.network`, which these never join. */
 function addPiece(p: Drawn): Piece {
@@ -171,6 +212,7 @@ const tip = byId("tip", HTMLDivElement);
 const details = byId("details", HTMLDivElement);
 const panelTitle = byId("panel-title", HTMLHeadingElement);
 const picksEl = byId("picks", HTMLDivElement);
+const panel = byId("panel", HTMLElement);
 // Axis ticks: the legend names the zone. Times in texts carry it themselves ("08:10 CET").
 const tickFmt = new Intl.DateTimeFormat(undefined, {
   hour: "2-digit",
@@ -713,13 +755,20 @@ byId("reset", HTMLButtonElement).addEventListener("click", () => {
 // what is reachable through each. One connection left is selected directly.
 function choose(target: Target | Picked): void {
   picks = toggle(picks, asPick(target));
-  // A rebuilt model is drawn: the hover handlers use the drawn one, and so
-  // does the hover, so the connections just found count on it at once.
-  if (applyPicks()) {
-    if (model && hoverTarget && isTarget(hoverTarget))
-      hoverTarget = againIn(hoverTarget, model.targets, model.stationTarget);
-    render();
-  } else refresh();
+  applyPicks();
+  refresh();
+}
+/**
+ * Connections just found (the list's or the picks' search) are drawn and
+ * counted on hover at once: the model is rebuilt and drawn, as the hover
+ * handlers use the drawn one, and so does the hover.
+ */
+function foundMore(): void {
+  applyHeights(D, metricIndex);
+  buildModel();
+  if (model && hoverTarget && isTarget(hoverTarget))
+    hoverTarget = againIn(hoverTarget, model.targets, model.stationTarget);
+  render();
 }
 /** A line's or station's hover, not a fallback's: the model has it. */
 const isTarget = (h: Hover): h is Target => "id" in h;
@@ -732,38 +781,74 @@ const asPick = (t: Target | Picked): Picked => ({
   reach: t.reach ?? null,
   ...(t.spot === undefined ? {} : { spot: t.spot }),
 });
-/** Whether the model was rebuilt (the click's search found connections). */
-function applyPicks(): boolean {
-  const known = D.chains.length;
+/** The picks' list, or its search; a selection follows once it is found. */
+function applyPicks(): void {
+  // A change of picks asks anew, also for fallbacks whose search failed: the
+  // connection it leaves may be selected without the panel's select (pinAfter).
+  detailFailed = null;
   candidates = withBest(narrow(picks));
-  // Connections found now are counted on hover too.
-  const found = D.chains.length > known;
-  if (found) buildModel();
   // Without picks the list is the server's: a selection from it stays while listed.
-  if (candidates) pinned = pinAfter(candidates.chains, pinned);
-  else if (pinned !== null && pinned >= LISTED) pinned = null;
-  return found;
+  if (candidates) {
+    if (!candidates.pending) pinned = pinAfter(candidates.chains, pinned);
+  } else if (pinned !== null && pinned >= nListed) pinned = null;
 }
 
 /**
  * The picks together with the best connections passing all of them, found
- * in the page over the drawn network (raptor.ts): the server's listed ones,
- * and others beaten overall but best through the picks. Searches are kept.
+ * in the page over the drawn network (raptor.ts, in the worker): the
+ * server's listed ones, and others beaten overall but best through the
+ * picks. Searches are kept.
  */
 interface Candidates extends Narrowed {
   chains: number[];
+  /** Being searched: `chains` is empty until found. */
+  pending: boolean;
+  /** Why the search failed, if it did: `chains` is empty; picking again asks again. */
+  failed: string | null;
 }
 const searched = new Map<string, number[]>();
+/** The needs whose search was asked for last. */
+let picksAsked: string | null = null;
 function withBest(n: Narrowed | null): Candidates | null {
-  if (n === null) return null;
-  const key = JSON.stringify(n.needs);
-  let chains = searched.get(key);
-  if (chains === undefined) {
-    chains = inListOrder(bestConnections(D.pieces, D.network, D.limits, n.needs).map(chainOf), listKey);
-    searched.set(key, chains);
-    applyHeights(D, metricIndex);
+  // A search still running for other picks is of no use any more.
+  if (n === null) {
+    lanes.drop("picks");
+    return null;
   }
-  return { ...n, chains };
+  const key = JSON.stringify(n.needs);
+  const chains = searched.get(key);
+  if (chains !== undefined) {
+    lanes.drop("picks");
+    return { ...n, chains, pending: false, failed: null };
+  }
+  if (picksAsked !== key || !lanes.pending("picks")) {
+    picksAsked = key;
+    lanes.ask(
+      "picks",
+      { kind: "best", needs: n.needs },
+      (answer) => {
+        if (answer.kind !== "best") return;
+        const known = D.chains.length;
+        searched.set(key, inListOrder(answer.found.map(chainOf), listKey));
+        applyPicks();
+        if (D.chains.length > known) foundMore();
+        else refresh();
+      },
+      (why) => {
+        // The lane hands on only the latest search, which is for the picks
+        // waiting for it (other picks drop or replace it). Not kept: the
+        // next change of the picks asks again. Their list empty, the
+        // selection kept while searching goes (pinAfter), so the panel
+        // says why there is none.
+        if (candidates?.pending) {
+          candidates = { ...candidates, pending: false, failed: why };
+          pinned = pinAfter(candidates.chains, pinned);
+        }
+        refresh();
+      },
+    );
+  }
+  return { ...n, chains: [], pending: true, failed: null };
 }
 
 /** The connection's index in `D.chains`: a known one's, else a new one, drawn and described here. */
@@ -786,6 +871,7 @@ function clearPicks(): void {
   candidates = null;
   pinned = null;
   preview = null;
+  lanes.drop("picks");
 }
 
 /** Whether `t` can be hovered and picked: with picks, only inside their highlight (or picked itself). */
@@ -830,7 +916,7 @@ function narrowedOf(h: Hover | null): Narrowed | null {
 
 /** Of `chains`, those in the list shown: the best through the picks, or without picks the best overall. */
 function shownOf(chains: Iterable<number>): number[] {
-  const list = new Set(candidates?.chains ?? listed);
+  const list = new Set(candidates?.chains ?? listed ?? []);
   return [...chains].filter((i) => list.has(i));
 }
 /** The listed connections passing the hovered line or station. */
@@ -910,15 +996,16 @@ function refresh(): void {
   // only when the selection changes, so hovering them doesn't replace them.
   const fbKey = (focus: number | null): number | null => (focus === pinned ? focus : null);
   const focus = preview ?? pinned;
-  // Drawn once the selection's details are known.
+  // Drawn once the selection's details are known (the worker finds its fallbacks).
   const fk = fbKey(focus);
-  const fbDetail = fk === null ? undefined : detailOf(fk);
-  if (fk !== view.fbKey) {
-    view.fbKey = fk;
+  const fbDetail = fk === null ? null : detailOf(fk);
+  const drawn = fbDetail === null ? null : fk;
+  if (drawn !== view.fbKey) {
+    view.fbKey = drawn;
     fbLayer.replaceChildren();
     const fbTargets: FbTarget[] = [];
     view.fbTargets = fbTargets;
-    if (fbDetail !== undefined) {
+    if (fbDetail !== null) {
       // Fallbacks share stretches (the same S1, the wait after the missed
       // train): one target per stretch and per continuous stay, naming all.
       const byPiece = new Map<Piece, Set<Fallback>>(),
@@ -1024,6 +1111,9 @@ function whoAt(h: Hover): string {
     );
   }
   if ("id" in h && picks.some((p) => p.id === h.id)) return muted("picked · click to remove it");
+  const failed = candidates ? candidates.failed : listFailed;
+  if (failed !== null) return muted(esc(`the search failed: ${failed}`));
+  if (candidates ? candidates.pending : listed === null) return muted("finding the best connections…");
   const riding = ridingOf(h).length;
   return muted(
     riding
@@ -1040,9 +1130,28 @@ function moveTip(e: MouseEvent): void {
 
 let panelKey: string | null = null; // avoid rebuilding the panel (and losing its hover) on every mouse move
 function renderPanel(): void {
-  const key = JSON.stringify([pinned, picks.map((p) => p.id), candidates?.chains.length ?? null]);
+  // Why the list's search failed (the picks' or the best overall), and the selection's fallbacks'.
+  const failed = candidates ? candidates.failed : listFailed;
+  const fbFailed = detailFailed !== null && detailFailed.i === pinned ? detailFailed.why : null;
+  // A search waited for: the list (the picks' or the best overall), the selection's fallbacks.
+  const listing = candidates ? candidates.pending : listed === null && failed === null;
+  const waiting = listing || (pinned !== null && !D.details.has(pinned) && fbFailed === null);
+  const key = JSON.stringify([
+    pinned,
+    picks.map((p) => p.id),
+    candidates?.chains.length ?? null,
+    listed === null,
+    listing,
+    waiting,
+    failed,
+    fbFailed,
+    // The selection's fallbacks found: on their own, as they may come while the list is searched.
+    pinned !== null && D.details.has(pinned),
+  ]);
   if (key === panelKey) return;
   panelKey = key;
+  panel.classList.toggle("busy", waiting);
+  panel.setAttribute("aria-busy", String(waiting));
   // The picks, each unpicked by clicking it (or its line again).
   picksEl.replaceChildren();
   for (const p of picks) {
@@ -1062,15 +1171,19 @@ function renderPanel(): void {
     picksEl.appendChild(hint);
   }
   // Without picks, the best connections; with picks, the best passing them all.
-  const list = candidates ? candidates.chains : listed;
+  const list = candidates ? candidates.chains : (listed ?? []);
   if (pinned !== null) {
     panelTitle.textContent = "Selected connection";
     const c = item(D.chains, pinned);
     const d = detailOf(pinned);
     let html = list.length > 1 ? `<span class="back" id="back">← all ${String(list.length)} connections</span>` : "";
-    html += `<b>${esc(c.header)}</b>\n${esc(d.route).replaceAll(" ‖", "\n‖").replaceAll("‖ ", "‖\n")}`;
+    html += `<b>${esc(c.header)}</b>\n${esc(d?.route ?? routeOf(pinned))
+      .replaceAll(" ‖", "\n‖")
+      .replaceAll("‖ ", "‖\n")}`;
+    if (fbFailed !== null) html += `\n\n<span class="fb">The search failed: ${esc(fbFailed)}</span>`;
+    else if (d === null) html += `\n\n<span class="fb">Finding the fallbacks…</span>`;
     // Every change, also one nothing goes from if missed: the riskiest.
-    for (const ch of d.changes) {
+    for (const ch of d?.changes ?? []) {
       html += `\n\n<span class="fb">If the change at ${esc(ch.at)} is missed:</span>`;
       if (ch.fallbacks.length === 0) html += `\n<span class="fb">no other connection from there</span>`;
       html += fallbackLines(ch.fallbacks, WAITS_LABEL, (text, label) =>
@@ -1084,13 +1197,17 @@ function renderPanel(): void {
     });
     return;
   }
+  details.replaceChildren();
+  if (failed !== null || listing) {
+    panelTitle.textContent = failed === null ? "Finding connections…" : `The search failed: ${failed}`;
+    return;
+  }
   const n = String(list.length);
   panelTitle.textContent = candidates
     ? picks.length > 1
       ? `${n} best connections pass all ${String(picks.length)}`
       : `${n} best connections pass it`
     : `${n} best connections`;
-  details.replaceChildren();
   // The first ones: the rest takes picks to narrow down, not scrolling.
   const shown = list.slice(0, MAX_LISTED);
   // Feasible ones come first: the missed ones get a label above them.
@@ -1108,7 +1225,7 @@ function renderPanel(): void {
     row.className = "candidate";
     const route = routeOf(i);
     // Found through the picks: beaten by one listed, or a tie of one listed (no label).
-    const beaten = i >= LISTED && listed.some((j) => beats(item(found, j), item(found, i)));
+    const beaten = i >= nListed && (listed ?? []).some((j) => beats(item(found, j), item(found, i)));
     const note = beaten ? ` <span class="unlisted">· beaten overall</span>` : "";
     row.innerHTML = `<b>${esc(c.header)}</b>${note}<div class="route">${esc(route)}</div>`;
     row.addEventListener("mouseenter", () => {
@@ -1122,6 +1239,8 @@ function renderPanel(): void {
     row.addEventListener("click", () => {
       preview = null;
       pinned = i;
+      // Selected again after its fallbacks' search failed: asked again.
+      if (detailFailed?.i === i) detailFailed = null;
       refresh();
     });
     details.appendChild(row);
@@ -1141,5 +1260,20 @@ document.addEventListener("keydown", (e) => {
   refresh();
 });
 
+// The network is drawn at once; the list follows from the worker.
 buildModel();
+lanes.ask(
+  "list",
+  { kind: "best", needs: [] },
+  (answer) => {
+    if (answer.kind !== "best") return;
+    listed = inListOrder(answer.found.map(chainOf), listKey);
+    nListed = D.chains.length;
+    foundMore();
+  },
+  (why) => {
+    listFailed = why;
+    refresh();
+  },
+);
 new ResizeObserver(render).observe(plotEl);

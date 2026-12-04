@@ -13,11 +13,13 @@
     "fallback.ts",
     "fields.ts",
     "geometry.ts",
+    "lanes.ts",
     "links.ts",
     "model.ts",
     "picks.ts",
     "raptor.ts",
     "reach.ts",
+    "search.ts",
     "sketch.ts",
     "status.ts",
     "util.ts"
