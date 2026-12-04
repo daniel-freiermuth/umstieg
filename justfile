@@ -1,6 +1,7 @@
 # Everything CI runs (.github/workflows/ci.yml runs these recipes one per job):
-# formatting, all lints as errors, tests, docs, and the web pages.
-check: fmt-check clippy test doc web-check
+# the web bundles first (the binary embeds them), then formatting, all lints
+# as errors, tests, docs, and the web pages.
+check: web fmt-check clippy test doc web-check
 
 fmt-check:
     cargo fmt --check
@@ -14,26 +15,37 @@ test:
 doc:
     RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --document-private-items --locked
 
-# Type-check, lint, format-check and test the TypeScript; the committed web/dist
-# (what the binary embeds) must match a fresh bundle.
+# Type-check, lint, format-check and test the TypeScript; no bundle (what the
+# binary embeds) may close the <script> it is inlined into. Run `just web` first.
 web-check:
     #!/usr/bin/env bash
     set -euo pipefail
     cd web
     npm run --silent check
     npx vitest run
-    fresh=$(mktemp -d)
-    trap 'rm -rf "$fresh"' EXIT
-    node build.ts "$fresh"
-    diff -r "$fresh" dist || { echo "web/dist is stale: run 'just web'"; exit 1; }
     if grep -qi '</script' dist/*.js; then echo "a script contains </script"; exit 1; fi
 
-# Bundle web/*.ts into web/dist (committed: building umstieg needs no Node).
-web:
+# The web dependencies (`web-deps`), then web/*.ts bundled into web/dist,
+# minified, with source maps beside them (not committed: building umstieg
+# needs Node, see `build`).
+web: web-deps
     cd web && npm run --silent build
 
+# The web dependencies as web/package-lock.json pins them: `npm ci` in web/,
+# unless web/node_modules is newer than the lock file (npm ci writes
+# node_modules/.package-lock.json when done).
+web-deps:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cd web
+    if [ ! node_modules/.package-lock.json -nt package-lock.json ]; then npm ci; fi
+
+# The web bundles, then the release binary (target/release/umstieg), which embeds them.
+build: web
+    cargo build --release --locked
+
 # Line coverage of the Rust code (HTML in target/llvm-cov/html) and of the web modules.
-coverage:
+coverage: web
     cargo llvm-cov nextest --locked --html
     cargo llvm-cov report --summary-only
     cd web && npx vitest run --coverage
