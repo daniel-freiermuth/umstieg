@@ -1,4 +1,4 @@
-import type { Need } from "./best";
+import type { Need } from "./model";
 import type { XY } from "./geometry";
 import type { Spot } from "./reach";
 

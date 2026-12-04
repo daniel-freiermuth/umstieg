@@ -31,6 +31,10 @@ exclude_re = [
   # that already found nothing.
   'replace match guard limits\.missed_by > SignedDuration::ZERO with true in connections$',
   'replace > with >= in connections$',
+  # The same in from_each (the fallbacks' pass): with missed_by 0 the missed
+  # tails (the missed train caught only as a change made) are those with every
+  # change made, which already found nothing.
+  'replace > with >= in from_each$',
   # Pruning only: keeping every way (never beaten) decides the same, slower.
   'replace (Head|Tail)::beats -> bool with false$',
   # A node with no way there or no way on draws nothing either way: the

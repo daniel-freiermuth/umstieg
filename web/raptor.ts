@@ -9,6 +9,10 @@
 // connection leave within the window that really starts later), and a change is
 // missed by at most `missedBy` from the latest time reached, so that short loops
 // can't add up missed changes into catching a train long gone. As on the server.
+// The list and a selection's fallbacks (fallback.ts) both come from it; for
+// fallbacks, being back on the plan is a fifth criterion (`plan`, `Back`), and
+// the train the change missed is never caught (`missed`): boarded only further on
+// than the plan boards it, by its departure there.
 
 import {
   type Call,
@@ -16,10 +20,13 @@ import {
   ENOUGH_BUFFER,
   type Limits,
   type Need,
+  type Ride,
   type Step,
   type Stretch,
+  alightAt,
+  boardAt,
   callsOf,
-} from "./best";
+} from "./model";
 import { entry, item } from "./util";
 
 /** A train's run: its calls, the stops it only passes and those it is never boarded at. */
@@ -56,7 +63,27 @@ interface Label {
   station: number;
   step: Step | null;
   prev: Label | null;
+  /** With a plan: on it since a meeting, or null. */
+  back: Back | null;
 }
+
+/**
+ * On the plan (`Start.plan`): from where they met on, the label went as the
+ * plan does, standing now where the plan stands before its step `at` (at the
+ * destination: its number of steps). Back since the later of `arr`, when the
+ * connection was where they met, and `plan`, when the plan traveller was
+ * there (on the plan's train: when it arrived there; on its walk: when it
+ * sets off, met only if the connection is there by then). Before the first
+ * train `arr` counts from the departure, as the label's `arr`. `from`: the
+ * plan's step where they met.
+ */
+interface Back {
+  at: number;
+  arr: number;
+  plan: number;
+  from: number;
+}
+const since = (b: Back): number => Math.max(b.arr, b.plan);
 
 /** On a train: the label it was boarded from and where. */
 interface Aboard {
@@ -71,6 +98,8 @@ interface Aboard {
   met: number;
   /** With forward only, the least remaining time where boarded. */
   bound: number;
+  /** On the plan if left at a call: that call and how. */
+  backs: (readonly [call: number, back: Back])[];
 }
 
 const capped = (slack: number | null): number => Math.min(slack ?? ENOUGH_BUFFER, ENOUGH_BUFFER);
@@ -86,6 +115,21 @@ export function beats(a: Connection, b: Connection): boolean {
     [b.departure, b.arrival, b.changes, capped(b.slack)],
   ] as const;
   return x.some((v, k) => v !== y[k]) && x[0] >= y[0] && x[1] <= y[1] && x[2] <= y[2] && x[3] >= y[3];
+}
+
+/**
+ * `a` is no worse than `b` by the fallbacks' five criteria: departure,
+ * arrival, changes and worst buffer (as `beats`), and when back on the plan
+ * (never is worst). Equal counts.
+ */
+export function noWorse(a: Omit<Connection, "steps">, b: Omit<Connection, "steps">): boolean {
+  return (
+    a.departure >= b.departure &&
+    a.arrival <= b.arrival &&
+    a.changes <= b.changes &&
+    capped(a.slack) >= capped(b.slack) &&
+    (a.back?.since ?? Infinity) <= (b.back?.since ?? Infinity)
+  );
 }
 const covers = (a: number, b: number): boolean => (a & b) === b;
 
@@ -104,6 +148,7 @@ const covers = (a: number, b: number): boolean => (a & b) === b;
  * How it got here doesn't matter: on foot or by train, a label boards and
  * walks on alike. Weaker, it only prunes less, except that a loop of walks
  * taking no time, come back equal, then walks on for ever (a timeout, tested).
+ * With a plan, `a` is back on it if `b` is, where `b` is, and no later (`backs`).
  */
 function dominates(a: Label, b: Label, timed: number): boolean {
   return (
@@ -118,9 +163,26 @@ function dominates(a: Label, b: Label, timed: number): boolean {
     // Stryker disable next-line EqualityOperator: pruning only where weaker (`>`), as above; stronger (`<`) is tested.
     capped(a.slack) >= capped(b.slack) &&
     covers(a.met, b.met) &&
-    a.cues === b.cues
+    a.cues === b.cues &&
+    backs(a.back, b.back)
   );
 }
+
+/**
+ * Whatever follows, `a` ends back on plan no later than `b`. Not back, `b`
+ * may only get back later than `a`: where `a` is back since, it met the plan
+ * no later than the plan stands here and than it is here itself (no later
+ * than `b`); leaving the plan, both meet it again as they go on. Each of the
+ * two times no later, not only the later of them: before the first train
+ * `arr` counts from a departure still open.
+ */
+// Stryker disable all: pruning only: weaker, labels are kept that the final filter drops; stronger, the random networks' brute force with a plan finds keys missing (tested).
+function backs(a: Back | null, b: Back | null): boolean {
+  if (b === null) return true;
+  if (a?.at !== b.at) return false;
+  return a.arr <= b.arr && a.plan <= b.plan;
+}
+// Stryker restore all
 // Stryker disable all: pruning only: `same` spares a label equal to one kept; sparing more keeps labels the final filter drops, sparing fewer drops one equal to one kept: the same keys found (ties may come as more or fewer of them).
 const same = (a: Label, b: Label): boolean =>
   a.dep === b.dep &&
@@ -129,7 +191,13 @@ const same = (a: Label, b: Label): boolean =>
   a.rides === b.rides &&
   capped(a.slack) === capped(b.slack) &&
   a.met === b.met &&
-  a.cues === b.cues;
+  a.cues === b.cues &&
+  (a.back === b.back ||
+    (a.back !== null &&
+      b.back !== null &&
+      a.back.at === b.back.at &&
+      a.back.arr === b.back.arr &&
+      a.back.plan === b.back.plan));
 // Stryker restore all
 
 /** Runs of one trip meeting at a stop, joined: riding through is staying on, no change. */
@@ -181,11 +249,42 @@ function joinedRuns(pieces: readonly Stretch[], network: readonly number[]): Run
   return runs;
 }
 
+/**
+ * How the search starts: `rideFirst` boards a train right at the origin, no
+ * walk to it. With a `plan` (the fallbacks of a change: the connection whose
+ * train was missed), being back on it is a fifth criterion: back on plan at
+ * t, from t on the connection goes as the plan does to the destination, the
+ * same trains and walks through the same stations, t the later of the two
+ * arrivals where they meet for good (the connection's and the plan
+ * traveller's). Earlier is better, never back worst. Boarding a train of
+ * the plan ahead of it, they meet where the plan boards it; after it, where
+ * the connection does; a train of the plan left elsewhere than the plan
+ * leaves it is no meeting. Taking a walk of the plan, they meet where it
+ * starts only if the connection is there by the time the plan traveller sets
+ * off on it: being back on plan is being where the plan has the traveller at
+ * the plan's time, so one there later just walks on as any connection (to
+ * the plan's next train, maybe, and meets it there). Found as
+ * `Connection.back`. Changes are missed by at most `missedBy`, as in the
+ * list, the plan's too (it was found so). Changes count to the destination,
+ * the plan's after the meeting too. `missed`, the plan's train the change
+ * missed: never caught, with a walk first or not: never boarded where the
+ * plan boards it or at a stop before (a departure no later than that), nor
+ * further on as a missed change (there after it left, within `missedBy`).
+ * That is catching the missed train, not a fallback. Boarded further on by
+ * its departure there, having overtaken it, it is one.
+ */
+export interface Start {
+  rideFirst?: boolean;
+  plan?: readonly Step[];
+  missed?: Ride;
+}
+
 export function bestConnections(
   pieces: readonly Stretch[],
   network: readonly number[],
   limits: Limits,
   needs: readonly Need[],
+  { rideFirst = false, plan = [], missed }: Start = {},
 ): Connection[] {
   const runs = joinedRuns(pieces, network);
   const walks = new Map<number, Map<number, number>>();
@@ -261,6 +360,74 @@ export function bestConnections(
     return true;
   };
   const arrived: Label[] = [];
+  // A ride on `run` from call `from` to call `to`; its ends are never passed stops.
+  const rideOf = (run: Run, from: number, to: number): Step => {
+    const calls = run.calls.slice(from, to + 1);
+    return {
+      kind: "ride",
+      trip: run.trip,
+      calls,
+      passes: calls.flatMap((_, k) => (run.skips.has(from + k) ? [k] : [])),
+    };
+  };
+
+  // The plan: when its traveller is where its step `k` starts (at its end, the destination).
+  const planAt = plan.flatMap((s, k) => [
+    ...(k === 0 ? [s.kind === "walk" ? s.start : boardAt(s)] : []),
+    s.kind === "walk" ? s.end : alightAt(s),
+  ]);
+  // Walking from `l` to `to`: still on the plan if it walks so next, met here if it walks so
+  // from here, there `at` no later than the plan traveller sets off on that walk, else off it.
+  // Before the first train the times are open (`at` -Infinity): whether it was there in time is
+  // told once the departure is fixed (`plan` is when the plan sets off).
+  const walkBack = (l: Label, to: number, at: number): Back | null => {
+    const walksOn = (k: number): boolean => {
+      const s = plan[k];
+      // Stryker disable next-line ConditionalExpression: the plan walks from a station once (no station twice), so a walk elsewhere from there taken for it (`true`) only stands where no step of the plan starts: the next walk or train is off the plan again, and only labels as back keep it (pruning less).
+      return s?.kind === "walk" && s.from === l.station && s.to === to;
+    };
+    if (l.back && walksOn(l.back.at)) return { ...l.back, at: l.back.at + 1 };
+    const k = plan.findIndex((_, k) => walksOn(k));
+    const s = plan[k];
+    return s?.kind === "walk" && at <= s.start ? { at: k + 1, arr: l.arr, plan: s.start, from: k } : null;
+  };
+  // The plan's rides on each run: its step, and the calls where the plan boards and leaves it,
+  // each told apart by station and time (a train comes back to a station only later). Where it
+  // leaves isn't in the run (-1): no way back on it. Where it boards isn't (-1): the run starts
+  // after it, so it is boarded after the plan did.
+  const legs = runs.map((run) =>
+    plan.flatMap((s, k) => {
+      if (s.kind !== "ride" || s.trip !== run.trip) return [];
+      const [a, b] = [item(s.calls, 0), item(s.calls, s.calls.length - 1)];
+      const on = run.calls.findIndex((c) => c.station === a.station && c.dep === a.dep);
+      const off = run.calls.findIndex((c) => c.station === b.station && c.arr === b.arr);
+      return [{ k, on, off }];
+    }),
+  );
+  // Boarding `run` at call `j`, there since `here`, on the plan as `kept` (times fixed): on the
+  // plan if left where it leaves one of its rides (never if that is `j` or before, or -1: a
+  // train is left after it is boarded), met where both are on it.
+  const boardBacks = (
+    run: Run,
+    rides: readonly { k: number; on: number; off: number }[],
+    j: number,
+    here: number,
+    kept: Back | null,
+  ): (readonly [call: number, back: Back])[] =>
+    rides.flatMap(({ k, on, off }) => {
+      const met: Back =
+        j === on
+          ? kept?.at === k
+            ? kept
+            : { at: k, arr: here, plan: item(planAt, k), from: k }
+          : // Stryker disable next-line EqualityOperator: `j === on` is taken above.
+            j < on
+            ? // Ahead of the plan: met where it boards, both arriving there.
+              { at: k, arr: item(run.calls, on).arr ?? here, plan: item(planAt, k), from: k }
+            : // After the plan boarded it: met here, the plan traveller arriving on it.
+              { at: k, arr: here, plan: item(run.calls, j).arr ?? here, from: k };
+      return [[off, { ...met, at: k + 1 }] as const];
+    });
 
   // Before the first train the times are open: a walk `start` to `end` after leaving the origin
   // meets a picked walk, or a stay where it leads, only if the connection leaves at the right
@@ -294,10 +461,15 @@ export function bestConnections(
             ? {
                 met: l.met | staying(l.station, l.arr, l.arr) | walking(l.station, to, l.arr) | atStation(to),
                 cues: l.cues,
+                back: walkBack(l, to, l.arr),
               }
             : // Before the first train, `arr` holds the walks' length until it fixes the times:
-              // picked walks and stays are cued.
-              { met: l.met | atStation(to), cues: cued(l.cues, l.station, to, l.arr, end) }),
+              // picked walks and stays are cued, a walk of the plan met in time told at boarding.
+              {
+                met: l.met | atStation(to),
+                cues: cued(l.cues, l.station, to, l.arr, end),
+                back: walkBack(l, to, -Infinity),
+              }),
           station: to,
           step: { kind: "walk", from: l.station, to, start: l.arr, end },
           prev: l,
@@ -312,7 +484,9 @@ export function bestConnections(
     return walked;
   };
 
-  // Round 0: at the origin, and walked from it, the departure set by the first train.
+  // Round 0: at the origin, and walked from it (unless the first train is boarded right there),
+  // the departure set by the first train. Only so are those boarding there the best among
+  // themselves: one walking first never beats them away.
   const start: Label = {
     dep: 0,
     arr: 0,
@@ -324,16 +498,18 @@ export function bestConnections(
     station: origin,
     step: null,
     prev: null,
+    back: null,
   };
-  let fresh: Label[] = [start, ...walkOn([start])];
+  let fresh: Label[] = rideFirst ? [start] : [start, ...walkOn([start])];
 
   // Stryker disable next-line ConditionalExpression,EqualityOperator: with nothing fresh a round finds nothing, going on (`true`, `>= 0`) only takes longer; the rounds limit is tested.
   for (let round = 1; round <= maxChanges + 1 && fresh.length > 0; round++) {
     const boarding = new Map<number, Label[]>();
     for (const l of fresh) (boarding.get(l.station) ?? boarding.set(l.station, []).get(l.station))?.push(l);
     const next: Label[] = [];
-    for (const run of runs) {
+    for (const [r, run] of runs.entries()) {
       let aboard: Aboard[] = [];
+      const onPlan = item(legs, r);
       run.calls.forEach((c, j) => {
         // Arriving here on the train (nobody is aboard at the first call).
         if (aboard.length) {
@@ -353,14 +529,8 @@ export function bestConnections(
             // Passed stops are never left; with forward only, nor where riding on was no progress.
             if (passed || arr === null) continue;
             if (lb !== null && !((lb[c.station] ?? Infinity) < a.bound)) continue;
-            const calls = run.calls.slice(a.board, j + 1);
-            // Its ends are never passed stops.
-            const step: Step = {
-              kind: "ride",
-              trip: run.trip,
-              calls,
-              passes: calls.flatMap((_, k) => (run.skips.has(a.board + k) ? [k] : [])),
-            };
+            const step = rideOf(run, a.board, j);
+            const back = a.backs.find(([call]) => call === j)?.[1] ?? null;
             const label: Label = {
               dep: a.dep,
               arr,
@@ -372,6 +542,7 @@ export function bestConnections(
               station: c.station,
               step,
               prev: a.from,
+              back,
             };
             if (!keep(label)) continue;
             if (c.station === destination) arrived.push(label);
@@ -385,7 +556,7 @@ export function bestConnections(
         const boarded = c.dep;
         if (boarded === null || run.skips.has(j) || run.setdowns.has(j)) return;
         for (const l of boarding.get(c.station) ?? []) {
-          let dep: number, now: number, slack: number | null, met: number;
+          let dep: number, now: number, slack: number | null, met: number, here: number, kept: Back | null;
           if (l.rides === 0) {
             // From the origin, or where walks from it lead (`arr` is their length): leaving
             // then, they meet what they cue for that departure.
@@ -395,6 +566,11 @@ export function bestConnections(
             now = boarded;
             slack = null;
             met = l.met | (l.cues.get(out) ?? 0);
+            // On the plan since walks before it: their times now fixed, met only if at the
+            // plan's walk by the time the plan sets off on it.
+            here = boarded;
+            const there = out + (l.back?.arr ?? 0);
+            kept = l.back && there <= l.back.plan ? { ...l.back, arr: there } : null;
           } else {
             // Missed by, and the buffer, from the latest time reached: after a loop the arrival
             // here is earlier, but the traveller isn't.
@@ -403,10 +579,16 @@ export function bestConnections(
             now = l.now;
             slack = Math.min(l.slack ?? Infinity, boarded - l.now);
             met = l.met | staying(l.station, Math.min(l.arr, boarded), Math.max(l.arr, boarded));
+            here = l.arr;
+            kept = l.back;
           }
+          // The missed train is never caught: boarded only further on than the plan boards it,
+          // and there by its departure (having overtaken it; a first train always is).
+          if (missed?.trip === run.trip && (boarded <= boardAt(missed) || boarded < now)) continue;
           met |= atStation(c.station);
           const bound = lb === null ? Infinity : (lb[c.station] ?? -Infinity);
-          aboard.push({ from: l, board: j, boarded, dep, now, slack, met, bound });
+          const backs = boardBacks(run, onPlan, j, here, kept);
+          aboard.push({ from: l, board: j, boarded, dep, now, slack, met, bound, backs });
         }
       });
     }
@@ -414,11 +596,25 @@ export function bestConnections(
     fresh = [...next, ...walkOn(next)].filter((l) => bags.get(l.station)?.includes(l));
   }
 
-  // At the destination: those meeting every need that no other beats, ties all kept.
-  const done = (bags.get(destination) ?? [])
-    .filter((l) => arrived.includes(l) && covers(l.met, all))
-    .map((l) => connection(l));
-  const found = done.filter((b) => !done.some((a) => beats(a, b)));
+  // At the destination: those meeting every need that no other beats, ties all kept. With a
+  // plan, back on it since when (never: Infinity) is a criterion too.
+  const done = (bags.get(destination) ?? []).filter((l) => arrived.includes(l) && covers(l.met, all));
+  const backSince = (l: Label): number => (l.back?.at === plan.length ? since(l.back) : Infinity);
+  const key = (l: Label): [number, number, number, number, number] => [
+    l.dep,
+    l.arr,
+    l.rides,
+    capped(l.slack),
+    backSince(l),
+  ];
+  const beaten = (b: Label): boolean =>
+    done.some((a) => {
+      const [x, y] = [key(a), key(b)];
+      return (
+        x.some((v, k) => v !== y[k]) && x[0] >= y[0] && x[1] <= y[1] && x[2] <= y[2] && x[3] >= y[3] && x[4] <= y[4]
+      );
+    });
+  const found = done.filter((l) => !beaten(l)).map((l) => connection(l));
   found.sort((a, b) => b.departure - a.departure || a.arrival - b.arrival);
   return found;
 
@@ -431,6 +627,16 @@ export function bestConnections(
       if (s.kind === "ride") break;
       steps[i] = { ...s, start: l.dep + s.start, end: l.dep + s.end };
     }
-    return { steps, departure: l.dep, arrival: l.arr, changes: l.rides - 1, slack: l.slack };
+    // From the meeting on it takes the plan's steps: as many as the plan has from there.
+    const back =
+      l.back?.at === plan.length ? { since: since(l.back), step: steps.length - plan.length + l.back.from } : null;
+    return {
+      steps,
+      departure: l.dep,
+      arrival: l.arr,
+      changes: l.rides - 1,
+      slack: l.slack,
+      ...(back && { back }),
+    };
   }
 }

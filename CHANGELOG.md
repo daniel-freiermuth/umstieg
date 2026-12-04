@@ -28,6 +28,13 @@ Pull requests #137, #140, #142, #143, #144, #145 (December 2026).
   Hamburg, on top of 10–13 s for the enumeration.
 - The page searched through picks depth-first under the same path rules, with
   a step limit: some picks returned nothing after 1.4 s.
+- Once the server's fallbacks went, the page found a selection's fallbacks
+  with that depth-first search (`best.ts::everyConnection`, path rules,
+  400 000 steps) and showed the first three by landing, then changes, then
+  buffer. They were mostly variants of the best one: a train or two later
+  or with a little less time to change, which a traveller who just missed a
+  train easily misses too, while the next good train or the latest one that
+  still works was often below the cut.
 - There was a command-line search with a text report besides `serve`.
 - The enumeration was both the specification of what is drawn and its only
   implementation: there was nothing to check it against.
@@ -39,13 +46,50 @@ Pull requests #137, #140, #142, #143, #144, #145 (December 2026).
   round-based passes from the origin and back from the destination. No list,
   no cap, no path rules. 17 ms on Göteborg → Hamburg, 42 ms with fallbacks.
 - **The page finds the best connections** over that network by McRAPTOR
-  (`web/raptor.ts`): the list on load and the list after each pick.
+  (`web/raptor.ts`): the list on load, the list after each pick, and a
+  selection's fallbacks.
+- **Fallbacks are the best from the change** by the same four criteria as
+  the list (departure kept: leaving later is better) and a fifth, being back
+  on the plan (from when on the fallback goes as the plan does to the
+  destination, where the plan has the traveller at the plan's time: a walk
+  of the plan counts only if reached by the time the plan sets off on it;
+  earlier better, never worst), all counted to the
+  destination, all of them, as the list: those making every change first,
+  then those missing one under "Only if a train waits"; each the earliest
+  back on the plan first, then the earliest arrival: the worst-case
+  alternatives, the next good train, the latest that still works, and one
+  back on the plan early next to one landing earlier on its own. Before,
+  a fallback back on the plan was ranked by its changes and buffer until
+  then and landed with the plan; a first fix made the search end it there
+  too (review of #146), replaced by the fifth criterion before merging.
+  Fallbacks have no change limit any more (it was three): the criteria
+  prefer fewer changes, and the limit, counted to the destination, counted
+  the plan's own trains after a rejoin too, so a rejoin vanished before a
+  plan with several changes still to come (on the server the way there
+  wasn't drawn, so the page couldn't find it). Leaving within 2 h and at
+  most an hour above the fastest from there still hold.
+  Fallbacks first made every change (none missed), so the plan's own
+  missed changes needed an exception; now they may miss changes by up to
+  the search's missed-by like the list, marked as the list marks them (✗),
+  server-drawn and page-found alike, and listed after those that work. The
+  hour above the fastest still counts from the fastest with every change
+  made (with missed ones only if there is none), so this only adds
+  fallbacks. No fallback catches the missed train, nor does that fastest:
+  boarded further on, it is one only having overtaken it.
+  Measured on 90 changes of three real
+  searches, the earliest landing was the same as before for all, the sets
+  held 1–7 fallbacks per change, and all fallbacks of a list took 0.16–1.4 s
+  instead of 0.5–3.6 s. After a change with a walk the fallbacks from where
+  the train arrived and from where the next one leaves are each the best
+  from there, not compared across: a later departure from the second place
+  may be out of reach for who is still at the first.
 - Both are compared with a brute force trying every path on random
   timetables.
 - Gone: the CLI, `--max-nodes`, "complete up to N changes", `--keep-detours`
   and the detour rule, no station twice, `fastest_listed`, the groups, the
   server's list and its details endpoint, the server's per-change fallbacks,
-  the connection count in the subtitle.
+  the connection count in the subtitle, and the page's depth-first search
+  (`best.ts` is `model.ts`, its types only).
 
 ### What turned up on the way
 
@@ -77,8 +121,6 @@ Pull requests #137, #140, #142, #143, #144, #145 (December 2026).
 - **The code where the searches are is about as long as before**: `reach.rs`
   1 209 lines replaces `enumerate.rs` 1 180. Most of the 6 500 lines removed
   are the CLI, the server's list and its texts.
-- **The page has two searches**: McRAPTOR, and the depth-first `best.ts`, still
-  used for a selection's fallbacks, with the old path rules.
 - **The new searches have rules of their own**, fewer and more local than the
   detour rule, but some subtle and several found through bugs: missed
   changes counted from the latest time reached; in McRAPTOR, picked stays and

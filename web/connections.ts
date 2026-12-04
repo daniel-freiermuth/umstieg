@@ -1,7 +1,7 @@
-// Connections the page found itself (best.ts), described the way the server
+// Connections the page found itself (raptor.ts), described the way the server
 // describes its listed ones: header, route line, and pieces to draw.
 
-import type { Connection, Step } from "./best";
+import type { Connection, Step } from "./model";
 import type { Kind } from "./data";
 import { item } from "./util";
 
@@ -85,7 +85,9 @@ export const inListOrder = (chains: readonly number[], keyOf: (i: number) => Lis
  * train to a walk to the destination: "09:21 CET ICE 1067 → 11:03 CET
  * Stuttgart Hbf ‖14m‖ 11:17 CET ICE 593 → 12:41 CET Augsburg Hbf". For a
  * traveller at `start`, a first train leaving elsewhere, not walked to, is
- * named with its station, as after a change.
+ * named with its station, as after a change. A fallback is written up to its
+ * step `rejoin`, from which it is back on the plan: that train, or that walk
+ * after the walks since the last train, marked "(back on plan)".
  */
 export function route(
   c: Connection,
@@ -99,24 +101,30 @@ export function route(
   const name = (s: number): string => item(names, s);
   const rides = c.steps.flatMap((s, i) => (s.kind === "ride" ? [i] : []));
   const [first, final] = [rides[0] ?? 0, rides[rides.length - 1] ?? 0];
-  const walks = (steps: readonly Step[]): string[] =>
-    // Stryker disable next-line ArrayDeclaration: only walks come before the first train and after the last.
-    steps.flatMap((s) => (s.kind === "walk" ? [`walk ${duration(s.end - s.start)} to ${name(s.to)}`] : []));
+  const walking = (s: Extract<Step, { kind: "walk" }>): string => `walk ${duration(s.end - s.start)} to ${name(s.to)}`;
+  // Stryker disable next-line ArrayDeclaration: only walks come before the first train and after the last.
+  const walks = (steps: readonly Step[]): string[] => steps.flatMap((s) => (s.kind === "walk" ? [walking(s)] : []));
   // Walks before the first train and after the last are listed; between trains they belong to the change.
-  const parts = walks(c.steps.slice(0, first));
+  const parts: string[] = [];
   // Where the last train arrived, when, and the walk since (counted in the next change);
   // the latest time reached so far, train arrivals and walk ends, which a change's buffer
   // counts from (after a loop the arrival is earlier, but the traveller isn't), as McRAPTOR's.
   let last: [station: number, at: number] | null = null;
   let walked = 0;
   let now = -Infinity;
-  let ride = 0;
-  for (const s of c.steps) {
+  // The first step after the last train.
+  let after = 0;
+  for (const [i, s] of c.steps.entries()) {
     if (s.kind === "walk") {
+      if (i === rejoin) {
+        parts.push(...walks(c.steps.slice(after, i)), `${walking(s)} (back on plan)`);
+        return parts.join(" ");
+      }
       walked += s.end - s.start;
       now = Math.max(now, s.end);
       continue;
     }
+    if (i === first) parts.push(...walks(c.steps.slice(0, i)));
     const a = item(s.calls, 0),
       b = item(s.calls, s.calls.length - 1);
     if (a.dep === null || b.arr === null) continue;
@@ -128,8 +136,7 @@ export function route(
     } else if (start !== null && c.steps[0]?.kind === "ride" && name(a.station) !== name(start)) {
       from = ` ${name(a.station)}`;
     }
-    // A fallback ends where it catches a train of the plan again (ride `rejoin`).
-    if (ride === rejoin) {
+    if (i === rejoin) {
       parts.push(`${clock(a.dep)}${from} ${trainName(item(trips, s.trip))} (back on plan)`);
       return parts.join(" ");
     }
@@ -137,7 +144,7 @@ export function route(
     last = [b.station, b.arr];
     now = Math.max(now, b.arr);
     walked = 0;
-    ride++;
+    after = i + 1;
   }
   parts.push(...walks(c.steps.slice(final + 1)));
   return parts.join(" ");
@@ -146,7 +153,9 @@ export function route(
 /**
  * Pieces drawing `c` as the server draws a connection: rides from boarding
  * to alighting, waits at changes (a missed one from departure to arrival,
- * red like other too short ones), walks.
+ * red like other too short ones), walks. A fallback is drawn up to its step
+ * `until`, from which it is back on the plan: the wait for that train, or up
+ * to that walk.
  */
 export function piecesOf(
   c: Connection,
@@ -164,8 +173,9 @@ export function piecesOf(
   // The latest time reached, which a change's buffer counts from (as McRAPTOR's).
   let now = here?.[1] ?? -Infinity;
   let ride = 0;
-  for (const s of c.steps) {
+  for (const [i, s] of c.steps.entries()) {
     if (s.kind === "walk") {
+      if (i === fallback?.until) break;
       const start: number = here === null ? s.start : here[1];
       const end = start + s.end - s.start;
       out.push({
@@ -205,7 +215,7 @@ export function piecesOf(
         ],
       });
     }
-    if (ride === fallback?.until) break;
+    if (i === fallback?.until) break;
     const raw: [number, number][] = [];
     s.calls.forEach((call, k) => {
       if (k > 0 && call.arr !== null) raw.push([call.arr, call.station]);
