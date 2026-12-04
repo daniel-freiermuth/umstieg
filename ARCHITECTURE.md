@@ -615,7 +615,7 @@ highlight (below). How McRAPTOR meets each need:
 | `ride` | a stop-to-stop stretch of a train | it rides that train from that stop at that time to that stop at that time |
 | `walk` | a walk | it walks that footpath starting then |
 
-`picks.ts::narrow` collects the needs; `plot.ts::withBest` runs
+`picks.ts::narrow` collects the needs; `plot.ts::withBest` asks for
 `bestConnections` with them on each click and keeps the result per set of
 needs. Connections found through picks are added to the list's model
 (`chainOf`), marked when beaten overall. If one connection is left it is
@@ -623,9 +623,48 @@ selected (`pinAfter`).
 
 ### The list on load and on click
 
-On load the page runs `bestConnections` with no needs (`plot.ts`, `listed`).
-On a click the picks narrow it as above; `Esc` or a click on the background
-clears picks and selection.
+On load the page asks for `bestConnections` with no needs (`plot.ts`,
+`listed`). On a click the picks narrow it as above; `Esc` or a click on the
+background clears picks and selection.
+
+### The worker (`web/search.worker.ts`)
+
+The searches run in a Web Worker, so the page stays responsive however
+long they take (hundreds of milliseconds for picks on big searches, up to
+a second or more for a selection's fallbacks, section 7): the list on
+load, the best through the picks, and a selection's fallbacks
+(`search.ts::Searches`, which calls
+`bestConnections` and `Fallbacks.forChange` as the page did). `plot.ts`
+sends the worker the network once (the pieces as the search reads them,
+the limits, names and zone), then requests; answers are plain data
+(`Connection`s, `Alternative`s), which `plot.ts` turns into drawn pieces
+and texts (`chainOf`, `addPiece`) as before. Requests go in lanes
+(`lanes.ts`): "list", "picks", "detail". Per lane only the latest request
+counts: the worker skips one replaced before it started (`Desk`: one
+request per task, so requests arriving meanwhile replace waiting ones), and
+the page drops an answer to a replaced request, or to a lane it dropped
+(`Lanes`: `Esc`, picks whose list is known already). A burst of picks thus
+runs at most the search under way and the last one, and a slow answer
+never overwrites a newer state. While a lane the panel shows waits, its
+title says "Finding connections…" (the selection: "Finding the
+fallbacks…") with a light running under it (`aside.busy`); the highlight
+and the picks show at once, as they don't need the search. A search that
+throws is answered with why (`Desk` catches it, and runs the requests
+waiting as before), which closes its lane as an answer does: the panel says
+"The search failed: …" where the answer would show (the list's title, or
+the selection's fallbacks), without the light; the picks' failed list is
+empty, so a selection kept while their search ran goes, as it would for an
+empty list (`pinAfter`). Asking again (picking, selecting the connection
+again) runs it again; an answer then replaces the failure. Only the worker
+failing outside a search (it could not start) comes as its `error` event,
+failing every request awaited
+(`Lanes.failAll`) and, for the rest of the visit, every request asked later,
+at once (in a microtask, so the asker sees it pending first) without posting
+it; a script that fails to load gets a plain `Event`, which carries no
+message, so the reason given is that the search worker could not start. The
+worker is
+part of the page's one script: Vite bundles it into a string started from
+a Blob URL (`?worker&inline`), as the server embeds one script per page.
 
 ### Selection: route and fallbacks (`web/fallback.ts`)
 

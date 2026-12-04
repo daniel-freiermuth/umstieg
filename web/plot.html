@@ -87,6 +87,33 @@
         padding-top: 0;
         border-top: 0;
       }
+      /* While the page's worker searches (the list, the picks' list, the
+         selection's fallbacks): a light runs along under the title. */
+      aside.busy #panel-title::after {
+        content: "";
+        display: block;
+        height: 2px;
+        margin-top: 6px;
+        border-radius: 1px;
+        background: linear-gradient(90deg, transparent, var(--accent), transparent) no-repeat;
+        background-size: 40% 100%;
+        animation: searching 1.2s ease-in-out infinite;
+      }
+      @keyframes searching {
+        from {
+          background-position: -60% 0;
+        }
+        to {
+          background-position: 160% 0;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        aside.busy #panel-title::after {
+          animation: none;
+          background-size: 100% 100%;
+          opacity: 0.5;
+        }
+      }
       .missed-label {
         color: var(--warn);
         font-size: 11px;
@@ -339,9 +366,9 @@
       <!-- The ⓘ card (InfoCard.svelte). -->
       <div id="info"></div>
     </div>
-    <aside>
+    <aside id="panel" class="busy" aria-busy="true">
       <div id="picks"></div>
-      <h2 id="panel-title">Selection</h2>
+      <h2 id="panel-title">Finding connections…</h2>
       <div id="details"></div>
     </aside>
     <script id="data" type="application/json">

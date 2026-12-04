@@ -48,7 +48,7 @@ the single hub. Both trains are in Transitous.
   still everything reachable over the network (loops included, e.g. Eslöv ↔
   Lund C); the union of the best connections found would be exact.
 - **Canvas instead of SVG**, with own hit-testing (`distanceToLine` exists);
-  WebGL beyond that. Calculation in a Web Worker; less detail when zoomed out.
+  WebGL beyond that; less detail when zoomed out.
 - **Headless-browser tests** for the DOM code (form, pointer handling, plot
   interaction), which is checked by hand today.
 
