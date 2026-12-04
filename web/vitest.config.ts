@@ -1,6 +1,11 @@
+import { svelte } from "@sveltejs/vite-plugin-svelte";
+import { svelteTesting } from "@testing-library/svelte/vite";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
+  // Components are compiled for the browser and rendered into jsdom by the
+  // tests that ask for it (`// @vitest-environment jsdom`); the rest run in Node.
+  plugins: [svelte(), svelteTesting()],
   test: {
     include: ["*.test.ts"],
     // The property tests on random networks take seconds each (raptor's

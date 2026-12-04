@@ -176,6 +176,11 @@ Pull requests #137, #140, #142, #143, #144, #145 (December 2026).
   bundles are minified, with source maps beside them, not embedded: the
   plot page's script 90 KB → 46 KB (gzip 28 → 17 KB), the form's 22 → 11
   KB, the progress page's 23 → 12 KB.
+- Svelte 5 joins the web toolchain (components in `web/*.svelte`,
+  svelte-check, ESLint and Prettier for them, component tests in jsdom),
+  and `npm run dev` serves the pages from a running umstieg with the
+  scripts live. The plot page's ⓘ card is the first component; the Svelte
+  runtime takes the plot page's script from 46 to 95 KB (gzip 17 → 35 KB).
 
 ### What turned up on the way
 

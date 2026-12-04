@@ -1,3 +1,6 @@
+import { mount } from "svelte";
+import InfoCard from "./InfoCard.svelte";
+import { trainColor } from "./color";
 import { type Detail, type Fallback, type Piece, type Row, applyHeights, decodeData, extent, load } from "./data";
 import { parseJson } from "./decode";
 import { byId } from "./dom";
@@ -35,6 +38,7 @@ import {
 } from "./reach";
 import { againIn } from "./hover";
 import { entry, item } from "./util";
+import { legend } from "./ui.svelte";
 
 // What the mouse is over: a line, a station, a fallback.
 interface Hover {
@@ -181,8 +185,6 @@ const timeFmt = new Intl.DateTimeFormat(undefined, {
   timeZone: D.tz,
   timeZoneName: "short",
 });
-// One colour per train, so a train can be followed across all connections.
-const trainColor = (t: number): string => `hsl(${String((t * 137.508) % 360)}, 70%, 45%)`;
 // Interaction state. Selection only changes on click; hovering only previews.
 let pinned: number | null = null; // selected connection
 let picks: Picked[] = []; // clicked lines/stations narrowing the list
@@ -193,62 +195,12 @@ let preview: number | null = null; // connection hovered in the candidate list
 byId("title", HTMLHeadingElement).textContent = D.title;
 byId("subtitle", HTMLParagraphElement).textContent = D.subtitle;
 if (D.back) Object.assign(byId("new-search", HTMLAnchorElement), { href: D.back, hidden: false });
-const legend = byId("legend", HTMLDivElement);
-/** A short line in the legend, drawn as the plot draws it. */
-const swatch = (stroke: string, width: number, dash = ""): string =>
-  `<svg width="28" height="8" aria-hidden="true"><line x1="2" y1="4" x2="26" y2="4" stroke="${stroke}" ` +
-  `stroke-width="${String(width)}" stroke-linecap="round"${dash ? ` stroke-dasharray="${dash}"` : ""}/></svg>`;
+Object.assign(legend, { tz: D.tz, about: D.about });
+mount(InfoCard, { target: byId("info", HTMLDivElement), props: legend });
 function writeLegend(): void {
   const metric = item(D.metrics, metricIndex);
-  const ride = `<svg width="28" height="8" aria-hidden="true"><line x1="2" y1="6" x2="14" y2="2" stroke="${trainColor(1)}" stroke-width="2" stroke-linecap="round"/><line x1="14" y1="6" x2="26" y2="2" stroke="${trainColor(2)}" stroke-width="2" stroke-linecap="round"/></svg>`;
-  legend.innerHTML =
-    `<h3>Reading the plot</h3>` +
-    `<p><b>x</b> time (${esc(D.tz)}) · <b>y</b> ${esc(metric.description)} (${esc(metric.unit)}), goal at the bottom</p>` +
-    `<ul>` +
-    `<li>${ride}<span>riding, one colour per train: steeper is faster, parallel is the same route later</span></li>` +
-    `<li>${swatch("var(--wait)", 1.2)}<span>waiting</span></li>` +
-    `<li>${swatch("var(--warn)", 1.6)}<span>a change below the minimum transfer, or missed ✗: works only if a train waits</span></li>` +
-    `<li>${swatch("var(--wait)", 1.2, "3 3")}<span>walking</span></li>` +
-    `<li>${swatch(trainColor(3), 2.2, "7 4")}<span>fallbacks of the selection, <span style="color:var(--accent)">orange dots</span> their waits</span></li>` +
-    `</ul>` +
-    `<h3>Using it</h3>` +
-    `<ul class="muted">` +
-    `<li>Hover a line or station name: what is reachable through it.</li>` +
-    `<li>Click it: only the best connections passing it are listed; click more to narrow down, the background to clear.</li>` +
-    `<li>Wheel zooms (Shift: time only, Alt: height only), drag pans, two fingers zoom, double-click resets.</li>` +
-    `</ul>` +
-    `<h3>This search</h3>` +
-    `<ul class="muted">${D.about.map((line) => `<li><span>${linked(line)}</span></li>`).join("")}</ul>`;
+  Object.assign(legend, { description: metric.description, unit: metric.unit });
 }
-/** `text` escaped, its web addresses as links. */
-function linked(text: string): string {
-  return esc(text).replace(
-    /https:\/\/[^\s<]+[^\s<.,)]/g,
-    (url) => `<a href="${url}" target="_blank" rel="noopener">${url}</a>`,
-  );
-}
-// Opens on hover; a click (a tap) keeps it open until the next press elsewhere.
-const info = byId("info", HTMLDivElement);
-const infoBtn = byId("info-btn", HTMLButtonElement);
-infoBtn.addEventListener("click", () => {
-  infoBtn.setAttribute("aria-expanded", String(info.classList.toggle("open")));
-});
-// Captured: the plot stops its clicks from bubbling.
-document.addEventListener(
-  "pointerdown",
-  (e) => {
-    if (e.target instanceof Node && info.contains(e.target)) return;
-    info.classList.remove("open");
-    infoBtn.setAttribute("aria-expanded", "false");
-  },
-  true,
-);
-// Not through to the plot: no panning, zooming or clearing from inside it.
-for (const type of ["pointerdown", "wheel", "dblclick", "click"])
-  info.addEventListener(type, (e) => {
-    e.stopPropagation();
-  });
-
 /** `text` in `t`, cut with "…" to at most `width` pixels; the whole name as its tooltip. */
 function fitText(t: SVGTextElement, text: string, width: number): void {
   t.textContent = text;
