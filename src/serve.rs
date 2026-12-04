@@ -147,6 +147,9 @@ fn router(app: Arc<App>) -> Router {
         .route("/search", get(search))
         .route("/job/{id}/status", get(status))
         .with_state(app)
+        // Pages carry their script and the plot its data: brotli or gzip
+        // shrinks them to a fraction, where the browser accepts it.
+        .layer(tower_http::compression::CompressionLayer::new())
         // Every request at debug: the progress page polls its status each second.
         .layer(tower_http::trace::TraceLayer::new_for_http())
 }
