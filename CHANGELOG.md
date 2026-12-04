@@ -181,6 +181,12 @@ Pull requests #137, #140, #142, #143, #144, #145 (December 2026).
   and `npm run dev` serves the pages from a running umstieg with the
   scripts live. The plot page's ⓘ card is the first component; the Svelte
   runtime takes the plot page's script from 46 to 95 KB (gzip 17 → 35 KB).
+- The page's searches (the list, the picks' lists, a selection's
+  fallbacks) run in a Web Worker bundled into the page's script: before,
+  the page froze while they ran (0.3 s for three picks on Göteborg →
+  Freiburg-Littenweiler). The panel says "Finding connections…" meanwhile;
+  only the latest request's answer is shown. The plot page's script
+  95 → 101 KB (gzip 35 → 37 KB).
 
 ### What turned up on the way
 

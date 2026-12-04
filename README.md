@@ -167,7 +167,14 @@ the background clears picks and selection.
 
 The page finds these connections itself, over the drawn network, which holds
 every connection within the limits; how, and by which rules, is in
-[ARCHITECTURE.md](ARCHITECTURE.md).
+[ARCHITECTURE.md](ARCHITECTURE.md). It searches in the background: the
+plot, the picks and their highlight show at once, and while the list (on
+load, after a pick) or a selected connection's fallbacks are being found the
+panel says "Finding connections…" (or "Finding the fallbacks…"), with a
+light running under its title. Picking on meanwhile is fine: only the
+latest picks' list is shown. Should a search fail, the panel says so where
+its answer would be; picking again, or selecting the connection again,
+runs it again.
 
 ### Hovering
 
