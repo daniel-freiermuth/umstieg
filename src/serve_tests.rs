@@ -286,6 +286,23 @@ async fn form_page_embeds_fields_and_given_values() {
 }
 
 #[tokio::test]
+async fn pages_come_compressed_when_the_browser_accepts_it() {
+    use std::io::Read;
+    let app = app("http://127.0.0.1:9");
+    let (_, plain_headers, plain) = get_page(&app, "/").await;
+    assert_eq!(plain_headers.get("content-encoding"), None);
+    let request = Request::get("/").header(header::ACCEPT_ENCODING, "gzip").body(Body::empty()).unwrap();
+    let response = router(app.clone()).oneshot(request).await.unwrap();
+    assert_eq!(response.headers().get(header::CONTENT_ENCODING).map(|v| v.to_str().unwrap()), Some("gzip"));
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    let mut page = String::new();
+    flate2::read::GzDecoder::new(&body[..]).read_to_string(&mut page).unwrap();
+    assert_eq!(page, plain);
+    // The form page is mostly script and the fields' help: a third or less of it is sent.
+    assert!(body.len() * 3 < plain.len(), "{} of {} bytes", body.len(), plain.len());
+}
+
+#[tokio::test]
 async fn invalid_search_shows_the_form_again_with_the_error() {
     let (api, transitous) = stand_in(json!([])).await;
     let app = app(&api);
