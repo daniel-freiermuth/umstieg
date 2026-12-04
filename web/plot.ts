@@ -15,9 +15,9 @@ import {
   tickStep,
   zoom,
 } from "./geometry";
-import type { Connection, Need } from "./best";
+import type { Connection, Need } from "./model";
 import { type Drawn, type ListKey, duration, header, inListOrder, piecesOf, route, signature } from "./connections";
-import { Fallbacks, WINDOW, arrive, transfers } from "./fallback";
+import { Fallbacks, WINDOW, arrive, fallbackLines, transfers } from "./fallback";
 import { type Narrowed, type Picked, atHeights, narrow, pinAfter, reachedOver, toggle } from "./picks";
 import { beats, bestConnections } from "./raptor";
 import {
@@ -145,6 +145,7 @@ function detailOf(i: number): Detail {
       line: a.line,
       pieces: a.pieces.map(addPiece),
       arrive: arrive(a.lands, c.arrival, clock),
+      missed: a.missed,
     })),
   }));
   const detail = { route: routeOf(i), changes };
@@ -1050,6 +1051,9 @@ function refresh(): void {
   renderPanel();
 }
 
+/** Above the connections or fallbacks missing a change, which come after those making every one. */
+const WAITS_LABEL = `Only if a train waits: a change missed by up to ${duration(D.limits.missedBy)} ✗`;
+
 /** A line of its own under the name (a block, as the name is: no `<br>`, which would leave one empty). */
 const muted = (html: string): string => `<span style="display:block;color:var(--muted)">${html}</span>`;
 
@@ -1062,7 +1066,9 @@ function whoAt(h: Hover): string {
     const at = [...new Set(h.fallbacks.map((f) => f.at))];
     return (
       `<span style="display:block;color:var(--accent)">If the change at ${esc(at.join(" / "))} is missed:</span>` +
-      h.fallbacks.map((f) => muted(`• ${esc(f.line)} · arrive ${esc(f.arrive)}`)).join("")
+      fallbackLines(h.fallbacks, WAITS_LABEL, (text, label) =>
+        label ? `<span style="display:block;color:var(--warn)">${esc(text)}</span>` : muted(esc(text)),
+      )
     );
   }
   if ("id" in h && picks.some((p) => p.id === h.id)) return muted("picked · click to remove it");
@@ -1115,7 +1121,9 @@ function renderPanel(): void {
     for (const ch of d.changes) {
       html += `\n\n<span class="fb">If the change at ${esc(ch.at)} is missed:</span>`;
       if (ch.fallbacks.length === 0) html += `\n<span class="fb">nothing within ${esc(duration(WINDOW))}</span>`;
-      for (const f of ch.fallbacks) html += `\n<span class="fb">• ${esc(f.line)} · arrive ${esc(f.arrive)}</span>`;
+      html += fallbackLines(ch.fallbacks, WAITS_LABEL, (text, label) =>
+        label ? `\n<span class="missed-label">${esc(text)}</span>` : `\n<span class="fb">${esc(text)}</span>`,
+      );
     }
     details.innerHTML = html;
     document.getElementById("back")?.addEventListener("click", () => {
@@ -1141,7 +1149,7 @@ function renderPanel(): void {
       labelled = true;
       const label = document.createElement("div");
       label.className = "missed-label";
-      label.textContent = `Only if a train waits: a change missed by up to ${duration(D.limits.missedBy)} ✗`;
+      label.textContent = WAITS_LABEL;
       details.appendChild(label);
     }
     const row = document.createElement("div");

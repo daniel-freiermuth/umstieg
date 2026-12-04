@@ -106,7 +106,7 @@ there, where that leaves later and so is not beaten.
 **Buffer.** At a change, the time between being ready for the next train and
 its departure. Negative for a missed change. A connection's *worst buffer* is
 its smallest; the page compares it capped at 90 minutes
-(`best.ts::ENOUGH_BUFFER`). The page counts a buffer from the latest time
+(`model.ts::ENOUGH_BUFFER`). The page counts a buffer from the latest time
 reached (below), not from the last arrival (`raptor.ts`, boarding:
 `slack = boarded - l.now`).
 
@@ -285,14 +285,34 @@ where the walk leads, caught or missed by at most `missed_by`:
 - where the missed train leaves, after a walk.
 
 This is a superset of the changes connections make: it pairs every arrival
-with every departure there. `reach::from_each` then runs one multi-source
+with every departure there, each source with the train its change missed.
+`reach::from_each` then runs one multi-source
 pass with `Spread { window: WINDOW (2 h), extra: EXTRA (1 h), rides:
-CHANGES + 1 (4), fastest_rides: unlimited }`: from each source, connections
-leaving within two hours, at most three changes, none missed, at most an
-hour above the fastest from there with any number of changes; that fastest
-is drawn too. A source's limit is the largest of the sources at that
+unlimited, missed_by }`: from each source, connections leaving within two
+hours, with any number of changes, missed by up to the search's
+`missed_by` (as the list's), at most an hour above the fastest from there
+(with every change made; only if there is none, with missed ones, as
+`connections` does: a missed one never makes the limit tighter, so
+allowing them only adds fallbacks); that fastest is within the hour, so
+drawn too. It never catches the missed train, as the page's search
+(below): the backward pass for it lets that train be caught only as a
+change made, as if it left `missed_by` earlier (a train is caught at most
+`missed_by` before a place's time). Where the plan boards it or before is
+then never reached: every source leaves after it. With every change made
+nothing catches it anyway, so only the fastest with missed ones takes a
+pass per missed train, and only for sources with nothing made. No change
+limit: rides counted to the destination include the
+plan's own after a fallback is back on it, so a limit of three changes
+(four rides, as until review of PR #146, hunter round 848) left out the
+way to a rejoin before a plan with several changes still to come, and the
+page, which searches only the network, couldn't find it
+(`fallback_tests.rs`
+`the_way_to_a_rejoin_is_drawn_however_many_trains_the_plan_has_after_it`).
+The page prefers fewer changes anyway (a criterion). A source's limit is
+the largest of the sources at that
 station whose window holds the departure. Fallbacks may come back to where
-they started (no origin rule). Fallbacks of fallbacks are not drawn: the
+they started (no origin rule), and the drawn ones may catch the missed
+train (the page's don't: the server draws a superset). Fallbacks of fallbacks are not drawn: the
 sources come from the main connections' pieces only (`search.rs::drawn`).
 
 ### Stop completion (`src/complete.rs`, `search.rs::searched`)
@@ -356,7 +376,9 @@ A **label** (`Label`) holds:
 - `met`: the needs met so far, a bit each;
 - `cues`: before the first train, which picked walks and stays the walks
   meet for which departure;
-- `step`, `prev`: how it got here, to rebuild the connection.
+- `step`, `prev`: how it got here, to rebuild the connection;
+- `back`: with a plan (fallbacks only), on it since a meeting (below), or
+  `null`.
 
 Round 0 is the origin and every walk chain from it. Each round scans every
 run once: labels from the last round board at its calls (window, missed-by
@@ -398,10 +420,71 @@ departure. The same `Cues` instance means the same cues, so dominance
 compares them by identity.
 
 **Final filter.** Of the labels at the destination meeting every need,
-those whose key (departure, arrival, changes, capped buffer) no other beats.
+those whose key (departure, arrival, changes, capped buffer; with a plan,
+since when back on it, below) no other beats.
 Results are sorted latest departure first, then earliest arrival; the panel
 shows feasible ones first, each group by departure (`plot.ts::inListOrder`),
 at most 200 (`MAX_LISTED`).
+
+**Back on plan** (`Start.plan`, fallbacks only). Searched with the plan
+whose train was missed, being back on it is a fifth criterion: back on plan
+at *t*, from *t* on the connection goes as the plan does to the
+destination, the same trains and walks through the same stations; *t* is
+the later of the two arrivals where they meet for good (the connection's
+and the plan traveller's). Earlier is better; never back is worst. Boarding
+a train of the plan ahead of the plan, they meet where the plan boards it
+(both arrive there, the connection on the train); after the plan boarded
+it, where the connection boards it (the plan traveller arriving on it); a
+train of the plan left elsewhere than the plan leaves it is no meeting.
+Back on plan means being where the plan has the traveller at the plan's
+time: taking a walk of the plan, they meet where it starts only if the
+connection is there by the time the plan traveller sets off on it (back
+since then); one there later walks on as any connection, and meets the
+plan at its next train if it catches it. Before (review of PR #146, hunter
+round 851), any connection walking the plan's final walk was back, however
+late: one landing 45 minutes after another with as many changes, leaving
+earlier, was kept by the fifth criterion, listed first and not marked
+(`fallback.test.ts` "back on plan by the plan's final walk only if at its
+start when the plan sets off on it"; `raptor.test.ts` "back on plan by a
+walk of the plan only if …", "… by walks before the first train …"). A
+label carries `back`: the plan step it stands before (`at`), the two
+arrivals (`arr`, `plan`; before the first train `arr` counts from the
+departure, as the label's, and whether it reached a walk of the plan in
+time is told when the first train fixes the departure) and the plan step
+where they met (`from`); the connection's steps from there on are the
+plan's (`Connection.back.step`: its line is written up to that train or
+walk, marked "(back on plan)", and drawn up to it). Taking the plan's next
+step keeps it; a step the plan takes from here starts a new meeting; any
+other step drops it. A rider carries, per call where the plan leaves one
+of the train's rides, the meeting it would be there (`Aboard.backs`). At
+the destination, a label at the plan's end is back since `max(arr, plan)`.
+In dominance `a` must be back where `b` is, no later (before the first
+train: each arrival no later); `b` not back asks nothing of `a`: where `a`
+is back since, it met the plan no later than the plan stands here and than
+`a` is here itself, so whatever follows `b` can only get back later, and
+leaving the plan both meet it again alike (arriving no later, `a` reaches
+a walk of the plan in time wherever `b` does). A plan visiting a station
+twice could walk the same footpath twice; the search meets it at the first
+(the brute force's plans visit no station twice).
+
+With a plan the change limit counts as without one, to the destination,
+the plan's trains after the meeting too; fallbacks set none (below).
+Changes are missed by at most `missedBy` everywhere, the plan's too: the
+plan was found under the same `missedBy` (fallbacks miss changes as the
+list does), so its own changes need no exception. Before (review of PR
+#146, hunter rounds 837 and 848), fallbacks had a limit of three changes:
+counted to the destination, a rejoin vanished when the plan had more than
+three changes after it; held only up to the rejoin (the plan's rest riding
+past the limit, `held`), the page found it but the server, counting to the
+destination, didn't draw the way there. Since the criteria prefer fewer
+changes, the limit went (`fallback.test.ts` "back on plan, the plan's
+trains after the rejoin count toward no change limit", "… the plan's own
+missed change after the rejoin is taken as planned"; the random networks'
+brute force has plans with up to five changes and the search's
+`missedBy`). The plan's calls on a train are told apart by station and
+time, as a train may come back to a station or take no time between two
+(`raptor.test.ts` "back on plan: the plan's calls are told apart by
+station and time").
 
 **Ties.** Connections with the same key usually come as one: the bags drop a
 label beaten by or equal to one kept, unless the two are equal in every
@@ -413,7 +496,7 @@ finds that one.
 ### Picks
 
 A click on a line or station toggles a pick (`picks.ts::toggle`); each pick
-carries a *need* the listed connections must meet (`best.ts::Need`) and a
+carries a *need* the listed connections must meet (`model.ts::Need`) and a
 highlight (below). How McRAPTOR meets each need:
 
 | Need | Picked | Met when |
@@ -438,18 +521,145 @@ clears picks and selection.
 ### Selection: route and fallbacks (`web/fallback.ts`)
 
 A selected connection shows its route (`connections.ts::route`) and, per
-change (`fallback.ts::transfers`), up to three fallbacks
-(`Fallbacks.forChange`). Candidates come from where the train arrived, from
-one minute after the missed departure or when the traveller is ready, and
-after a walk also from where the missed train leaves; window 2 h, at most 3
-changes, none missed, at most 1 h above the fastest from there. They are
-ranked by when they land (the plan's arrival once back on a train of the
-plan, "back on plan"), then changes, then buffer, the same line once.
+change (`fallback.ts::transfers`), its fallbacks (`Fallbacks.forChange`):
+what to do if the next train is missed. They come from `bestConnections`,
+the list's McRAPTOR, run from where the train arrived, from one minute after
+the missed departure or the arrival, whichever is later, and, after a walk,
+also from where the missed train leaves, from one minute after it or when
+the traveller is there. Limits: window 2 h, any number of changes (the
+criteria prefer fewer; the server's network has them all, `src/fallback.rs`),
+changes missed by up to the search's `missedBy` as the list's (shown as the
+list shows them, ✗), no lower bounds, at most 1 h above the fastest from
+there (whatever beats the fastest is as fast, so it is among the best of a
+second `bestConnections`; with every change made, only if there is none
+with missed ones, as the server and the list: a missed change has a
+negative buffer and beats no working one, so allowing them only adds
+fallbacks). So each place gives
+the connections no other from there beats on departure, arrival, changes
+and worst buffer, as the list, and on when they are back on the plan
+(`bestConnections(…, { plan })`, above), all counted to the destination:
+the next good train and the latest that still works, not only variants of
+the best one, which a traveller who just missed a train easily misses too,
+and one back on the plan early next to one landing earlier on its own. In
+"back on plan on the first train" (`fallback.test.ts`; plan RE 1, RE 2 B→C
+missed, T C→X, R 4 X→D), staying on T from B lands first (10:40, never
+back: the plan leaves T at X); leaving T at X for R 4 is back since T
+reaches C (09:39, the plan traveller there at 09:30); S to X for R 4 since
+the plan traveller reaches X (10:00); S to X, then T on to D (10:40, a
+5-minute change) is beaten by staying on T.
 
-This search does **not** use McRAPTOR: it uses `best.ts::bestThrough` and
-`everyConnection`, a depth-first search that still keeps the old path rules
-(no station twice, the detour rule for the fastest bound) and stops after
-400 000 steps. The server's fallbacks have neither rule (section 6).
+This replaced, in the same PR, a first fix that ended a fallback once back
+on the plan (`rejoin`), arriving as the plan does, its changes and buffer
+counted until then, as the ranking (`standing`) counted them: the plan's
+later changes had made S 4 to C, then the plan's ICE 3, lose to X 1–3 in
+the search (review of PR #146). Now both count to the destination and S 4
+stays by being back on the plan (`fallback.test.ts` "back on plan, a route
+as fast with as many changes doesn't hide it").
+
+A fallback never catches the missed train (`Start.missed`), a rule of the
+search, so with a walk before the change or not: never boarded where the
+plan boards it or at a stop before (a departure of that train no later
+than the plan's), nor further on as a missed change (there after it left,
+within `missedBy`). That is catching the train the change missed, not a
+fallback. Boarded further on by its departure there, having overtaken it
+on a faster train, it is one (back on the plan). Without a walk, never
+coming back to the origin already kept it out where the plan boards it;
+after a change with a walk the missed train leaves from elsewhere, and a
+tram there, missing it by up to `missedBy`, was offered as the fallback
+for missing it; and S 9 reaching C three minutes after the missed ICE 1
+left there was offered as boarding it, under "Only if a train waits"
+(`fallback.test.ts` "the missed train is no fallback where the plan boards
+it", "… overtaken and boarded further on is a fallback", "the missed train
+caught further on after it left there is no fallback"; the random
+networks' brute force misses one of its plan's trains after the first).
+The bound, the fastest from there, follows the same rule, as the server's
+(`reach::from_each`), so the server draws what the page lists: where only
+missed changes work, a fastest catching the missed train (STR 9 back to
+Hbf for ICE 1, 59 min), never listed, cut X–Y (130 min) and left the
+change with nothing (`fallback.test.ts` "the hour counts from the fastest
+never catching the missed train", `fallback_tests.rs`
+`the_hour_counts_from_the_fastest_never_catching_the_missed_train`).
+
+The two places are two travellers, so one's fallbacks never beat the
+other's: a later departure from the second place may be out of reach from
+the first. BUS 5 calls at W at 09:04, a 3-minute walk from Zentrum where
+the tram arrived, and at Hbf at 09:06, 8 minutes from Zentrum: who stands at
+Hbf takes it there, who is still at Zentrum at 09:01 only makes it at W,
+though leaving Hbf at 09:06 is "later" (`fallback.test.ts` "two travellers,
+neither beats the other"). The two lists are joined as before: from the
+second place only what boards a train right there (a walk first would read
+as one from the first place) and doesn't ride or walk back to the first
+place to go on as a connection one listed from there beats or equals
+(`ridesBack`); each train boarded where it calls first, a
+copy walked to dropped where it is also boarded at that call without the
+walk (`once`).
+
+Boarding right there is part of that search, not a filter on its result:
+`bestConnections(…, { rideFirst: true })` starts round 0 with the origin
+only, no walks from it, so the best of those boarding there are found
+among themselves. Filtered afterwards, one beaten only by a walk first is
+lost with it, though the walk first is never shown: walking Hbf → W for
+BUS 5 (09:02 → 10:00) beat RB 6 from Hbf (09:02 → 10:05), and the change
+had no fallback (`fallback.test.ts` "a train boarded right there stays when
+only a walk from there beats it"). The bound stays the fastest from there
+with walks first, as the server's (`src/fallback.rs::sources`).
+`ridesBack`, applied after the search, has no such flaw: a connection it
+drops comes back to where the train arrived and goes on as a connection
+one listed from there is no worse than on the five criteria (`noWorse`),
+counted from where it goes on (walks before its first train start when the
+train leaves, as the search's). It is checked only where it is at that
+station: after a train or walk ending there, and at a stop there of any of
+its trains, the first too (who stands there could board that train there),
+never where a train only passes that station (cancelled there: nobody gets
+off or on). A listed copy of the fallback itself (its first train boarded
+there without a walk, the same after it) is no other connection: `once`
+keeps one of the two, boarded where the train calls first (RE 6 Hbf 09:02 → Zentrum 09:06 →
+Ziel stays as the one from Hbf, `fallback.test.ts` "a train calling at both
+stations is boarded where it calls first"). A copy walked to further on is
+another and compared: STR 9 Hbf 09:16 riding through Zentrum 09:20 to W
+and Ziel is dropped for itself walked to from Zentrum to W 09:40
+(`fallback.test.ts` "a train riding through the arrival is beaten by
+itself walked to further on").
+The listed one leaves no earlier, so who came back still makes it, and lands no
+later, with no more changes, no smaller buffer, back on plan no later than
+the dropped one's last part; whatever the dropped one beats, the listed
+one, shown, beats too. Elsewhere the criteria say nothing: the two places
+are two travellers. BUS 5 Hbf 09:01 → X, IC 7 X 09:07 → Ziel 10:30 was
+dropped for RE 3 Zentrum 09:08 → Ziel 10:30, which leaves later than IC 7
+and lands with it, though who is at Hbf at 09:01 is at Zentrum at 09:09
+at the earliest (`fallback.test.ts` "a fallback from Hbf is not beaten by
+one from Zentrum where it is elsewhere"). So a stop ridden through there
+needs its own check: RB 8 Hbf → S, then STR 9 through Zentrum 09:20 to
+Ziel 10:40, goes on there as STR 9, which BUS 1 Zentrum 09:25 → Ziel 10:40
+beats ("riding through Zentrum to go on as a connection beaten there is no
+fallback"); so does STR 9 boarded at Hbf 09:16 ("the first train riding
+through Zentrum …"), but not if STR 9 only passes Zentrum: then who rides
+it can't get off for BUS 1, and BUS 1 is out of reach from Hbf ("a train
+only passing Zentrum doesn't go on from there"). Comparing paths
+(going on as one listed) was not enough: the best from where the train
+arrived leave out what they beat, and from where the next train leaves a
+ride back to it can tie with one to a listed connection, both leaving with
+the ride back and the worst buffer hiding the longer wait. R Hbf 09:05 →
+Zentrum 09:10 then Z1 09:40 + F to Ziel 11:00 was listed though Y1 09:50 +
+F, listed from Zentrum, leaves later and lands with it (`fallback.test.ts`
+"riding back to go on as a connection the best from Zentrum beat is no
+fallback"). A connection from where the train arrived that is neither
+listed nor beaten there is over the hour from there; a ride back to it
+stays unless one listed is no worse (the tests "… over the hour from
+Zentrum …").
+
+All are shown, as the list: first those making every change, then those
+missing one, under "Only if a train waits" (in the panel and the hover; a
+fallback depending on a train waiting was once ranked above ones that work,
+review of PR #146, hunter round 848). In each part the earliest back on the
+plan first (never back last), then by arrival, then changes, then the
+bigger buffer (both to the destination), then the text; one back on the
+plan is written and drawn up to the plan's train it is back on ("(back on
+plan)"), and from there rides as the plan does, so no line comes twice
+(`once` drops copies). Measured on 90 changes of three real searches
+(before the fifth criterion and the change limit's removal), the earliest
+landing was the same as with the old first three, with 1–7 fallbacks per
+change (section 7).
 
 ### Hover (`web/reach.ts`)
 
@@ -486,18 +696,21 @@ on hover too, right after the click rather than after the next zoom.
   `from_each_draws_what_every_connection_uses` does the same for the
   fallbacks' multi-source pass; `per_station_bounds_match_brute_force` for
   `fastest_journeys` and `lower_bounds`.
-- McRAPTOR: `best.test.ts` "bestConnections on random networks" builds
+- McRAPTOR: `raptor.test.ts` "bestConnections on random networks" builds
   every connection on 2000 random networks with random picks, keeps those
   passing the picks that no other beats, and compares the set of keys;
   each connection returned must be valid by the rules (`looseValid`), meet
-  the picks, and report its own key.
-- `best.test.ts` "on random networks" checks `bestThrough` (fallbacks) the
-  same way under its path rules, 3000 networks.
+  the picks, and report its own key. The same with a random plan to get
+  back on (a connection from a random station through no station twice),
+  its fifth key by the definition (`backOf`: the same steps counted back
+  from the destination, and a ride of the plan's train boarded elsewhere).
+  The fallbacks are McRAPTOR's results per place; how they are joined is
+  tested by hand (`fallback.test.ts`).
 
 **Limits of the property tests.** The random timetables are small: on the
 server 3–5 stations, 2–14 trains of 2–5 stops, up to 4 footpaths
 (`testkit.rs::spec`); on the page 7 stations, 6–15 trains of 2–5 stops, up
-to 3 or 7 walks (`best.test.ts::randomNet`). Bugs found in review that they
+to 3 or 7 walks (`raptor.test.ts::randomNet`). Bugs found in review that they
 didn't catch, each now covered by a test of its own:
 
 - a picked stay on a missed change's wait, which needs the later arrival
@@ -532,13 +745,13 @@ scripts in a browser; `web/*.test.ts` test the modules without the DOM.
 
 ## 6. Known gaps and open questions
 
-- **Fallbacks in the page keep path rules.** `fallback.ts` searches with
-  `bestThrough`/`everyConnection`: no station twice, never back to the change
-  station, the detour rule for the fastest bound, and a cap of 400 000 steps
-  whose `complete` flag it ignores. The server's fallbacks (`from_each`) have
-  none of these and may come back to where they started. The page may so
-  show fewer or other fallbacks than the network holds; the bound "an hour
-  above the fastest" can differ where the fastest needs a station twice.
+- **Fallbacks are best per place, not overall.** After a change with a
+  walk, the fallbacks from where the train arrived and from where the next
+  train leaves are each the best from there, joined; one may beat another
+  across the two by the numbers and still be kept (section 4). Two rules
+  join them (`once`, comparing paths, and `ridesBack`, comparing where a
+  fallback goes on with what is listed there); hand-written tests decide
+  them only.
 - **McRAPTOR rides past the destination.** The server ends a ride where the
   train first stops at the destination; `raptor.ts` keeps riders aboard past
   it. Over the network this only matters where pieces past the destination
@@ -570,11 +783,9 @@ scripts in a browser; `web/*.test.ts` test the modules without the DOM.
 
 **Next steps**, in this order:
 
-1. The page's fallback search on McRAPTOR (or the same rules), so that
-   `best.ts` with its path rules goes entirely and the page has one search.
-2. Denser random timetables in both property tests, with missed changes,
+1. Denser random timetables in both property tests, with missed changes,
    walk chains and picks on waits, so that they find what review found.
-3. The remaining differences above: rides past the destination, the first
+2. The remaining differences above: rides past the destination, the first
    boarding station, missed changes in the hover highlight.
 
 What this design replaced, and what that cost, is in
@@ -594,8 +805,11 @@ Measured on 1–2 December 2026.
   hundreds of milliseconds on big searches with picks: three picks on
   Göteborg → Freiburg-Littenweiler 0.3 s, was 1.5 s.
 - **Hover:** at most 45 ms with one pick on Göteborg → Freiburg-Littenweiler,
-  was 155 ms when hovering ran a search (commit "feat(plot): hovering with
-  picks behaves as without").
+  was 155 ms when hovering ran a search (commit 5490702).
+- **Fallbacks:** all fallbacks of every connection of a list, on three real
+  searches (90 changes): 0.16–1.4 s by McRAPTOR, 0.5–3.6 s by the
+  depth-first search before (commit "feat(web,serve): fallbacks are the
+  best connections from the change, by McRAPTOR").
 
 ## 8. Every rule and where it came from
 
@@ -610,7 +824,7 @@ server (`src/reach.rs`), P page (`web/raptor.ts`).
 | Departure within the window, travel time ≤ fastest + extra hours, at most max changes | S, P | the search's limits, as the user sets them | principle; unchanged from the enumeration | `departure_window_includes_both_ends`; `raptor.test.ts` "no more trains than the changes allow" |
 | The fastest in two steps: with every change made; only if none, with missed ones | S | a missed change shouldn't set the time limit unless nothing else works | kept from the enumeration (`fastest_with`); `30421c0` | `the_fastest_counts_connections_forward_only_leaves_out` and the property test |
 | A change may be missed by up to `missed_by`, counted from the **latest time reached** | S, P | counted from each arrival, missed changes added up: chains going back in time (one S1 to the one before it, station by station) were most of the old 220 000 connections | bug found in review of #142: page and buffers `091fc77`, server `29123e9` | `raptor.test.ts` "missed changes don't add up"; `missed_changes_dont_add_up_…` |
-| Buffers count from the latest time reached | P (header) | a loop out and back made the same missed change look less missed | bug found in review: `091fc77` | `raptor.test.ts`, `best.test.ts` reference |
+| Buffers count from the latest time reached | P (header) | a loop out and back made the same missed change look less missed | bug found in review: `091fc77` | `raptor.test.ts`, its reference test |
 | No "no station twice", no detour rule | S, P | principle 4: the criteria already beat what these rules removed, except where a pick needs it; the rules hid best connections (walking to the train's next stop) and depended on a capped search | decided in discussion (McRAPTOR `091fc77`, server `30421c0`) | the property tests compare with brute forces without these rules |
 | A cancelled stop is ridden through, not boarded or left, and is no visit | S, P | the train runs through it; "visited" only mattered for "no station twice" | decided in discussion; `30421c0` | `the_fastest_connection_may_come_back_to_a_stop_it_passed_cancelled` (failed before `30421c0`) |
 | Never back to the origin | S, P | riding out and back would make a connection leave within the window though it really starts later | principle (closes a window loophole); `091fc77`, `30421c0` | `raptor.test.ts` "walking back to the origin is cut" |
@@ -620,15 +834,23 @@ server (`src/reach.rs`), P page (`web/raptor.ts`).
 | Staying on a train is no change | S, P | otherwise leaving and boarding the same train at a stop draws a wait at every stop | implementer's choice, `30421c0`; page: runs joined (`091fc77`) | `staying_on_a_train_is_no_change_…`; `raptor.test.ts` "riding through where they meet is staying on" |
 | Boarding the same train again further on is allowed | S, P | e.g. walk ahead to its next stop, leaving later; not beaten, so listed | follows from principle 4 | property tests |
 | A ride ends where the train first stops at the destination | S only | riding past and coming back after a missed change set the fastest "earlier" | implementer's choice, `30421c0`, before the latest-time-reached rule reached the server; may be redundant since (not checked); the page rides on (section 6) | property test (brute force has the same rule) |
-| Fallbacks: leave within 2 h, at most 3 changes, none missed, at most 1 h above the fastest from there | S, P | what to do when a change is missed: soon, simple, not much later | kept from the old fallbacks | `fallback_tests.rs`, `from_each_draws_what_every_connection_uses` |
-| Fallbacks may come back to their change station | S only | one pass from all change stations at once can't keep a rule per source; it only draws more | implementer's choice, `30421c0`; the page's fallbacks forbid it (section 6) | `from_each_…` |
+| Fallbacks: leave within 2 h, at most 1 h above the fastest from there; any number of changes | S, P | what to do when a change is missed: soon, not much later; the criteria prefer fewer changes, and a change limit counted the plan's own trains after a rejoin, so the server didn't draw the way to it (review of PR #146) | window and hour kept from the old fallbacks; the change limit (3) removed, decided with the user; same commit | `fallback_tests.rs` (`the_way_to_a_rejoin_is_drawn_…`), `from_each_draws_what_every_connection_uses`; `fallback.test.ts` "any number of changes …" |
+| Fallbacks may miss changes by up to the search's `missed_by`, as the list, shown as it shows them (✗); their hour counts from the fastest in two steps (every change made; only if none, missed ones) | S, P | a fallback the list would show is worth showing; a missed change has a negative buffer and beats no working fallback, and the two-step fastest keeps the limit from getting tighter, so this only adds fallbacks | decided with the user, replacing "none missed"; commit "feat(web,serve): fallbacks are the best connections from the change, by McRAPTOR" | `fallback.test.ts` "a faster connection … only with a missed change …", "only missed changes go on …", "a fallback missing a change is listed …"; `from_each_draws_missed_changes_and_counts_the_hour_from_the_fastest_made`, `from_each_draws_what_every_connection_uses` |
+| Fallbacks are the best from the change by the list's criteria (McRAPTOR), all shown | P | the old first three by landing were mostly variants of the best one, which who just missed a train easily misses too; the best give the next good train and the latest that still works | decided in discussion; same commit (tests, four failed before) | `fallback.test.ts` "every one no other beats …" |
+| After a walk, fallbacks from both places, neither beating the other's; joined by `once` and `ridesBack` | P | two travellers: a later departure from where the next train leaves may be out of reach from where the train arrived (BUS 5 at W 09:04, at Hbf 09:06) | decided in discussion, same commit; the join rules kept from the old fallbacks, `ridesBack` comparing by the criteria since a review found a ride back to a connection beaten from where the train arrived, and only where the fallback is at that station since a review found one dropped for a train it can't reach | `fallback.test.ts` "two travellers, neither beats the other", "riding or walking back …", "riding back to go on as a connection the best from Zentrum beat …", "… not beaten by one from Zentrum where it is elsewhere", "riding through Zentrum …", "boarded where it calls first" |
+| From where the next train leaves, the search itself boards a train right there (`rideFirst`), not a filter on its result | P | filtered afterwards, a train beaten only by a walk first from there was lost with it (RB 6 beaten by walk + BUS 5), and the change had no fallback | bug found in review of the same commit | `fallback.test.ts` "a train boarded right there stays …"; `raptor.test.ts` random networks (brute force restricted to a train first) |
+| Fallbacks: being back on the plan is a fifth criterion (earlier better, never worst); changes and buffer count to the destination | P | a fallback back on the plan early is worth listing next to one landing earlier on its own; ending one at its rejoin let it lose to routes the ranking put behind it, and riding on with the plan hid none | decided with the user, replacing a first fix (end at the rejoin) of a bug found in review; same commit | `fallback.test.ts` "back on plan on the first train …", "back on plan, a route as fast …", "back on plan, the plan's trains after the rejoin …"; `raptor.test.ts` "back on plan: …", random networks (brute force with a plan, `backOf`) |
+| Fallbacks: a walk of the plan is back on plan only if the connection is at its start by the time the plan traveller sets off on it; the line is marked "(back on plan)" at that walk | P | back on plan is being where the plan has the traveller at the plan's time; counted at any time, one reaching the plan's final walk 30 minutes late was kept by the fifth criterion over one beating it on all four, listed first and unmarked | decided with the user; bug found in review of the same commit | `fallback.test.ts` "back on plan by the plan's final walk only if …"; `connections.test.ts` "route of a fallback: …"; `raptor.test.ts` "back on plan by a walk of the plan only if …", "… by walks before the first train …", random networks (`backOf`) |
+| Fallbacks shown as the list: those making every change first, then those missing one under "Only if a train waits"; each part the earliest back on the plan first, then arrival, changes, bigger buffer | P | who just missed a train should get first what surely works; ranked in among them, one depending on a train waiting came first | decided with the user; bug found in review of the same commit | `fallback.test.ts` "making every change first …", "a change with no time to spare is made …" |
+| Fallbacks never catch the missed train: never boarded where the plan boards it or at a stop before, nor further on as a missed change; further on by its departure there (having overtaken it) it is one. The fastest bounding their hour follows the same rule | P; S for the fastest | that is catching the train the change missed, not a fallback (a tram back to where it left after a walk; a train reaching a later stop of it after it left there); a fastest catching it, never listed, cut real fallbacks down to "nothing within 2 h" | bugs found in review of the same commit | `fallback.test.ts` "the missed train is no fallback where …", "… overtaken and boarded further on …", "the missed train caught further on …", "the hour counts from the fastest never catching …"; `fallback_tests.rs` `the_hour_counts_from_the_fastest_never_catching_the_missed_train`; `raptor.test.ts` random networks (brute force with a missed train); `from_each_draws_what_every_connection_uses` (brute force with a missed train) |
+| Fallbacks may come back to their change station | S only | one pass from all change stations at once can't keep a rule per source; it only draws more | implementer's choice, `30421c0`; the page's don't (McRAPTOR's never back to the origin) | `from_each_…` |
 | Stop completion between two passes | S | waits at stops filled in later weren't drawn (Wabern, Gießen, Marburg) | bug found comparing real searches: `30421c0` | `changes_at_stops_filled_in_after_the_search_count` |
 | At most 20 trains completed, widest gaps first | S | two Transitous requests each; Transitous is volunteer-run | kept from before (`complete::MAX_TRAINS`); risk of crowding out (section 6) | `complete_tests.rs` |
 | An earlier arrival beats a later one, except where a picked stay or walk still to come starts or is stood, or is walked to from there | P | a missed change's wait reaches back from the arrival: there a later arrival can meet a pick an earlier can't; elsewhere it can't | bug: picked stays on missed waits found nothing (first fixed by asking the same arrival everywhere; that pruned nothing, 3–34 s per search, then per station), all in `091fc77` | `raptor.test.ts` "a stay picked on a missed change's wait", "a stay picked where a walk leads" |
 | Before the first train, walks are compared only at the same length, with their "cues" | P | the departure isn't fixed yet: a longer walk leaves earlier, and which picked walk or stay it meets depends on the departure | implementer's choice with walk chains, `4c64e88` | `raptor.test.ts` walk tests; mutation tests (same commit) |
-| Worst buffer capped at 90 minutes | P | more is enough: a 3-hour wait isn't better than a 90-minute one | kept from before (`ENOUGH_BUFFER`) | `best.test.ts` |
+| Worst buffer capped at 90 minutes | P | more is enough: a 3-hour wait isn't better than a 90-minute one | kept from before (`ENOUGH_BUFFER`) | `raptor.test.ts` reference |
 | Ties are kept where the search can tell (the final filter keeps equals; a label equal in everything is spared), not where a label only equal in the four criteria is dropped on the way | P | a tie is as good as the one listed; keeping every tie at every station would keep labels no criterion asks for | decided in discussion at #142; the page dropped one of every tie that walked to its first train until the first-boarding-station field went (`4c64e88`) | `raptor.test.ts` "a tie of a listed connection, found through a pick, is beaten by no listed connection; a worse one is" |
-| Hover counts the listed connections passing a line, those a click just found too; no search on hover | P | one behaviour with and without picks; a search per hover was most of its cost | decided in discussion, commit "feat(plot): hovering with picks behaves as without"; counting the click's finds at once: bug found in review of #145 (the handlers kept the model drawn before the click until the next zoom) | browser check (no DOM tests) |
+| Hover counts the listed connections passing a line, those a click just found too; no search on hover | P | one behaviour with and without picks; a search per hover was most of its cost | decided in discussion, `5490702`; counting the click's finds at once: bug found in review of #145 (the handlers kept the model drawn before the click until the next zoom) | browser check (no DOM tests) |
 | The hover highlight follows any change with a buffer ≥ 0, no limits, no missed changes | P | inherited from before McRAPTOR (`web/reach.ts`) | not decided anew; differs from the searches (section 6) | `reach.test.ts` |
 
 ## 9. Trade-offs: what the design costs
@@ -639,10 +861,12 @@ Stated as claims, with their evidence, so they can be checked again later.
   replaced `src/enumerate.rs` (1 180); the 6 500 lines the change removed
   were mostly the CLI, the server's list and its texts. What got simpler
   are the definitions (principles 1–2), not the amount of code.
-- **The page has two searches.** McRAPTOR for the list and picks;
-  `best.ts`'s depth-first search, with the old path rules and a step limit,
-  for a selection's fallbacks. Until the fallbacks move to McRAPTOR,
-  principles 2 and 3 don't hold for them (section 6, next steps).
+- **Fallbacks list more, and from two places.** Every best fallback is
+  shown, 1–7 per change on three real searches, where three were before;
+  after a walk they are best per place, joined by two path rules (section
+  6). The page has one search: the depth-first one with path rules and a
+  step limit that fallbacks used went, so no fallback depends on effort
+  (principle 2) any more.
 - **The rules didn't disappear, they moved.** Section 8 has about twenty;
   the old design's path rules are gone, but six of the new ones came from
   bugs, and some are subtle (the latest time reached; the per-station
@@ -659,6 +883,12 @@ Stated as claims, with their evidence, so they can be checked again later.
   comments in December 2026, 36 before). A pruning rule too strict is just
   as invisible to the result: the 3–34 s per search with picks (`091fc77`)
   was correct. Only timing it on real searches shows it.
+- **A fifth criterion for fallbacks keeps more of them.** Being back on
+  the plan earlier keeps connections the four criteria would drop (staying
+  on the plan's train past where the plan leaves it no longer beats getting
+  back on it), and the search carries a meeting per label, so the bags hold
+  more labels. A plan visiting a station twice could be met at the wrong
+  one of two identical footpaths; real plans don't go round so.
 - **The network can hold more than any listed connection uses.** Where the
   server's rules are looser than the page's (rides past the destination,
   fallbacks returning to their station) and the

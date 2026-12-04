@@ -1,6 +1,6 @@
 // The plot's data as serialized by src/plot.rs, decoded and linked up.
 
-import type { Limits } from "./best";
+import type { Limits } from "./model";
 import { type Decoder, array, boolean, field, nullable, number, object, oneOf, pair, string } from "./decode";
 import type { Domain, Pt } from "./geometry";
 import { item } from "./util";
@@ -133,6 +133,8 @@ export interface Fallback {
   line: string;
   pieces: Piece[];
   arrive: string;
+  /** A change is missed (by up to the limit): it works only if a train waits. */
+  missed: boolean;
 }
 export interface Chain {
   header: string;
@@ -171,8 +173,6 @@ export function load(data: Data): Plot {
     maxChanges: l.max_changes,
     missedBy: l.missed_by * 60e3,
     minTransfer: l.min_transfer * 60e3,
-    // The server keeps no detour rule; the page's fallback search sets its own.
-    keepDetours: false,
     lowerBound: l.lower_bound?.map((s) => (s === null ? -Infinity : s * 1e3)) ?? null,
   };
   const pieces = rawPieces.map(({ kind, info, warn, trip, pts, skips, setdowns, span }): Piece => ({

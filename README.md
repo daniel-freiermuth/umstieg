@@ -182,15 +182,28 @@ leaves.
 ### A selected connection and its fallbacks
 
 Selecting a connection fades the others to 30 %, labels its changes and
-shows, for every change, up to three fallbacks if the next train is missed:
-connections leaving within 2 h with at most 3 changes, cut where they catch
-a train of the plan again ("back on plan"), e.g.
+shows, for every change, its fallbacks if the next train is missed: the
+connections from there leaving within 2 h, with any number of changes (fewer
+is better, as in the list), missing changes by up to the missed-by as the
+list's (marked ✗ as there), that no other beats on departure, arrival,
+changes and worst buffer, as the list's, and on being back on the plan (from
+when on they go as the plan does), so the next good train, the latest one
+that still works and the one back on the plan soonest are among them. All of
+them are shown, as the list: those making every change first, then those
+missing one under "Only if a train waits"; each the earliest back on the
+plan first, then the earliest arrival, written up to where they catch a
+train of the plan again ("back on plan"), e.g.
 
 ```
 If the change at Hamburg Hbf is missed:
 • 12:42 CEST S1 (41618) → 12:54 CEST Altona ‖14m‖ 13:08 CEST RJ 384 (back on plan) · arrive 22:05 CEST (+0m)
 • 12:52 CEST S1 (41620) → 13:04 CEST Altona ‖4m⚠‖ 13:08 CEST RJ 384 (back on plan) · arrive 22:05 CEST (+0m)
 ```
+
+The earlier S1 leaves more time at Altona, the later one leaves later:
+neither beats the other. After a change with a walk, fallbacks leave both
+where the train arrived and where the next one leaves, each the best from
+there.
 
 They are drawn dashed in train colours, their waits as orange dots; hovering
 a fallback stretch names it and every fallback using it.

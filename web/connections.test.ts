@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { Connection } from "./best";
+import type { Connection } from "./model";
 import {
   buffer,
   duration,
@@ -98,6 +98,27 @@ describe("words", () => {
     };
     expect(route(direct, names, trips, 5 * M, clock)).toBe(
       "09:00 ICE 374 → 11:00 Mannheim, Hauptbahnhof ‖3m⚠‖ 11:03 ICE 593 → 14:00 Hamburg Hbf",
+    );
+  });
+
+  test("route of a fallback: up to the step where it is back on plan, a train or a walk", () => {
+    // Origin: bug — a plan's final walk counted as back on plan at any time, and its line went
+    // unmarked, hunter review round 851 on PR #146; data invented. Back from a walk: the walks
+    // since the last train listed, that walk marked.
+    const write = (c: Connection, rejoin: number): string => route(c, names, trips, 5 * M, clock, rejoin);
+    expect(write(trip, 3)).toBe(
+      "walk 5m to Bus stop 09:00 ICE 374 → 11:00 Mannheim, Hauptbahnhof ‖8m walk 2m‖ 11:10 Mannheim Bahnsteig 9 ICE 593 (back on plan)",
+    );
+    expect(write(trip, 0)).toBe("walk 5m to Bus stop (back on plan)");
+    expect(write(trip, 2)).toBe(
+      "walk 5m to Bus stop 09:00 ICE 374 → 11:00 Mannheim, Hauptbahnhof walk 2m to Mannheim Bahnsteig 9 (back on plan)",
+    );
+    const on: Connection = {
+      ...trip,
+      steps: [...trip.steps, { kind: "walk", from: 5, to: 0, start: 843 * M, end: 845 * M }],
+    };
+    expect(write(on, 5)).toBe(
+      "walk 5m to Bus stop 09:00 ICE 374 → 11:00 Mannheim, Hauptbahnhof ‖8m walk 2m‖ 11:10 Mannheim Bahnsteig 9 ICE 593 → 14:00 Hamburg Hbf walk 3m to Hamburg Hbf walk 2m to Origin (back on plan)",
     );
   });
 

@@ -2,7 +2,7 @@ use jiff::SignedDuration;
 
 use super::*;
 use crate::testkit::{Builder, at, run};
-use crate::timetable::{FootpathIdx, StationIdx};
+use crate::timetable::{FootpathIdx, StationIdx, TripIdx};
 use crate::usable::{RideRun, Walk};
 
 /// Hamburg Hbf around RJ 384 (12:00), which plans change to.
@@ -39,6 +39,10 @@ fn network(rides: &[RideRun], walks: &[Walk]) -> Usable {
 
 fn station(tt: &Timetable, name: &str) -> StationIdx {
     StationIdx(tt.stations.iter().position(|s| s.name == name).unwrap())
+}
+
+fn trip(tt: &Timetable, label: &str) -> TripIdx {
+    TripIdx(tt.trips.iter().position(|t| t.label == label).unwrap())
 }
 
 /// The trains the fallbacks of every change on `network` use, as "RE 1 A-C" per run.
@@ -99,10 +103,11 @@ fn the_network_of_a_missed_change_with_a_walk_holds_its_fallbacks_from_the_arriv
 fn every_change_on_the_network_gets_its_fallbacks() {
     let tt = hamburg();
     let plan = network(&[run(&tt, "ICE 2", "Frankfurt", "Hamburg"), run(&tt, "RJ 384", "Hamburg", "København")], &[]);
+    let rj384 = trip(&tt, "RJ 384");
     let expected = [
-        (station(&tt, "Hamburg"), at("12:01")),
-        (station(&tt, "Altona"), at("12:26")),
-        (station(&tt, "Schleswig"), at("13:33")),
+        (station(&tt, "Hamburg"), at("12:01"), rj384),
+        (station(&tt, "Altona"), at("12:26"), rj384),
+        (station(&tt, "Schleswig"), at("13:33"), rj384),
     ];
     assert_eq!(sources(&tt, &plan, SignedDuration::from_mins(5)).unwrap(), expected);
 
@@ -116,7 +121,7 @@ fn every_change_on_the_network_gets_its_fallbacks() {
         network(&[run(&late, "ICE 2", "Frankfurt", "Hamburg"), run(&late, "RJ 384", "Hamburg", "København")], &[]);
     assert_eq!(
         sources(&late, &plan, SignedDuration::from_mins(5)).unwrap(),
-        [(station(&late, "Hamburg"), at("12:04"))]
+        [(station(&late, "Hamburg"), at("12:04"), trip(&late, "RJ 384"))]
     );
     assert_eq!(fallback_rides(&late, &plan, SignedDuration::from_mins(5)), ["S 1 Hamburg-København"]);
     assert!(sources(&late, &plan, SignedDuration::from_mins(3)).unwrap().is_empty(), "missed by more than allowed");
@@ -131,7 +136,8 @@ fn a_change_with_a_walk_gets_the_fallbacks_from_both_stations() {
     b.trip("ICE 3", &[("Hbf", "", "09:30"), ("Ziel", "10:30", "")]);
     let tt = b.build("Dorf", "Ziel");
     let plan = walked_change(&tt, "08:30");
-    let expected = [(station(&tt, "Zentrum"), at("09:01")), (station(&tt, "Hbf"), at("09:01"))];
+    let ice1 = trip(&tt, "ICE 1");
+    let expected = [(station(&tt, "Zentrum"), at("09:01"), ice1), (station(&tt, "Hbf"), at("09:01"), ice1)];
     assert_eq!(sources(&tt, &plan, SignedDuration::from_mins(5)).unwrap(), expected);
     assert_eq!(fallback_rides(&tt, &plan, SignedDuration::from_mins(5)), ["ICE 2 Hbf-Ziel", "ICE 3 Hbf-Ziel"]);
 }
@@ -151,10 +157,10 @@ fn a_change_with_a_walk_sends_from_where_the_train_leaves_what_walks_first_too()
     assert!(all.iter().any(|s| s == "BUS F W-Ziel") && all.iter().any(|s| s == "walk Hbf-W 09:07"), "{all:?}");
 }
 
-/// The fallbacks are bounded by the fastest with any number of changes: from B
-/// the fastest changes four times (35m), so RB 6 (70m) is drawn and BUS 1
-/// (105m) not, though it is within an hour of the fastest with at most three
-/// changes (RB 6). The page bounds them the same: the network holds that fastest.
+/// The fallbacks have any number of changes, and so has the fastest that
+/// bounds them: from B it changes four times (35m) and is drawn, RB 6 (70m)
+/// is within its hour, BUS 1 (105m) not. The page bounds them the same: the
+/// network holds that fastest.
 #[test]
 fn fallbacks_are_bounded_by_the_fastest_with_any_number_of_changes() {
     let mut b = Builder::new();
@@ -177,6 +183,44 @@ fn fallbacks_are_bounded_by_the_fastest_with_any_number_of_changes() {
     assert_eq!(fallback_rides(&tt, &plan, SignedDuration::ZERO), expected);
 }
 
+/// The way to a rejoin is drawn however many trains the plan has after it:
+/// S 4 to C for P 3 rides on with the plan's four trains to D, five in all.
+/// X, direct, is the fastest from B; S 4 to P 3 is within its hour.
+// Origin: bug — the server drew the fallback network with at most four
+// trains counted to the destination, the plan's rest after the rejoin too, so
+// S 4 wasn't in the network and the page listed only X; hunter review round
+// 848 on PR #146; data invented.
+#[test]
+fn the_way_to_a_rejoin_is_drawn_however_many_trains_the_plan_has_after_it() {
+    let mut b = Builder::new();
+    for (label, from, dep, to, arr) in [
+        ("RE 1", "A", "08:00", "B", "08:50"),
+        ("RE 2", "B", "09:00", "C", "09:30"),
+        ("P 3", "C", "10:00", "E", "10:30"),
+        ("P 4", "E", "10:40", "F", "11:00"),
+        ("P 5", "F", "11:10", "G", "11:30"),
+        ("P 6", "G", "11:40", "D", "12:00"),
+        ("S 4", "B", "09:10", "C", "09:50"),
+        ("X", "B", "09:30", "D", "11:30"),
+    ] {
+        b.trip(label, &[(from, "", dep), (to, arr, "")]);
+    }
+    let tt = b.build("A", "D");
+    let plan = network(
+        &[
+            run(&tt, "RE 1", "A", "B"),
+            run(&tt, "RE 2", "B", "C"),
+            run(&tt, "P 3", "C", "E"),
+            run(&tt, "P 4", "E", "F"),
+            run(&tt, "P 5", "F", "G"),
+            run(&tt, "P 6", "G", "D"),
+        ],
+        &[],
+    );
+    let rides = fallback_rides(&tt, &plan, SignedDuration::ZERO);
+    assert!(rides.iter().any(|s| s == "S 4 B-C"), "{rides:?}");
+}
+
 /// A change with a walk over two footpaths (Zentrum to Mitte to Hbf) gets its
 /// fallbacks too: from both ends of the walk, as with one footpath.
 #[test]
@@ -191,7 +235,26 @@ fn a_change_with_a_two_footpath_walk_gets_its_fallbacks() {
     let walks =
         [Walk { footpath: FootpathIdx(0), start: at("08:30") }, Walk { footpath: FootpathIdx(1), start: at("08:33") }];
     let plan = network(&[run(&tt, "STR 4", "Dorf", "Zentrum"), run(&tt, "ICE 1", "Hbf", "Ziel")], &walks);
-    let expected = [(station(&tt, "Zentrum"), at("09:01")), (station(&tt, "Hbf"), at("09:01"))];
+    let ice1 = trip(&tt, "ICE 1");
+    let expected = [(station(&tt, "Zentrum"), at("09:01"), ice1), (station(&tt, "Hbf"), at("09:01"), ice1)];
     assert_eq!(sources(&tt, &plan, SignedDuration::from_mins(5)).unwrap(), expected);
     assert_eq!(fallback_rides(&tt, &plan, SignedDuration::from_mins(5)), ["ICE 2 Hbf-Ziel"]);
+}
+
+/// With no change made from Zentrum, the hour counts from the fastest with
+/// missed ones that never catches ICE 1, as the page's: X to C and Y on,
+/// missing it by 2 minutes (130m), not STR 9 back to Hbf for ICE 1, gone 3
+/// minutes (59m), which the page never lists. The network holds X–Y.
+// Origin: bug — the server and the page bounded by STR 9 to ICE 1, so X–Y
+// was cut and the page said nothing within 2 h; hunter review round 861 on
+// PR #146; data invented.
+#[test]
+fn the_hour_counts_from_the_fastest_never_catching_the_missed_train() {
+    let mut b = walked_change_world("08:30");
+    b.trip("STR 9", &[("Zentrum", "", "09:01"), ("Hbf", "09:03", "")]);
+    b.trip("X", &[("Zentrum", "", "09:10"), ("C", "09:20", "")]);
+    b.trip("Y", &[("C", "", "09:18"), ("Ziel", "11:20", "")]);
+    let tt = b.build("Dorf", "Ziel");
+    let rides = fallback_rides(&tt, &walked_change(&tt, "08:30"), SignedDuration::from_mins(5));
+    assert_eq!(rides, ["ICE 1 Hbf-Ziel", "STR 9 Zentrum-Hbf", "X Zentrum-C", "Y C-Ziel"]);
 }

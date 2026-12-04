@@ -723,9 +723,8 @@ fn connections_can_start_with_a_walk() {
 /// Fallbacks from two places at once, each with its own fastest: from B
 /// after 08:30, RE 2 (20 min) is the fastest and RE 3 (an hour above it)
 /// counts, RE 7 doesn't; from C after 08:00, RB 4, RB 5 and RB 6 (three
-/// trains, more than allowed, and back through C, where RB 5 only sets down)
-/// are the fastest with any number of trains and are drawn too, and RE 8 is
-/// within an hour above them.
+/// trains, and back through C, where RB 5 only sets down) are the fastest
+/// and RE 8 is within an hour above them.
 #[test]
 fn from_each_bounds_each_source_by_its_own_fastest() {
     let mut b = Builder::new();
@@ -739,8 +738,10 @@ fn from_each_bounds_each_source_by_its_own_fastest() {
     let tt = b.build("A", "D");
     let net = Network::new(&tt).unwrap();
     let (bs, cs) = (station(&tt, "B"), station(&tt, "C"));
-    let spread = Spread { window: min(60), extra: min(60), rides: 2, fastest_rides: usize::MAX };
-    let pieces = from_each(&net, &[(bs, at("08:30")), (cs, at("08:00"))], &spread).unwrap();
+    let spread = Spread { window: min(60), extra: min(60), rides: usize::MAX, missed_by: min(0) };
+    // The train missed there: needed by no fastest.
+    let missed = TripIdx(0);
+    let pieces = from_each(&net, &[(bs, at("08:30"), missed), (cs, at("08:00"), missed)], &spread).unwrap();
     let expected = [
         "RB 4 C-E",
         "RB 5 E-F",
@@ -754,6 +755,25 @@ fn from_each_bounds_each_source_by_its_own_fastest() {
     assert_eq!(drawn(&tt, &pieces.usable()), expected);
 }
 
+/// Fallbacks may miss changes like the list: from B after 08:30, X to C and
+/// Z on, missing it by 2 minutes, takes 20 min and is drawn; Y (85 min, every
+/// change made) is the fastest the hour counts from, as for the list, so it
+/// isn't lost to the faster missed one.
+// Origin: feature — fallbacks may miss changes like the list, decided with the user; data invented.
+#[test]
+fn from_each_draws_missed_changes_and_counts_the_hour_from_the_fastest_made() {
+    let mut b = Builder::new();
+    b.trip("X", &[("B", "", "08:40"), ("C", "08:50", "")]);
+    b.trip("Z", &[("C", "", "08:48"), ("D", "09:00", "")]);
+    b.trip("Y", &[("B", "", "08:45"), ("D", "10:10", "")]);
+    let tt = b.build("A", "D");
+    let net = Network::new(&tt).unwrap();
+    let spread = Spread { window: min(60), extra: min(60), rides: usize::MAX, missed_by: min(5) };
+    // The train missed there: needed by no fastest.
+    let pieces = from_each(&net, &[(station(&tt, "B"), at("08:30"), TripIdx(0))], &spread).unwrap();
+    assert_eq!(drawn(&tt, &pieces.usable()), ["X B-C", "Y B-D", "Z C-D", "wait C 08:48-08:50"]);
+}
+
 // ---------------------------------------------------------------------------
 // The reference: every connection, by brute force
 
@@ -765,6 +785,12 @@ enum Piece {
     Walk(FootpathIdx, Timestamp),
 }
 
+/// The train a change missed, and its departure where the plan boards it:
+/// never caught, as the page's search has it (`missed` in web/raptor.ts):
+/// never boarded there or at a stop before, nor further on as a missed
+/// change; further on by its departure there, having overtaken it, it may be.
+type Missed = (TripIdx, Timestamp);
+
 /// Every connection the rules allow, by plain depth-first search: no
 /// pruning, no indexes, no rounds. What they use, and how long they take.
 struct Brute<'a> {
@@ -772,6 +798,8 @@ struct Brute<'a> {
     /// Never back here.
     origin: Option<StationIdx>,
     missed_by: SignedDuration,
+    /// Never caught: see [`Missed`].
+    missed: Option<Missed>,
     rides: usize,
     forward_only: bool,
     lower_bound: &'a PerStation<Option<SignedDuration>>,
@@ -786,9 +814,7 @@ impl<'a> Brute<'a> {
     fn new(
         tt: &'a Timetable,
         origin: Option<StationIdx>,
-        missed_by: SignedDuration,
-        rides: usize,
-        forward_only: bool,
+        (missed_by, rides, forward_only, missed): (SignedDuration, usize, bool, Option<Missed>),
         lower_bound: &'a PerStation<Option<SignedDuration>>,
     ) -> Self {
         let n = tt.stations.len();
@@ -813,6 +839,7 @@ impl<'a> Brute<'a> {
             tt,
             origin,
             missed_by,
+            missed,
             rides,
             forward_only,
             lower_bound,
@@ -875,6 +902,9 @@ impl<'a> Brute<'a> {
                     for (b, call) in trip.calls.iter().enumerate() {
                         let Some(departure) = self.boardable(call, b, trip.calls.len(), to) else { continue };
                         let leaves = departure - lead;
+                        if self.missed.is_some_and(|(trip, left)| trip == TripIdx(t) && departure <= left) {
+                            continue;
+                        }
                         if !(window.0..=window.1).contains(&leaves) {
                             continue;
                         }
@@ -984,6 +1014,11 @@ impl<'a> Brute<'a> {
                 if departure < now - self.missed_by || came == Some((TripIdx(t), b)) {
                     continue;
                 }
+                // The missed train only further on, by its departure there.
+                if self.missed.is_some_and(|(trip, left)| trip == TripIdx(t) && (departure <= left || departure < now))
+                {
+                    continue;
+                }
                 self.stack.push(Piece::Wait(station, ready.min(departure), ready.max(departure)));
                 self.ride(TripIdx(t), b, now, deadline, rides, leaves);
                 self.stack.pop();
@@ -998,12 +1033,12 @@ fn brute(
     tt: &Timetable,
     lower_bound: &PerStation<Option<SignedDuration>>,
     origin: Option<StationIdx>,
-    (missed_by, rides, forward_only): (SignedDuration, usize, bool),
+    (missed_by, rides, forward_only, missed): (SignedDuration, usize, bool, Option<Missed>),
     from: StationIdx,
     window: (Timestamp, Timestamp),
     limit: Option<SignedDuration>,
 ) -> (Option<SignedDuration>, Pieces) {
-    let mut b = Brute::new(tt, origin, missed_by, rides, forward_only, lower_bound);
+    let mut b = Brute::new(tt, origin, (missed_by, rides, forward_only, missed), lower_bound);
     b.from(from, window, limit);
     (b.durations.iter().min().copied(), b.pieces)
 }
@@ -1037,10 +1072,10 @@ proptest! {
         let rides = max_changes + 1;
         let window = (limits.depart_from, limits.depart_until);
         let origin = Some(tt.origin);
-        let fastest = |missed_by| brute(&tt, &net.lower_bound, origin, (missed_by, rides, false), tt.origin, window, None).0;
+        let fastest = |missed_by| brute(&tt, &net.lower_bound, origin, (missed_by, rides, false, None), tt.origin, window, None).0;
         let fastest = fastest(SignedDuration::ZERO).or_else(|| fastest(limits.missed_by));
         let expected = fastest.map(|f| {
-            let rules = (limits.missed_by, rides, forward_only);
+            let rules = (limits.missed_by, rides, forward_only, None);
             (f, brute(&tt, &net.lower_bound, origin, rules, tt.origin, window, Some(f + limits.extra_time)).1.usable())
         });
         let got = connections(&net, &limits).unwrap().map(|found| (found.fastest, found.pieces.usable()));
@@ -1048,32 +1083,44 @@ proptest! {
         prop_assert_eq!(show(got), show(expected));
     }
 
-    /// The same for the connections from several places at once, each bounded by its own fastest.
+    /// The same for the connections from several places at once, each bounded by its own fastest,
+    /// which never catches the train missed there.
     #[test]
     fn from_each_draws_what_every_connection_uses(
         spec in spec(true, true),
-        // Every timetable has at least three stations.
-        sources in prop::collection::vec((0usize..3, 0i64..=60), 1..=3),
-        (window, extra, rides, fastest_rides) in (0i64..=60, 0i64..=60, 1usize..=3, 1usize..=4),
+        // Every timetable has at least three stations; the missed train left before (one of the
+        // 2–14 trains, or none there).
+        sources in prop::collection::vec((0usize..3, 0i64..=60, 0usize..14, 1i64..=30), 1..=3),
+        (window, extra, rides) in (0i64..=60, 0i64..=60, 1usize..=4),
+        missed_by in 0i64..=10,
     ) {
         let tt = timetable(&spec);
         let net = Network::new(&tt).unwrap();
-        let sources: Vec<(StationIdx, Timestamp)> = sources
+        // Each source with the train missed and where it left, before the source leaves.
+        let sources: Vec<(StationIdx, Timestamp, Missed)> = sources
             .into_iter()
-            .map(|(s, after)| (StationIdx(s), at("08:00") + min(after)))
+            .map(|(s, after, trip, before)| {
+                let after = at("08:00") + min(after);
+                (StationIdx(s), after, (TripIdx(trip), after - min(before)))
+            })
             .collect();
-        let spread = Spread { window: min(window), extra: min(extra), rides, fastest_rides };
+        let spread = Spread { window: min(window), extra: min(extra), rides, missed_by: min(missed_by) };
         let mut expected = Pieces::default();
-        for &(station, after) in &sources {
+        for &(station, after, missed) in &sources {
             let window = (after, after + spread.window);
-            let at_most = |rides, limit| {
-                brute(&tt, &net.lower_bound, None, (SignedDuration::ZERO, rides, false), station, window, limit)
+            let at_most = |missed_by, missed, limit| {
+                brute(&tt, &net.lower_bound, None, (missed_by, rides, false, missed), station, window, limit)
             };
-            if let Some(fastest) = at_most(fastest_rides, None).0 {
-                expected.extend(at_most(rides, Some(fastest + spread.extra)).1);
-                expected.extend(at_most(fastest_rides, Some(fastest)).1);
+            // With every change made; only if none, with missed ones; never catching the missed train.
+            let fastest = at_most(SignedDuration::ZERO, Some(missed), None)
+                .0
+                .or_else(|| at_most(spread.missed_by, Some(missed), None).0);
+            if let Some(fastest) = fastest {
+                expected.extend(at_most(spread.missed_by, None, Some(fastest + spread.extra)).1);
             }
         }
+        let sources: Vec<(StationIdx, Timestamp, TripIdx)> =
+            sources.into_iter().map(|(station, after, (trip, _))| (station, after, trip)).collect();
         let got = from_each(&net, &sources, &spread).unwrap();
         prop_assert_eq!(drawn(&tt, &got.usable()), drawn(&tt, &expected.usable()));
     }
