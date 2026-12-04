@@ -168,6 +168,14 @@ Pull requests #137, #140, #142, #143, #144, #145 (December 2026).
   (`best.ts` is `model.ts`, its types only).
 - The web toolchain is Vite (bundling `web/dist`) and Vitest (tests,
   coverage, Stryker's runner) instead of Bun; npm and Node stay.
+- `web/dist` is no longer committed: building needs Node (`just build`
+  installs the web dependencies with `npm ci` unless they are newer than
+  the lock file, bundles the pages, then builds the binary; `build.rs`
+  stops a build without them), CI bundles before every Rust job, and the
+  check that the committed bundles match a fresh build is gone. The
+  bundles are minified, with source maps beside them, not embedded: the
+  plot page's script 90 KB → 46 KB (gzip 28 → 17 KB), the form's 22 → 11
+  KB, the progress page's 23 → 12 KB.
 
 ### What turned up on the way
 

@@ -23,10 +23,19 @@ see the best connections through it.
 ## Quick start
 
 ```sh
-cargo build --release
+just build                                        # npm ci, the pages, then cargo build --release
 target/release/umstieg serve                      # http://127.0.0.1:8080/
 target/release/umstieg serve --addr 127.0.0.1:8765 --parallel 1 --contact you@example.org
 ```
+
+Building needs Rust (pinned in `rust-toolchain.toml`), Node with npm, and
+[just](https://just.systems). `just build` installs the pages' dependencies
+as `web/package-lock.json` pins them (`npm ci` in `web/`, skipped while
+`web/node_modules` is newer than the lock file), bundles the pages' scripts
+into `web/dist/` (not committed), then runs `cargo build --release --locked`.
+The binary embeds the bundles, so it is all a server needs: to deploy, build
+it where Node is and copy `target/release/umstieg` over. Without the bundles,
+`cargo build` stops with "web/dist is missing: run `just web`".
 
 `--parallel` is how many searches run at once (default 1); more wait their
 turn, as each loads Transitous and the DB quota. `--contact` (or
@@ -429,15 +438,19 @@ limits are range-checked.
 The pages' scripts are TypeScript in `web/` (`plot.ts`, `form.ts`,
 `progress.ts` and the modules they share; templates next to them), bundled by
 Vite (`web/build.ts`: one build per page, so each is a single self-contained,
-unminified ES module) into `web/dist/`, which is committed and embedded by the
-binary — building umstieg needs no Node. After changing them: `cd web &&
-npm install` once, then `just web`. `just check` also type-checks them
-(`strict` plus `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes` &
-co.), lints with typescript-eslint's `strictTypeChecked` and
-`stylisticTypeChecked`, checks Prettier formatting and that `web/dist`
-matches a fresh bundle. No `any`, no type assertions, and `unknown` only
-where `decode.ts` checks `JSON.parse`'s output: all server data is decoded
-field by field.
+minified ES module) into `web/dist/`, which the binary embeds. `web/dist/` is
+not committed: `just web` builds it (after `just web-deps`: `npm ci` unless
+`web/node_modules` is newer than the lock file), `just build` builds it and
+then the release binary, and `build.rs` stops a Rust build without it. Source
+maps lie next to the bundles (`plot.js.map`, …), not referenced by them and
+not embedded: load one into the browser's developer tools to read a minified
+stack trace. `just check` builds the bundles first, then also type-checks
+them (`strict` plus `noUncheckedIndexedAccess`,
+`exactOptionalPropertyTypes` & co.), lints with typescript-eslint's
+`strictTypeChecked` and `stylisticTypeChecked`, checks Prettier formatting
+and that no bundle contains `</script`. No `any`, no type assertions, and
+`unknown` only where `decode.ts` checks `JSON.parse`'s output: all server
+data is decoded field by field.
 
 Tests: `cargo nextest run` (or `cargo test`) for the Rust code, `cd web && npx
 vitest run` (Vitest) for the page logic; both are part of `just check`. Unit tests sit next
@@ -451,12 +464,13 @@ the network or the user's caches. `just coverage` reports line coverage.
 
 CI (`.github/workflows/ci.yml`) runs the same `just` recipes on every push to
 `main` and every pull request, one job each: rustfmt, clippy, tests, rustdoc,
-web (TypeScript, ESLint, Prettier, Vitest, `web/dist` up to date) and
-coverage (summary on the run page, lcov as artifact). The Rust toolchain is
-pinned in `rust-toolchain.toml`, Vite and Vitest in `web/package-lock.json`.
-There is no dev server yet: the pages are templates the server fills in. When
-they move to Svelte, `npm run dev` will run Vite's dev server with hot reload,
-proxying the data endpoints to a running `umstieg serve`.
+web (TypeScript, ESLint, Prettier, Vitest, the bundles) and coverage (summary
+on the run page, lcov as artifact); each job compiling Rust bundles the pages
+first. The Rust toolchain is pinned in `rust-toolchain.toml`, Vite and Vitest
+in `web/package-lock.json`. There is no dev server yet: the pages are
+templates the server fills in. When they move to Svelte, `npm run dev` will
+run Vite's dev server with hot reload, proxying the data endpoints to a
+running `umstieg serve`.
 
 Pull requests also pass a mutation gate (`.github/workflows/mutants.yml`),
 informed by the diff: a mutant — a small change like `<` → `<=` — in a line

@@ -1,6 +1,6 @@
 //! HTML pages: templates and their compiled scripts from `web/` (TypeScript,
-//! built to `web/dist/` and committed, so building umstieg needs no Node),
-//! with JSON data embedded.
+//! bundled to `web/dist/` by `just web`; not committed, `build.rs` checks
+//! they are there), with JSON data embedded.
 
 use anyhow::{Context, Result};
 use serde::Serialize;

@@ -60,7 +60,8 @@ the single hub. Both trains are in Transitous.
 
 ## Running it
 
-- **Deploy on entrop**: no Node there, so build from the committed
-  `web/dist`; systemd unit `ExecStart=/usr/local/bin/umstieg serve --addr
-  127.0.0.1:8765 --parallel 1 --contact …`; Caddy `umstieg.freiermuth.dev`
-  with basic auth; copy `keys.env`.
+- **Deploy on entrop**: no Node there, so build the binary elsewhere (`just
+  build`; it embeds the pages) and copy it; systemd unit
+  `ExecStart=/usr/local/bin/umstieg serve --addr 127.0.0.1:8765 --parallel 1
+  --contact …`; Caddy `umstieg.freiermuth.dev` with basic auth; copy
+  `keys.env`.
