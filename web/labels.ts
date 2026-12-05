@@ -24,6 +24,8 @@ export interface Weight {
  * step ends and the next starts; walking between trains changes at both
  * ends of the walk), how many call there, how many of `stretches` (each a
  * stretch's stations) touch it. Each counts once per connection or stretch.
+ * A connection's first and last station count as changes too: they are the
+ * origin and destination, named anyway, so nothing hangs on it.
  */
 export function weigh(listed: readonly Connection[], stretches: Iterable<readonly number[]>): Map<number, Weight> {
   const weights = new Map<number, Weight>();
@@ -31,16 +33,16 @@ export function weigh(listed: readonly Connection[], stretches: Iterable<readonl
   for (const c of listed) {
     const changes = new Set<number>(),
       calls = new Set<number>();
-    c.steps.forEach((step, k) => {
+    for (const step of c.steps) {
       // Where it is: a ride's calls (not where it only passes: never at its ends, boarded and left), a walk's ends.
       const at =
         step.kind === "walk"
           ? [step.from, step.to]
           : step.calls.filter((_, j) => !step.passes.includes(j)).map((call) => call.station);
-      if (k > 0) changes.add(item(at, 0));
-      if (k < c.steps.length - 1) changes.add(item(at, at.length - 1));
+      changes.add(item(at, 0));
+      changes.add(item(at, at.length - 1));
       for (const s of at) calls.add(s);
-    });
+    }
     for (const s of changes) of(s).changes++;
     for (const s of calls) of(s).calls++;
   }
