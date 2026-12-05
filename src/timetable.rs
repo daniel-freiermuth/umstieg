@@ -214,6 +214,9 @@ pub struct Call {
     /// Times from a station board feed (DB, Trafikverket): live data is
     /// authoritative there, elsewhere the last known delay is carried forward.
     pub from_board: bool,
+    /// Whether the call stands for several stops in a row at this station
+    /// (Mannheim's Universität and Schloss); its times are the first's.
+    pub several_stops: bool,
 }
 
 impl Call {
@@ -873,13 +876,18 @@ fn leg_places(leg: &Leg) -> Vec<&Place> {
     std::iter::once(&leg.from).chain(&leg.intermediate_stops).chain(std::iter::once(&leg.to)).collect()
 }
 
-/// A MOTIS leg's stops as calls: no arrival where boarded, no departure where left.
+/// A MOTIS leg's stops as calls: no arrival where boarded, no departure where
+/// left. Of stops in a row at one station (Mannheim's tram stops Universität
+/// and Schloss, under 300 m apart) the first gives the call's times
+/// (`several_stops`): a ride boarded at Universität at 07:05 has no arrival
+/// there, not Schloss's at 07:06, and one boarded at Paradeplatz leaves at its
+/// minute, not Marktplatz's.
 fn leg_calls(leg: &Leg, resolved: &HashMap<String, db::Station>, stations: &mut Stations) -> Vec<Call> {
     let places = leg_places(leg);
     let last = places.len().saturating_sub(1);
     // Ids of rail stops only: departures at a bus stop named "Berlin Hbf" lack the trains.
     let rail = leg.class().is_some();
-    places
+    let mut calls: Vec<Call> = places
         .iter()
         .enumerate()
         .map(|(k, p)| Call {
@@ -891,10 +899,19 @@ fn leg_calls(leg: &Leg, resolved: &HashMap<String, db::Station>, stations: &mut 
             departure: if k < last { Time::new(p.scheduled_departure, p.departure) } else { None },
             cancelled: p.cancelled,
             from_board: false,
+            several_stops: false,
         })
         // Stops passed without times (Limburg Süd for ICE 616) can't be used.
         .filter(|c| c.arrival.is_some() || c.departure.is_some())
-        .collect()
+        .collect();
+    calls.dedup_by(|next, first| {
+        let same = next.station == first.station;
+        if same {
+            first.several_stops = true;
+        }
+        same
+    });
+    calls
 }
 
 /// Adds the stops of `leg`, the same train from Transitous, that `trip` (known
@@ -1552,6 +1569,7 @@ fn fed_trip(run: &trafikverket::Run, by_sig: &HashMap<&str, &trafikverket::Stati
             departure: time(running(stop.departure)),
             cancelled,
             from_board: true,
+            several_stops: false,
         });
     }
     if open && let Some(end) = end {
@@ -1642,6 +1660,7 @@ fn board_trip(stations: &[Station], mut calls: Vec<(StationIdx, &Visit)>) -> Fed
                 departure: running(v.departure.as_ref()),
                 cancelled,
                 from_board: true,
+                several_stops: false,
             }
         })
         .collect();
@@ -1840,6 +1859,10 @@ fn merge(
     // Trains from those feeds by number: the same number at the same time at
     // one station is one train, whatever class the feeds gave it.
     let mut feed_by_number: HashMap<u32, Vec<usize>> = HashMap::new();
+    // Without DB or Trafikverket, the planners' trams and buses by their line
+    // ("4" for "RNV 4"): Transitous numbers each RNV run ("RNV 4 (2800010)"),
+    // EFA none, so only the line names both copies.
+    let mut feed_by_line: HashMap<String, Vec<usize>> = HashMap::new();
     // Trips from `planned` on are the planners' own, with no board or fed train.
     let planned = trips.len();
     // The (source, run) of each copy in a planner's trip (`source_run`). A
@@ -1861,30 +1884,43 @@ fn merge(
         let named = planners_only.then(|| planner_number(id, &motis)).flatten();
         // Without DB or Trafikverket nothing says which copy is right, and
         // EFA's rides end or start at hubs the other copy passes through:
-        // the copy goes into the first train of its number that takes it
-        // whole (`absorbs`). There are no board or fed trains then, so
-        // `by_number` finds nothing and the shared-times rule is off. With
-        // them, a copy goes in as one run (`one_run`): SL's pendeltåg and GB's
-        // split portions share a number; `anchored` drops the stops it adds
-        // where the copies disagree.
+        // the copy goes into the first train of its number, or a tram's or
+        // bus's of its line, that takes it whole (`absorbs`). There are no
+        // board or fed trains then, so `by_number` finds nothing and the
+        // shared-times rule is off. With them, a copy goes in as one run
+        // (`one_run`): SL's pendeltåg and GB's split portions share a number;
+        // `anchored` drops the stops it adds where the copies disagree.
         let same_run = || {
-            motis.numbers.iter().chain(&named).find_map(|n| {
-                feed_by_number.get(n)?.iter().copied().find(|&i| {
-                    let Some(base) = trips.get(i).filter(|_| !same_source(&sources, i)) else { return false };
-                    let met = motis.calls.iter().any(|c| {
-                        base.call_at(c.station).is_some_and(|d| {
-                            close(c.arrival.map(|t| t.planned), d.arrival.map(|t| t.planned))
-                                || close(c.departure.map(|t| t.planned), d.departure.map(|t| t.planned))
-                        })
-                    });
-                    let rail = base.class.is_some() && motis.class.is_some();
-                    met && if planners_only {
-                        absorbs(base, &motis) && (rail || in_step(base, &motis))
-                    } else {
-                        one_run(base, &motis)
-                    }
-                })
-            })
+            let fits = |&i: &usize| {
+                let Some(base) = trips.get(i).filter(|_| !same_source(&sources, i)) else { return false };
+                let met = motis.calls.iter().any(|c| {
+                    base.call_at(c.station).is_some_and(|d| {
+                        close(c.arrival.map(|t| t.planned), d.arrival.map(|t| t.planned))
+                            || close(c.departure.map(|t| t.planned), d.departure.map(|t| t.planned))
+                    })
+                });
+                // A U-Bahn's, tram's or bus's number may be its line's, shared
+                // by runs a minute or two apart: its copy goes in only
+                // `in_step`. A train's names its run, but only copies that
+                // are both trains skip it: a tram numbered by its line must
+                // not take another run's train copy. No feed was seen calling
+                // a tram-train a tram in one and a train in another
+                // (Karlsruhe's, Heilbronn's, Kassel's and Chemnitz's are
+                // trains in both, Saarbrücken's a tram in both).
+                let rail = base.class.is_some() && motis.class.is_some();
+                met && if planners_only {
+                    absorbs(base, &motis) && (rail || in_step(base, &motis))
+                } else {
+                    one_run(base, &motis)
+                }
+            };
+            let of_line = || motis.class.is_none().then(|| feed_by_line.get(line(&motis.label))).flatten();
+            motis
+                .numbers
+                .iter()
+                .chain(&named)
+                .find_map(|n| feed_by_number.get(n)?.iter().copied().find(fits))
+                .or_else(|| of_line()?.iter().copied().find(fits))
         };
         let twin = by_number.or_else(same_run).or_else(|| {
             if planners_only {
@@ -1896,12 +1932,14 @@ fn merge(
                 for &(i, other_arr, other_dep) in at_station.get(&c.station).into_iter().flatten() {
                     // An S-Bahn keeps an ICE's times between Hamburg Hbf and
                     // Altona; different product classes are different trains.
+                    // A train without one is of any: DB gives AVG's
+                    // tram-trains (Karlsruhe's S5) none, the feeds an S-Bahn's
+                    // or a regional train's.
                     let same_class =
                         !matches!((motis.class, trips.get(i).and_then(|t| t.class)), (Some(a), Some(b)) if a != b);
                     // A planner's trams and buses carry no train number and
                     // follow each other a minute or two apart: their copies
-                    // differ by rounding at most. So do a tram-train's, which
-                    // one feed may call a tram and the other an S-Bahn.
+                    // differ by rounding at most.
                     let local = i >= planned
                         && trips.get(i).is_some_and(|t| motis.class.is_none() || t.class.is_none());
                     let tolerance = if local { SignedDuration::from_mins(1) } else { SAME_TIME };
@@ -2052,6 +2090,10 @@ fn merge(
                     feed_by_number.entry(n).or_default().push(trips.len());
                 }
             }
+            let of_line = line(&motis.label);
+            if planners_only && class.is_none() && !of_line.is_empty() {
+                feed_by_line.entry(of_line.to_owned()).or_default().push(trips.len());
+            }
             index(&mut at_station, trips.len(), &calls);
             trips.push(Trip { calls, ..motis });
             routes.push(HashSet::new());
@@ -2178,16 +2220,20 @@ fn absorbs(base: &Trip, other: &Trip) -> bool {
 
 /// Whether `other` keeps `base`'s minute at every station both list, in each
 /// half both have: a line's next run or a short-turning extra may follow
-/// within `SAME_TIME`, a copy of the run keeps its times.
+/// within `SAME_TIME`, a copy of the run keeps its times. At a station of
+/// several stops in a row (`Call::several_stops`) a copy may board or leave at
+/// any of them, a minute or two from the other's: there the minutes aren't
+/// compared.
 fn in_step(base: &Trip, other: &Trip) -> bool {
     let same = |x: Option<Time>, y: Option<Time>| match (x, y) {
         (Some(x), Some(y)) => x.planned.duration_since(y.planned).abs() <= SAME_MINUTE,
         _ => true,
     };
-    other
-        .calls
-        .iter()
-        .all(|c| base.call_at(c.station).is_none_or(|b| same(c.arrival, b.arrival) && same(c.departure, b.departure)))
+    other.calls.iter().all(|c| {
+        base.call_at(c.station).is_none_or(|b| {
+            c.several_stops || b.several_stops || (same(c.arrival, b.arrival) && same(c.departure, b.departure))
+        })
+    })
 }
 
 /// Whether `other` and `base`, sharing a number, are copies of one run. A
@@ -2273,14 +2319,17 @@ fn flixtrain_number(trip_id: &str) -> Option<u32> {
 
 /// A trip id's source, which lists each run once, and the run: a Transitous
 /// feed and its trip id ("no-Entur" in
-/// "20261221_16:25_no-Entur_SNT:ServiceJourney:92b4052a-…"), or EFA and its
-/// run, the id without the day it is boarded on (one run ridden on either
-/// side of midnight has two ids); none for other ids.
+/// "20261221_16:25_no-Entur_SNT:ServiceJourney:92b4052a-…"), or the data EFA
+/// has the line from ("efa:ddb" in "efa:ddb:920S5:D:R:j26:1454:20261203",
+/// DB's; it carries Karlsruhe's S-lines from KVV's data as well) and the run,
+/// the id without the day it is boarded on (one run ridden on either side of
+/// midnight has two ids); none for other ids.
 fn source_run(trip_id: &str) -> Option<(&str, &str)> {
-    trip_id
-        .strip_prefix(crate::efa::TRIP_PREFIX)
-        .map(|run| (crate::efa::TRIP_PREFIX, run.rsplit_once(':').map_or(run, |(run, _day)| run)))
-        .or_else(|| transitous_trip(trip_id).map(|(feed, _)| (feed, trip_id)))
+    let Some(run) = trip_id.strip_prefix(crate::efa::TRIP_PREFIX) else {
+        return transitous_trip(trip_id).map(|(feed, _)| (feed, trip_id));
+    };
+    let (data_end, _) = trip_id.match_indices(':').nth(1)?;
+    Some((trip_id.get(..data_end)?, run.rsplit_once(':').map_or(run, |(run, _day)| run)))
 }
 
 /// A Transitous trip id's feed and the feed's own id for the trip: "eu-flixbus"

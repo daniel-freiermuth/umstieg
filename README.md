@@ -358,8 +358,10 @@ A search goes through these steps:
    forecasts abroad, so IC 5762 left Padborg 34 minutes late and was "on
    time" in Kolding, 55 minutes later). Transitous's trains are merged in by
    number or identical times; DB wins where it has data, Transitous fills the
-   rest (abroad, buses). Copies merge only across sources (EFA, each of
-   Transitous's feeds): a source lists a train once, so two of its trips at
+   rest (abroad, buses). Copies merge only across sources (each of
+   Transitous's feeds; EFA per the data it has a line from, as it carries
+   Karlsruhe's S-lines from DB's data and from KVV's, Kassel's RegioTram
+   from DB's and RMV's): a source lists a train once, so two of its trips at
    identical times are coupled portions and stay separate trains (Entur's
    Snälltåget IC to Malmö C, NT to Berlin and NT from Malmö C). Their
    shared stretch is drawn twice, and going on from one portion to the
@@ -391,6 +393,8 @@ A search goes through these steps:
    Transitous and EFA become one by number; EFA's
    times win, and the other copy only adds stops where both agree on the
    stops around them (Transitous had ICE 273 22 minutes late at Mannheim).
+   Trams and buses join by their line ("RNV 4"; Transitous numbers each RNV
+   run, EFA none) where they keep the same minute at every shared stop.
    Copies are merged only where nothing of either is lost and they are of
    one run (they share two stations or more in one order and don't part).
 3. **What the connections use**: the server's passes find the network
