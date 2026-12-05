@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { type Data, applyHeights, decodeData, extent, load } from "./data";
+import { type Data, addPiece, applyHeights, decodeData, extent, load } from "./data";
 import { type Json, parseJson } from "./decode";
 import { network } from "./reach";
 
@@ -56,6 +56,8 @@ describe("decodeData", () => {
       ],
       skips: [],
       setdowns: [],
+      no_board: [],
+      no_alight: [],
       span: [0, 2],
     });
   });
@@ -105,6 +107,8 @@ describe("load", () => {
       extra: 180 * MIN,
       missedBy: 5 * MIN,
       minTransfer: 5 * MIN,
+      // Kept to unless the page's switch says otherwise.
+      restricted: true,
     });
   });
 });
@@ -163,7 +167,7 @@ test("extent: the network's times padded by 10 minutes, heights from 0, fallback
 test("reach on the sample: on the ICE, the rest of the connection lies ahead", () => {
   const plot = load(fresh());
   applyHeights(plot, 0);
-  const net = network(plot.pieces, plot.network, plot.chains);
+  const net = network(plot.pieces, plot.network, plot.chains, plot.limits.restricted);
   const ice = net.rides[0];
   if (!ice) throw new Error("no ride");
   const [a] = ice.pts;
@@ -176,4 +180,18 @@ test("reach on the sample: on the ICE, the rest of the connection lies ahead", (
     [3, 992, 993],
     [4, 993, 995],
   ]);
+});
+test("a piece the page adds is drawn at the heights shown, and its connection counts on hover", () => {
+  // Origin: review finding 4810173471 on PR #157: flipping the switch listed connections whose
+  // pieces had no points (no preview, not counted on hover). The sample's ICE 692 stretch, as a
+  // connection the page finds anew (its own piece, as `chainOf` adds it).
+  const plot = load(fresh());
+  applyHeights(plot, 0);
+  const ice = plot.pieces[0];
+  if (!ice) throw new Error("no ride");
+  const added = addPiece(plot, { kind: "ride", info: ice.info, warn: false, trip: ice.trip, raw: ice.raw }, 0);
+  expect(added.pts).toEqual(ice.pts);
+  const net = network(plot.pieces, plot.network, [{ pieces: [plot.pieces.length - 1] }], true);
+  // Its one stretch, Mannheim Hbf → Frankfurt Süd, is the network's ICE 692 stretch.
+  expect(net.rides.filter((r) => r.chains.has(0)).map((r) => r.piece)).toEqual([0]);
 });

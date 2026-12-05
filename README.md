@@ -141,7 +141,7 @@ are left out of it:
 | Metric | Height | Equidistant lines |
 |---|---|---|
 | `remaining-time` (default) | fastest possible remaining ride time, ignoring waits: fastest ride per stretch (planned or live, whichever is shorter) from any train at any time, every stretch counted both ways | no ride or walk rises or falls more than it lasts (at most 45°, exactly 45° down on the fastest train), so a detour climbs gently instead of jumping where the timetable lacks the trains back; no single connection explains a height |
-| `fastest-real` | duration of the fastest real journey from there, waits included, at any departure in the timetable | each height is a connection one can look up; riding can run flat or rise where connections are poor |
+| `fastest-real` | duration of the fastest real journey from there, waits included, at any departure in the timetable, boarding and leaving trains only where passengers may | each height is a connection one can look up; riding can run flat or rise where connections are poor |
 | `hyperbolic` | (d_goal − d_start + D) / 2 | hyperbolas, start and goal as foci |
 | `axis` | distance left along the start–goal axis (from d_start² − d_goal²) | straight lines perpendicular to the axis |
 | `ratio` | d_goal / (d_start + d_goal) | Apollonius circles |
@@ -167,6 +167,16 @@ They come after all feasible ones, under "Only if a train waits", and their
 fallbacks show what still works. Of connections alike in departure, arrival,
 changes and worst buffer (the same trains, changing at another station) the
 list shows one; a pick of the other finds that.
+
+Some trains may not be boarded or left at some stops: an ICE leaving Hamburg
+southwards takes no passengers from Hamburg Hbf to Hamburg-Harburg, and
+Snälltåget's night train from Stockholm sets down only from København syd on.
+The switch "Respect boarding/alighting restrictions" under the side panel's
+title (on by default) keeps the list, picks, fallbacks and hover highlight to
+them; off, trains are boarded and left wherever they stop. Flipping it
+searches nothing on the server again (the plot holds the trains either way;
+the page's worker finds the list and fallbacks anew) and puts it in the
+link: `restrictions=off` turns it off on opening.
 
 ### Picks
 

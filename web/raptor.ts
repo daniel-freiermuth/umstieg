@@ -16,7 +16,9 @@
 // and a selection's fallbacks (fallback.ts) both come from it; for fallbacks,
 // being back on the plan is a fifth criterion (`plan`, `Back`), and the train
 // the change missed is never caught (`missed`): boarded only further on than
-// the plan boards it, by its departure there.
+// the plan boards it, by its departure there. Trains are boarded and left only
+// where passengers may while `Limits.restricted` (the page's switch); the
+// server's network holds the stretches either way.
 
 import {
   type Call,
@@ -33,12 +35,17 @@ import {
 } from "./model";
 import { entry, item } from "./util";
 
-/** A train's run: its calls, the stops it only passes and those it is never boarded at. */
+/**
+ * A train's run: its calls, the stops it only passes, those it is never boarded at, and those
+ * passengers may not board it at or leave it at (kept to only while `Limits.restricted`).
+ */
 interface Run {
   trip: number;
   calls: Call[];
   skips: ReadonlySet<number>;
   setdowns: ReadonlySet<number>;
+  noBoard: ReadonlySet<number>;
+  noAlight: ReadonlySet<number>;
 }
 
 /** Per departure from the origin, the picked walks and stays the walks before the first train meet if it leaves then, a bit each. */
@@ -206,7 +213,17 @@ function joinedRuns(pieces: readonly Stretch[], network: readonly number[]): Run
     };
     const list = byTrip.get(p.trip) ?? [];
     byTrip.set(p.trip, list);
-    list.push({ span: p.span, run: { trip: p.trip, calls, skips: at(p.skips), setdowns: at(p.setdowns) } });
+    list.push({
+      span: p.span,
+      run: {
+        trip: p.trip,
+        calls,
+        skips: at(p.skips),
+        setdowns: at(p.setdowns),
+        noBoard: at(p.noBoard),
+        noAlight: at(p.noAlight),
+      },
+    });
   }
   const runs: Run[] = [];
   for (const list of byTrip.values()) {
@@ -218,14 +235,16 @@ function joinedRuns(pieces: readonly Stretch[], network: readonly number[]): Run
         // The shared call: arriving as the first run, leaving as the second.
         const n = current.run.calls.length - 1;
         const joint = { ...item(current.run.calls, n), dep: item(next.run.calls, 0).dep };
+        // Positions in the second run, as positions in the joined one.
+        const on = (own: ReadonlySet<number>, after: ReadonlySet<number>): Set<number> =>
+          new Set([...own, ...[...after].map((k) => k + n)]);
         current.run = {
           trip: current.run.trip,
           calls: [...current.run.calls.slice(0, n), joint, ...next.run.calls.slice(1)],
-          skips: new Set([...current.run.skips, ...[...next.run.skips].map((k) => k + n)]),
-          setdowns: new Set([
-            ...[...current.run.setdowns].filter((k) => k !== n),
-            ...[...next.run.setdowns].map((k) => k + n),
-          ]),
+          skips: on(current.run.skips, next.run.skips),
+          setdowns: on(new Set([...current.run.setdowns].filter((k) => k !== n)), next.run.setdowns),
+          noBoard: on(current.run.noBoard, next.run.noBoard),
+          noAlight: on(current.run.noAlight, next.run.noAlight),
         };
         current.span = [current.span?.[0] ?? 0, next.span[1]];
       } else {
@@ -284,7 +303,9 @@ export function bestConnections(
     walks.set(a[1], from);
     from.set(b[1], Math.min(from.get(b[1]) ?? Infinity, b[0] - a[0]));
   }
-  const { origin, destination, missedBy } = limits;
+  const { origin, destination, missedBy, restricted } = limits;
+  // Whether the train may not be boarded (left) at call `j`, by `rule`: only while keeping to the rules.
+  const closed = (rule: ReadonlySet<number>, j: number): boolean => restricted && rule.has(j);
   const bit = (k: number): number => 1 << k;
   const all = (1 << needs.length) - 1;
   // Needs met by being at a station (calling there, walking from or to it), by
@@ -357,7 +378,8 @@ export function bestConnections(
       trip: run.trip,
       calls,
       passes: calls.flatMap((_, k) => (run.skips.has(from + k) ? [k] : [])),
-      setdowns: calls.flatMap((_, k) => (run.setdowns.has(from + k) ? [k] : [])),
+      // Never boarded there: set down only, or, keeping to the rules, no boarding allowed.
+      setdowns: calls.flatMap((_, k) => (run.setdowns.has(from + k) || closed(run.noBoard, from + k) ? [k] : [])),
     };
   };
 
@@ -517,8 +539,9 @@ export function bestConnections(
             if (!passed) a.met |= atStation(c.station);
           }
           for (const a of aboard) {
-            // Passed stops are never left.
-            if (passed || arr === null) continue;
+            // Passed stops are never left, nor, keeping to the rules, those passengers may not
+            // leave the train at.
+            if (passed || arr === null || closed(run.noAlight, j)) continue;
             const step = rideOf(run, a.board, j);
             const back = a.backs.find(([call]) => call === j)?.[1] ?? null;
             const label: Label = {
@@ -544,7 +567,7 @@ export function bestConnections(
         }
         // Boarding here.
         const boarded = c.dep;
-        if (boarded === null || run.skips.has(j) || run.setdowns.has(j)) return;
+        if (boarded === null || run.skips.has(j) || run.setdowns.has(j) || closed(run.noBoard, j)) return;
         for (const l of boarding.get(c.station) ?? []) {
           let dep: number, now: number, slack: number | null, met: number, here: number, kept: Back | null;
           if (l.rides === 0) {

@@ -205,6 +205,36 @@ impl<I: Idx, T> std::ops::Index<I> for IdxVec<I, T> {
     }
 }
 
+/// Whether passengers may board and alight at a call, as the feeds say
+/// (Transitous' and EFA's pickup and drop-off rules, DB's hidden events,
+/// Trafikverket's announced events): the ICE leaving Hamburg southwards may
+/// not be left at Hamburg-Harburg. `None` where the source says nothing (SJ;
+/// Trafikverket where it announces both events; a half of a call the source
+/// doesn't run, as a ride's first arrival): then a merged copy's rule counts,
+/// and without one passengers may. Riding through is always allowed. Calls
+/// without a departure time are never boarded either way.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Access {
+    pub board: Option<bool>,
+    pub alight: Option<bool>,
+}
+
+impl Access {
+    /// Nothing said: tests' calls from no source.
+    #[cfg(test)]
+    pub const UNKNOWN: Self = Self { board: None, alight: None };
+
+    /// Whether passengers may board: unless a source says no.
+    pub fn may_board(self) -> bool {
+        self.board != Some(false)
+    }
+
+    /// Whether passengers may alight: unless a source says no.
+    pub fn may_alight(self) -> bool {
+        self.alight != Some(false)
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct Call {
     pub station: StationIdx,
@@ -217,6 +247,7 @@ pub struct Call {
     /// Whether the call stands for several stops in a row at this station
     /// (Mannheim's Universität and Schloss); its times are the first's.
     pub several_stops: bool,
+    pub access: Access,
 }
 
 impl Call {
@@ -787,6 +818,9 @@ fn add_trip(trips: &mut HashMap<String, Trip>, trip_id: &str, leg: &Leg, calls: 
             Some(known) => {
                 known.arrival = known.arrival.or(call.arrival);
                 known.departure = known.departure.or(call.departure);
+                // Each leg says only the rules of the halves it rides.
+                known.access.board = known.access.board.or(call.access.board);
+                known.access.alight = known.access.alight.or(call.access.alight);
             }
             None => entry.calls.push(call),
         }
@@ -900,6 +934,13 @@ fn leg_calls(leg: &Leg, resolved: &HashMap<String, db::Station>, stations: &mut 
             cancelled: p.cancelled,
             from_board: false,
             several_stops: false,
+            // The rules of the halves the leg rides: a ride's first call has no
+            // arrival, so the feed's no-alighting there (GTFS gives a trip's first
+            // stop one) says nothing about the train; nor no-boarding at its last.
+            access: Access {
+                board: if k < last { p.access().board } else { None },
+                alight: if k > 0 { p.access().alight } else { None },
+            },
         })
         // Stops passed without times (Limburg Süd for ICE 616) can't be used.
         .filter(|c| c.arrival.is_some() || c.departure.is_some())
@@ -1563,13 +1604,20 @@ fn fed_trip(run: &trafikverket::Run, by_sig: &HashMap<&str, &trafikverket::Stati
             end = Some(Timestamp::MIN);
         }
         planned.push((idx, stop.arrival.map(|m| m.planned), stop.departure.map(|m| m.planned)));
+        let (arrival, departure) = (running(stop.arrival), running(stop.departure));
         calls.push(Call {
             station: idx,
-            arrival: time(running(stop.arrival)),
-            departure: time(running(stop.departure)),
+            arrival: time(arrival),
+            departure: time(departure),
             cancelled,
             from_board: true,
             several_stops: false,
+            // Trafikverket announces the events passengers use: 3943 Stockholm
+            // C → Malmö C only departs Södertälje syd (Transitous: boarding
+            // only), 3940 the other way only arrives there. Where it announces
+            // both, it says nothing: 3943 departs Hässleholm, where Transitous
+            // has it set down only.
+            access: Access { board: departure.is_none().then_some(false), alight: arrival.is_none().then_some(false) },
         });
     }
     if open && let Some(end) = end {
@@ -1654,6 +1702,10 @@ fn board_trip(stations: &[Station], mut calls: Vec<(StationIdx, &Visit)>) -> Fed
             let events = || [&v.arrival, &v.departure].into_iter().flatten();
             let cancelled = events().next().is_some() && events().all(|e| e.cancelled);
             let running = |e: Option<&Event>| e.filter(|e| cancelled || !e.cancelled).and_then(Time::from_event);
+            // IRIS hides the events travellers may not use ("hi"): the ICE
+            // southwards arrives at Hamburg-Harburg hidden, as Transitous'
+            // drop-off rule says. A half without an event says nothing.
+            let open = |e: &Option<Event>| e.as_ref().map(|e| !e.hidden);
             Call {
                 station,
                 arrival: running(v.arrival.as_ref()),
@@ -1661,6 +1713,7 @@ fn board_trip(stations: &[Station], mut calls: Vec<(StationIdx, &Visit)>) -> Fed
                 cancelled,
                 from_board: true,
                 several_stops: false,
+                access: Access { board: open(&v.departure), alight: open(&v.arrival) },
             }
         })
         .collect();
@@ -1760,6 +1813,15 @@ fn join_coupled(trips: impl IntoIterator<Item = Fed>) -> Joined {
             other.label = format!("{} + {}", other.label, trip.label);
             other.numbers.extend(trip.numbers);
             other_route.extend(route);
+            // Coupled runs are one train sold as several products: a call is
+            // boarded or left where either lets passengers (NJ 403 hides its
+            // events at Frankfurt, IC 60403 coupled to it doesn't). On
+            // `Option<bool>`, `max` is that: yes over no, either over unsaid.
+            // The same key: the same calls, in order.
+            for (kept_call, call) in other.calls.iter_mut().zip(&trip.calls) {
+                kept_call.access.board = kept_call.access.board.max(call.access.board);
+                kept_call.access.alight = kept_call.access.alight.max(call.access.alight);
+            }
         } else {
             portions.entry(planned).or_default().push(kept.len());
             kept_gaps.push(key.2.clone());
@@ -2056,11 +2118,21 @@ fn merge(
                         && !inside
                         && (owned || !takes(i, reach, call.station) || !on_route(route, call.station));
                     let unanchored = from_feed && !anchored(&anchors, call.planned());
-                    // Where the base's ride ends or starts, the copy passing
-                    // through gives the half it lacks (`absorbs` checked they agree).
-                    if planners_only && let Some(base) = trip.calls.iter_mut().find(|b| b.station == call.station) {
-                        base.arrival = base.arrival.or(call.arrival);
-                        base.departure = base.departure.or(call.departure);
+                    if let Some(base) = trip.calls.iter_mut().find(|b| b.station == call.station) {
+                        // A rule the base doesn't know is the copy's: Trafikverket
+                        // announces 3943's departure at Hässleholm, Transitous says
+                        // it takes no passengers there; a planner's ride starting
+                        // where the copy passes gets the copy's rule for the
+                        // arrival the copy gives it. Where both know, the base's
+                        // stands: no recorded copies from two sources disagree.
+                        base.access.board = base.access.board.or(call.access.board);
+                        base.access.alight = base.access.alight.or(call.access.alight);
+                        // Where the base's ride ends or starts, the copy passing
+                        // through gives the half it lacks (`absorbs` checked they agree).
+                        if planners_only {
+                            base.arrival = base.arrival.or(call.arrival);
+                            base.departure = base.departure.or(call.departure);
+                        }
                     }
                     if trip.call_at(call.station).is_none()
                         && !off_route

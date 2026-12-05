@@ -7,6 +7,7 @@ import { type Alternative, Fallbacks, transfers } from "./fallback";
 import type { Connection, Limits, Need, Stretch } from "./model";
 import { bestConnections } from "./raptor";
 import type { Request } from "./lanes";
+import { entry } from "./util";
 
 /** What the searches run over, sent to the worker once. */
 export interface Ground {
@@ -20,7 +21,9 @@ export interface Ground {
   tz: string;
 }
 
-export type Ask = { kind: "best"; needs: Need[] } | { kind: "fallbacks"; plan: Connection };
+/** A request; `restricted`: keeping to boarding and alighting restrictions (the page's switch when asked). */
+export type Ask =
+  { kind: "best"; needs: Need[]; restricted: boolean } | { kind: "fallbacks"; plan: Connection; restricted: boolean };
 export type Answer = { kind: "best"; found: Connection[] } | { kind: "fallbacks"; changes: Alternative[][] };
 
 /** A message to the worker: the ground first, then requests. */
@@ -38,24 +41,29 @@ export function clockIn(tz: string): Clock {
   return (ms) => format.format(ms);
 }
 
-/** The searches over one ground, fallbacks kept per change as found. */
+/** The searches over one ground, fallbacks kept per change as found (per switch setting). */
 export class Searches {
-  private readonly fallbacks: Fallbacks;
-  constructor(private readonly ground: Ground) {
-    this.fallbacks = new Fallbacks({ ...ground, clock: clockIn(ground.tz) });
-  }
+  private readonly fallbacks = new Map<boolean, Fallbacks>();
+  constructor(private readonly ground: Ground) {}
 
   answer(ask: Ask): Answer {
+    const limits = { ...this.ground.limits, restricted: ask.restricted };
     switch (ask.kind) {
       case "best": {
-        const { pieces, network, limits } = this.ground;
+        const { pieces, network } = this.ground;
         return { kind: "best", found: bestConnections(pieces, network, limits, ask.needs) };
       }
-      case "fallbacks":
+      case "fallbacks": {
+        const fallbacks = entry(
+          this.fallbacks,
+          ask.restricted,
+          () => new Fallbacks({ ...this.ground, limits, clock: clockIn(this.ground.tz) }),
+        );
         return {
           kind: "fallbacks",
-          changes: transfers(ask.plan).map((_, change) => this.fallbacks.forChange(ask.plan, change)),
+          changes: transfers(ask.plan).map((_, change) => fallbacks.forChange(ask.plan, change)),
         };
+      }
     }
   }
 }

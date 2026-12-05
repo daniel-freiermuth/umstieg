@@ -150,6 +150,17 @@ fn trains_without_class_or_with_a_bare_line_number_get_category_labels() {
     assert_eq!(unknown.class, None);
 }
 
+// Origin: recorded — IRIS plan board of Hamburg-Harburg, 24 Oct 2026 10:00
+// (queried 24 Oct 2026): ICE 686 from München stops, but may not be
+// boarded there for Hamburg Hbf.
+#[test]
+fn hidden_events_are_those_travellers_may_not_use() {
+    let xml = r#"<timetable station='Hamburg-Harburg'><s id="-3171428142048177713-2610240511-9"><tl f="F" t="p" o="80" c="ICE" n="686"/><ar pt="2610241044" pp="1" fb="ICE 686" ppth="München Hbf|Nürnberg Hbf|Würzburg Hbf|Fulda|Kassel-Wilhelmshöhe|Göttingen|Hannover Hbf|Lüneburg"/><dp pt="2610241046" pp="1" fb="ICE 686" hi="1" ppth="Hamburg Hbf"/></s></timetable>"#;
+    let ice = parse_visits(xml).unwrap().remove(0).1;
+    let hidden = |e: Option<&Event>| e.unwrap().hidden;
+    assert_eq!((hidden(ice.arrival.as_ref()), hidden(ice.departure.as_ref())), (false, true));
+}
+
 // Origin: feature — planned vs changed event data, aac781a; data invented
 #[test]
 fn events_distinguish_planned_and_changed_data() {
@@ -271,6 +282,30 @@ fn merging_a_change_keeps_the_plan_and_applies_live_data() {
     event.merge(&Event::default());
     assert_eq!((event.changed, event.cancelled), (Some(at("06:42")), true));
     assert_eq!(event.path(), ["Kassel"]);
+}
+
+/// A change's "hi" survives merging, as a cancellation does: also on an event
+/// the plan lacks.
+// Origin: recorded — Hamburg Hbf's plan for 6 Dec 2026 13:00 and its change
+// document (both queried 6 Dec 2026 12:03), ICE 1022's visit: its departure to
+// Hamburg-Altona hidden in both.
+// A hidden event only in the change was not seen (2 hidden events in Hamburg
+// Hbf's changes, 1 in Dammtor's, none at Harburg or Lüneburg, each hidden in the
+// plan too); the plan's visit without its departure (constructed: as for a
+// departure the change adds) stands for it. Excerpts: the change's messages
+// left out, the arrival's path shortened. Review of PR #157 (round 942).
+#[test]
+fn a_changes_hidden_event_stays_hidden_when_merged() {
+    let plan = r#"<timetable station="Hamburg Hbf"><s id="2719650558248378196-2612060743-10"><tl f="F" t="p" o="80" c="ICE" n="1022"/><ar pt="2612061349" pp="11" fb="ICE 1022" ppth="Frankfurt(Main)Hbf|Essen Hbf"/><dp pt="2612061352" pp="11" fb="ICE 1022" hi="1" ppth="Hamburg-Altona"/></s></timetable>"#;
+    let change = r#"<timetable station="Hamburg Hbf" eva="8002549"><s id="2719650558248378196-2612060743-10" eva="8002549"><ar ppth="Frankfurt(Main)Hbf|Essen Hbf" pp="11" ct="2612061424" pt="2612061349" fb="ICE 1022"/><dp ppth="Hamburg-Altona" pp="11" ct="2612061428" pt="2612061352" hi="1" fb="ICE 1022"/><tl f="F" t="p" o="80" c="ICE" n="1022"/></s></timetable>"#;
+    let one = |xml: &str| parse_visits(xml).unwrap().into_iter().next().unwrap().1;
+    let (mut planned, change) = (one(plan), one(change));
+    let hidden = |v: &Visit| (v.arrival.as_ref().map(|e| e.hidden), v.departure.as_ref().map(|e| e.hidden));
+    let mut lacking = Visit { departure: None, ..planned.clone() };
+    planned.merge(&change);
+    assert_eq!(hidden(&planned), (Some(false), Some(true)));
+    lacking.merge(&change);
+    assert_eq!(hidden(&lacking), (Some(false), Some(true)));
 }
 
 // Origin: feature — label precedence, aac781a; data invented

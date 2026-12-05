@@ -11,14 +11,20 @@
 // the worker's "error" event unless the worker catches it.
 // Origin: review — the shell in Svelte, 88c72cd (PR #155), findings 1 (the panel
 // stayed at "Finding connections…" when the page was loaded with the plot
-// closed) and 2 (a failed search stuck for the whole visit).
+// closed) and 2 (a failed search stuck for the whole visit). The Worms plot
+// predates the plots' boarding and alighting restrictions: its rides carry
+// none (empty no_board and no_alight, as the page read every plot before).
 /// <reference types="vite/client" />
 import { fireEvent, screen, waitFor } from "@testing-library/svelte";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import altona from "../testdata/web/plot-altona-harburg.json?raw";
 import data from "../testdata/web/plot-worms-heidelberg.json?raw";
 import { Desk } from "./lanes";
 import html from "./plot.html?raw";
 import { type Answer, type Ask, Searches, type ToWorker } from "./search";
+
+/** The page as the server serves it, carrying `plot`. */
+const page = (plot: string): string => (/<body>([\s\S]*)<\/body>/.exec(html)?.[1] ?? "").replace("/*__DATA__*/", plot);
 
 /** What the page's worker is told and does. */
 const worker: {
@@ -127,7 +133,9 @@ beforeEach(() => {
     });
   // jsdom measures no text.
   Object.assign(SVGElement.prototype, { getComputedTextLength: () => 0 });
-  document.body.innerHTML = (/<body>([\s\S]*)<\/body>/.exec(html)?.[1] ?? "").replace("/*__DATA__*/", data);
+  document.body.innerHTML = page(data);
+  // The search's link, no switch in it.
+  history.replaceState(null, "", "/search");
 });
 afterEach(() => {
   localStorage.clear();
@@ -493,4 +501,75 @@ test("with a mouse, the hover stays after the click that picks", async () => {
   });
   expect(document.querySelector<HTMLElement>("#tip")?.style.display).toBe("block");
   expect(document.querySelectorAll("#plot > svg .hover-piece")).toHaveLength(1);
+});
+
+// Origin: recorded — Hamburg-Altona → Hamburg Bf. Harburg departing after Sun
+// 6 Dec 2026 16:30, the box an hour long (testdata/web/plot-altona-harburg.json:
+// `umstieg serve` with restrictions, 6 Dec 2026, the data as its page carried
+// it; Transitous + DB). Southwards the ICEs (683, 617, 885) may not be left at
+// Harburg: the list keeps to that by default (28 connections), with the switch
+// off it has 49.
+const searchLink = "/search?from=Hamburg-Altona&to=Hamburg-Harburg&at=2026-12-06T16%3A30&extra_hours=1";
+async function loadAltona(link: string): Promise<void> {
+  document.body.innerHTML = page(altona);
+  history.replaceState(null, "", link);
+  await load();
+}
+const restrictions = (): HTMLInputElement =>
+  screen.getByRole<HTMLInputElement>("checkbox", { name: "Respect boarding/alighting restrictions" });
+
+// Review of PR #157 (comment 4810759307): the panel kept the fallbacks found
+// before a flip, one of them a train passengers may not use there.
+test("a connection selected, flipping the switch shows its fallbacks found anew, both ways", async () => {
+  await loadAltona(searchLink);
+  await waitFor(() => {
+    expect(title()).toBe("28 best connections");
+  });
+  expect(restrictions().checked).toBe(true);
+  // S1 to Hamburg Hbf, the RE3 from there.
+  const row = rows().find((r) => r.textContent.startsWith("16:41 CET → 17:06 CET"));
+  if (!row) throw new Error("16:41 not listed");
+  await fireEvent.click(row);
+  await waitFor(() => {
+    expect(fallbacks()).not.toEqual(["Finding the fallbacks…"]);
+  });
+  const kept = fallbacks();
+  expect(kept).toEqual([expect.stringMatching(/^If the change at Hamburg Hbf is missed:/)]);
+  expect(kept.join()).not.toMatch(/ICE/);
+
+  // Off: the ICE 683 from Hamburg Hbf, left at Harburg, is one; the list is the 49.
+  await fireEvent.click(restrictions());
+  await waitFor(() => {
+    expect(fallbacks().join()).toMatch(/• 17:01 CET ICE 683 → 17:11 CET Hamburg Bf\. Harburg/);
+  });
+  expect(title()).toBe("Selected connection");
+  await waitFor(() => {
+    expect(screen.getByRole("button", { name: "← all 49 connections" })).toBeTruthy();
+  });
+
+  // On again: as at first.
+  await fireEvent.click(restrictions());
+  await waitFor(() => {
+    expect(fallbacks()).toEqual(kept);
+  });
+  expect(screen.getByRole("button", { name: "← all 28 connections" })).toBeTruthy();
+});
+
+test("the switch follows the link: off with restrictions=off, and flipping it rewrites the link without a new search", async () => {
+  await loadAltona(`${searchLink}&restrictions=off`);
+  await waitFor(() => {
+    expect(title()).toBe("49 best connections");
+  });
+  expect(restrictions().checked).toBe(false);
+  await fireEvent.click(restrictions());
+  expect(restrictions().checked).toBe(true);
+  expect(location.pathname + location.search).toBe(searchLink);
+  await waitFor(() => {
+    expect(title()).toBe("28 best connections");
+  });
+  await fireEvent.click(restrictions());
+  expect(location.pathname + location.search).toBe(`${searchLink}&restrictions=off`);
+  // Each setting's list was searched once, in the page.
+  expect(title()).toBe("49 best connections");
+  expect(asked("best")).toBe(2);
 });

@@ -10,7 +10,10 @@ const ms = (hhmm: string): number => {
 const clock = (t: number): string =>
   `${String(Math.floor(t / 3600e3)).padStart(2, "0")}:${String((t / 60e3) % 60).padStart(2, "0")}`;
 
-/** Stations by name; trains as (station, arrival, departure), "" where there is none. */
+/**
+ * Stations by name; trains as (station, arrival, departure), "" where there is none, and the
+ * stations passengers may not board or leave them at.
+ */
 class World {
   names: string[] = [];
   trips: string[] = [];
@@ -19,15 +22,32 @@ class World {
     const i = this.names.indexOf(name);
     return i >= 0 ? i : this.names.push(name) - 1;
   }
-  trip(label: string, stops: [string, string, string][]): void {
+  trip(
+    label: string,
+    stops: [string, string, string][],
+    rules: { noBoard?: string[]; noAlight?: string[] } = {},
+  ): void {
     const trip = this.trips.push(label) - 1;
     const raw: [number, number][] = [];
+    const noBoard: number[] = [],
+      noAlight: number[] = [];
     for (const [name, a, d] of stops) {
       const s = this.station(name);
+      if (rules.noBoard?.includes(name)) noBoard.push(raw.length);
+      if (rules.noAlight?.includes(name)) noAlight.push(raw.length);
       if (a) raw.push([ms(a), s]);
       if (d) raw.push([ms(d), s]);
     }
-    this.pieces.push({ kind: "ride", trip, raw, skips: [], setdowns: [], span: [0, stops.length - 1] });
+    this.pieces.push({
+      kind: "ride",
+      trip,
+      raw,
+      skips: [],
+      setdowns: [],
+      noBoard,
+      noAlight,
+      span: [0, stops.length - 1],
+    });
   }
   walk(from: string, to: string, minutes: number): void {
     this.pieces.push({
@@ -39,6 +59,8 @@ class World {
       ],
       skips: [],
       setdowns: [],
+      noBoard: [],
+      noAlight: [],
       span: null,
     });
   }
@@ -73,7 +95,7 @@ class World {
       slack: null,
     };
   }
-  fallbacks(): Fallbacks {
+  fallbacks(restricted = true): Fallbacks {
     return new Fallbacks({
       pieces: this.pieces,
       network: this.pieces.map((_, i) => i),
@@ -86,6 +108,7 @@ class World {
         extra: 60 * 60e3,
         missedBy: 5 * 60e3,
         minTransfer: 5 * 60e3,
+        restricted,
       },
       names: this.names,
       trips: this.trips,
@@ -205,6 +228,46 @@ const lines = (w: World, plan: Connection, change = 0): [string, string][] =>
     .map((a) => [a.line, clock(a.lands)]);
 
 describe("fallbacks", () => {
+  test("follow the switch: boarding and leaving trains only where passengers may, or anywhere", () => {
+    // Origin: recorded — Transitous plan answers for 5 Dec 2026 (queried 5 Dec 2026), times UTC:
+    // ECE 397 Schleswig → Hamburg Hbf, then RB41 81937 to Hamburg-Harburg. Missing it, ICE 619
+    // leaves Hamburg Hbf at 18:45 for Harburg, where passengers may not leave it (it serves
+    // Hamburg southwards only for boarding); RB41 81939 an hour after RB41 81937.
+    const w = new World("Hamburg-Harburg");
+    w.trip("ECE 397", [
+      ["Schleswig", "16:29", "16:31"],
+      ["Hamburg Hbf", "18:01", ""],
+    ]);
+    w.trip("RB41 (81937)", [
+      ["Hamburg Hbf", "", "18:36"],
+      ["Hamburg-Harburg", "18:46", "18:48"],
+    ]);
+    w.trip(
+      "ICE 619",
+      [
+        ["Hamburg Hbf", "", "18:45"],
+        ["Hamburg-Harburg", "18:55", "18:57"],
+        ["Bremen Hbf", "19:41", "19:44"],
+      ],
+      { noAlight: ["Hamburg Hbf", "Hamburg-Harburg"] },
+    );
+    w.trip("RB41 (81939)", [
+      ["Hamburg Hbf", "", "19:36"],
+      ["Hamburg-Harburg", "19:46", "19:48"],
+    ]);
+    const plan = w.plan([
+      ["ECE 397", "Schleswig", "Hamburg Hbf"],
+      ["RB41 (81937)", "Hamburg Hbf", "Hamburg-Harburg"],
+    ]);
+    const fallbacks = (restricted: boolean): [string, string][] =>
+      w
+        .fallbacks(restricted)
+        .forChange(plan, 0)
+        .map((a) => [a.line, clock(a.lands)]);
+    const rb41: [string, string] = ["19:36 RB41 (81939) → 19:46 Hamburg-Harburg", "19:46"];
+    expect(fallbacks(true)).toEqual([rb41]);
+    expect(fallbacks(false)).toEqual([["18:45 ICE 619 → 18:55 Hamburg-Harburg", "18:55"], rb41]);
+  });
   test("making every change first, each part the earliest back on plan first, then by landing, changes and buffer", () => {
     // Origin: bug — fallbacks missing a change were ranked in among those that work, and S 3
     // came before RE 7, so the top suggestion could depend on a train waiting; hunter review
@@ -572,6 +635,48 @@ describe("fallbacks", () => {
     ).toEqual([
       ["walk 3m to W 09:15 BUS 7 → 09:50 Ziel", "09:50"],
       ["09:02 Hbf RE 6 → 10:00 Ziel", "10:00"],
+    ]);
+  });
+
+  test("after a change with a walk, a train passengers may not board at Zentrum is not there while the switch is on", () => {
+    // Origin: review — hunter's review 6202543007 of PR #157 (round a2bd36f..2b2998c): its probe,
+    // the set-down test above with RE 6's Zentrum call marked no-boarding instead of set-down only;
+    // data invented (no recorded change with a walk and such a train was at hand).
+    const fallbacks = (restricted: boolean): [string, string][] => {
+      const { w, plan } = walkedChange(
+        [],
+        [
+          "RE 6",
+          [
+            ["Hbf", "", "09:02"],
+            ["Zentrum", "09:06", "09:06"],
+            ["Ziel", "10:00", ""],
+          ],
+        ],
+        [
+          "BUS 1",
+          [
+            ["Zentrum", "", "09:10"],
+            ["Ziel", "10:30", ""],
+          ],
+        ],
+      );
+      const re6 = w.trips.indexOf("RE 6");
+      w.pieces = w.pieces.map((p) => (p.trip === re6 ? { ...p, noBoard: [1] } : p));
+      return w
+        .fallbacks(restricted)
+        .forChange(plan, 0)
+        .map((a) => [a.line, clock(a.lands)]);
+    };
+    // Who is at Zentrum can't board RE 6 there: from Hbf it is listed next to BUS 1.
+    expect(fallbacks(true)).toEqual([
+      ["09:02 Hbf RE 6 → 10:00 Ziel", "10:00"],
+      ["09:10 BUS 1 → 10:30 Ziel", "10:30"],
+    ]);
+    // With the switch off they can: RE 6 is listed boarded at Zentrum, not walked to at Hbf.
+    expect(fallbacks(false)).toEqual([
+      ["09:06 RE 6 → 10:00 Ziel", "10:00"],
+      ["09:10 BUS 1 → 10:30 Ziel", "10:30"],
     ]);
   });
 

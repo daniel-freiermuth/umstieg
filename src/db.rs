@@ -55,6 +55,9 @@ pub struct Event {
     pub planned: Option<Timestamp>,
     pub changed: Option<Timestamp>,
     pub cancelled: bool,
+    /// Hidden from travellers ("hi"): they may not board (a departure) or
+    /// alight (an arrival) here, though the train stops.
+    pub hidden: bool,
     /// Stations before (arrival) or after (departure) this one.
     pub planned_path: Vec<String>,
     pub changed_path: Option<Vec<String>>,
@@ -65,6 +68,9 @@ impl Event {
         self.planned = self.planned.or(change.planned);
         self.changed = change.changed.or(self.changed);
         self.cancelled |= change.cancelled;
+        // As a cancellation: a change only ever says "hi" where it applies
+        // (ICE 1022 leaving Hamburg Hbf, 6 Dec 2026, in the plan and the change).
+        self.hidden |= change.hidden;
         if self.planned_path.is_empty() {
             self.planned_path.clone_from(&change.planned_path);
         }
@@ -595,6 +601,7 @@ fn parse_event(n: roxmltree::Node<'_, '_>) -> Event {
         planned: n.attribute("pt").and_then(parse_time),
         changed: n.attribute("ct").and_then(parse_time),
         cancelled: n.attribute("cs") == Some("c"),
+        hidden: n.attribute("hi") == Some("1"),
         planned_path: path("ppth").unwrap_or_default(),
         changed_path: path("cpth"),
     }

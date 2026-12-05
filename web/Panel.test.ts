@@ -11,7 +11,13 @@ import Panel from "./Panel.svelte";
 import Tooltip from "./Tooltip.svelte";
 import type { Panel as PanelState, PanelActions, Tip } from "./ui.svelte";
 
-const actions = (): PanelActions => ({ unpick: vi.fn(), preview: vi.fn(), select: vi.fn(), back: vi.fn() });
+const actions = (): PanelActions => ({
+  unpick: vi.fn(),
+  preview: vi.fn(),
+  select: vi.fn(),
+  back: vi.fn(),
+  restrict: vi.fn(),
+});
 
 const N161 =
   "FlixBus N161 → Budapest Népliget bus station · 18:35 GMT+1 Frankfurt (Main) Hauptbahnhof → 19:45 GMT+1 Wertheim Kreisverkehr Almosenberg";
@@ -41,6 +47,7 @@ const picked: PanelState = {
   missedLabel: "Only if a train waits: a change missed by up to 5m ✗",
   more: 0,
   selection: null,
+  restricted: true,
 };
 
 // Origin: recorded — the texts of a real plot above, Mannheim Hbf → Würzburg Hbf, Sat 5 Dec 2026 17:00, Transitous + EFA + DB, searched 4 Dec 2026; feature 88c72cd (PR #155)
@@ -88,6 +95,17 @@ test("beyond the rows shown, the list says how many more", () => {
     props: { panel: { ...picked, picks: [], title: "28 best connections", more: 8 }, actions: actions() },
   });
   expect(screen.getByText(/more:/).textContent).toBe("… and 8 more: click lines or stations to narrow down.");
+});
+
+test("the switch shows whether the searches keep to the restrictions, and a click says so", async () => {
+  const a = actions();
+  const { rerender } = render(Panel, { props: { panel: picked, actions: a } });
+  const box = screen.getByRole("checkbox", { name: "Respect boarding/alighting restrictions" });
+  expect(box).toHaveProperty("checked", true);
+  await fireEvent.click(box);
+  expect(a.restrict).toHaveBeenCalledExactlyOnceWith(false);
+  await rerender({ panel: { ...picked, restricted: false }, actions: a });
+  expect(box).toHaveProperty("checked", false);
 });
 
 const selected: PanelState = {

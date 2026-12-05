@@ -106,10 +106,21 @@ export interface Line {
   warn: boolean;
   trip: number | null;
   pts: readonly Pt[];
-  /** Points as (time, station), and the first point of each call it only passes (cancelled), or has no departure at (set-down only). */
+  /**
+   * Points as (time, station), and the first point of each call it only passes (cancelled), has
+   * no departure at (set-down only), or where passengers may not board or leave the train.
+   */
   raw: readonly (readonly [number, number])[];
   skips: readonly number[];
   setdowns: readonly number[];
+  noBoard: readonly number[];
+  noAlight: readonly number[];
+  /**
+   * A ride's first and last call as positions in its train's calls: where two runs of it meet,
+   * the train stands between the first's arrival and the second's departure (as the page's
+   * search joins them).
+   */
+  span?: readonly [number, number] | null;
 }
 /** A connection: its pieces by index. */
 export interface Route {
@@ -198,12 +209,17 @@ export function intersectReach(segmentLists: readonly (readonly Segment[])[]): S
  * Where reachability starts: being at stations at times (`at`: both ways;
  * `back`: only arrived there by then; `fwd`: only leaving from then on), or on
  * `ride.trip` (riding on from departure `from`, having ridden up to arrival
- * `until`).
+ * `until`). Being at a station at a time (`at`) is also being on a train
+ * standing there then, and being at a station of `through` is being on any
+ * train calling there: on board one rides on (and rode there) whatever the
+ * train's rules for boarding and leaving there, as the page's search counts
+ * a picked moment or station met by riding through it.
  */
 export interface Source {
   at: [station: number, t: number][];
   back?: [station: number, t: number][];
   fwd?: [station: number, t: number][];
+  through?: number[];
   ride?: { trip: number; from: number; until: number };
 }
 
@@ -214,8 +230,10 @@ export interface Ride {
   /** The network piece it is part of. */
   piece: number;
   chains: Set<number>;
-  /** Whether the train can be boarded at its start (left at its end); false where it only passes, nor boarded where it only sets down. */
+  /** Whether the train can be boarded at its start (left at its end); false where it only passes, nor boarded where it only sets down, nor, keeping to the rules, where passengers may not. */
   stops: [boolean, boolean];
+  /** Whether the train calls at its start (end), whatever its rules: not where it only passes. */
+  calls: [boolean, boolean];
 }
 
 /**
@@ -277,8 +295,15 @@ const stretchKey = (trip: number, a: Pt, b: Pt): string =>
  *   walks: per walk.
  * `base` are the network's pieces (everything on some connection within the
  * limits); `chains` the listed connections, which only say who passes where.
+ * `restricted`: trains are boarded and left only where passengers may, as
+ * the page's search keeps to while its switch says so.
  */
-export function network(pieces: readonly Line[], base: readonly number[], chains: readonly Route[]): Network {
+export function network(
+  pieces: readonly Line[],
+  base: readonly number[],
+  chains: readonly Route[],
+  restricted: boolean,
+): Network {
   const rides = new Map<string, Ride>(),
     waits: number[] = [],
     walks = new Map<number, Set<number>>(),
@@ -290,19 +315,43 @@ export function network(pieces: readonly Line[], base: readonly number[], chains
   const stay = (s: number, y: number, span: Span): void => {
     entry(stays, s, () => ({ y, spans: [] })).spans.push(span);
   };
+  // Per station, when each train stands there, by trip (on board at a moment there).
+  const standing = new Map<number, { trip: number; from: number; to: number }[]>();
+  // Runs' last and first points, by train and call position. A run ends where a connection gets
+  // off (src/usable.rs joins stretches where any rides through), so never at a stop it only
+  // passes.
+  const runEnds = new Map<string, { trip: number; at: Pt }>(),
+    runStarts = new Map<string, Pt>();
   for (const pi of base) {
     const p = item(pieces, pi);
     // Rides carry their train, waits and walks none.
     if (p.trip !== null) {
       const stops = callsAt(p),
-        setsDown = inCalls(p, p.setdowns);
+        setsDown = inCalls(p, p.setdowns),
+        noBoard = inCalls(p, restricted ? p.noBoard : []),
+        noAlight = inCalls(p, restricted ? p.noAlight : []);
       for (let k = 1; k < p.pts.length; k++) {
         const a = item(p.pts, k - 1),
           b = item(p.pts, k);
-        const at: [boolean, boolean] = [stops(a) && !setsDown(a), stops(b)];
-        rides.set(stretchKey(p.trip, a, b), { trip: p.trip, pts: [a, b], piece: pi, chains: new Set(), stops: at });
+        const at: [boolean, boolean] = [stops(a) && !setsDown(a) && !noBoard(a), stops(b) && !noAlight(b)];
+        rides.set(stretchKey(p.trip, a, b), {
+          trip: p.trip,
+          pts: [a, b],
+          piece: pi,
+          chains: new Set(),
+          stops: at,
+          calls: [stops(a), stops(b)],
+        });
         // Passing a stop is no standing there.
-        if (a[2] === b[2] && stops(a)) stay(a[2], a[1], { from: a[0], to: b[0], trip: p.trip });
+        if (a[2] === b[2] && stops(a)) {
+          stay(a[2], a[1], { from: a[0], to: b[0], trip: p.trip });
+          entry(standing, a[2], () => []).push({ trip: p.trip, from: a[0], to: b[0] });
+        }
+        // A run's first point, and its last (each stretch's end in turn, the last stays).
+        if (p.span) {
+          if (k === 1) runStarts.set(`${String(p.trip)}:${String(p.span[0])}`, a);
+          runEnds.set(`${String(p.trip)}:${String(p.span[1])}`, { trip: p.trip, at: b });
+        }
       }
     } else if (p.kind === "wait") {
       const first = p.pts[0],
@@ -350,6 +399,13 @@ export function network(pieces: readonly Line[], base: readonly number[], chains
   // (also standing at a stop) and walks, so changing between two trains no
   // listed connection changes between counts too.
   const all = [...rides.values()];
+  // Where two runs of a train meet, it stands at their shared call from the first's arrival to
+  // the second's departure: no standing stretch holds that. Where that call has no height, the
+  // runs end and start at other stations (and nothing changes trains there).
+  for (const [key, { trip, at }] of runEnds) {
+    const next = runStarts.get(key);
+    if (next?.[2] === at[2]) entry(standing, at[2], () => []).push({ trip, from: at[0], to: next[0] });
+  }
   // Stretches grouped by departure (latest arrival first, backward).
   const groups = (key: (r: Ride) => number, later: boolean): Ride[][] => {
     const by = new Map<number, Ride[]>();
@@ -393,6 +449,29 @@ export function network(pieces: readonly Line[], base: readonly number[], chains
     // (latest) that matters: the hovered train's own stretches before (after)
     // its boarding are reached the other way.
     const boarded = new Map<number, number>(src.ride ? [[src.ride.trip, src.ride.from]] : []);
+    const alighted = new Map<number, number>(src.ride ? [[src.ride.trip, src.ride.until]] : []);
+    // On board where the source is: on a train standing at a station of `at` then (riding on
+    // from then, having ridden there by then, as one waiting there does where it lets
+    // passengers), or calling at one of `through` (riding on from an arrival there, having ridden
+    // to a departure there), whatever it allows there.
+    const since = (trip: number, t: number): void => {
+      boarded.set(trip, Math.min(boarded.get(trip) ?? Infinity, t));
+    };
+    const until = (trip: number, t: number): void => {
+      alighted.set(trip, Math.max(alighted.get(trip) ?? -Infinity, t));
+    };
+    const through = new Set(src.through);
+    for (const [s, t] of src.at)
+      for (const w of standing.get(s) ?? [])
+        if (w.from <= t && t <= w.to) {
+          since(w.trip, t);
+          until(w.trip, t);
+        }
+    for (const r of all) {
+      const [a, b] = r.pts;
+      if (r.calls[1] && through.has(b[2])) since(r.trip, b[0]);
+      if (r.calls[0] && through.has(a[2])) until(r.trip, a[0]);
+    }
     const ahead = new Set<Ride>(),
       behind = new Set<Ride>();
     for (const group of byDep) {
@@ -422,7 +501,7 @@ export function network(pieces: readonly Line[], base: readonly number[], chains
         }
       }
     }
-    const alighted = new Map<number, number>(src.ride ? [[src.ride.trip, src.ride.until]] : []);
+    // Left where one can be by then, or ridden on from where one is aboard (`until`).
     for (const group of byArr) {
       for (let again = true; again;) {
         again = false;
