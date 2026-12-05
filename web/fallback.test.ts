@@ -60,7 +60,7 @@ class World {
       const calls = callsOf(this.pieces.find((p) => p.trip === trip)?.raw ?? []);
       const a = calls.findIndex((c) => c.station === this.station(from)),
         b = calls.findIndex((c) => c.station === this.station(to));
-      steps.push({ kind: "ride", trip, calls: calls.slice(a, b + 1), passes: [] });
+      steps.push({ kind: "ride", trip, calls: calls.slice(a, b + 1), passes: [], setdowns: [] });
     }
     const rides = steps.flatMap((s) => (s.kind === "ride" ? [s] : []));
     const first = rides[0]?.calls[0]?.dep ?? 0;
@@ -77,16 +77,15 @@ class World {
     return new Fallbacks({
       pieces: this.pieces,
       network: this.pieces.map((_, i) => i),
+      // The box is the search's own: fallbacks keep only its tolerance, an hour.
       limits: {
         origin: 0,
         destination: this.station(this.destination),
-        from: 0,
-        until: 0,
-        maxDuration: 0,
-        maxChanges: 0,
+        start: 0,
+        end: 0,
+        extra: 60 * 60e3,
         missedBy: 5 * 60e3,
         minTransfer: 5 * 60e3,
-        lowerBound: null,
       },
       names: this.names,
       trips: this.trips,
@@ -221,9 +220,10 @@ describe("fallbacks", () => {
       ["ICE 2", "Frankfurt", "Hamburg"],
       ["RJ 384", "Hamburg", "København"],
     ]);
-    // S 1 is back on RJ 384 at Altona, RE 7 only at Schleswig; RJ 386 at 14:01, the window's end, leaves latest.
+    // S 1 is back on RJ 384 at Altona, RE 7 only at Schleswig. RJ 386 (19:00) lands more than
+    // an hour after the earliest (17:00).
     // S 3 misses RE 13 at Altona by a minute, within the search's missed-by (5m): listed as the
-    // list does, after all that make every change, though it lands before RJ 386. Before
+    // list does, after all that make every change, though it lands before RE 9. Before
     // fallbacks made every change, it was never there. RJ 384 it would catch there, a minute
     // after it left: never a fallback.
     const found = w.fallbacks().forChange(plan, 0);
@@ -231,7 +231,6 @@ describe("fallbacks", () => {
       ["12:05 S 1 → 12:15 Altona ‖10m‖ 12:25 RJ 384 (back on plan)", "17:00", false],
       ["12:01 RE 7 → 13:00 Schleswig ‖32m‖ 13:32 RJ 384 (back on plan)", "17:00", false],
       ["12:01 RE 7 → 13:00 Schleswig ‖40m‖ 13:40 RE 9 → 17:30 København", "17:30", false],
-      ["14:01 RJ 386 → 19:00 København", "19:00", false],
       ["12:10 S 3 → 12:26 Altona ‖missed 1m✗‖ 12:25 RE 13 → 17:20 København", "17:20", true],
     ]);
   });
@@ -252,7 +251,6 @@ describe("fallbacks", () => {
       ["12:01 RE 7 → 13:00 Schleswig ‖40m‖ 13:40 RE 9 (back on plan)", "17:30"],
       ["12:01 RE 7 → 13:00 Schleswig ‖32m‖ 13:32 RJ 384 → 17:00 København", "17:00"],
       ["12:05 S 1 → 12:15 Altona ‖10m‖ 12:25 RJ 384 → 17:00 København", "17:00"],
-      ["14:01 RJ 386 → 19:00 København", "19:00"],
     ]);
   });
 
@@ -292,7 +290,7 @@ describe("fallbacks", () => {
     ]);
   });
 
-  test("nothing within two hours after the missed train: none", () => {
+  test("no other connection from there: none", () => {
     const w = new World("D");
     w.trip("RE 1", [
       ["A", "", "08:00"],
@@ -302,16 +300,27 @@ describe("fallbacks", () => {
       ["B", "", "09:00"],
       ["D", "09:30", ""],
     ]);
-    w.trip("RE 3", [
-      ["B", "", "11:02"],
-      ["D", "11:30", ""],
-    ]);
     const plan = w.plan([
       ["RE 1", "A", "B"],
       ["RE 2", "B", "D"],
     ]);
     expect(lines(w, plan)).toEqual([]);
     expect(() => w.fallbacks().forChange(plan, 1)).toThrow();
+  });
+
+  test("no window: one leaving hours after the missed train is listed when it lands within the tolerance of the earliest from there", () => {
+    // From B after 09:00: RE 3 at 09:10 lands first, at 12:00; RE 4 leaves at 11:30, two and a
+    // half hours after the missed train, and lands at 12:30, within the hour after; RE 5
+    // lands at 13:01, past it.
+    const { w, plan } = missedAtB(
+      hop("RE 3", "B", "09:10", "D", "12:00"),
+      hop("RE 4", "B", "11:30", "D", "12:30"),
+      hop("RE 5", "B", "12:00", "D", "13:01"),
+    );
+    expect(lines(w, plan)).toEqual([
+      ["09:10 RE 3 → 12:00 D", "12:00"],
+      ["11:30 RE 4 → 12:30 D", "12:30"],
+    ]);
   });
 
   test("after a change with a walk, fallbacks also leave from where the walk led", () => {
@@ -401,23 +410,9 @@ describe("fallbacks", () => {
     ]);
   });
 
-  test("after a change with a walk, a fallback walked to at the window's end stays", () => {
-    // The window from Hbf ends at 11:01, but walking from Zentrum at 10:57 still catches ICE 5.
-    const { w, plan } = walkedChange(
-      [],
-      [
-        "ICE 5",
-        [
-          ["Hbf", "", "11:05"],
-          ["Ziel", "12:05", ""],
-        ],
-      ],
-    );
-    expect(lines(w, plan)).toEqual([["walk 8m to Hbf 11:05 ICE 5 → 12:05 Ziel", "12:05"]]);
-  });
-
   test("after a change with a walk, fallbacks walk only from where the train arrived", () => {
-    // Shown from Zentrum: one walking from Hbf to ZOB or back to Zentrum would be shown as a walk from Zentrum.
+    // Shown from Zentrum: one walking from Hbf to ZOB or back to Zentrum would be shown as a walk
+    // from Zentrum. STR 9 is boarded right at Zentrum, where the train arrived.
     const { w, plan } = walkedChange(
       [
         ["Hbf", "Zentrum", 8],
@@ -445,12 +440,15 @@ describe("fallbacks", () => {
         ],
       ],
     );
-    expect(lines(w, plan)).toEqual([["09:05 Hbf ICE 2 → 10:05 Ziel", "10:05"]]);
+    expect(lines(w, plan)).toEqual([
+      ["09:05 Hbf ICE 2 → 10:05 Ziel", "10:05"],
+      ["11:05 STR 9 → 11:40 Ziel", "11:40"],
+    ]);
   });
 
   test("after a change with a walk, a train boarded right there stays when only a walk from there beats it", () => {
     // From Hbf, walking to W for BUS 5 (09:02 → 10:00) beats RB 6 (09:02 → 10:05), but walks from
-    // Hbf aren't shown, and from Zentrum both leave before the window: RB 6 must not go with it.
+    // Hbf aren't shown, and from Zentrum both are out of reach: RB 6 must not go with it.
     const { w, plan } = walkedChange(
       [["Hbf", "W", 3]],
       [
@@ -503,7 +501,8 @@ describe("fallbacks", () => {
       ["09:40 Hbf ICE 3 → 10:40 Ziel", "10:40"],
       ["09:50 Hbf ICE 7 → 10:50 Ziel", "10:50"],
     ]);
-    // RE 6 leaving Hbf right after ICE 1: at Zentrum it is out of reach from Hbf.
+    // RE 6 leaving Hbf right after ICE 1, calling at Zentrum after: boarded at Hbf it is at
+    // Zentrum, where who arrived boards it later, without the walk.
     const early = walkedChange(
       [],
       [
@@ -515,7 +514,56 @@ describe("fallbacks", () => {
         ],
       ],
     );
-    expect(lines(early.w, early.plan)).toEqual([["09:02 Hbf RE 6 → 10:30 Ziel", "10:30"]]);
+    expect(lines(early.w, early.plan)).toEqual([["09:06 RE 6 → 10:30 Ziel", "10:30"]]);
+  });
+
+  test("after a change with a walk, a train only setting down at Zentrum is not there, getting off there is", () => {
+    // Origin: bug — a set-down-only stop at the arrival station counted as being there, found in
+    // discussion of the ride-back rule; data invented.
+    const setsDown = (...trains: [string, [string, string, string][]][]): [string, string][] => {
+      const { w, plan } = walkedChange(
+        [["Zentrum", "W", 3]],
+        [
+          "RE 6",
+          [
+            ["Hbf", "", "09:02"],
+            ["Zentrum", "09:06", "09:06"],
+            ["Ziel", "10:00", ""],
+          ],
+        ],
+        ...trains,
+      );
+      const re6 = w.trips.indexOf("RE 6");
+      w.pieces = w.pieces.map((p) => (p.trip === re6 ? { ...p, setdowns: [1] } : p));
+      return lines(w, plan);
+    };
+    // RE 6 only sets down at Zentrum: who is there can't board it, so from Hbf it is listed next
+    // to BUS 1 from Zentrum, which leaves later.
+    expect(
+      setsDown([
+        "BUS 1",
+        [
+          ["Zentrum", "", "09:10"],
+          ["Ziel", "10:30", ""],
+        ],
+      ]),
+    ).toEqual([
+      ["09:02 Hbf RE 6 → 10:00 Ziel", "10:00"],
+      ["09:10 BUS 1 → 10:30 Ziel", "10:30"],
+    ]);
+    // Who gets off RE 6 there is at Zentrum: walking on to W for BUS 7 is one from there.
+    expect(
+      setsDown([
+        "BUS 7",
+        [
+          ["W", "", "09:15"],
+          ["Ziel", "09:50", ""],
+        ],
+      ]),
+    ).toEqual([
+      ["walk 3m to W 09:15 BUS 7 → 09:50 Ziel", "09:50"],
+      ["09:02 Hbf RE 6 → 10:00 Ziel", "10:00"],
+    ]);
   });
 
   // Origin: bug — a walked-to copy exempted the first train riding through the arrival station, hunter review round 880 on PR #146; data invented
@@ -888,370 +936,6 @@ describe("fallbacks", () => {
     expect(lines(w, plan)).toEqual([["09:25 BUS 1 → 10:40 Ziel", "10:40"]]);
   });
 
-  test("after a change with a walk, riding through Zentrum goes on from there, not from where it was boarded", () => {
-    // Origin: bug — a fallback was compared with the arrival station's fallbacks where it wasn't at
-    // that station, hunter review round 868 on PR #146; data invented.
-    // EXP is the fastest from Zentrum, so STR 9 from there (95 minutes) is over the hour. BUS 1
-    // leaves Zentrum at 09:16, before STR 9 is there, so who rides RB 8 + STR 9 can't take it,
-    // though it leaves after STR 9 leaves S.
-    const { w, plan } = walkedChange(
-      [],
-      [
-        "EXP",
-        [
-          ["Zentrum", "", "09:02"],
-          ["Ziel", "09:32", ""],
-        ],
-      ],
-      [
-        "RB 8",
-        [
-          ["Hbf", "", "09:03"],
-          ["S", "09:08", ""],
-        ],
-      ],
-      [
-        "STR 9",
-        [
-          ["S", "", "09:14"],
-          ["Mitte", "09:17", "09:17"],
-          ["Zentrum", "09:20", "09:20"],
-          ["Ziel", "10:55", ""],
-        ],
-      ],
-      [
-        "BUS 1",
-        [
-          ["Zentrum", "", "09:16"],
-          ["Ziel", "10:45", ""],
-        ],
-      ],
-    );
-    expect(lines(w, plan)).toEqual([
-      ["09:02 EXP → 09:32 Ziel", "09:32"],
-      ["09:16 BUS 1 → 10:45 Ziel", "10:45"],
-      ["09:03 Hbf RB 8 → 09:08 S ‖6m‖ 09:14 STR 9 → 10:55 Ziel", "10:55"],
-    ]);
-  });
-
-  // Kill mutants of `noWorse` and `goingOn` (dropping a criterion, counting changes or buffers
-  // otherwise): a ride back goes on as a connection not listed from Zentrum only when that one is
-  // over the hour there (else it is listed or beaten there). EXP 09:02 → 09:32 is the fastest from
-  // Zentrum, so what leaves it takes at most 90 minutes; R rides back there. Data invented.
-  const overTheHour = (
-    walks: [string, string, number][],
-    ...trains: [string, [string, string, string][]][]
-  ): [string, string][] => {
-    const { w, plan } = walkedChange(
-      walks,
-      [
-        "EXP",
-        [
-          ["Zentrum", "", "09:02"],
-          ["Ziel", "09:32", ""],
-        ],
-      ],
-      [
-        "R",
-        [
-          ["Hbf", "", "09:05"],
-          ["Zentrum", "09:10", ""],
-        ],
-      ],
-      ...trains,
-    );
-    return lines(w, plan);
-  };
-
-  test("after a change with a walk, a ride back to walk on over the hour from Zentrum leaves when the walk starts", () => {
-    // Kills counting the walk from Zentrum to W otherwise: R, the walk and BUS 1 go on from
-    // Zentrum at 09:17 (BUS 1 at 09:20 less the walk), so L at 09:12 doesn't cover them.
-    expect(
-      overTheHour(
-        [["Zentrum", "W", 3]],
-        [
-          "BUS 1",
-          [
-            ["W", "", "09:20"],
-            ["Ziel", "10:50", ""],
-          ],
-        ],
-        [
-          "L",
-          [
-            ["Zentrum", "", "09:12"],
-            ["Ziel", "10:40", ""],
-          ],
-        ],
-      ),
-    ).toEqual([
-      ["09:02 EXP → 09:32 Ziel", "09:32"],
-      ["09:12 L → 10:40 Ziel", "10:40"],
-      ["09:05 Hbf R → 09:10 Zentrum ‖7m walk 3m‖ 09:20 W BUS 1 → 10:50 Ziel", "10:50"],
-    ]);
-  });
-
-  test("after a change with a walk, a ride back to a connection over the hour from Zentrum landing first stays", () => {
-    // Kills dropping the arrival from `noWorse`: L leaves Zentrum later but lands later than Q.
-    expect(
-      overTheHour(
-        [],
-        [
-          "Q",
-          [
-            ["Zentrum", "", "09:15"],
-            ["Ziel", "10:50", ""],
-          ],
-        ],
-        [
-          "L",
-          [
-            ["Zentrum", "", "09:30"],
-            ["Ziel", "10:55", ""],
-          ],
-        ],
-      ),
-    ).toEqual([
-      ["09:02 EXP → 09:32 Ziel", "09:32"],
-      ["09:05 Hbf R → 09:10 Zentrum ‖5m‖ 09:15 Q → 10:50 Ziel", "10:50"],
-      ["09:30 L → 10:55 Ziel", "10:55"],
-    ]);
-  });
-
-  test("after a change with a walk, a ride back to a connection over the hour from Zentrum changing less stays", () => {
-    // Kills dropping the changes from `noWorse`, and counting the walk between Q 1 and Q 2 as a
-    // change: L 1–L 3 leaves later, lands earlier, with as much buffer, but changes twice.
-    expect(
-      overTheHour(
-        [["M", "N", 5]],
-        [
-          "Q 1",
-          [
-            ["Zentrum", "", "09:15"],
-            ["M", "09:30", ""],
-          ],
-        ],
-        [
-          "Q 2",
-          [
-            ["N", "", "09:45"],
-            ["Ziel", "10:50", ""],
-          ],
-        ],
-        [
-          "L 1",
-          [
-            ["Zentrum", "", "09:20"],
-            ["O", "09:30", ""],
-          ],
-        ],
-        [
-          "L 2",
-          [
-            ["O", "", "09:40"],
-            ["P", "09:50", ""],
-          ],
-        ],
-        [
-          "L 3",
-          [
-            ["P", "", "10:00"],
-            ["Ziel", "10:48", ""],
-          ],
-        ],
-      ),
-    ).toEqual([
-      ["09:02 EXP → 09:32 Ziel", "09:32"],
-      ["09:20 L 1 → 09:30 O ‖10m‖ 09:40 L 2 → 09:50 P ‖10m‖ 10:00 L 3 → 10:48 Ziel", "10:48"],
-      ["09:05 Hbf R → 09:10 Zentrum ‖5m‖ 09:15 Q 1 → 09:30 M ‖10m walk 5m‖ 09:45 N Q 2 → 10:50 Ziel", "10:50"],
-    ]);
-  });
-
-  test("after a change with a walk, a ride back to a connection over the hour from Zentrum leaving after one listed stays", () => {
-    // Origin: mutant — Stryker on CI; data invented. Kills counting the walk between Q 1 and Q 2
-    // as one before Q 1 (moving its departure 5 minutes earlier): L 1–L 2 leaves at 09:17, before
-    // Q 1, so it doesn't cover it, but would cover a departure at 09:15.
-    expect(
-      overTheHour(
-        [["M", "N", 5]],
-        [
-          "Q 1",
-          [
-            ["Zentrum", "", "09:20"],
-            ["M", "09:30", ""],
-          ],
-        ],
-        [
-          "Q 2",
-          [
-            ["N", "", "09:45"],
-            ["Ziel", "10:55", ""],
-          ],
-        ],
-        [
-          "L 1",
-          [
-            ["Zentrum", "", "09:17"],
-            ["O", "09:25", ""],
-          ],
-        ],
-        [
-          "L 2",
-          [
-            ["O", "", "09:35"],
-            ["Ziel", "10:45", ""],
-          ],
-        ],
-      ),
-    ).toEqual([
-      ["09:02 EXP → 09:32 Ziel", "09:32"],
-      ["09:17 L 1 → 09:25 O ‖10m‖ 09:35 L 2 → 10:45 Ziel", "10:45"],
-      ["09:05 Hbf R → 09:10 Zentrum ‖10m‖ 09:20 Q 1 → 09:30 M ‖10m walk 5m‖ 09:45 N Q 2 → 10:55 Ziel", "10:55"],
-    ]);
-  });
-
-  test("after a change with a walk, a ride back to a connection over the hour from Zentrum with more buffer stays", () => {
-    // Kills dropping the buffer from `noWorse`: L 1–L 2 leaves later, lands with Q 1–Q 2, changes
-    // as often, with 5 minutes to Q 1–Q 2's 15. From Hbf, R and either ties (5 minutes at worst).
-    expect(
-      overTheHour(
-        [],
-        [
-          "Q 1",
-          [
-            ["Zentrum", "", "09:15"],
-            ["M", "09:30", ""],
-          ],
-        ],
-        [
-          "Q 2",
-          [
-            ["M", "", "09:45"],
-            ["Ziel", "10:50", ""],
-          ],
-        ],
-        [
-          "L 1",
-          [
-            ["Zentrum", "", "09:21"],
-            ["O", "09:30", ""],
-          ],
-        ],
-        [
-          "L 2",
-          [
-            ["O", "", "09:35"],
-            ["Ziel", "10:50", ""],
-          ],
-        ],
-      ),
-    ).toEqual([
-      ["09:02 EXP → 09:32 Ziel", "09:32"],
-      ["09:21 L 1 → 09:30 O ‖5m‖ 09:35 L 2 → 10:50 Ziel", "10:50"],
-      ["09:05 Hbf R → 09:10 Zentrum ‖5m‖ 09:15 Q 1 → 09:30 M ‖15m‖ 09:45 Q 2 → 10:50 Ziel", "10:50"],
-    ]);
-  });
-
-  test("after a change with a walk, a ride back to a connection over the hour from Zentrum: its worst buffer counts", () => {
-    // Kills taking another buffer than the worst after riding back (the largest, or summing the
-    // times): Q 1–Q 3 has 15 and 5 minutes, L 1–L 3, leaving later and landing with it, 10 and 5.
-    // From Hbf, R and either ties (5 minutes at worst): R and L 1–L 3 is listed from Zentrum.
-    expect(
-      overTheHour(
-        [],
-        [
-          "Q 1",
-          [
-            ["Zentrum", "", "09:15"],
-            ["M", "09:30", ""],
-          ],
-        ],
-        [
-          "Q 2",
-          [
-            ["M", "", "09:45"],
-            ["N", "10:00", ""],
-          ],
-        ],
-        [
-          "Q 3",
-          [
-            ["N", "", "10:05"],
-            ["Ziel", "10:50", ""],
-          ],
-        ],
-        [
-          "L 1",
-          [
-            ["Zentrum", "", "09:21"],
-            ["O", "09:30", ""],
-          ],
-        ],
-        [
-          "L 2",
-          [
-            ["O", "", "09:40"],
-            ["P", "09:50", ""],
-          ],
-        ],
-        [
-          "L 3",
-          [
-            ["P", "", "09:55"],
-            ["Ziel", "10:50", ""],
-          ],
-        ],
-      ),
-    ).toEqual([
-      ["09:02 EXP → 09:32 Ziel", "09:32"],
-      ["09:21 L 1 → 09:30 O ‖10m‖ 09:40 L 2 → 09:50 P ‖5m‖ 09:55 L 3 → 10:50 Ziel", "10:50"],
-    ]);
-  });
-
-  test("after a change with a walk, a ride back to a connection over the hour from Zentrum back on plan stays", () => {
-    // Kills dropping when back on the plan from `noWorse` (or never back counting as first), and
-    // not carrying it over to the connection after riding back: L leaves Zentrum later and lands
-    // earlier, but never back; Q rides on to ICE 1, which it overtook, over the hour from
-    // Zentrum (EXP the fastest). Data invented.
-    const w = new World("Ziel");
-    w.trip("STR 4", [
-      ["Dorf", "", "08:00"],
-      ["Zentrum", "08:30", ""],
-    ]);
-    w.walk("Zentrum", "Hbf", 8);
-    w.trip("ICE 1", [
-      ["Hbf", "", "09:00"],
-      ["K", "10:40", "10:42"],
-      ["Ziel", "11:00", ""],
-    ]);
-    w.trip("EXP", [
-      ["Zentrum", "", "09:02"],
-      ["Ziel", "09:32", ""],
-    ]);
-    w.trip("R", [
-      ["Hbf", "", "09:05"],
-      ["Zentrum", "09:10", ""],
-    ]);
-    w.trip("Q", [
-      ["Zentrum", "", "09:15"],
-      ["K", "10:30", ""],
-    ]);
-    w.trip("L", [
-      ["Zentrum", "", "09:30"],
-      ["Ziel", "10:55", ""],
-    ]);
-    const plan = w.plan([
-      ["STR 4", "Dorf", "Zentrum"],
-      ["walk", "Zentrum", "Hbf"],
-      ["ICE 1", "Hbf", "Ziel"],
-    ]);
-    expect(lines(w, plan)).toEqual([
-      ["09:05 Hbf R → 09:10 Zentrum ‖5m‖ 09:15 Q → 10:30 K ‖12m‖ 10:42 ICE 1 (back on plan)", "11:00"],
-      ["09:02 EXP → 09:32 Ziel", "09:32"],
-      ["09:30 L → 10:55 Ziel", "10:55"],
-    ]);
-  });
-
   test("after a change with a walk, walking on elsewhere to a train walked to from Zentrum is a fallback of its own", () => {
     const { w, plan } = walkedChange(
       [
@@ -1279,8 +963,8 @@ describe("fallbacks", () => {
     ]);
   });
 
-  test("after a change with a walk, what leaves Hbf is bounded by the fastest from there, walking first too", () => {
-    // From Hbf the fastest walks to W for BUS F (33m): RE S (100m) is only walked to from Zentrum.
+  test("after a change with a walk, what leaves Hbf is bounded by the earliest arrival from there, walking first too", () => {
+    // From Hbf the earliest walks to W for BUS F (09:40): RE S (11:00) is only walked to from Zentrum.
     const { w, plan } = walkedChange(
       [["Hbf", "W", 3]],
       [
@@ -1301,9 +985,9 @@ describe("fallbacks", () => {
     expect(lines(w, plan)).toEqual([["walk 8m to Hbf 09:20 RE S → 11:00 Ziel", "11:00"]]);
   });
 
-  test("bounded by the fastest: a train boarded where it starts takes too long, walked to further on it doesn't", () => {
-    // From B walking to C for BUS 1 takes 20m; boarding it at B at 09:05 takes 105m, over the
-    // fastest's hour.
+  test("a train boarded where it starts or walked to further on, landing with it: the later departure", () => {
+    // From B walking to C for BUS 1 leaves at 10:30; boarding it at B leaves at 09:05 and lands
+    // with it.
     const { w, plan } = missedAtB([
       "BUS 1",
       [
@@ -1316,9 +1000,10 @@ describe("fallbacks", () => {
     expect(lines(w, plan)).toEqual([["walk 10m to C 10:40 BUS 1 → 10:50 D", "10:50"]]);
   });
 
-  test("any number of changes, bounded by the fastest with any number, as the server's", () => {
-    // From B the fastest changes four times (35m) and is listed: fallbacks have no change limit,
-    // the criteria prefer fewer. RB 6 (70m) is within its hour, BUS 1 (105m) is not.
+  test("any number of changes, bounded by the earliest arrival with any number, as the server's", () => {
+    // From B the earliest changes four times (09:40) and is listed: fallbacks have no change
+    // limit, the criteria prefer fewer. RB 6 (10:20) lands within the hour after it, BUS 1 (10:50)
+    // doesn't.
     const hops: [string, string, string, string, string][] = [
       ["H 1", "B", "09:05", "C", "09:10"],
       ["H 2", "C", "09:12", "E", "09:17"],
@@ -1356,28 +1041,6 @@ describe("fallbacks", () => {
       ],
       ["09:10 RB 6 → 10:20 D", "10:20"],
     ]);
-  });
-
-  test("after a change with a walk, a ride back to a train past the window stays", () => {
-    // STR 9 leaves Zentrum after the window from there.
-    const { w, plan } = walkedChange(
-      [],
-      [
-        "RB 8",
-        [
-          ["Hbf", "", "10:58"],
-          ["Zentrum", "11:02", ""],
-        ],
-      ],
-      [
-        "STR 9",
-        [
-          ["Zentrum", "", "11:05"],
-          ["Ziel", "11:40", ""],
-        ],
-      ],
-    );
-    expect(lines(w, plan)).toEqual([["10:58 Hbf RB 8 → 11:02 Zentrum ‖3m⚠‖ 11:05 STR 9 → 11:40 Ziel", "11:40"]]);
   });
 
   test("after a change with a walk, the missed train is no fallback where the plan boards it", () => {
@@ -1598,7 +1261,8 @@ describe("fallbacks", () => {
     expect(lines(w, plan)).toEqual([["09:30 T → 10:30 D", "10:30"]]);
   });
 
-  test("at most an hour slower than the fastest", () => {
+  test("at most the tolerance later than the earliest arrival from there", () => {
+    // X lands first, at 09:40: Y at 10:40 is an hour later, Z at 10:41 a minute past it.
     const { w, plan } = missedAtB(
       [
         "X",
@@ -1611,20 +1275,20 @@ describe("fallbacks", () => {
         "Y",
         [
           ["B", "", "09:20"],
-          ["D", "10:50", ""],
+          ["D", "10:40", ""],
         ],
       ],
       [
         "Z",
         [
           ["B", "", "09:30"],
-          ["D", "11:01", ""],
+          ["D", "10:41", ""],
         ],
       ],
     );
     expect(lines(w, plan)).toEqual([
       ["09:10 X → 09:40 D", "09:40"],
-      ["09:20 Y → 10:50 D", "10:50"],
+      ["09:20 Y → 10:40 D", "10:40"],
     ]);
   });
 
@@ -1906,11 +1570,11 @@ describe("fallbacks", () => {
     ]);
   });
 
-  test("a faster connection from the change station only with a missed change doesn't tighten the hour", () => {
+  test("a connection from the change station landing earlier only with a missed change doesn't tighten the box", () => {
     // Origin: feature — fallbacks may miss changes like the list, decided with the user; data invented.
-    // From B, X to C and Z on, missing it by a minute, takes 15m; Y, every change made, 90m. The
-    // hour counts from the fastest with every change made (Y), as the list's: from X–Z's it
-    // would drop Y, the one fallback that surely works, listed first.
+    // From B, X to C and Z on, missing it by a minute, lands at 09:20; Y, every change made, at
+    // 10:50. The box is built on the earliest arrival with every change made (Y), as the list's:
+    // on X–Z's it would drop Y, the one fallback that surely works, listed first.
     const { w, plan } = missedAtB(
       hop("X", "B", "09:05", "C", "09:10"),
       hop("Z", "C", "09:09", "D", "09:20"),
@@ -1925,8 +1589,8 @@ describe("fallbacks", () => {
   test("a change with no time to spare is made: listed with those that work", () => {
     // Origin: mutant — kills `slack < 0 → slack <= 0` in Fallbacks.forChange (the order by
     // missed changes, hunter review round 848 on PR #146); data invented. X reaches C as Z
-    // leaves (0m): made, as the list counts it, so X–Z lands first and comes first; Y leaves
-    // later, within the hour above it.
+    // leaves (0m): made, as the list counts it, so X–Z lands first and comes first; Y lands
+    // within the hour after it.
     const { w, plan } = missedAtB(
       hop("X", "B", "09:05", "C", "09:10"),
       hop("Z", "C", "09:10", "D", "09:20"),
@@ -1943,10 +1607,11 @@ describe("fallbacks", () => {
     ]);
   });
 
-  test("only missed changes go on from the change station: the hour counts from the fastest of them", () => {
+  test("only missed changes go on from the change station: the box is built on the earliest of them", () => {
     // Origin: feature — fallbacks may miss changes like the list, decided with the user; data invented.
-    // From B nothing gets to D with every change made: X–Z (15m) is the fastest, W from C (80m) is
-    // over its hour. V to K and U on (80m) too, which leaves later, so X–Z doesn't beat it.
+    // From B nothing gets to D with every change made: X–Z lands first (09:20), W from C (10:25)
+    // is past the hour after it. V to K and U on (10:50) too, which leaves later, so X–Z doesn't
+    // beat it.
     // Origin of V–U: mutant — kills `made === Infinity && missedBy > 0 → false` (now
     // `made === Infinity → false`) in Fallbacks.candidates (CI on PR #146); data invented.
     const { w, plan } = missedAtB(
@@ -1959,10 +1624,10 @@ describe("fallbacks", () => {
     expect(lines(w, plan)).toEqual([["09:05 X → 09:10 C ‖missed 1m✗‖ 09:09 Z → 09:20 D", "09:20"]]);
   });
 
-  test("the hour counts from the fastest never catching the missed train", () => {
+  test("the box is built on the earliest never catching the missed train", () => {
     // Origin: bug — with no change made, the hour counted from STR 9 back to Hbf catching the
-    // missed ICE 1 (missed by 3m, 59m), which is never listed, so X–Y (130m) was cut and the
-    // panel said nothing within 2 h; hunter review round 861 on PR #146; data invented.
+    // missed ICE 1 (missed by 3m, landing 10:00), which is never listed, so X–Y (11:20) was cut
+    // and the panel said nothing within 2 h; hunter review round 861 on PR #146; data invented.
     const { w, plan } = walkedChange(
       [],
       hop("STR 9", "Zentrum", "09:01", "Hbf", "09:03"),
@@ -2068,6 +1733,7 @@ test("a change after a walk ending later than the next train's arrival is there 
     kind: "ride",
     trip,
     passes: [],
+    setdowns: [],
     calls: [
       { station: from, arr: null, dep: ms(dep) },
       { station: to, arr: ms(arr), dep: null },

@@ -195,7 +195,7 @@ fn query(from: &str, to: &str) -> Query {
         origin: stop(from),
         destination: stop(to),
         time: swedish("06:00"),
-        window: SignedDuration::from_hours(2),
+        span: SignedDuration::from_hours(2),
         vias: Vec::new(),
         auto_hubs: 0,
     }
@@ -238,7 +238,7 @@ fn route(stops: &[(&str, &str)]) -> Itinerary {
 #[test]
 fn the_swedish_ends_are_the_search_s_or_where_its_routes_cross_the_border() {
     let (g, kh) = ("se-Trafiklab_740000002", "se-Trafiklab_740000073");
-    // Both ends Swedish: the search's window.
+    // Both ends Swedish: the departures the rough routes cover.
     let ends = swedish_ends(&query(g, kh), &[]).unwrap();
     assert_eq!(ends, (("740000002".to_owned(), swedish("06:00"), swedish("08:00")), "740000073".to_owned()));
 

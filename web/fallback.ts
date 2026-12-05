@@ -5,12 +5,8 @@
 
 import { type Connection, type Limits, type Ride, type Step, type Stretch, boardAt } from "./model";
 import { type Clock, type Drawn, duration, piecesOf, route, signature } from "./connections";
-import { bestConnections, noWorse } from "./raptor";
+import { bestConnections } from "./raptor";
 import { item } from "./util";
-
-/** How long after a missed train fallbacks may leave, and how they're bounded. */
-export const WINDOW = 2 * 60 * 60e3;
-const EXTRA = 60 * 60e3;
 
 /**
  * A change of a connection: where the train arrived and when the traveller is
@@ -77,15 +73,16 @@ export class Fallbacks {
   constructor(private readonly ground: Ground) {}
 
   /**
-   * The best connections from `station` within the window after the
-   * `missed` train, with any number of changes (the criteria prefer fewer),
-   * missed by up to the search's `missedBy` as the list's, at most an hour
-   * above the fastest from there (also walking first, as the server bounds
-   * the network it sends; with every change made, only if there is none with
-   * missed ones, as the list's), being back on the `plan` (and since when) a
-   * criterion too, never catching the missed train (the fastest neither:
-   * one never listed bounds nothing); with `rideFirst`, the best of those
-   * boarding a train right there.
+   * The best connections from `station` after the `missed` train, with any
+   * number of changes (the criteria prefer fewer), missed by up to the
+   * search's `missedBy` as the list's, in the main search's box from there:
+   * arriving by its tolerance after the earliest arrival from there (also
+   * walking first, as the server bounds the network it sends; with every
+   * change made, only if there is none with missed ones, as the list's),
+   * being back on the `plan` (and since when) a criterion too, never
+   * catching the missed train (the earliest neither: one never listed
+   * bounds nothing); with `rideFirst`, the best of those boarding a train
+   * right there.
    */
   private candidates(station: number, missed: Ride, ready: number, plan: Connection, rideFirst = false): Connection[] {
     const after = Math.max(boardAt(missed) + 60e3, ready);
@@ -94,28 +91,16 @@ export class Fallbacks {
     const known = this.cache.get(key);
     if (known) return known;
     const g = this.ground;
-    const limits: Limits = {
-      ...g.limits,
-      origin: station,
-      from: after,
-      until: after + WINDOW,
-      maxDuration: Infinity,
-      maxChanges: Infinity,
-      lowerBound: null,
-    };
-    // The fastest is among the best: whatever beats it is as fast. Missed
-    // changes count only when nothing else works, as for the list's limit
-    // (`fastest_with` in src/reach.rs): a missed one never makes it tighter
+    const limits: Limits = { ...g.limits, origin: station, start: after, end: Infinity };
+    // The earliest arrival is among the best: whatever beats it arrives as early. Missed
+    // changes count only when nothing else works, as for the list's box
+    // (`pivot_with` in src/reach.rs): a missed one never makes it tighter
     // (with no missed-by, the second search finds nothing again).
-    const fastestWith = (missedBy: number): number =>
-      Math.min(
-        ...bestConnections(g.pieces, g.network, { ...limits, missedBy }, [], { missed }).map(
-          (c) => c.arrival - c.departure,
-        ),
-      );
-    const made = fastestWith(0);
-    const fastest = made === Infinity ? fastestWith(limits.missedBy) : made;
-    const found = bestConnections(g.pieces, g.network, { ...limits, maxDuration: fastest + EXTRA }, [], {
+    const earliestWith = (missedBy: number): number =>
+      Math.min(...bestConnections(g.pieces, g.network, { ...limits, missedBy }, [], { missed }).map((c) => c.arrival));
+    const made = earliestWith(0);
+    const earliest = made === Infinity ? earliestWith(limits.missedBy) : made;
+    const found = bestConnections(g.pieces, g.network, { ...limits, end: earliest + g.limits.extra }, [], {
       rideFirst,
       plan: plan.steps,
       missed,
@@ -155,12 +140,9 @@ export class Fallbacks {
     const boardsAt = item(missed.calls, 0).station;
     if (boardsAt !== t.station) {
       // From there, only what boards a train right there, searched so (a
-      // walk first, beating it, would be shown as one from there), and
-      // doesn't come back for what one listed from where the train arrived
-      // beats or equals: whatever it beats, the listed one beats too.
-      const fromBoarding = this.candidates(boardsAt, missed, t.ready, plan, true).filter(
-        (c) => !ridesBack(c, found, t.station),
-      );
+      // walk first, beating it, would be shown as one from there), and is
+      // never where the train arrived.
+      const fromBoarding = this.candidates(boardsAt, missed, t.ready, plan, true).filter((c) => !isAt(c, t.station));
       found = once([...found, ...fromBoarding]);
     }
     const ranked = found.map((c) => {
@@ -205,61 +187,24 @@ export class Fallbacks {
 const way = (steps: readonly Step[]): string => signature(steps.map((s) => ({ ...s, start: 0, end: 0 })));
 
 /**
- * Whether `c` goes on, where it is at `at` (where the train arrived), as no
- * better than one of the `listed` connections from there (`noWorse`): after
- * a step ending there (ridden or walked back), and at a stop there of any of
- * its trains, the first too (someone there could board it there). Whatever
- * it beats, the listed one beats too, and it is reachable from there: it
- * leaves no earlier. Elsewhere none is compared: someone at `at` may not
- * reach that place in time, nor one going on from there reach `at`; nor
- * where a train only passes `at` (cancelled there): none gets off or on
- * there. A listed copy of `c` boarded at `at` without a walk (its first
- * train, the same after it) is `c` itself going on, not another: `once`
- * keeps one of them, boarded where the train calls first. A copy walked to
- * is compared: `once` keeps it as its own.
+ * Whether `c`, a fallback from where the next train leaves, is at `at`
+ * (where the train arrived) where a traveller could choose: where a train
+ * of it can be boarded there (boarded there, ridden through or left there),
+ * or a walk of it leaves from there (after getting off there, set-down only
+ * too, or walking there); the first train too. Not where a train only
+ * passes `at` (cancelled there) or only sets down there: none boards it
+ * there. There, its rest from there was a candidate from `at`, so something
+ * no worse is listed from there, and that beats `c`: it leaves later, lands
+ * the same, with no more changes and no smaller buffer. Unless the rest
+ * lands past the box from `at` (whose end is no later than the box's from
+ * here): such a detour is dropped too.
  */
-function ridesBack(c: Connection, listed: readonly Connection[], at: number): boolean {
-  const own = firstTrain(c)?.key;
-  const others = listed.filter((l) => {
-    const f = firstTrain(l);
-    return f?.key !== own || f?.walked !== false;
-  });
-  const beaten = (steps: readonly Step[]): boolean => {
-    const on = goingOn(c, steps);
-    return on !== null && others.some((l) => noWorse(l, on));
-  };
-  return c.steps.some((s, i) => {
-    const rest = c.steps.slice(i + 1);
-    if (s.kind === "walk") return s.to === at && beaten(rest);
-    const through = s.calls
-      .slice(1, -1)
-      .some(
-        (x, k) =>
-          x.station === at && !s.passes.includes(k + 1) && beaten([{ ...s, calls: s.calls.slice(k + 1) }, ...rest]),
-      );
-    return through || (item(s.calls, s.calls.length - 1).station === at && beaten(rest));
-  });
-}
-
-/**
- * `c` going on with its last `steps`, counted as the search counts one from
- * where they start: walks before the first train start when it leaves, the
- * changes and buffers theirs, landing and back on the plan as `c`. Null
- * without a train: the search lists none.
- */
-function goingOn(c: Connection, steps: readonly Step[]): Omit<Connection, "steps"> | null {
-  const first = steps.findIndex((s) => s.kind === "ride");
-  const ride = steps[first];
-  if (ride?.kind !== "ride") return null;
-  const walking = steps.slice(0, first).reduce((t, s) => t + (s.kind === "walk" ? s.end - s.start : 0), 0);
-  return {
-    departure: boardAt(ride) - walking,
-    arrival: c.arrival,
-    changes: steps.filter((s) => s.kind === "ride").length - 1,
-    // None without a change: Infinity, as much as enough, as null.
-    slack: Math.min(...transfers({ steps }).map((x) => x.departure - x.ready)),
-    ...(c.back && { back: c.back }),
-  };
+function isAt(c: Connection, at: number): boolean {
+  return c.steps.some((s) =>
+    s.kind === "walk"
+      ? s.from === at
+      : s.calls.some((x, k) => x.station === at && !s.passes.includes(k) && !s.setdowns.includes(k)),
+  );
 }
 
 /**
@@ -281,6 +226,11 @@ function firstTrain(c: Connection): { key: string; board: number; walked: boolea
  * Each fallback once: the same connection from its first train on, boarded
  * without a walk, is one fallback, boarded where it calls first. Walked to,
  * it is one of its own, unless also boarded at that call without a walk.
+ * Copies come from the two places: a train boarded where the train arrived
+ * and, calling where the next one leaves after, boarded there too (`isAt`
+ * keeps that copy: it calls at the arrival station only before), and one
+ * walked to where the next train leaves from where the train arrived and
+ * boarded right there.
  */
 function once(found: readonly Connection[]): Connection[] {
   const copies = found.flatMap((c) => {

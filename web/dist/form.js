@@ -74,7 +74,7 @@ var decodeSpec = (v, path) => {
 		error: field(o, "error", nullable(string), path)
 	};
 };
-/** Option name as a label: "max_changes" → "Max changes". */
+/** Option name as a label: "missed_by" → "Missed by". */
 var label = (name) => name.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 /** The value given in the URL, if any (own keys only: "constructor" is no value). */
 var given = (values, name) => Object.hasOwn(values, name) ? values[name] : void 0;
@@ -476,7 +476,7 @@ function row(f, control, id, help = true) {
 	const box = element("div", { className: `field ${f.kind}` });
 	const l = element("label", {
 		htmlFor: id,
-		textContent: f.kind === "time" ? "Departure" : label(f.name)
+		textContent: f.kind === "time" ? "Time" : label(f.name)
 	});
 	if (f.kind === "flag") box.append(control, l);
 	else if (f.kind === "stations") box.append(control);

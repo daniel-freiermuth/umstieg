@@ -64,15 +64,15 @@ describe("decodeSpec", () => {
     expect(() => decodeSpec(parseJson(field('"date"')), "spec")).toThrow(
       "spec.fields[1].kind: expected one of text, number, flag, choice, time, zone, station, stations",
     );
-    expect(() => decodeSpec(parseJson('{"fields": [], "values": {"max_changes": 3}, "error": null}'), "spec")).toThrow(
-      "spec.values.max_changes: expected a string",
+    expect(() => decodeSpec(parseJson('{"fields": [], "values": {"missed_by": 3}, "error": null}'), "spec")).toThrow(
+      "spec.values.missed_by: expected a string",
     );
     expect(() => decodeSpec(parseJson('{"fields": [], "values": {}}'), "spec")).toThrow("spec.error: expected a value");
   });
 });
 
 test("label", () => {
-  expect(label("max_changes")).toBe("Max changes");
+  expect(label("missed_by")).toBe("Missed by");
   expect(label("from")).toBe("From");
   expect(label("all_stops_now")).toBe("All stops now");
 });
@@ -130,8 +130,8 @@ describe("initial", () => {
       { at: "Sun Oct 25 2026 02:30:00 GMT+01:00 (CET)" },
       "Sun Oct 25 2026 02:30:00 GMT+01:00 (CET)",
     ],
-    ["the default", f("max_changes", "number", "3"), {}, "3"],
-    ["a given value over the default", f("max_changes", "number", "3"), { max_changes: "5" }, "5"],
+    ["the default", f("missed_by", "number", "3"), {}, "3"],
+    ["a given value over the default", f("missed_by", "number", "3"), { missed_by: "5" }, "5"],
     ["an empty given value over the default", f("via", "stations", "Fulda"), { via: "" }, ""],
   ];
   for (const [name, field, values, expected] of cases)
@@ -262,12 +262,12 @@ test("wallTime: the time in the zone, padded, midnight as 00", () => {
 
 test("sections: the trip in its own order, zone and via apart, then options and advanced in spec order", () => {
   const fields = [
-    f("max_changes", "number"),
+    f("missed_by", "number"),
     f("via", "stations"),
     f("to", "station"),
     f("parallel", "number", "2", true),
     f("from", "station"),
-    f("window", "number"),
+    f("extra_hours", "number"),
     f("at", "time"),
     f("metric", "choice"),
     f("verbose", "flag", "", true),
@@ -277,7 +277,7 @@ test("sections: the trip in its own order, zone and via apart, then options and 
   const names = (xs: Field[]): string[] => xs.map((x) => x.name);
   expect(names(s.trip)).toEqual(["from", "to", "at"]);
   expect([s.zone?.name, s.via?.name]).toEqual(["time_zone", "via"]);
-  expect(names(s.options)).toEqual(["max_changes", "window", "metric"]);
+  expect(names(s.options)).toEqual(["missed_by", "extra_hours", "metric"]);
   expect(names(s.advanced)).toEqual(["parallel", "verbose"]);
 });
 
@@ -289,15 +289,15 @@ test("sections: a trip field given twice is shown once, the first", () => {
 });
 
 describe("changed", () => {
-  const fields = [f("parallel", "number", "2", true), f("max_changes", "number", "3"), f("planned", "flag", "false")];
+  const fields = [f("parallel", "number", "2", true), f("missed_by", "number", "3"), f("planned", "flag", "false")];
   const cases: [string, Record<string, string>, number][] = [
     ["nothing given", {}, 0],
-    ["at the defaults", { parallel: "2", max_changes: "3" }, 0],
-    ["one changed", { parallel: "4", max_changes: "3" }, 1],
+    ["at the defaults", { parallel: "2", missed_by: "3" }, 0],
+    ["one changed", { parallel: "4", missed_by: "3" }, 1],
     ["a flag set", { planned: "on" }, 1],
     ["blank is the default", { parallel: "" }, 0],
     ["other fields don't count", { metric: "changes", constructor: "x" }, 0],
-    ["all changed", { parallel: "4", max_changes: "5", planned: "on" }, 3],
+    ["all changed", { parallel: "4", missed_by: "5", planned: "on" }, 3],
   ];
   for (const [name, values, expected] of cases)
     test(name, () => {
@@ -307,8 +307,8 @@ describe("changed", () => {
 
 describe("omitted", () => {
   const cases: [Field, string, boolean][] = [
-    [f("max_changes", "number", "3"), "3", true],
-    [f("max_changes", "number", "3"), "3.0", false],
+    [f("missed_by", "number", "3"), "3", true],
+    [f("missed_by", "number", "3"), "3.0", false],
     [f("via", "stations", ""), "", true],
     [f("via", "stations", ""), "Fulda", false],
     [f("metric", "choice", "time"), "time", true],

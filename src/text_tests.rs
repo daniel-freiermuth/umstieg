@@ -2,7 +2,7 @@ use jiff::SignedDuration;
 use jiff::civil::date;
 use jiff::tz::TimeZone;
 
-use super::{clock, duration, timed, window};
+use super::{clock, clock_from, duration, moment, timed};
 use crate::testkit::time;
 use crate::zone::berlin;
 
@@ -32,19 +32,28 @@ fn clock_is_in_the_zone_with_its_abbreviation_and_dst() {
 }
 
 #[test]
-fn window_has_the_date_in_the_zone_and_the_end_date_only_when_it_differs() {
+fn a_moment_has_its_date_in_the_zone_and_a_clock_from_a_day_only_when_it_differs() {
     let utc = |m, d, h, mi| UTC.to_timestamp(date(2026, m, d).at(h, mi, 0, 0)).unwrap();
     let new_york = zone("America/New_York");
-    let cases = [
-        (utc(10, 29, 5, 0), utc(10, 29, 7, 0), &berlin(), "Thu 29 Oct 2026, 06:00 CET–08:00 CET"),
+    let moments = [
+        (utc(10, 29, 5, 0), &berlin(), "Thu 29 Oct 2026, 06:00 CET"),
         // 23:30 UTC is already the next day in Berlin.
-        (utc(10, 29, 23, 30), utc(10, 30, 1, 0), &berlin(), "Fri 30 Oct 2026, 00:30 CET–02:00 CET"),
-        (utc(10, 29, 22, 0), utc(10, 29, 23, 30), &berlin(), "Thu 29 Oct 2026, 23:00 CET – Fri 30 Oct, 00:30 CET"),
-        (utc(10, 25, 0, 30), utc(10, 25, 1, 30), &berlin(), "Sun 25 Oct 2026, 02:30 CEST–02:30 CET"),
-        (utc(10, 29, 5, 0), utc(10, 29, 7, 0), &new_york, "Thu 29 Oct 2026, 01:00 EDT–03:00 EDT"),
+        (utc(10, 29, 23, 30), &berlin(), "Fri 30 Oct 2026, 00:30 CET"),
+        (utc(10, 25, 1, 30), &berlin(), "Sun 25 Oct 2026, 02:30 CET"),
+        (utc(10, 29, 5, 0), &new_york, "Thu 29 Oct 2026, 01:00 EDT"),
     ];
-    for (from, until, zone, want) in cases {
-        assert_eq!(window(from, until, zone), want, "{from}–{until} in {zone:?}");
+    for (t, zone, want) in moments {
+        assert_eq!(moment(t, zone), want, "{t} in {zone:?}");
+    }
+    let clocks = [
+        (utc(10, 29, 7, 0), utc(10, 29, 5, 0), &berlin(), "08:00 CET"),
+        (utc(10, 29, 23, 30), utc(10, 29, 22, 0), &berlin(), "Fri 30 Oct, 00:30 CET"),
+        // Earlier days too, when arriving by a time.
+        (utc(10, 28, 20, 47), utc(10, 29, 7, 0), &berlin(), "Wed 28 Oct, 21:47 CET"),
+        (utc(10, 29, 23, 30), utc(10, 29, 22, 0), UTC, "23:30 UTC"),
+    ];
+    for (t, day, zone, want) in clocks {
+        assert_eq!(clock_from(t, day, zone), want, "{t} from {day} in {zone:?}");
     }
 }
 

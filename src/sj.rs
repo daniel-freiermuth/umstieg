@@ -308,7 +308,7 @@ type SwedishStops = Vec<(String, Option<Timestamp>)>;
 /// Where SJ is asked from: a UIC code and the span its connections may leave in.
 type Start = (String, Timestamp, Timestamp);
 
-/// The Swedish ends of a search: the origin (leaving in the window) or else
+/// The Swedish ends of a search: the origin (leaving in the rough routes' span) or else
 /// where the rough routes enter Sweden (leaving when they do), and the
 /// destination or else where they leave Sweden. The most common such stop.
 /// `None` if the route doesn't pass through Sweden, or only at one stop.
@@ -333,7 +333,7 @@ pub fn swedish_ends(query: &Query, itineraries: &[Itinerary]) -> Option<(Start, 
         counts.into_iter().max_by(|a, b| a.1.cmp(&b.1).then(b.0.cmp(&a.0))).map(|(code, _)| code)
     };
     let start = if let Some(code) = uic(&query.origin.id) {
-        (code, query.time, crate::checked::later_or_max(query.time, query.window))
+        (code, query.time, crate::checked::later_or_max(query.time, query.span))
     } else {
         let code = most_common(&|stops| stops.first().map(|s| s.0.clone()))?;
         let times = swedish.iter().flatten().filter(|s| s.0 == code).filter_map(|s| s.1);

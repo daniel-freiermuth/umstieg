@@ -5,7 +5,7 @@ use jiff::tz::TimeZone;
 use serde_json::Value;
 
 use super::{Builder, Metric, Plot, heights, render};
-use crate::reach::{self, Limits, Network};
+use crate::reach::{self, At, Limits, Network, TimeBox};
 use crate::testkit::{self, at, embedded_json};
 use crate::timetable::{CallIdx, FootpathIdx, StationIdx, Timetable, meters};
 use crate::usable::{RideRun, Usable, Wait, Walk};
@@ -202,15 +202,12 @@ fn rides_name_their_first_and_last_call_where_runs_of_the_train_meet() {
     assert_eq!(spans, [Some((CallIdx(0), CallIdx(1))), Some((CallIdx(1), CallIdx(2))), Some((CallIdx(3), CallIdx(4)))]);
 }
 
-/// Limits of a search from 07:00 to 09:00, five hours, three changes.
+/// Limits of a search with the box 07:00–15:00, five hours of tolerance.
 fn bounds() -> super::Bounds {
     super::Bounds {
-        depart_from: at("07:00"),
-        depart_until: at("09:00"),
-        max_duration: SignedDuration::from_hours(5),
-        max_changes: 3,
+        time_box: TimeBox { start: at("07:00"), end: at("15:00") },
+        extra: SignedDuration::from_hours(5),
         missed_by: SignedDuration::from_mins(5),
-        lower_bound: None,
     }
 }
 
@@ -227,16 +224,13 @@ fn located() -> Timetable {
     tt
 }
 
-/// What every connection from 07:00 to 09:00 uses.
+/// What every connection leaving at 07:00 or later, within five hours of the earliest arrival, uses.
 fn drawn(net: &Network<'_>) -> Usable {
     let limits = Limits {
         origin: net.tt.origin,
-        depart_from: at("07:00"),
-        depart_until: at("09:00"),
-        max_changes: 3,
-        extra_time: SignedDuration::from_hours(5),
+        at: At::Departure(at("07:00")),
+        extra: SignedDuration::from_hours(5),
         missed_by: SignedDuration::ZERO,
-        forward_only: false,
     };
     reach::connections(net, &limits).unwrap().map(|found| found.pieces.usable()).unwrap_or_default()
 }
@@ -269,25 +263,23 @@ fn idx(v: &Value) -> usize {
     usize::try_from(v.as_u64().unwrap()).unwrap()
 }
 
+/// The page never counts what the server didn't: a box starting within a
+/// minute starts at the next whole one, a box ending within one ends at the
+/// whole one before.
 #[test]
-fn with_forward_only_the_page_gets_the_least_remaining_times_the_enumeration_kept_to() {
+fn the_box_is_sent_in_whole_minutes_inside_it() {
     let tt = located();
     let net = Network::new(&tt).unwrap();
-    // A, B, C, X: here ICE 1 then RE 2, RE 2, there, Bus 3 on.
-    let mins = |m: [i64; 4]| m.map(|m| Some(SignedDuration::from_mins(m))).to_vec();
-    assert_eq!(net.lower_bound, mins([110, 50, 0, 89]).into_iter().collect());
-    // Completing stops after the enumeration can lower the timetable's bounds;
-    // the page keeps to those the enumeration used, as given, not to its own.
-    let mut used = mins([120, 50, 0, 89]);
-    used[3] = None;
     let usable = Usable::default();
-    let plot = Plot {
-        bounds: super::Bounds { lower_bound: Some(used.into_iter().collect()), ..bounds() },
-        metric: Metric::Axis,
-        ..plot(&usable)
-    };
+    let seconds = SignedDuration::from_secs(30);
+    let time_box = TimeBox { start: at("07:00") + seconds, end: at("15:00") + seconds };
+    let plot = Plot { bounds: super::Bounds { time_box, ..bounds() }, ..plot(&usable) };
     let data = embedded_json(&render(&net, &plot).unwrap(), "data");
-    assert_eq!(data["limits"]["lower_bound"], serde_json::json!([7200, 3000, 0, null]));
+    let minutes = |hhmm: &str| at(hhmm).as_second().div_euclid(60);
+    assert_eq!(
+        (&data["limits"]["start"], &data["limits"]["end"]),
+        (&minutes("07:01").into(), &minutes("15:00").into())
+    );
 }
 
 fn indexes(v: &Value) -> Vec<usize> {
@@ -307,9 +299,8 @@ fn rendered_data_is_consistent() {
         data["limits"],
         serde_json::json!({
             "origin": tt.origin, "destination": tt.destination,
-            "depart_from": minutes("07:00"), "depart_until": minutes("09:00"),
-            "max_duration": 300, "max_changes": 3, "missed_by": 5, "min_transfer": 5,
-            "lower_bound": null,
+            "start": minutes("07:00"), "end": minutes("15:00"),
+            "extra": 300, "missed_by": 5, "min_transfer": 5,
         })
     );
 

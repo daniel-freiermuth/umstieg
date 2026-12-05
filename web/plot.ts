@@ -17,7 +17,7 @@ import {
 } from "./geometry";
 import type { Connection, Need } from "./model";
 import { type Drawn, type ListKey, duration, header, inListOrder, piecesOf, route, signature } from "./connections";
-import { Fallbacks, WINDOW, arrive, fallbackLines, transfers } from "./fallback";
+import { Fallbacks, arrive, fallbackLines, transfers } from "./fallback";
 import { type Narrowed, type Picked, atHeights, narrow, pinAfter, reachedOver, toggle } from "./picks";
 import { beats, bestConnections } from "./raptor";
 import {
@@ -1117,10 +1117,10 @@ function renderPanel(): void {
     const d = detailOf(pinned);
     let html = list.length > 1 ? `<span class="back" id="back">← all ${String(list.length)} connections</span>` : "";
     html += `<b>${esc(c.header)}</b>\n${esc(d.route).replaceAll(" ‖", "\n‖").replaceAll("‖ ", "‖\n")}`;
-    // Every change, also one nothing goes from within the window if missed: the riskiest.
+    // Every change, also one nothing goes from if missed: the riskiest.
     for (const ch of d.changes) {
       html += `\n\n<span class="fb">If the change at ${esc(ch.at)} is missed:</span>`;
-      if (ch.fallbacks.length === 0) html += `\n<span class="fb">nothing within ${esc(duration(WINDOW))}</span>`;
+      if (ch.fallbacks.length === 0) html += `\n<span class="fb">no other connection from there</span>`;
       html += fallbackLines(ch.fallbacks, WAITS_LABEL, (text, label) =>
         label ? `\n<span class="missed-label">${esc(text)}</span>` : `\n<span class="fb">${esc(text)}</span>`,
       );
