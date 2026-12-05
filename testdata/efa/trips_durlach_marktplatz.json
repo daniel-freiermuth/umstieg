@@ -1,0 +1,2156 @@
+{
+ "journeys": [
+  {
+   "rating": 0,
+   "isAdditional": false,
+   "interchanges": 0,
+   "legs": [
+    {
+     "duration": 600,
+     "origin": {
+      "id": "7000801|0|12",
+      "name": "Karlsruhe-Durlach",
+      "disassembledName": "12",
+      "type": "platform",
+      "pointType": "TRACK",
+      "coord": [
+       49.002249,
+       8.462759
+      ],
+      "niveau": 0,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:08212:801",
+       "name": "Karlsruhe-Durlach",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:8212000:6",
+        "name": "Durlach",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "7000801"
+       },
+       "coord": [
+        49.002249,
+        8.462759
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       0,
+       1,
+       13
+      ],
+      "departureTimeBaseTimetable": "2026-12-03T06:16:00Z",
+      "departureTimePlanned": "2026-12-03T06:16:00Z",
+      "departureTimeEstimated": "2026-12-03T06:16:00Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B108FE19_0ORIG_Karlsruhe-Durlach.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "stoppingPointPlanned": "12",
+       "areaGid": "de:08212:801",
+       "area": "0",
+       "platform": "12",
+       "platformName": "12",
+       "plannedPlatformName": "12"
+      }
+     },
+     "destination": {
+      "id": "7001003|0|1U.",
+      "name": "KA Marktplatz (Kaiserstraße U)",
+      "disassembledName": "1U.",
+      "type": "platform",
+      "pointType": "TRACK",
+      "coord": [
+       49.009656,
+       8.402383
+      ],
+      "niveau": 0,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:08212:1003",
+       "name": "KA Marktplatz (Kaiserstraße U)",
+       "disassembledName": "Marktplatz (Kaiserstraße U)",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:8212000:15",
+        "name": "Karlsruhe",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "7001003"
+       },
+       "coord": [
+        49.009656,
+        8.402383
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       1,
+       4
+      ],
+      "arrivalTimeBaseTimetable": "2026-12-03T06:26:00Z",
+      "arrivalTimePlanned": "2026-12-03T06:26:00Z",
+      "arrivalTimeEstimated": "2026-12-03T06:26:00Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B108FE110_0DEST_KAMarktplatzKaiserstrU.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "stoppingPointPlanned": "1U.",
+       "areaGid": "de:08212:1003",
+       "area": "0",
+       "platform": "1U.",
+       "platformName": "1U.",
+       "plannedPlatformName": "1U."
+      }
+     },
+     "transportation": {
+      "id": "ddb:920S5:D:H:j26",
+      "name": "S-Bahn S5",
+      "number": "S5",
+      "product": {
+       "id": 3,
+       "class": 1,
+       "name": "S-Bahn",
+       "iconId": 2
+      },
+      "operator": {
+       "code": "AVG",
+       "id": "A6",
+       "name": "Albtal-Verkehrs-Gesellschaft"
+      },
+      "destination": {
+       "id": "6008275",
+       "name": "Wörth/Rh, Bahnhof",
+       "type": "stop"
+      },
+      "properties": {
+       "trainName": "S-Bahn",
+       "trainType": "S",
+       "trainNumber": "84708",
+       "tripCode": 83,
+       "timetablePeriod": "Jahresfahrplan 2026",
+       "lineDisplay": "LINE",
+       "attributes": [
+        "PLAN_LOWFLOORVEHICLE",
+        "PLAN_WHEELCHAIRACCESS"
+       ]
+      }
+     },
+     "hints": [
+      {
+       "content": "Linie S5: Fahrradmitnahme begrenzt möglich",
+       "providerCode": "A__FK",
+       "type": "Timetable",
+       "properties": {
+        "subnet": "ddb"
+       }
+      },
+      {
+       "content": "Linie S5: Teilstrecke nur 2.Kl.",
+       "providerCode": "A___2",
+       "type": "Timetable",
+       "properties": {
+        "subnet": "ddb"
+       }
+      }
+     ],
+     "stopSequence": [
+      {
+       "isGlobalId": true,
+       "id": "de:08212:801",
+       "name": "Karlsruhe-Durlach",
+       "type": "stop",
+       "pointType": "TRACK",
+       "coord": [
+        49.002249,
+        8.462759
+       ],
+       "niveau": 0,
+       "parent": {
+        "id": "placeID:8212000:6",
+        "name": "Durlach",
+        "type": "locality"
+       },
+       "productClasses": [
+        0,
+        1,
+        13
+       ],
+       "properties": {
+        "stopId": "7000801",
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "12",
+        "area": "0",
+        "platformName": "12",
+        "plannedPlatformName": "12",
+        "zone": "vrn:"
+       },
+       "departureTimePlanned": "2026-12-03T06:16:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08212:10",
+       "name": "Durlach Untermühlstraße",
+       "disassembledName": "Untermühlstraße",
+       "type": "stop",
+       "pointType": "TRACK",
+       "coord": [
+        49.00199,
+        8.455429
+       ],
+       "niveau": 0,
+       "parent": {
+        "id": "placeID:8212000:6",
+        "name": "Durlach",
+        "type": "locality"
+       },
+       "productClasses": [
+        1,
+        3,
+        4
+       ],
+       "properties": {
+        "stopId": "7000010",
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "1.",
+        "area": "0",
+        "platformName": "1.",
+        "plannedPlatformName": "1."
+       },
+       "arrivalTimePlanned": "2026-12-03T06:17:00Z",
+       "departureTimePlanned": "2026-12-03T06:17:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08212:9",
+       "name": "Karlsruhe Weinweg",
+       "disassembledName": "Weinweg",
+       "type": "stop",
+       "pointType": "TRACK",
+       "coord": [
+        49.004412,
+        8.441487
+       ],
+       "niveau": 0,
+       "parent": {
+        "id": "placeID:8212000:15",
+        "name": "Karlsruhe",
+        "type": "locality"
+       },
+       "productClasses": [
+        1,
+        3,
+        4
+       ],
+       "properties": {
+        "stopId": "7000009",
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "1.",
+        "area": "0",
+        "platformName": "1.",
+        "plannedPlatformName": "1."
+       },
+       "arrivalTimePlanned": "2026-12-03T06:18:00Z",
+       "departureTimePlanned": "2026-12-03T06:19:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08212:7",
+       "name": "KA Tullastraße/Alter Schlachthof",
+       "disassembledName": "Tullastraße/Alter Schlachthof",
+       "type": "stop",
+       "pointType": "TRACK",
+       "coord": [
+        49.00625,
+        8.431785
+       ],
+       "niveau": 0,
+       "parent": {
+        "id": "placeID:8212000:15",
+        "name": "Karlsruhe",
+        "type": "locality"
+       },
+       "productClasses": [
+        1,
+        3,
+        4,
+        5,
+        17
+       ],
+       "properties": {
+        "stopId": "7000007",
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "1B",
+        "area": "0",
+        "platformName": "1B",
+        "plannedPlatformName": "1B"
+       },
+       "arrivalTimePlanned": "2026-12-03T06:20:00Z",
+       "departureTimePlanned": "2026-12-03T06:21:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08212:6",
+       "name": "Karlsruhe Gottesauer Platz/BGV",
+       "disassembledName": "Gottesauer Platz/BGV",
+       "type": "stop",
+       "pointType": "TRACK",
+       "coord": [
+        49.007488,
+        8.424895
+       ],
+       "niveau": 0,
+       "parent": {
+        "id": "placeID:8212000:15",
+        "name": "Karlsruhe",
+        "type": "locality"
+       },
+       "productClasses": [
+        1,
+        4
+       ],
+       "properties": {
+        "stopId": "7000006",
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "1.",
+        "area": "0",
+        "platformName": "1.",
+        "plannedPlatformName": "1."
+       },
+       "arrivalTimePlanned": "2026-12-03T06:22:00Z",
+       "departureTimePlanned": "2026-12-03T06:22:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08212:1001",
+       "name": "KA Durlacher Tor/KIT-Campus Süd (U)",
+       "disassembledName": "Durlacher Tor/KIT-Campus Süd (U)",
+       "type": "stop",
+       "pointType": "TRACK",
+       "coord": [
+        49.008931,
+        8.417106
+       ],
+       "niveau": 0,
+       "parent": {
+        "id": "placeID:8212000:15",
+        "name": "Karlsruhe",
+        "type": "locality"
+       },
+       "productClasses": [
+        1,
+        4
+       ],
+       "properties": {
+        "stopId": "7001001",
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "1U.",
+        "area": "0",
+        "platformName": "1U.",
+        "plannedPlatformName": "1U."
+       },
+       "arrivalTimePlanned": "2026-12-03T06:23:00Z",
+       "departureTimePlanned": "2026-12-03T06:24:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08212:1002",
+       "name": "Karlsruhe Kronenplatz (U)",
+       "disassembledName": "Kronenplatz (U)",
+       "type": "stop",
+       "pointType": "TRACK",
+       "coord": [
+        49.009309,
+        8.410306
+       ],
+       "niveau": 0,
+       "parent": {
+        "id": "placeID:8212000:15",
+        "name": "Karlsruhe",
+        "type": "locality"
+       },
+       "productClasses": [
+        1,
+        4
+       ],
+       "properties": {
+        "stopId": "7001002",
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "1U.",
+        "area": "0",
+        "platformName": "1U.",
+        "plannedPlatformName": "1U."
+       },
+       "arrivalTimePlanned": "2026-12-03T06:25:00Z",
+       "departureTimePlanned": "2026-12-03T06:25:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08212:1003",
+       "name": "KA Marktplatz (Kaiserstraße U)",
+       "disassembledName": "Marktplatz (Kaiserstraße U)",
+       "type": "stop",
+       "pointType": "TRACK",
+       "coord": [
+        49.009656,
+        8.402383
+       ],
+       "niveau": 0,
+       "parent": {
+        "id": "placeID:8212000:15",
+        "name": "Karlsruhe",
+        "type": "locality"
+       },
+       "productClasses": [
+        1,
+        4
+       ],
+       "properties": {
+        "stopId": "7001003",
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "1U.",
+        "area": "0",
+        "platformName": "1U.",
+        "plannedPlatformName": "1U."
+       },
+       "arrivalTimePlanned": "2026-12-03T06:26:00Z"
+      }
+     ],
+     "infos": [],
+     "coords": [
+      [
+       49.002621,
+       8.462567
+      ],
+      [
+       49.002345,
+       8.461876
+      ],
+      [
+       49.00221,
+       8.461531
+      ],
+      [
+       49.002129,
+       8.461307
+      ],
+      [
+       49.002036,
+       8.461023
+      ],
+      [
+       49.001661,
+       8.459769
+      ],
+      [
+       49.001557,
+       8.45941
+      ],
+      [
+       49.001534,
+       8.45932
+      ],
+      [
+       49.001506,
+       8.459192
+      ],
+      [
+       49.00149,
+       8.459092
+      ],
+      [
+       49.001481,
+       8.45902
+      ],
+      [
+       49.001476,
+       8.458948
+      ],
+      [
+       49.001473,
+       8.458861
+      ],
+      [
+       49.001474,
+       8.458761
+      ],
+      [
+       49.00148,
+       8.458673
+      ],
+      [
+       49.001493,
+       8.45853
+      ],
+      [
+       49.001598,
+       8.45791
+      ],
+      [
+       49.001652,
+       8.457554
+      ],
+      [
+       49.001722,
+       8.457119
+      ],
+      [
+       49.001819,
+       8.456529
+      ],
+      [
+       49.001901,
+       8.456022
+      ],
+      [
+       49.002028,
+       8.455265
+      ],
+      [
+       49.001901,
+       8.456022
+      ],
+      [
+       49.001819,
+       8.456529
+      ],
+      [
+       49.001722,
+       8.457119
+      ],
+      [
+       49.001652,
+       8.457554
+      ],
+      [
+       49.001598,
+       8.45791
+      ],
+      [
+       49.001493,
+       8.45853
+      ],
+      [
+       49.001443,
+       8.458798
+      ],
+      [
+       49.001446,
+       8.458707
+      ],
+      [
+       49.001455,
+       8.458612
+      ],
+      [
+       49.001467,
+       8.458511
+      ],
+      [
+       49.00157,
+       8.457899
+      ],
+      [
+       49.001624,
+       8.457543
+      ],
+      [
+       49.00179,
+       8.456521
+      ],
+      [
+       49.00188,
+       8.455976
+      ],
+      [
+       49.002199,
+       8.454085
+      ],
+      [
+       49.002439,
+       8.452645
+      ],
+      [
+       49.00251,
+       8.452192
+      ],
+      [
+       49.002569,
+       8.45187
+      ],
+      [
+       49.003649,
+       8.445417
+      ],
+      [
+       49.003738,
+       8.444928
+      ],
+      [
+       49.003947,
+       8.443826
+      ],
+      [
+       49.004269,
+       8.44219
+      ],
+      [
+       49.004338,
+       8.441809
+      ],
+      [
+       49.004435,
+       8.441287
+      ],
+      [
+       49.004569,
+       8.440558
+      ],
+      [
+       49.005082,
+       8.43783
+      ],
+      [
+       49.00523,
+       8.437016
+      ],
+      [
+       49.005752,
+       8.434284
+      ],
+      [
+       49.005893,
+       8.433564
+      ],
+      [
+       49.005874,
+       8.433695
+      ],
+      [
+       49.005873,
+       8.433734
+      ],
+      [
+       49.005877,
+       8.433811
+      ],
+      [
+       49.005896,
+       8.433705
+      ],
+      [
+       49.00604,
+       8.432979
+      ],
+      [
+       49.00607,
+       8.432815
+      ],
+      [
+       49.006104,
+       8.432629
+      ],
+      [
+       49.00613,
+       8.432495
+      ],
+      [
+       49.006291,
+       8.431639
+      ],
+      [
+       49.006339,
+       8.43137
+      ],
+      [
+       49.006442,
+       8.430825
+      ],
+      [
+       49.006471,
+       8.430658
+      ],
+      [
+       49.007055,
+       8.427533
+      ],
+      [
+       49.007151,
+       8.426998
+      ],
+      [
+       49.007273,
+       8.426108
+      ],
+      [
+       49.007348,
+       8.425707
+      ],
+      [
+       49.007498,
+       8.424918
+      ],
+      [
+       49.007348,
+       8.425707
+      ],
+      [
+       49.007273,
+       8.426108
+      ],
+      [
+       49.007151,
+       8.426998
+      ],
+      [
+       49.007055,
+       8.427533
+      ],
+      [
+       49.007024,
+       8.427646
+      ],
+      [
+       49.007002,
+       8.427718
+      ],
+      [
+       49.006974,
+       8.427821
+      ],
+      [
+       49.007129,
+       8.42696
+      ],
+      [
+       49.007243,
+       8.426099
+      ],
+      [
+       49.007324,
+       8.425695
+      ],
+      [
+       49.007412,
+       8.425223
+      ],
+      [
+       49.007604,
+       8.424228
+      ],
+      [
+       49.007657,
+       8.423986
+      ],
+      [
+       49.007721,
+       8.4237
+      ],
+      [
+       49.007787,
+       8.423357
+      ],
+      [
+       49.007858,
+       8.423007
+      ],
+      [
+       49.007985,
+       8.422354
+      ],
+      [
+       49.008336,
+       8.420491
+      ],
+      [
+       49.008526,
+       8.419503
+      ],
+      [
+       49.008655,
+       8.418819
+      ],
+      [
+       49.008785,
+       8.418058
+      ],
+      [
+       49.008878,
+       8.417355
+      ],
+      [
+       49.008785,
+       8.418058
+      ],
+      [
+       49.008655,
+       8.418819
+      ],
+      [
+       49.008526,
+       8.419503
+      ],
+      [
+       49.008336,
+       8.420491
+      ],
+      [
+       49.007985,
+       8.422354
+      ],
+      [
+       49.007858,
+       8.423007
+      ],
+      [
+       49.007787,
+       8.423357
+      ],
+      [
+       49.007721,
+       8.4237
+      ],
+      [
+       49.007707,
+       8.423767
+      ],
+      [
+       49.007721,
+       8.423656
+      ],
+      [
+       49.007739,
+       8.423483
+      ],
+      [
+       49.007749,
+       8.423399
+      ],
+      [
+       49.007776,
+       8.423228
+      ],
+      [
+       49.007798,
+       8.423105
+      ],
+      [
+       49.007863,
+       8.422756
+      ],
+      [
+       49.008312,
+       8.420461
+      ],
+      [
+       49.008379,
+       8.42011
+      ],
+      [
+       49.008414,
+       8.419963
+      ],
+      [
+       49.008454,
+       8.419816
+      ],
+      [
+       49.008511,
+       8.419629
+      ],
+      [
+       49.008592,
+       8.41935
+      ],
+      [
+       49.00864,
+       8.419148
+      ],
+      [
+       49.008947,
+       8.417537
+      ],
+      [
+       49.008961,
+       8.417456
+      ],
+      [
+       49.008993,
+       8.41722
+      ],
+      [
+       49.009017,
+       8.41728
+      ],
+      [
+       49.009035,
+       8.417112
+      ],
+      [
+       49.009039,
+       8.417039
+      ],
+      [
+       49.009046,
+       8.416842
+      ],
+      [
+       49.009059,
+       8.416568
+      ],
+      [
+       49.009069,
+       8.416234
+      ],
+      [
+       49.009081,
+       8.415977
+      ],
+      [
+       49.009096,
+       8.415577
+      ],
+      [
+       49.009151,
+       8.414419
+      ],
+      [
+       49.009185,
+       8.413547
+      ],
+      [
+       49.00921,
+       8.413032
+      ],
+      [
+       49.009253,
+       8.412037
+      ],
+      [
+       49.009275,
+       8.411439
+      ],
+      [
+       49.009281,
+       8.411308
+      ],
+      [
+       49.009305,
+       8.410719
+      ],
+      [
+       49.009281,
+       8.411308
+      ],
+      [
+       49.009275,
+       8.411439
+      ],
+      [
+       49.009253,
+       8.412037
+      ],
+      [
+       49.00921,
+       8.413032
+      ],
+      [
+       49.009185,
+       8.413547
+      ],
+      [
+       49.009151,
+       8.414419
+      ],
+      [
+       49.009096,
+       8.415577
+      ],
+      [
+       49.009081,
+       8.415977
+      ],
+      [
+       49.009069,
+       8.416234
+      ],
+      [
+       49.009059,
+       8.416568
+      ],
+      [
+       49.009046,
+       8.416842
+      ],
+      [
+       49.009039,
+       8.417039
+      ],
+      [
+       49.009035,
+       8.417112
+      ],
+      [
+       49.009017,
+       8.41728
+      ],
+      [
+       49.008984,
+       8.417496
+      ],
+      [
+       49.008907,
+       8.417908
+      ],
+      [
+       49.008842,
+       8.418268
+      ],
+      [
+       49.008724,
+       8.418872
+      ],
+      [
+       49.008699,
+       8.419009
+      ],
+      [
+       49.00857,
+       8.41965
+      ],
+      [
+       49.008369,
+       8.420721
+      ],
+      [
+       49.007901,
+       8.423194
+      ],
+      [
+       49.007865,
+       8.423341
+      ],
+      [
+       49.007801,
+       8.423564
+      ],
+      [
+       49.007732,
+       8.423776
+      ],
+      [
+       49.007746,
+       8.423717
+      ],
+      [
+       49.007885,
+       8.423018
+      ],
+      [
+       49.008363,
+       8.420524
+      ],
+      [
+       49.008681,
+       8.418825
+      ],
+      [
+       49.008745,
+       8.418492
+      ],
+      [
+       49.008785,
+       8.418265
+      ],
+      [
+       49.008846,
+       8.417852
+      ],
+      [
+       49.009016,
+       8.416553
+      ],
+      [
+       49.009032,
+       8.416405
+      ],
+      [
+       49.009087,
+       8.415829
+      ],
+      [
+       49.00931,
+       8.411276
+      ],
+      [
+       49.009363,
+       8.409617
+      ],
+      [
+       49.009582,
+       8.404365
+      ],
+      [
+       49.009612,
+       8.403734
+      ],
+      [
+       49.009628,
+       8.403324
+      ],
+      [
+       49.009663,
+       8.402636
+      ]
+     ],
+     "properties": {
+      "vehicleAccess": [
+       {
+        "height": 0,
+        "halfWidth": 0,
+        "doorWidth": 0,
+        "attributes": 1073741824,
+        "areaToStay": 0,
+        "areaToMove": 0
+       }
+      ],
+      "PlanLowFloorVehicle": "1",
+      "PlanWheelChairAccess": "1"
+     }
+    }
+   ],
+   "daysOfService": {
+    "rvb": "0000000039E00000007CF9F327CF9F3E000007CF000000000000000000000000000000000000000000000000"
+   }
+  },
+  {
+   "rating": 0,
+   "isAdditional": false,
+   "interchanges": 0,
+   "legs": [
+    {
+     "duration": 660,
+     "origin": {
+      "id": "7000801|0|12",
+      "name": "Karlsruhe-Durlach",
+      "disassembledName": "12",
+      "type": "platform",
+      "pointType": "TRACK",
+      "coord": [
+       49.002249,
+       8.462759
+      ],
+      "niveau": 0,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:08212:801",
+       "name": "Karlsruhe-Durlach",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:8212000:6",
+        "name": "Durlach",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "7000801"
+       },
+       "coord": [
+        49.002249,
+        8.462759
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       0,
+       1,
+       13
+      ],
+      "departureTimeBaseTimetable": "2026-12-03T06:17:00Z",
+      "departureTimePlanned": "2026-12-03T06:17:00Z",
+      "departureTimeEstimated": "2026-12-03T06:17:00Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B108FE112_0ORIG_Karlsruhe-Durlach.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "stoppingPointPlanned": "12",
+       "areaGid": "de:08212:801",
+       "area": "0",
+       "platform": "12",
+       "platformName": "12",
+       "plannedPlatformName": "12"
+      }
+     },
+     "destination": {
+      "id": "7001011|0|3U.",
+      "name": "KA Marktplatz (Pyramide U)",
+      "disassembledName": "3U.",
+      "type": "platform",
+      "pointType": "TRACK",
+      "coord": [
+       49.008731,
+       8.403739
+      ],
+      "niveau": 0,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:08212:1011",
+       "name": "KA Marktplatz (Pyramide U)",
+       "disassembledName": "Marktplatz (Pyramide U)",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:8212000:15",
+        "name": "Karlsruhe",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "7001011"
+       },
+       "coord": [
+        49.008731,
+        8.403739
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       1,
+       4
+      ],
+      "arrivalTimeBaseTimetable": "2026-12-03T06:28:00Z",
+      "arrivalTimePlanned": "2026-12-03T06:28:00Z",
+      "arrivalTimeEstimated": "2026-12-03T06:28:00Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B108FE113_0DEST_KAMarktplatzPyramideU.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "stoppingPointPlanned": "3U.",
+       "areaGid": "de:08212:1011",
+       "area": "0",
+       "platform": "3U.",
+       "platformName": "3U.",
+       "plannedPlatformName": "3U."
+      }
+     },
+     "transportation": {
+      "id": "ddb:920S5:D:H:j26",
+      "name": "S-Bahn S5",
+      "number": "S5",
+      "product": {
+       "id": 3,
+       "class": 1,
+       "name": "S-Bahn",
+       "iconId": 2
+      },
+      "operator": {
+       "code": "AVG",
+       "id": "A6",
+       "name": "Albtal-Verkehrs-Gesellschaft"
+      },
+      "destination": {
+       "id": "7001201",
+       "name": "Karlsruhe Albtalbahnhof",
+       "type": "stop"
+      },
+      "properties": {
+       "trainName": "S-Bahn",
+       "trainType": "S",
+       "trainNumber": "85040",
+       "tripCode": 679,
+       "timetablePeriod": "Jahresfahrplan 2026",
+       "lineDisplay": "LINE",
+       "attributes": [
+        "PLAN_LOWFLOORVEHICLE",
+        "PLAN_WHEELCHAIRACCESS"
+       ]
+      }
+     },
+     "hints": [
+      {
+       "content": "Linie S5: Fahrradmitnahme begrenzt möglich",
+       "providerCode": "A__FK",
+       "type": "Timetable",
+       "properties": {
+        "subnet": "ddb"
+       }
+      },
+      {
+       "content": "Linie S5: Teilstrecke nur 2.Kl.",
+       "providerCode": "A___2",
+       "type": "Timetable",
+       "properties": {
+        "subnet": "ddb"
+       }
+      }
+     ],
+     "stopSequence": [
+      {
+       "isGlobalId": true,
+       "id": "de:08212:801",
+       "name": "Karlsruhe-Durlach",
+       "type": "stop",
+       "pointType": "TRACK",
+       "coord": [
+        49.002249,
+        8.462759
+       ],
+       "niveau": 0,
+       "parent": {
+        "id": "placeID:8212000:6",
+        "name": "Durlach",
+        "type": "locality"
+       },
+       "productClasses": [
+        0,
+        1,
+        13
+       ],
+       "properties": {
+        "stopId": "7000801",
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "12",
+        "area": "0",
+        "platformName": "12",
+        "plannedPlatformName": "12",
+        "zone": "vrn:"
+       },
+       "departureTimePlanned": "2026-12-03T06:17:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08212:7",
+       "name": "KA Tullastraße/Alter Schlachthof",
+       "disassembledName": "Tullastraße/Alter Schlachthof",
+       "type": "stop",
+       "pointType": "TRACK",
+       "coord": [
+        49.00625,
+        8.431785
+       ],
+       "niveau": 0,
+       "parent": {
+        "id": "placeID:8212000:15",
+        "name": "Karlsruhe",
+        "type": "locality"
+       },
+       "productClasses": [
+        1,
+        3,
+        4,
+        5,
+        17
+       ],
+       "properties": {
+        "stopId": "7000007",
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "1B",
+        "area": "0",
+        "platformName": "1B",
+        "plannedPlatformName": "1B"
+       },
+       "arrivalTimePlanned": "2026-12-03T06:21:00Z",
+       "departureTimePlanned": "2026-12-03T06:22:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08212:6",
+       "name": "Karlsruhe Gottesauer Platz/BGV",
+       "disassembledName": "Gottesauer Platz/BGV",
+       "type": "stop",
+       "pointType": "TRACK",
+       "coord": [
+        49.007488,
+        8.424895
+       ],
+       "niveau": 0,
+       "parent": {
+        "id": "placeID:8212000:15",
+        "name": "Karlsruhe",
+        "type": "locality"
+       },
+       "productClasses": [
+        1,
+        4
+       ],
+       "properties": {
+        "stopId": "7000006",
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "1.",
+        "area": "0",
+        "platformName": "1.",
+        "plannedPlatformName": "1."
+       },
+       "arrivalTimePlanned": "2026-12-03T06:23:00Z",
+       "departureTimePlanned": "2026-12-03T06:24:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08212:1001",
+       "name": "KA Durlacher Tor/KIT-Campus Süd (U)",
+       "disassembledName": "Durlacher Tor/KIT-Campus Süd (U)",
+       "type": "stop",
+       "pointType": "TRACK",
+       "coord": [
+        49.008931,
+        8.417106
+       ],
+       "niveau": 0,
+       "parent": {
+        "id": "placeID:8212000:15",
+        "name": "Karlsruhe",
+        "type": "locality"
+       },
+       "productClasses": [
+        1,
+        4
+       ],
+       "properties": {
+        "stopId": "7001001",
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "1U.",
+        "area": "0",
+        "platformName": "1U.",
+        "plannedPlatformName": "1U."
+       },
+       "arrivalTimePlanned": "2026-12-03T06:25:00Z",
+       "departureTimePlanned": "2026-12-03T06:25:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08212:1002",
+       "name": "Karlsruhe Kronenplatz (U)",
+       "disassembledName": "Kronenplatz (U)",
+       "type": "stop",
+       "pointType": "TRACK",
+       "coord": [
+        49.009309,
+        8.410306
+       ],
+       "niveau": 0,
+       "parent": {
+        "id": "placeID:8212000:15",
+        "name": "Karlsruhe",
+        "type": "locality"
+       },
+       "productClasses": [
+        1,
+        4
+       ],
+       "properties": {
+        "stopId": "7001002",
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "1U.",
+        "area": "0",
+        "platformName": "1U.",
+        "plannedPlatformName": "1U."
+       },
+       "arrivalTimePlanned": "2026-12-03T06:26:00Z",
+       "departureTimePlanned": "2026-12-03T06:27:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08212:1011",
+       "name": "KA Marktplatz (Pyramide U)",
+       "disassembledName": "Marktplatz (Pyramide U)",
+       "type": "stop",
+       "pointType": "TRACK",
+       "coord": [
+        49.008731,
+        8.403739
+       ],
+       "niveau": 0,
+       "parent": {
+        "id": "placeID:8212000:15",
+        "name": "Karlsruhe",
+        "type": "locality"
+       },
+       "productClasses": [
+        1,
+        4
+       ],
+       "properties": {
+        "stopId": "7001011",
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "3U.",
+        "area": "0",
+        "platformName": "3U.",
+        "plannedPlatformName": "3U."
+       },
+       "arrivalTimePlanned": "2026-12-03T06:28:00Z"
+      }
+     ],
+     "infos": [],
+     "coords": [
+      [
+       49.002621,
+       8.462567
+      ],
+      [
+       49.002345,
+       8.461876
+      ],
+      [
+       49.00221,
+       8.461531
+      ],
+      [
+       49.002129,
+       8.461307
+      ],
+      [
+       49.002036,
+       8.461023
+      ],
+      [
+       49.001661,
+       8.459769
+      ],
+      [
+       49.001557,
+       8.45941
+      ],
+      [
+       49.001534,
+       8.45932
+      ],
+      [
+       49.001506,
+       8.459192
+      ],
+      [
+       49.00149,
+       8.459092
+      ],
+      [
+       49.001481,
+       8.45902
+      ],
+      [
+       49.001476,
+       8.458948
+      ],
+      [
+       49.001473,
+       8.458861
+      ],
+      [
+       49.001474,
+       8.458761
+      ],
+      [
+       49.00148,
+       8.458673
+      ],
+      [
+       49.001493,
+       8.45853
+      ],
+      [
+       49.001598,
+       8.45791
+      ],
+      [
+       49.001652,
+       8.457554
+      ],
+      [
+       49.001901,
+       8.456022
+      ],
+      [
+       49.002223,
+       8.454098
+      ],
+      [
+       49.002422,
+       8.4529
+      ],
+      [
+       49.002596,
+       8.451879
+      ],
+      [
+       49.002916,
+       8.449968
+      ],
+      [
+       49.00331,
+       8.4476
+      ],
+      [
+       49.003581,
+       8.445945
+      ],
+      [
+       49.003663,
+       8.445479
+      ],
+      [
+       49.00386,
+       8.444436
+      ],
+      [
+       49.004081,
+       8.443287
+      ],
+      [
+       49.004211,
+       8.442622
+      ],
+      [
+       49.004303,
+       8.442166
+      ],
+      [
+       49.004597,
+       8.440564
+      ],
+      [
+       49.005111,
+       8.437849
+      ],
+      [
+       49.005779,
+       8.434301
+      ],
+      [
+       49.005848,
+       8.433949
+      ],
+      [
+       49.005877,
+       8.433811
+      ],
+      [
+       49.005896,
+       8.433705
+      ],
+      [
+       49.00604,
+       8.432979
+      ],
+      [
+       49.00607,
+       8.432815
+      ],
+      [
+       49.006104,
+       8.432629
+      ],
+      [
+       49.00613,
+       8.432495
+      ],
+      [
+       49.006291,
+       8.431639
+      ],
+      [
+       49.006339,
+       8.43137
+      ],
+      [
+       49.006442,
+       8.430825
+      ],
+      [
+       49.006471,
+       8.430658
+      ],
+      [
+       49.007055,
+       8.427533
+      ],
+      [
+       49.007151,
+       8.426998
+      ],
+      [
+       49.007273,
+       8.426108
+      ],
+      [
+       49.007348,
+       8.425707
+      ],
+      [
+       49.007498,
+       8.424918
+      ],
+      [
+       49.007348,
+       8.425707
+      ],
+      [
+       49.007273,
+       8.426108
+      ],
+      [
+       49.007151,
+       8.426998
+      ],
+      [
+       49.007055,
+       8.427533
+      ],
+      [
+       49.007024,
+       8.427646
+      ],
+      [
+       49.007002,
+       8.427718
+      ],
+      [
+       49.006974,
+       8.427821
+      ],
+      [
+       49.007129,
+       8.42696
+      ],
+      [
+       49.007243,
+       8.426099
+      ],
+      [
+       49.007324,
+       8.425695
+      ],
+      [
+       49.007412,
+       8.425223
+      ],
+      [
+       49.007604,
+       8.424228
+      ],
+      [
+       49.007657,
+       8.423986
+      ],
+      [
+       49.007721,
+       8.4237
+      ],
+      [
+       49.007787,
+       8.423357
+      ],
+      [
+       49.007858,
+       8.423007
+      ],
+      [
+       49.007985,
+       8.422354
+      ],
+      [
+       49.008336,
+       8.420491
+      ],
+      [
+       49.008526,
+       8.419503
+      ],
+      [
+       49.008655,
+       8.418819
+      ],
+      [
+       49.008785,
+       8.418058
+      ],
+      [
+       49.008878,
+       8.417355
+      ],
+      [
+       49.008785,
+       8.418058
+      ],
+      [
+       49.008655,
+       8.418819
+      ],
+      [
+       49.008526,
+       8.419503
+      ],
+      [
+       49.008336,
+       8.420491
+      ],
+      [
+       49.007985,
+       8.422354
+      ],
+      [
+       49.007858,
+       8.423007
+      ],
+      [
+       49.007787,
+       8.423357
+      ],
+      [
+       49.007721,
+       8.4237
+      ],
+      [
+       49.007707,
+       8.423767
+      ],
+      [
+       49.007721,
+       8.423656
+      ],
+      [
+       49.007739,
+       8.423483
+      ],
+      [
+       49.007749,
+       8.423399
+      ],
+      [
+       49.007776,
+       8.423228
+      ],
+      [
+       49.007798,
+       8.423105
+      ],
+      [
+       49.007863,
+       8.422756
+      ],
+      [
+       49.008312,
+       8.420461
+      ],
+      [
+       49.008379,
+       8.42011
+      ],
+      [
+       49.008414,
+       8.419963
+      ],
+      [
+       49.008454,
+       8.419816
+      ],
+      [
+       49.008511,
+       8.419629
+      ],
+      [
+       49.008592,
+       8.41935
+      ],
+      [
+       49.00864,
+       8.419148
+      ],
+      [
+       49.008947,
+       8.417537
+      ],
+      [
+       49.008961,
+       8.417456
+      ],
+      [
+       49.008993,
+       8.41722
+      ],
+      [
+       49.009017,
+       8.41728
+      ],
+      [
+       49.009035,
+       8.417112
+      ],
+      [
+       49.009039,
+       8.417039
+      ],
+      [
+       49.009046,
+       8.416842
+      ],
+      [
+       49.009059,
+       8.416568
+      ],
+      [
+       49.009069,
+       8.416234
+      ],
+      [
+       49.009081,
+       8.415977
+      ],
+      [
+       49.009096,
+       8.415577
+      ],
+      [
+       49.009151,
+       8.414419
+      ],
+      [
+       49.009185,
+       8.413547
+      ],
+      [
+       49.00921,
+       8.413032
+      ],
+      [
+       49.009253,
+       8.412037
+      ],
+      [
+       49.009275,
+       8.411439
+      ],
+      [
+       49.009281,
+       8.411308
+      ],
+      [
+       49.009305,
+       8.410719
+      ],
+      [
+       49.009281,
+       8.411308
+      ],
+      [
+       49.009275,
+       8.411439
+      ],
+      [
+       49.009253,
+       8.412037
+      ],
+      [
+       49.00921,
+       8.413032
+      ],
+      [
+       49.009185,
+       8.413547
+      ],
+      [
+       49.009151,
+       8.414419
+      ],
+      [
+       49.009096,
+       8.415577
+      ],
+      [
+       49.009081,
+       8.415977
+      ],
+      [
+       49.009069,
+       8.416234
+      ],
+      [
+       49.009059,
+       8.416568
+      ],
+      [
+       49.009046,
+       8.416842
+      ],
+      [
+       49.009039,
+       8.417039
+      ],
+      [
+       49.009035,
+       8.417112
+      ],
+      [
+       49.009017,
+       8.41728
+      ],
+      [
+       49.008984,
+       8.417496
+      ],
+      [
+       49.008907,
+       8.417908
+      ],
+      [
+       49.008842,
+       8.418268
+      ],
+      [
+       49.008724,
+       8.418872
+      ],
+      [
+       49.008699,
+       8.419009
+      ],
+      [
+       49.00857,
+       8.41965
+      ],
+      [
+       49.008369,
+       8.420721
+      ],
+      [
+       49.007901,
+       8.423194
+      ],
+      [
+       49.007865,
+       8.423341
+      ],
+      [
+       49.007801,
+       8.423564
+      ],
+      [
+       49.007732,
+       8.423776
+      ],
+      [
+       49.007746,
+       8.423717
+      ],
+      [
+       49.007885,
+       8.423018
+      ],
+      [
+       49.008363,
+       8.420524
+      ],
+      [
+       49.008681,
+       8.418825
+      ],
+      [
+       49.008745,
+       8.418492
+      ],
+      [
+       49.008785,
+       8.418265
+      ],
+      [
+       49.008846,
+       8.417852
+      ],
+      [
+       49.009016,
+       8.416553
+      ],
+      [
+       49.009032,
+       8.416405
+      ],
+      [
+       49.009087,
+       8.415829
+      ],
+      [
+       49.00931,
+       8.411276
+      ],
+      [
+       49.009363,
+       8.409617
+      ],
+      [
+       49.009582,
+       8.404365
+      ],
+      [
+       49.009575,
+       8.404256
+      ],
+      [
+       49.009565,
+       8.404122
+      ],
+      [
+       49.009537,
+       8.40399
+      ],
+      [
+       49.009492,
+       8.403875
+      ],
+      [
+       49.009427,
+       8.403788
+      ],
+      [
+       49.009353,
+       8.403749
+      ],
+      [
+       49.009291,
+       8.40376
+      ],
+      [
+       49.009183,
+       8.403765
+      ],
+      [
+       49.008742,
+       8.403765
+      ]
+     ],
+     "properties": {
+      "vehicleAccess": [
+       {
+        "height": 0,
+        "halfWidth": 0,
+        "doorWidth": 0,
+        "attributes": 1073741824,
+        "areaToStay": 0,
+        "areaToMove": 0
+       }
+      ],
+      "PlanLowFloorVehicle": "1",
+      "PlanWheelChairAccess": "1"
+     }
+    }
+   ],
+   "daysOfService": {
+    "rvb": "0000000039E00000007CF9F327CF9F3E000007CF000000000000000000000000000000000000000000000000"
+   }
+  }
+ ]
+}

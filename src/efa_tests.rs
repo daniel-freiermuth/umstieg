@@ -307,6 +307,45 @@ async fn trams_half_a_minute_apart_in_efa_and_transitous_are_one_trip_each() {
     assert_eq!(leaving, [(false, two.clone()), (true, two)], "(DB asked, trips' first departures)");
 }
 
+/// Karlsruhe-Durlach → Karlsruhe Marktplatz on 3 Dec 2026 from 07:12, asked
+/// on 2 Dec 2026 of EFA (vrn.de, `XML_TRIP_REQUEST2`), Transitous
+/// (`/api/v5/plan`, 20 minutes) and DB (Timetables, as `build` asks it: the
+/// station lookups, Karlsruhe-Durlach's plan for 06 and 07 and its changes).
+/// Two S5 tram-trains leave Durlach a minute apart, 84708 at 07:16 to
+/// Kaiserstraße and 85040 at 07:17 to the Pyramide, and pass the same stops a
+/// minute or two apart (Tullastraße 07:21 and 07:22, Gottesauer Platz 07:22
+/// and 07:24, Durlacher Tor 07:24 and 07:25). Each is in all three: EFA's
+/// copy from DB's data (`ddb:920S5:D:H:j26`, S-Bahn, with the train number),
+/// Transitous's from KVV's (`REGIONAL_RAIL`, numbered as well), and DB's
+/// board (AVG, `f="D"`: no product class, numbered).
+#[tokio::test]
+async fn s5_runs_a_minute_apart_are_one_trip_each() {
+    // Origin: recorded — Karlsruhe-Durlach → Karlsruhe Marktplatz, 3 Dec 2026 from 07:12, EFA (vrn.de), Transitous and DB Timetables, queried 2 Dec 2026.
+    let built = timetables(
+        include_str!("../testdata/efa/trips_durlach_marktplatz.json"),
+        include_str!("../testdata/motis/plan_durlach_marktplatz.json"),
+        ("de-DELFI_de:08212:801", "Karlsruhe-Durlach"),
+        ("de-DELFI_de:08212:1003", "Karlsruhe Marktplatz"),
+        include_str!("../testdata/db/answers_durlach_marktplatz.json"),
+    )
+    .await;
+    let runs: Vec<_> = built
+        .iter()
+        .map(|(db, trips)| {
+            // (label, numbers, whether DB's board is in it)
+            let mut runs: Vec<(String, Vec<u32>, bool)> = trips
+                .iter()
+                .map(|t| (t.label.clone(), t.numbers.clone(), t.calls.iter().any(|c| c.from_board)))
+                .collect();
+            runs.sort_unstable();
+            (*db, runs)
+        })
+        .collect();
+    let two =
+        |board| vec![("S5 (84708)".to_owned(), vec![84708], board), ("S5 (85040)".to_owned(), vec![85040], board)];
+    assert_eq!(runs, [(false, two(false)), (true, two(true))], "(DB asked, trips' labels, numbers and board)");
+}
+
 /// EFA's journeys `efa` and Transitous's `plan` from `from` to `to` (stop id,
 /// name) through `timetable::build`: the trips without DB, and with DB asked.
 /// DB answers as `recorded`: a JSON object from request path to `{"status",
