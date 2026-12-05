@@ -13,6 +13,7 @@
     "fallback.ts",
     "fields.ts",
     "geometry.ts",
+    "labels.ts",
     "lanes.ts",
     "layout.ts",
     "links.ts",

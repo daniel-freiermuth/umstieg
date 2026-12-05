@@ -236,6 +236,16 @@ Pull requests #137, #140, #142, #143, #144, #145 (December 2026).
   now sit under the panel's title. The panel, tooltip and ⓘ card are
   components; the plot is drawn as before. The plot page's script 101 →
   118 KB (gzip 37 → 42 KB).
+- When the station names don't fit at 12 px apart, only the important
+  stations get one (origin and destination; where the selected or
+  previewed connection boards, changes and alights, and the picks; its
+  other stops as far as they fit; then by the list found on load: changes,
+  calls, drawn lines); the others get a tick whose row shows its name when
+  hovered or tapped (greyed where the picks' highlight leaves the row
+  grey). Before, every row got a name, gap and font shrinking
+  to fit them all, so on long trips and phones they piled up unreadably
+  (112 rows of Göteborg C → Freiburg-Littenweiler in 269 px on a phone:
+  2.4 px per name).
 
 ### What turned up on the way
 

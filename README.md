@@ -220,6 +220,23 @@ leaves grey can be neither hovered nor picked; station names it doesn't
 touch fade and are blocked alike. On a pick, hovering shows what removing it
 leaves.
 
+Where not every station's name fits at a readable size (a long trip, a
+phone), only the most important get one: origin and destination, where the
+selected or previewed connection boards, changes and alights, the picks'
+stations, then that connection's other stops as far as they fit, then
+where most of the connections listed on load change trains, where most of
+them call, where most drawn lines meet. A taller plot, zooming in on the
+height or another Height metric names more. A row without a name keeps its
+line and band and gets a tick at the axis: hovering by the tick (in the
+narrow band between the names and the axis) shows its name over its
+neighbours' and does what hovering a name does, clicking picks it. Rows at
+the same height share the band around their common tick, one after another.
+A named row reacts in that band too, so a row picked by its tick is unpicked
+by clicking there again. On a touch screen the first tap shows, the second
+(on the row's band at the axis, the tick or the name it shows) picks. A row
+the picks' highlight leaves grey still shows its name, greyed, but nothing
+else, as a grey name does.
+
 ### A selected connection and its fallbacks
 
 Selecting a connection fades the others to 30 %, labels its changes and
