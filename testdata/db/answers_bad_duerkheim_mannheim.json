@@ -1,0 +1,10 @@
+{
+ "/station/Bad%20D%C3%BCrkheim": {
+  "body": "<stations>\n\n<station p=\"1|2|3\" meta=\"304601\" name=\"Bad Dürkheim\" eva=\"8000698\" ds100=\"RBDH\" db=\"true\" creationts=\"26-11-25 10:51:37.966\"/>\n\n</stations>\n",
+  "status": 200
+ },
+ "/station/Mannheim%2C%20Paradeplatz": {
+  "body": "<stations>\n</stations>\n",
+  "status": 200
+ }
+}

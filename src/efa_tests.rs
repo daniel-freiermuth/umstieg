@@ -138,7 +138,8 @@ async fn efa_s_line_from_kvv_and_db_data_is_one_trip() {
 }
 
 /// Bad Dürkheim → Mannheim Paradeplatz on 3 Dec 2026 from 07:00, asked of EFA
-/// (vrn.de, `XML_TRIP_REQUEST2`) and Transitous (`/api/v5/plan`) on 2 Dec 2026.
+/// (vrn.de, `XML_TRIP_REQUEST2`), Transitous (`/api/v5/plan`) and DB (the
+/// station lookups `build` makes; trams get no boards) on 2 Dec 2026.
 /// Both name the trams alike ("RNV 4", Transitous's agency "RNV LU-MA
 /// (Strab)"). Two journeys each, recorded: the RNV X from 07:06 with the RNV 4
 /// at 07:33 from Oggersheim Comeniusstr. to Paradeplatz at 08:07, and the RNV 9
@@ -155,6 +156,7 @@ async fn trams_from_efa_and_transitous_are_one_trip_each() {
         include_str!("../testdata/motis/plan_bad_duerkheim_mannheim.json"),
         ("de-DELFI_de:07332:116", "Bad Dürkheim, Bahnhof"),
         ("de-DELFI_de:08222:2451:1:C", "Mannheim, Paradeplatz"),
+        include_str!("../testdata/db/answers_bad_duerkheim_mannheim.json"),
     )
     .await;
     let lines: Vec<(bool, Vec<&str>)> = built
@@ -171,13 +173,13 @@ async fn trams_from_efa_and_transitous_are_one_trip_each() {
 }
 
 /// Mannheim Paradeplatz → Vogelstang late on 3 Dec 2026, asked of EFA (vrn.de,
-/// `XML_TRIP_REQUEST2` from 23:25) and Transitous (`/api/v5/plan`, an hour
-/// from 23:25) on 2 Dec 2026. Line 7 runs to Vogelstang as a tram by day and
-/// as a bus at night: both answers have the tram at 23:31 and the night bus at
-/// 00:00 and 01:00, all labelled "RNV 7" by both, Transitous's agency "RNV
-/// LU-MA (Strab)" for both, along the same stops from Paradeplatz (EFA:
-/// Straßenbahn `vrn:08007:s:H:j26` and Bus `vrn:08007:b:H:j26`; Transitous:
-/// TRAM and BUS).
+/// `XML_TRIP_REQUEST2` from 23:25), Transitous (`/api/v5/plan`, an hour from
+/// 23:25) and DB (the station lookups `build` makes) on 2 Dec 2026. Line 7
+/// runs to Vogelstang as a tram by day and as a bus at night: both answers
+/// have the tram at 23:31 and the night bus at 00:00 and 01:00, all labelled
+/// "RNV 7" by both, Transitous's agency "RNV LU-MA (Strab)" for both, along
+/// the same stops from Paradeplatz (EFA: Straßenbahn `vrn:08007:s:H:j26` and
+/// Bus `vrn:08007:b:H:j26`; Transitous: TRAM and BUS).
 #[tokio::test]
 async fn line_7s_tram_and_night_bus_stay_apart() {
     // Origin: recorded — Mannheim Paradeplatz → Vogelstang, 3 Dec 2026 from 23:25, EFA (vrn.de) and Transitous, queried 2 Dec 2026.
@@ -186,6 +188,7 @@ async fn line_7s_tram_and_night_bus_stay_apart() {
         include_str!("../testdata/motis/plan_paradeplatz_vogelstang.json"),
         ("de-DELFI_de:08222:2451:1:C", "Mannheim, Paradeplatz"),
         ("de-DELFI_de:08222:2606:1:Tram", "Vogelstang"),
+        include_str!("../testdata/db/answers_paradeplatz_vogelstang.json"),
     )
     .await;
     let runs: Vec<_> = built
@@ -212,13 +215,13 @@ async fn line_7s_tram_and_night_bus_stay_apart() {
 }
 
 /// Mannheim Wasserturm → Oggersheim Comeniusstr. on 7 Dec 2026 from 17:00,
-/// asked of EFA (vrn.de, `XML_TRIP_REQUEST2`) and Transitous (`/api/v5/plan`,
-/// an hour) on 5 Dec 2026. The tram stops Tattersall and Hauptbahnhof, under
-/// 250 m apart, are one station for us, and the RNV 9 calls at both:
-/// Tattersall 17:13, Hauptbahnhof 17:15. EFA's ride boards it at Hauptbahnhof
-/// after the RNV 3 from Wasserturm (one journey recorded), Transitous's at
-/// Tattersall after a walk and at Hauptbahnhof after the RNV 3 (two
-/// itineraries recorded, one trip id).
+/// asked of EFA (vrn.de, `XML_TRIP_REQUEST2`), Transitous (`/api/v5/plan`, an
+/// hour) and DB (the station lookups `build` makes) on 5 Dec 2026. The tram
+/// stops Tattersall and Hauptbahnhof, under 250 m apart, are one station for
+/// us, and the RNV 9 calls at both: Tattersall 17:13, Hauptbahnhof 17:15.
+/// EFA's ride boards it at Hauptbahnhof after the RNV 3 from Wasserturm (one
+/// journey recorded), Transitous's at Tattersall after a walk and at
+/// Hauptbahnhof after the RNV 3 (two itineraries recorded, one trip id).
 #[tokio::test]
 async fn a_tram_boarded_at_the_second_stop_of_a_station_is_one_trip() {
     // Origin: recorded — Mannheim Wasserturm → Oggersheim Comeniusstr., 7 Dec 2026 from 17:00, EFA (vrn.de) and Transitous, queried 5 Dec 2026.
@@ -227,6 +230,7 @@ async fn a_tram_boarded_at_the_second_stop_of_a_station_is_one_trip() {
         include_str!("../testdata/motis/plan_wasserturm_oggersheim.json"),
         ("de-DELFI_de:08222:2475:1:TrRiO", "Mannheim, Wasserturm"),
         ("de-DELFI_de:07314:5700:0:TrRIO", "Oggersheim, Comeniusstr."),
+        include_str!("../testdata/db/answers_wasserturm_oggersheim.json"),
     )
     .await;
     let lines: Vec<(bool, Vec<&str>)> = built
@@ -259,6 +263,7 @@ async fn a_tram_boarded_at_the_second_stop_of_a_station_its_copy_passes_is_one_t
         &plan.to_string(),
         ("de-DELFI_de:07332:116", "Bad Dürkheim, Bahnhof"),
         ("de-DELFI_de:08222:2451:1:C", "Mannheim, Paradeplatz"),
+        include_str!("../testdata/db/answers_bad_duerkheim_mannheim.json"),
     )
     .await;
     let sevens: Vec<(bool, usize)> =
@@ -267,14 +272,15 @@ async fn a_tram_boarded_at_the_second_stop_of_a_station_its_copy_passes_is_one_t
 }
 
 /// Chemnitz Roter Turm → Theaterplatz, one stop, on 5 Dec 2026 from 15:00,
-/// asked of EFA (vrn.de, `XML_TRIP_REQUEST2`) and Transitous (`/api/v5/plan`,
-/// an hour) the same day. EFA gives VMS's trams half minutes, Transitous
-/// whole ones: the tram 4 leaves Roter Turm at 15:01:30 in EFA and 15:01 in
-/// Transitous and reaches Theaterplatz at 15:02:30 and 15:02, the tram 3 half
-/// a minute apart at both too (15:11:30 and 15:11, 15:12:30 and 15:12). One
-/// journey each recorded (EFA: "Tram 4", `vms:31004`, and "Tram 3",
-/// `vms:31003`; Transitous: "4" and "3", agency "SV Chemnitz Strab", runs
-/// 1100107 and 3100031).
+/// asked of EFA (vrn.de, `XML_TRIP_REQUEST2`), Transitous (`/api/v5/plan`, an
+/// hour) and DB (the station lookups `build` makes; trams get no boards) the
+/// same day. EFA gives VMS's trams half minutes, Transitous whole ones: the
+/// tram 4 leaves Roter Turm at 15:01:30 in EFA and 15:01 in Transitous and
+/// reaches Theaterplatz at 15:02:30 and 15:02, the tram 3 half a minute apart
+/// at both too (15:11:30 and 15:11, 15:12:30 and 15:12). One journey each
+/// recorded (EFA: "Tram 4", `vms:31004`, and "Tram 3", `vms:31003`;
+/// Transitous: "4" and "3", agency "SV Chemnitz Strab", runs 1100107 and
+/// 3100031).
 #[tokio::test]
 async fn trams_half_a_minute_apart_in_efa_and_transitous_are_one_trip_each() {
     // Origin: recorded — Chemnitz Roter Turm → Theaterplatz, 5 Dec 2026 from 15:00, EFA (vrn.de) and Transitous, queried 5 Dec 2026.
@@ -283,6 +289,7 @@ async fn trams_half_a_minute_apart_in_efa_and_transitous_are_one_trip_each() {
         include_str!("../testdata/motis/plan_roter_turm_theaterplatz.json"),
         ("de-DELFI_de:14511:30075:1:2A", "Chemnitz, Roter Turm"),
         ("de-DELFI_de:14511:30004:1:GN", "Chemnitz, Theaterplatz"),
+        include_str!("../testdata/db/answers_roter_turm_theaterplatz.json"),
     )
     .await;
     let leaving: Vec<(bool, Vec<Option<Timestamp>>)> = built
@@ -300,14 +307,55 @@ async fn trams_half_a_minute_apart_in_efa_and_transitous_are_one_trip_each() {
     assert_eq!(leaving, [(false, two.clone()), (true, two)], "(DB asked, trips' first departures)");
 }
 
+/// Karlsruhe-Durlach → Karlsruhe Marktplatz on 3 Dec 2026 from 07:12, asked
+/// on 2 Dec 2026 of EFA (vrn.de, `XML_TRIP_REQUEST2`), Transitous
+/// (`/api/v5/plan`, 20 minutes) and DB (Timetables, as `build` asks it: the
+/// station lookups, Karlsruhe-Durlach's plan for 06 and 07 and its changes).
+/// Two S5 tram-trains leave Durlach a minute apart, 84708 at 07:16 to
+/// Kaiserstraße and 85040 at 07:17 to the Pyramide, and pass the same stops a
+/// minute or two apart (Tullastraße 07:21 and 07:22, Gottesauer Platz 07:22
+/// and 07:24, Durlacher Tor 07:24 and 07:25). Each is in all three: EFA's
+/// copy from DB's data (`ddb:920S5:D:H:j26`, S-Bahn, with the train number),
+/// Transitous's from KVV's (`REGIONAL_RAIL`, numbered as well), and DB's
+/// board (AVG, `f="D"`: no product class, numbered).
+#[tokio::test]
+async fn s5_runs_a_minute_apart_are_one_trip_each() {
+    // Origin: recorded — Karlsruhe-Durlach → Karlsruhe Marktplatz, 3 Dec 2026 from 07:12, EFA (vrn.de), Transitous and DB Timetables, queried 2 Dec 2026.
+    let built = timetables(
+        include_str!("../testdata/efa/trips_durlach_marktplatz.json"),
+        include_str!("../testdata/motis/plan_durlach_marktplatz.json"),
+        ("de-DELFI_de:08212:801", "Karlsruhe-Durlach"),
+        ("de-DELFI_de:08212:1003", "Karlsruhe Marktplatz"),
+        include_str!("../testdata/db/answers_durlach_marktplatz.json"),
+    )
+    .await;
+    let runs: Vec<_> = built
+        .iter()
+        .map(|(db, trips)| {
+            // (label, numbers, whether DB's board is in it)
+            let mut runs: Vec<(String, Vec<u32>, bool)> = trips
+                .iter()
+                .map(|t| (t.label.clone(), t.numbers.clone(), t.calls.iter().any(|c| c.from_board)))
+                .collect();
+            runs.sort_unstable();
+            (*db, runs)
+        })
+        .collect();
+    let two =
+        |board| vec![("S5 (84708)".to_owned(), vec![84708], board), ("S5 (85040)".to_owned(), vec![85040], board)];
+    assert_eq!(runs, [(false, two(false)), (true, two(true))], "(DB asked, trips' labels, numbers and board)");
+}
+
 /// EFA's journeys `efa` and Transitous's `plan` from `from` to `to` (stop id,
-/// name) through `timetable::build`: the trips without DB, and with DB asked
-/// (its boards list no trams or buses; here it knows no stop).
+/// name) through `timetable::build`: the trips without DB, and with DB asked.
+/// DB answers as `recorded`: a JSON object from request path to `{"status",
+/// "body"}`; what it lacks is 404.
 async fn timetables(
     efa: &str,
     plan: &str,
     from: (&str, &str),
     to: (&str, &str),
+    recorded: &str,
 ) -> Vec<(bool, Vec<crate::timetable::Trip>)> {
     let mut all = itineraries(efa);
     let plan: serde_json::Value = serde_json::from_str(plan).unwrap();
@@ -315,7 +363,19 @@ async fn timetables(
     let end =
         |(id, name): (&str, &str)| crate::motis::Stop { id: id.to_owned(), name: name.to_owned(), position: None };
     let (from, to) = (end(from), end(to));
-    let base = testkit::serve(Router::new().fallback(|| async { "<timetable/>" })).await;
+    let recorded: HashMap<String, serde_json::Value> = serde_json::from_str(recorded).unwrap();
+    let recorded = Arc::new(recorded);
+    let answer = move |uri: axum::http::Uri| {
+        let recorded = Arc::clone(&recorded);
+        async move {
+            let key = uri.path_and_query().map_or_else(|| uri.path().to_owned(), ToString::to_string);
+            recorded.get(&key).map_or((StatusCode::NOT_FOUND, String::new()), |a| {
+                let status = a["status"].as_u64().and_then(|s| u16::try_from(s).ok()).unwrap();
+                (StatusCode::from_u16(status).unwrap(), a["body"].as_str().unwrap().to_owned())
+            })
+        }
+    };
+    let base = testkit::serve(Router::new().fallback(answer)).await;
     let motis = crate::motis::Motis::new(&base, "umstieg-test").unwrap();
     let credentials = crate::db::Credentials { client_id: "id".to_owned(), api_key: "key".to_owned() };
     let db = crate::db::Db::new(&base, credentials, "umstieg-test").unwrap();
