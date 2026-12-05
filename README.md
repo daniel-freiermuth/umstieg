@@ -118,7 +118,21 @@ stations, the requests sent, and where the data comes from.
 The mouse wheel zooms around the pointer (`Shift`: time only, `Alt`: height
 only), dragging pans, two fingers on a touch screen zoom (spread sideways:
 time, up and down: height), double-click or "Reset zoom" shows everything
-again. On a phone the plot sits above the lists.
+again.
+
+On a wide screen (from 900 px) the panel with the list stands left of the
+plot, at 30 % of the width. Drag the divider between them to resize (or
+focus it and use the arrow keys); dragged to an edge, that side closes, and
+the divider's ‹ › buttons widen the plot or the panel to the whole width
+and back. The browser remembers the split. On a narrow screen (a phone)
+the plot fills the width and the panel is a sheet below it: drag its handle
+up or down, or tap it, for the title only, half or the whole height.
+
+On a touch screen, where nothing hovers, the first tap on a line or station
+name shows what hovering would (the highlight and the tooltip), a second
+tap on it picks it, and a tap on the background hides them again (with
+nothing shown, it clears the picks). A tap on a connection in the list
+selects it.
 
 The station height is chosen in the page (`Height`). Stations without a
 height in a metric (no coordinates for the distance ones, goal unreachable)
@@ -137,7 +151,7 @@ away from the goal goes up (e.g. København → Malmö on the way to Göteborg).
 
 ### The list
 
-The side panel lists the best connections, feasible ones first, each by
+The panel lists the best connections, feasible ones first, each by
 departure; hovering one previews it, clicking selects it. A connection reads,
 e.g.:
 
@@ -157,7 +171,7 @@ list shows one; a pick of the other finds that.
 ### Picks
 
 Clicking a line (a train between two stops, a wait at a moment, a walk) or a
-station name picks it: picks are shown at the top of the side panel, marked
+station name picks it: picks are shown under the panel's title, marked
 with an orange band, and clicking a pick (or its line again) removes it. The
 list then shows the best connections passing every pick, also ones beaten
 overall (marked so): picking ICE 593 Ulm → Augsburg lists the 09:21 via
@@ -444,11 +458,13 @@ limits are range-checked.
 
 The pages' scripts are TypeScript in `web/` (`plot.ts`, `form.ts`,
 `progress.ts` and the modules they share; templates next to them), with
-parts of the plot page as [Svelte 5](https://svelte.dev) components
-(`web/*.svelte`, runes mode; their state in `web/ui.svelte.ts`, written by
-`plot.ts`), bundled by Vite (`web/vite.config.ts`, `web/build.ts`: one build
-per page, so each is a single self-contained, minified ES module, the
-components' styles injected by it) into `web/dist/`, which the binary
+the plot page below its header as [Svelte 5](https://svelte.dev) components
+(`web/*.svelte`, runes mode: the layout in `Shell.svelte` and `layout.ts`,
+the panel, tooltip and ⓘ card; their state in `web/ui.svelte.ts`, written
+by `plot.ts`, which still draws the SVG itself), bundled by Vite
+(`web/vite.config.ts`, `web/build.ts`: one build per page, so each is a
+single self-contained, minified ES module, the components' styles injected
+by it) into `web/dist/`, which the binary
 embeds. `web/dist/` is not committed: `just web` builds it (after `just
 web-deps`: `npm ci` unless `web/node_modules` is newer than the lock file),
 `just build` builds it and then the release binary, and

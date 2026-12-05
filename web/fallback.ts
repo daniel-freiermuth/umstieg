@@ -275,17 +275,15 @@ export const arrive = (lands: number, planned: number, clock: Clock): string =>
  * several changes (a wait several changes share) come together, so their
  * order alone doesn't put the missed ones last.
  */
-export const fallbackLines = (
+export const fallbackLines = <T>(
   fallbacks: readonly { line: string; arrive: string; missed: boolean }[],
   label: string,
-  line: (text: string, label: boolean) => string,
-): string => {
+  line: (text: string, label: boolean) => T,
+): T[] => {
   const missed = fallbacks.filter((f) => f.missed);
-  const text = (f: { line: string; arrive: string }): string => line(`• ${f.line} · arrive ${f.arrive}`, false);
-  return (
-    fallbacks
-      .filter((f) => !f.missed)
-      .map(text)
-      .join("") + (missed.length > 0 ? line(label, true) + missed.map(text).join("") : "")
-  );
+  const text = (f: { line: string; arrive: string }): T => line(`• ${f.line} · arrive ${f.arrive}`, false);
+  return [
+    ...fallbacks.filter((f) => !f.missed).map(text),
+    ...(missed.length > 0 ? [line(label, true), ...missed.map(text)] : []),
+  ];
 };
