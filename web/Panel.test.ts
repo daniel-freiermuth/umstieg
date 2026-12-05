@@ -22,7 +22,13 @@ import { bestConnections } from "./raptor";
 import { clockIn } from "./search";
 import type { FallbackLine, ListRow, Panel as PanelState, PanelActions, Selected, Tip } from "./ui.svelte";
 
-const actions = (): PanelActions => ({ unpick: vi.fn(), preview: vi.fn(), select: vi.fn(), back: vi.fn() });
+const actions = (): PanelActions => ({
+  unpick: vi.fn(),
+  preview: vi.fn(),
+  selectedTrip: vi.fn(),
+  select: vi.fn(),
+  back: vi.fn(),
+});
 
 const plot = load(decodeData(parseJson(data), "data"));
 const clock = clockIn(plot.tz);
@@ -208,13 +214,15 @@ test("a selection: back to the list, its card, a timeline of its rides and chang
     "18:35 CET FlixBus N161 → 20:25 CET Würzburg Hbf arrive 20:25 CET (+48m)",
     "18:58 CET ICE 727 → 20:37 CET Würzburg Hbf arrive 20:37 CET (+1h00)",
   ]);
-  // A ride hovered: its train emphasised in the plot, the connection still previewed after.
+  // A ride hovered: its train emphasised in the plot, and no longer once left; the selection
+  // previews nothing (review of #159: a preview left set stayed drawn after "back").
   const leg = container.querySelector(".leg");
   if (!leg) throw new Error("no leg");
   await fireEvent.pointerEnter(leg, { pointerType: "mouse" });
-  expect(a.preview).toHaveBeenLastCalledWith(0, trips.indexOf("ECE 4 → Hamburg Hbf"));
+  expect(a.selectedTrip).toHaveBeenLastCalledWith(trips.indexOf("ECE 4 → Hamburg Hbf"));
   await fireEvent.pointerLeave(leg, { pointerType: "mouse" });
-  expect(a.preview).toHaveBeenLastCalledWith(0);
+  expect(a.selectedTrip).toHaveBeenLastCalledWith(null);
+  expect(a.preview).not.toHaveBeenCalled();
 });
 
 test("a selection whose fallbacks are being found says so; a change with none says no other connection goes from there", () => {

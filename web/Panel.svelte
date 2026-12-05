@@ -48,7 +48,7 @@
           card={s.card}
           width={barWidth}
           ontrip={(trip: number | null) => {
-            actions.preview(s.i, trip ?? undefined);
+            actions.selectedTrip(trip);
           }}
         />
         {#if s.failed !== null}
@@ -63,10 +63,10 @@
                 class="leg"
                 style:--service="var(--{e.service})"
                 onpointerenter={(ev) => {
-                  if (ev.pointerType !== "touch") actions.preview(s.i, e.trip);
+                  if (ev.pointerType !== "touch") actions.selectedTrip(e.trip);
                 }}
                 onpointerleave={(ev) => {
-                  if (ev.pointerType !== "touch") actions.preview(s.i);
+                  if (ev.pointerType !== "touch") actions.selectedTrip(null);
                 }}
               >
                 <div class="stop">

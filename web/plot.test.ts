@@ -221,6 +221,73 @@ test("a card hovered previews its connection in the plot; one of its trains hove
   expect(document.querySelectorAll("#plot > svg .overlay .strong").length).toBe(0);
 });
 
+// Origin: review of PR #159: hovering a train of the selected connection set
+// the preview to the selection and left it there, so after "back" the former
+// selection stayed drawn strongly as if hovered.
+test("a train of the selection hovered is emphasised; once left and back to the list, nothing stays previewed", async () => {
+  room = { width: 800, height: 500 };
+  await load();
+  await waitFor(() => {
+    expect(title()).toBe("58 best connections");
+  });
+  const [first] = rows();
+  if (!first) throw new Error("nothing listed");
+  await fireEvent.click(first);
+  expect(title()).toBe("Selected connection");
+  const leg = document.querySelector(".timeline .leg");
+  if (!leg) throw new Error("no timeline");
+  const emphasised = (): number => document.querySelectorAll("#plot > svg .hover-piece").length;
+  await fireEvent.pointerEnter(leg, { pointerType: "mouse" });
+  expect(emphasised()).toBe(1);
+  await fireEvent.pointerLeave(leg, { pointerType: "mouse" });
+  expect(emphasised()).toBe(0);
+  await fireEvent.click(screen.getByRole("button", { name: "← all 58 connections" }));
+  expect(title()).toBe("58 best connections");
+  expect(document.querySelectorAll("#plot > svg .overlay .strong").length).toBe(0);
+});
+
+// Origin: review of PR #159: a train hovered in the selection's timeline
+// stayed emphasised when the picks' answer selected another connection
+// (pinAfter): the timeline's rows are reused for the new connection's legs,
+// without a pointerleave, so the old train was drawn in the new selection,
+// the wrong one or nothing for the leg under the pointer.
+test("a train of the selection hovered while the picks are searched goes when their answer selects another connection", async () => {
+  room = { width: 800, height: 500 };
+  await load();
+  await waitFor(() => {
+    expect(title()).toBe("58 best connections");
+  });
+  const station = (name: string): Element => {
+    const found = [...document.querySelectorAll("#plot > svg .station-name")].find((t) => t.textContent === name);
+    if (!found) throw new Error(`${name} not drawn`);
+    return found;
+  };
+  await fireEvent.click(station("Hofheim, Bahnhof"));
+  await fireEvent.click(station("Frankenthal, Hauptbahnhof"));
+  await waitFor(() => {
+    expect(title()).toBe("3 best connections pass all 2");
+  });
+  // 09:20 → 13:16: RB63, S5, S6 to Mannheim Hbf, S3 to Heidelberg.
+  const s3 = rows().find((r) => r.textContent.includes("→ 13:16 CET"));
+  if (!s3) throw new Error("09:20 → 13:16 not listed");
+  await fireEvent.click(s3);
+  // Neuostheim picked; while its search runs, the first train (RB63) hovered.
+  worker.holding.add("picks");
+  await fireEvent.click(station("Neuostheim"));
+  const legs = (): string[] => [...document.querySelectorAll(".timeline .leg")].map((l) => l.textContent);
+  const [leg] = document.querySelectorAll(".timeline .leg");
+  if (!leg) throw new Error("no timeline");
+  await fireEvent.pointerEnter(leg, { pointerType: "mouse" });
+  expect(hovered()).toBe(1);
+  // The one left: RB63, S5, S6, then the RNV 5 from Mannheim Hbf.
+  release("picks");
+  await waitFor(() => {
+    expect(legs()[3]).toMatch(/^12:18 Mannheim, Hauptbahnhof RNV 5/);
+  });
+  expect(title()).toBe("Selected connection");
+  expect(hovered()).toBe(0);
+});
+
 test("the list's search failing says so where the list would be, not busy", async () => {
   worker.failing.add("best");
   await load();

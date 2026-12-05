@@ -69,6 +69,8 @@ export interface PanelActions {
   unpick: (id: string) => void;
   /** Hovering a connection previews it in the plot; hovering one of its trains (`trip`) emphasises that train too. */
   preview: (i: number | null, trip?: number) => void;
+  /** Hovering a train of the selected connection emphasises it, without previewing anything (null: none). */
+  selectedTrip: (trip: number | null) => void;
   select: (i: number) => void;
   back: () => void;
 }

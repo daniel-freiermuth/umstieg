@@ -231,15 +231,20 @@ const actions: PanelActions = {
     previewTrip = trip ?? null;
     refresh();
   },
+  selectedTrip: (trip) => {
+    previewTrip = trip;
+    refresh();
+  },
   select: (i) => {
     preview = null;
-    pinned = i;
+    previewTrip = null;
+    pin(i);
     // Selected again after its fallbacks' search failed: asked again.
     if (detailFailed?.i === i) detailFailed = null;
     refresh();
   },
   back: () => {
-    pinned = null;
+    pin(null);
     refresh();
   },
 };
@@ -274,6 +279,15 @@ let peeked: number | null = null;
 let onNames = false;
 let preview: number | null = null; // connection hovered in the candidate list
 let previewTrip: number | null = null; // and the train of it hovered there
+/**
+ * Selects connection `i`, or none: every change of the selection goes
+ * through here. A train hovered in the former selection's timeline goes with
+ * it; the rows reused for the new one's legs get no pointerleave.
+ */
+function pin(i: number | null): void {
+  if (i !== pinned) previewTrip = null;
+  pinned = i;
+}
 
 byId("title", HTMLHeadingElement).textContent = D.title;
 byId("subtitle", HTMLParagraphElement).textContent = D.subtitle;
@@ -989,8 +1003,8 @@ function applyPicks(): void {
   candidates = withBest(narrow(picks));
   // Without picks the list is the server's: a selection from it stays while listed.
   if (candidates) {
-    if (!candidates.pending) pinned = pinAfter(candidates.chains, pinned);
-  } else if (pinned !== null && pinned >= nListed) pinned = null;
+    if (!candidates.pending) pin(pinAfter(candidates.chains, pinned));
+  } else if (pinned !== null && pinned >= nListed) pin(null);
 }
 
 /**
@@ -1042,7 +1056,7 @@ function withBest(n: Narrowed | null): Candidates | null {
         // says why there is none.
         if (candidates?.pending) {
           candidates = { ...candidates, pending: false, failed: why };
-          pinned = pinAfter(candidates.chains, pinned);
+          pin(pinAfter(candidates.chains, pinned));
         }
         refresh();
       },
@@ -1069,7 +1083,7 @@ function chainOf(c: Connection): number {
 function clearPicks(): void {
   picks = [];
   candidates = null;
-  pinned = null;
+  pin(null);
   preview = null;
   // A grey row's peek: the picks that left it grey are gone.
   peeked = null;
@@ -1228,9 +1242,10 @@ function highlight(view: View): void {
   // The picks stay marked, under what is hovered.
   for (const p of picks) el("polyline", { points: pts(p), class: "picked-piece" }, hoverLayer);
   if (hoverTarget) el("polyline", { points: pts(hoverTarget), class: "hover-piece" }, hoverLayer);
-  // A train hovered on a card: its rides in the previewed connection.
-  if (preview !== null && previewTrip !== null)
-    for (const pi of item(D.chains, preview).pieces) {
+  // A train hovered on a card: its rides in the previewed connection, or in the selection.
+  const shown = preview ?? pinned;
+  if (shown !== null && previewTrip !== null)
+    for (const pi of item(D.chains, shown).pieces) {
       const p = item(D.pieces, pi);
       if (p.kind === "ride" && p.trip === previewTrip)
         el("polyline", { points: pts(p), class: "hover-piece" }, hoverLayer);
