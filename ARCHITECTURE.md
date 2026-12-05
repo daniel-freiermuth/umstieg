@@ -942,6 +942,104 @@ background ends only it, and a tap on the
 background with nothing shown clears the picks. The panel's rows preview on
 mouse or pen hover only; a tap selects.
 
+### Station names (`web/labels.ts`)
+
+The names on the left axis are 11 px, `LABEL_GAP` (12 px) apart, pushed
+apart where rows are close (`geometry.ts::spreadLabels`) and joined to
+their row by a leader in its band's colour. Before, every row in view got
+one, the gap and the font shrinking to fit them all, so on long trips and
+phones they piled up unreadably. Now `chooseLabels` names as many as fit
+12 px apart over the plot's height (⌊height / 12⌋ + 1), in this order:
+
+1. origin and destination;
+2. where what is looked at goes: where the selected and the previewed
+   connection board, change and alight; the picks (a picked station; a
+   picked ride's, walk's or stay's stations). Always, displacing the
+   others, even if they alone don't fit (then closer than 12 px,
+   `labelGap`);
+3. the selected and previewed connections' calls in between (`passed`),
+   as far as they fit, by `weigh` as below: where few fit, the route's
+   known stations, where the list changes and calls, wherever they are,
+   rather than only its first calls from the top. Not always: on a
+   390 × 844 phone the 06:39 from Göteborg C to Freiburg-Littenweiler calls
+   at 31 stations where 23 names fit, and naming all of them squeezed them
+   to 9 px;
+4. the rest by `weigh`: how many of the list found on load (`listed`, not
+   the picks' lists, so the order stays put while exploring) change trains
+   there (where a step ends and the next starts: both ends of a walk
+   between trains), then how many call there, then how many drawn
+   stretches (a train's between two stops, a walk) touch it; equal weights
+   top to bottom.
+
+Only rows in view count: a taller plot, zooming in on the height or another
+metric names more. `render` draws the rows; `placeNames` places the names
+from `highlight`, again whenever the selection, the preview or the picks
+change (not on every mouse move, and without redrawing the plot).
+
+A row without a name keeps its line and band and gets a tick in its colour at
+the axis. Every row, named or not, has an invisible hover area in the band at
+the axis where the leaders and ticks are (`ROW_BAND`, 26 px; the names end
+30 px before the axis). It stays out of the names' column: across the whole
+margin, the areas lay under names pushed away from their rows, so the pointer
+beside a name hovered whichever unnamed row ran there and wrote its name over
+the one looked at (found on the Göteborg → Freiburg-Littenweiler plot, 6 Dec
+2026). A named row has one too: picking an unnamed row names it, and without
+an area a second click (or tap) where the first was fell on the bare margin
+and cleared all the picks instead of unpicking it. Zooming in on the height
+names more rows. The areas split the band between neighbouring heights in
+proportion to the rows at each, at most 6 px per row on each side (12 px
+tall where there is room), and the rows at one height split their span in
+order: none lies over another, so the pointer on a tick hovers that row (one
+of those at its height), and none is 0 px tall. Rows at one height are
+common (the default metric counts whole minutes: 7 rows at one height and
+six threes on the Worms → Heidelberg plot); halfway to their neighbours, the
+middle ones got 0 px and could not be reached at all, however far zoomed in.
+Split by order, those 7 get 0.47 px each at 400 × 100, 2.9 px at 1400 × 400.
+The first and last heights in view have no neighbour on one side: there they
+reach at most the svg's edge (the top and bottom margins, 14 and 28 px). At
+6 px per row they ran off it, where no pointer reaches: zoomed in on the
+height at 1400 × 400, the 7 rows at the last height reached 42 px below their
+tick, and a last row's area lay half or wholly below the svg (review, 6 Dec
+2026).
+Of the name layer only the names and these areas take the pointer: the ticks
+and the names' leaders, drawn over the areas (a leader's diagonal crosses the
+rows between its name and its row), leave it to them (`pointer-events:
+none`). An area behaves as a station name (`hoverable`): the tooltip, the
+highlight of what is reachable through the station, the faded rest, a pick
+on click, blocked outside the picks' highlight (`liveStation`), and the
+touch rule (first tap shows, second picks). While an unnamed row's station
+is the hover target (hovered or tapped), `peekAt` writes its name at its row
+on the page's background, over its neighbours' names. Hovered by the mouse
+nothing of it catches the pointer, which would end the row's hover. Shown by
+a tap (`tappedRow`, set in `clicked`), a transparent box (`.band`) over the
+row's band at the axis at the name's height, tick included, and the name's
+background (`.back`) take the second tap as the row's (`.tap`): on a crowded
+plot the row's own area is a pixel or two (51 rows in 58 px in the tests,
+112 in 269 px on a phone), and the 16 px name the finger sees, or the tick it
+tapped first, would let the tap fall on a neighbour's, showing that row
+instead of picking. Not the rest of the margin: a box across it lay over the
+neighbours' names, and a tap on one still showing left of the shown name
+picked the tapped row instead of showing that station. The box follows the
+tap, not the last press: any move of a mouse, pen or trackpad (a touch
+laptop, an iPad's trackpad) clears `tappedRow`, as do the tap's end
+(`endTap`) and a tap on the background, so the mouse never meets a box over
+the neighbours' areas. A blocked unnamed row hovered or tapped (`peeked`)
+shows its name there too, greyed as a blocked name is, without tooltip,
+highlight, pick or pointer: else, with picks, most rows on a phone would
+have no name to learn. A tap on a blocked name already shown (or its area)
+does nothing, as before: setting `peeked` there showed nothing and made the
+next tap on the background end only that, keeping the picks. Its greyness
+comes from the picks, so it goes when they change (`choose`, `clearPicks`:
+in the panel, on Escape), not only with another hover or tap. A tapped one,
+like a tap's tooltip, also ends with a selection or "back" in the panel
+(`endTap`), and a tap on the background ends it without clearing the picks.
+
+Names placed anew under the mouse (a click on a name or row changes the
+picks, so they are) leave without their `pointerleave`, which alone ends a
+name's hover: `placeNames` ends it as it removes them (`onNames`), before
+`highlight` draws, so no tooltip or hover highlight stays when the mouse
+then leaves over bare margin, which nothing listens on.
+
 ## 5. Guarantees and how they are checked
 
 **Exact:**

@@ -69,18 +69,57 @@
         stroke: var(--grid);
         stroke-dasharray: 2 3;
       }
+      /* A name's leader to its row: drawn over the unnamed rows' margin between them, it leaves the pointer to it. */
       .station .leader {
         fill: none;
         stroke-width: 1;
+        pointer-events: none;
       }
-      .station .station-name:not(.blocked) {
+      .station .station-name:not(.blocked),
+      .station .station-hit:not(.blocked) {
         cursor: pointer;
       }
       .station .station-name:not(.blocked):hover {
         fill: var(--fg);
       }
+      /* A row without a name: a tick at the axis. Every row's share of the band at the axis is hovered like a name.
+         The tick, drawn over it, leaves the pointer to it. */
+      .station .tick {
+        fill: none;
+        stroke-width: 1.5;
+        pointer-events: none;
+      }
+      .station .station-hit {
+        fill: transparent;
+      }
       /* Stations a highlight (picks, a hovered line) doesn't touch. */
       .station .out {
+        opacity: 0.3;
+      }
+      /* The name of a hovered row without one, over its neighbours. Shown by a tap,
+         a box over its row's band at the axis at the name's height (.band) and the
+         name's background take the next tap for its row, the tick included (.tap);
+         the name leaves the pointer to them. Shown by the mouse, or greyed, nothing
+         takes it. */
+      .peek {
+        pointer-events: none;
+      }
+      .peek .back {
+        fill: var(--bg);
+      }
+      .peek .band {
+        fill: transparent;
+      }
+      .peek .tap {
+        pointer-events: auto;
+      }
+      .peek text {
+        fill: var(--fg);
+        font-size: 11px;
+      }
+      /* A row the picks' highlight leaves grey: greyed as its name would be. */
+      .peek.blocked text {
+        fill: var(--muted);
         opacity: 0.3;
       }
       /* Base: every stretch drawn once, rides coloured by train. */
