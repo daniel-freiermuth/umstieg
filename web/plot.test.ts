@@ -125,9 +125,11 @@ async function load(): Promise<void> {
   await import("./plot");
 }
 const title = (): string => screen.getByRole("heading", { level: 2 }).textContent;
-const rows = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>(".candidate")];
+const rows = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>("button.connection")];
 const busy = (): string | null => document.querySelector(".panel")?.getAttribute("aria-busy") ?? null;
-const fallbacks = (): string[] => [...document.querySelectorAll(".change")].map((c) => c.textContent.trim());
+/** Where the selection's fallbacks go: the search's state, else each change's fallbacks. */
+const fallbacks = (): string[] =>
+  [...document.querySelectorAll(".status, .change .fallbacks")].map((c) => c.textContent.trim());
 const asked = (kind: string): number => worker.asked.filter((k) => k === kind).length;
 const named = (): string[] => [...document.querySelectorAll("#plot > svg .station-name")].map((t) => t.textContent);
 const unnamed = (): Element[] => [...document.querySelectorAll("#plot > svg .station-hit")];
@@ -175,15 +177,15 @@ test("loaded with the panel over the whole width, the panel lists, selects and s
   expect(busy()).toBe("false");
   const [first] = rows();
   if (!first) throw new Error("nothing listed");
-  expect(first.textContent).toMatch(/^09:18 CET → 10:37 CET {2}1h19 {2}1× {2}min 33m/);
+  expect(first.querySelector(".top")?.textContent.replace(/\s+/g, " ").trim()).toBe(
+    "09:18 → 10:37 CET 1h19 1 change min 33m",
+  );
   await fireEvent.click(first);
   expect(title()).toBe("Selected connection");
   await waitFor(() => {
     expect(fallbacks()).not.toEqual(["Finding the fallbacks…"]);
   });
-  expect(fallbacks()).toEqual([
-    expect.stringMatching(/^If the change at Mannheim, Hauptbahnhof is missed:\s+• 10:48 CET S1 \(38117\)/),
-  ]);
+  expect(fallbacks()).toEqual([expect.stringMatching(/^If missed:\s*10:48 CET S1 \(38117\)/)]);
   // Not drawn (the ⓘ card's line samples are the plot element's too).
   expect(document.querySelector("#plot > svg")).toBeNull();
 
@@ -195,6 +197,28 @@ test("loaded with the panel over the whole width, the panel lists, selects and s
     expect(document.querySelectorAll("#plot > svg .overlay .strong").length).toBeGreaterThan(0);
   });
   expect(document.querySelectorAll("#plot > svg .fallback polyline").length).toBeGreaterThan(0);
+});
+
+test("a card hovered previews its connection in the plot; one of its trains hovered is emphasised there too", async () => {
+  room = { width: 800, height: 500 };
+  await load();
+  await waitFor(() => {
+    expect(title()).toBe("58 best connections");
+  });
+  const [first] = rows();
+  const block = first?.querySelector(".block");
+  if (!first || !block) throw new Error("nothing listed");
+  const emphasised = (): number => document.querySelectorAll("#plot > svg .hover-piece").length;
+  await fireEvent.pointerEnter(first, { pointerType: "mouse" });
+  expect(document.querySelectorAll("#plot > svg .overlay .strong").length).toBeGreaterThan(0);
+  expect(emphasised()).toBe(0);
+  // The first card's first train: one stretch of the connection.
+  await fireEvent.pointerEnter(block, { pointerType: "mouse" });
+  expect(emphasised()).toBe(1);
+  await fireEvent.pointerLeave(block, { pointerType: "mouse" });
+  expect(emphasised()).toBe(0);
+  await fireEvent.pointerLeave(first, { pointerType: "mouse" });
+  expect(document.querySelectorAll("#plot > svg .overlay .strong").length).toBe(0);
 });
 
 test("the list's search failing says so where the list would be, not busy", async () => {
@@ -229,9 +253,7 @@ test("the fallbacks' search failing says so where they would be; back to the lis
   if (!again) throw new Error("nothing listed");
   await fireEvent.click(again);
   await waitFor(() => {
-    expect(fallbacks()).toEqual([
-      expect.stringMatching(/^If the change at Mannheim, Hauptbahnhof is missed:\s+• 10:48 CET S1 \(38117\)/),
-    ]);
+    expect(fallbacks()).toEqual([expect.stringMatching(/^If missed:\s*10:48 CET S1 \(38117\)/)]);
   });
   expect(asked("fallbacks")).toBe(2);
   expect(busy()).toBe("false");
@@ -325,9 +347,7 @@ test("a connection selected, its fallbacks found while the picks' search runs sh
 
   release("detail");
   await waitFor(() => {
-    expect(fallbacks()).toEqual([
-      expect.stringMatching(/^If the change at Mannheim, Hauptbahnhof is missed:\s+• 10:48 CET S1 \(38117\)/),
-    ]);
+    expect(fallbacks()).toEqual([expect.stringMatching(/^If missed:\s*10:48 CET S1 \(38117\)/)]);
   });
   // The picks' search still runs.
   expect(busy()).toBe("true");
@@ -371,7 +391,7 @@ test("picks leaving one connection, its fallbacks failing: picking again asks ag
   await waitFor(() => {
     expect(fallbacks()).toHaveLength(3);
   });
-  for (const change of fallbacks()) expect(change).toMatch(/^If the change at .* is missed:/);
+  for (const change of fallbacks()) expect(change).toMatch(/^If missed:/);
   expect(title()).toBe("Selected connection");
   expect(asked("fallbacks")).toBe(2);
 });

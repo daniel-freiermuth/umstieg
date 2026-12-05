@@ -1,6 +1,7 @@
 import { flushSync, mount } from "svelte";
 import Shell from "./Shell.svelte";
 import { trainColor } from "./color";
+import { cardOf, timelineOf } from "./cards";
 import { type Detail, type Fallback, type Piece, type Row, applyHeights, decodeData, extent, load } from "./data";
 import { parseJson } from "./decode";
 import { byId } from "./dom";
@@ -168,13 +169,12 @@ let listFailed: string | null = null;
 
 /** Connections listed in the panel at most. */
 const MAX_LISTED = 200;
-const routeOf = (i: number): string => route(item(found, i), D.names, D.trips, D.limits.minTransfer, clock);
 /** The connection whose fallbacks were asked for last. */
 let detailAsked: number | null = null;
 /** The connection whose fallbacks' search failed, and why: asked again once it is selected again. */
 let detailFailed: { i: number; why: string } | null = null;
 /**
- * The connection's route and fallbacks per change (over the network, which
+ * The connection's fallbacks per change (over the network, which
  * holds every fallback's stretches), asked of the worker when first shown:
  * null until they come, or if their search failed (`detailFailed`).
  */
@@ -190,8 +190,7 @@ function detailOf(i: number): Detail | null {
     { kind: "fallbacks", plan: c },
     (answer) => {
       if (answer.kind !== "fallbacks") return;
-      const changes = transfers(c).map((t, change) => ({
-        at: item(D.names, t.station),
+      const changes = transfers(c).map((_, change) => ({
         fallbacks: (answer.changes[change] ?? []).map((a) => ({
           at: item(D.names, a.station),
           line: a.line,
@@ -200,7 +199,7 @@ function detailOf(i: number): Detail | null {
           missed: a.missed,
         })),
       }));
-      D.details.set(i, { route: routeOf(i), changes });
+      D.details.set(i, { changes });
       // The fallbacks' pieces drawn at the chosen heights.
       applyHeights(D, metricIndex);
       refresh();
@@ -227,8 +226,9 @@ const actions: PanelActions = {
     const p = picks.find((q) => q.id === id);
     if (p) choose(p);
   },
-  preview: (i) => {
+  preview: (i, trip) => {
     preview = i;
+    previewTrip = trip ?? null;
     refresh();
   },
   select: (i) => {
@@ -273,6 +273,7 @@ let peeked: number | null = null;
 // under it go without a pointerleave.
 let onNames = false;
 let preview: number | null = null; // connection hovered in the candidate list
+let previewTrip: number | null = null; // and the train of it hovered there
 
 byId("title", HTMLHeadingElement).textContent = D.title;
 byId("subtitle", HTMLParagraphElement).textContent = D.subtitle;
@@ -1227,6 +1228,13 @@ function highlight(view: View): void {
   // The picks stay marked, under what is hovered.
   for (const p of picks) el("polyline", { points: pts(p), class: "picked-piece" }, hoverLayer);
   if (hoverTarget) el("polyline", { points: pts(hoverTarget), class: "hover-piece" }, hoverLayer);
+  // A train hovered on a card: its rides in the previewed connection.
+  if (preview !== null && previewTrip !== null)
+    for (const pi of item(D.chains, preview).pieces) {
+      const p = item(D.pieces, pi);
+      if (p.kind === "ride" && p.trip === previewTrip)
+        el("polyline", { points: pts(p), class: "hover-piece" }, hoverLayer);
+    }
 
   // Fallbacks of the selection, dashed in train colours, hoverable. Redrawn
   // only when the selection changes, so hovering them doesn't replace them.
@@ -1383,15 +1391,18 @@ function renderPanel(): void {
   const list = candidates ? candidates.chains : (listed ?? []);
   if (pinned !== null) {
     const d = detailOf(pinned);
+    const c = item(found, pinned);
     panel.title = "Selected connection";
     panel.selection = {
-      header: item(D.chains, pinned).header,
-      route: (d?.route ?? routeOf(pinned)).replaceAll(" ‖", "\n‖").replaceAll("‖ ", "‖\n"),
+      i: pinned,
+      card: cardOf(c, D.names, D.trips, D.limits.minTransfer, clock),
+      timeline: timelineOf(c, D.names, D.trips, D.limits.minTransfer, clock),
       all: list.length,
+      // Those making every change first, then those missing one, under the label.
       changes:
         d?.changes.map((ch) => ({
-          at: ch.at,
-          fallbacks: fallbackLines(ch.fallbacks, WAITS_LABEL, (text, label) => ({ text, label })),
+          fallbacks: ch.fallbacks.filter((f) => !f.missed).map(({ line, arrive }) => ({ line, arrive })),
+          missed: ch.fallbacks.filter((f) => f.missed).map(({ line, arrive }) => ({ line, arrive })),
         })) ?? null,
       failed: fbFailed,
     };
@@ -1410,10 +1421,19 @@ function renderPanel(): void {
   // The first ones: the rest takes picks to narrow down, not scrolling.
   const shown = list.slice(0, MAX_LISTED);
   panel.rows = shown.map((i) => {
-    const c = item(D.chains, i);
+    const chain = item(D.chains, i),
+      c = item(found, i);
+    const { names, trips, limits } = D;
     // Found through the picks: beaten by one listed, or a tie of one listed (no label).
-    const beaten = i >= nListed && (listed ?? []).some((j) => beats(item(found, j), item(found, i)));
-    return { i, header: c.header, route: routeOf(i), beaten, missed: c.missed };
+    const beaten = i >= nListed && (listed ?? []).some((j) => beats(item(found, j), c));
+    return {
+      i,
+      card: cardOf(c, names, trips, limits.minTransfer, clock),
+      header: chain.header,
+      route: route(c, names, trips, limits.minTransfer, clock),
+      beaten,
+      missed: chain.missed,
+    };
   });
   panel.more = list.length - shown.length;
 }
