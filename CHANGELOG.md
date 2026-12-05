@@ -4,6 +4,45 @@ What changed and why, newest first. How things work now is in
 [ARCHITECTURE.md](ARCHITECTURE.md); this file keeps what they replaced and
 what that cost. Numbers are as measured at the time.
 
+## Unreleased: boarding and alighting restrictions
+
+December 2026.
+
+### Before
+
+- No feed's boarding rules were read. The only rule came from the times: a
+  call without a departure was set down only. A call without an arrival fell
+  back to its departure, so every train could be left anywhere it stopped:
+  an ICE leaving Hamburg southwards could be "taken" from Hamburg Hbf to
+  Hamburg-Harburg, where it doesn't let passengers off.
+
+### Now
+
+- Per call, whether passengers may board and alight: Transitous'
+  `pickupType`/`dropoffType`, EFA's `callType`, DB's hidden events
+  (`hi="1"`), Trafikverket's announced events (a departure only: boarding
+  only). 0.8 % of the calls between a train's ends are restricted (800 of
+  96 882 in two searches' Transitous answers, 21 Dec 2026), mostly
+  long-distance trains around Hamburg and Snälltåget.
+- A source that says nothing (SJ; Trafikverket where it announces both
+  events; a planner's ride for the halves it doesn't ride) leaves the rule
+  to a merged copy: Trafikverket's 3943 keeps Transitous' no-boarding at
+  Hässleholm. Where both know, the base's stands (no recorded pair
+  disagrees). Entur's NT from Stockholm may not be taken from Hamburg Hbf to
+  Berlin; its NT from Malmö C, a train of its own, may.
+- The time box is built on connections keeping to the restrictions (E, L,
+  and the fallbacks' E' from the change), and so are the `fastest-real`
+  heights (Hamburg-Harburg's from RE 14508, not ICE 686); the network is
+  drawn without them, so the page's switch ("Respect boarding/alighting
+  restrictions" under the side panel's title, on by default,
+  `restrictions=off` in the link) flips the list, picks, fallbacks and hover
+  highlight without the server searching again: the page's worker finds them
+  anew, each request as the switch said. A search where no connection keeps
+  to them finds none. A train that may not be left at the destination is
+  ridden past it to come back on another (ICE 683 from Hamburg Hbf past
+  Harburg to Lüneburg, ME 82130 back), as the heights ride it.
+- DB's live changes that hide an event ("hi") hide it after merging too.
+
 ## Unreleased: the time box replaces the departure window
 
 ### Before

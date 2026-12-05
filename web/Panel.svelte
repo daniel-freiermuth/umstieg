@@ -11,6 +11,18 @@
 
 <div class="panel" aria-busy={panel.busy}>
   <h2 class="title" class:busy={panel.busy}>{panel.title}</h2>
+  <label
+    class="switch"
+    title="Board and leave trains only where passengers may (some long-distance trains don't take local passengers). Off: anywhere they stop, as the drawn network has it."
+  >
+    <input
+      type="checkbox"
+      checked={panel.restricted}
+      onchange={(e) => {
+        actions.restrict(e.currentTarget.checked);
+      }}
+    /> Respect boarding/alighting restrictions
+  </label>
   {#if panel.picks.length}
     <div class="picks">
       {#each panel.picks as p (p.id)}
@@ -132,6 +144,13 @@
       background-size: 100% 100%;
       opacity: 0.5;
     }
+  }
+  .switch {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    margin-bottom: 8px;
+    cursor: pointer;
   }
   .picks {
     margin-bottom: 10px;

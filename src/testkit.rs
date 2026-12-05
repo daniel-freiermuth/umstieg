@@ -14,7 +14,7 @@ use std::collections::HashSet;
 use jiff::{SignedDuration, Timestamp};
 use proptest::prelude::*;
 
-use crate::timetable::{Call, CallIdx, Footpath, Station, StationIdx, Time, Timetable, Trip, TripIdx};
+use crate::timetable::{Access, Call, CallIdx, Footpath, Station, StationIdx, Time, Timetable, Trip, TripIdx};
 
 /// 2026-10-24 at "HH:MM" UTC.
 pub fn at(hhmm: &str) -> Timestamp {
@@ -81,6 +81,7 @@ impl Builder {
                 cancelled: false,
                 from_board: true,
                 several_stops: false,
+                access: Access::UNKNOWN,
             })
             .collect();
         let digits: String = label.chars().filter(char::is_ascii_digit).collect();
@@ -100,6 +101,14 @@ impl Builder {
         let s = self.station(station);
         for call in self.trips[trip.0].calls.iter_mut().filter(|c| c.station == s) {
             call.cancelled = true;
+        }
+    }
+
+    /// Sets what passengers may do at `trip`'s stop at `station`.
+    pub fn access(&mut self, trip: TripIdx, station: &str, access: Access) {
+        let s = self.station(station);
+        for call in self.trips[trip.0].calls.iter_mut().filter(|c| c.station == s) {
+            call.access = access;
         }
     }
 
@@ -390,6 +399,7 @@ pub fn timetable(spec: &Spec) -> Timetable {
                 cancelled: stop.cancelled,
                 from_board: true,
                 several_stops: false,
+                access: Access::UNKNOWN,
             });
         }
         b.trips.push(Trip {

@@ -37,7 +37,7 @@ use anyhow::{Context, Result};
 use jiff::{SignedDuration, Timestamp};
 
 use crate::checked;
-use crate::timetable::{Call, CallIdx, FootpathIdx, PerStation, PerTrip, StationIdx, Timetable, TripIdx};
+use crate::timetable::{Access, Call, CallIdx, FootpathIdx, PerStation, PerTrip, StationIdx, Timetable, TripIdx};
 use crate::usable::{Pieces, Wait, Walk};
 
 /// The time a search is about: when connections may leave at the earliest,
@@ -113,39 +113,53 @@ fn settle(repeat: bool, mut pass: impl FnMut() -> Result<bool>) -> Result<()> {
     Ok(())
 }
 
-/// Duration of the fastest real journey from each station to the destination,
-/// waits and walks included, over all departures in the timetable (profile
-/// connection scan). Any change time is allowed.
-pub fn fastest_journeys(tt: &Timetable) -> Result<PerStation<Option<SignedDuration>>> {
-    struct Ride {
-        from: StationIdx,
-        to: StationIdx,
-        departure: Timestamp,
-        arrival: Timestamp,
-        trip: TripIdx,
-        /// Positions of `from` and `to` in the trip.
-        seq: (usize, usize),
-        /// Whether the train can be boarded at `from`, not just passed.
-        boardable: bool,
-    }
+/// A stop-to-stop ride of a train, as [`fastest_journeys`] scans it.
+struct Ride {
+    from: StationIdx,
+    to: StationIdx,
+    departure: Timestamp,
+    arrival: Timestamp,
+    trip: TripIdx,
+    /// Positions of `from` and `to` in the trip.
+    seq: (usize, usize),
+    /// Whether the train can be boarded at `from`, not just passed.
+    boardable: bool,
+    /// Whether passengers may leave it at `to`; else they only ride on.
+    alightable: bool,
+}
+
+/// Every train's stop-to-stop rides, latest first; a trip's later ride before
+/// its earlier one at equal times.
+fn rides(tt: &Timetable) -> Vec<Ride> {
     let mut rides = Vec::new();
     for (trip, t) in tt.trips.iter().enumerate() {
         let trip = TripIdx(trip);
         let mut previous: Option<(StationIdx, Timestamp, bool, usize)> = None;
         for (seq, call) in t.calls.iter().enumerate().filter(|(_, c)| !c.cancelled) {
             if let (Some((from, departure, boardable, from_seq)), Some(arrival)) = (previous, call.arrival_time()) {
-                rides.push(Ride { from, to: call.station, departure, arrival, trip, seq: (from_seq, seq), boardable });
+                let (to, seq, alightable) = (call.station, (from_seq, seq), call.access.may_alight());
+                rides.push(Ride { from, to, departure, arrival, trip, seq, boardable, alightable });
             }
-            // A stop without a departure time is passed, not boarded at.
+            // A stop without a departure time, or where passengers may not
+            // board, is passed, not boarded at.
+            let boardable = call.access.may_board();
             previous = match (call.departure_time(), call.arrival_time()) {
-                (Some(d), _) => Some((call.station, d, true, seq)),
+                (Some(d), _) => Some((call.station, d, boardable, seq)),
                 (None, Some(a)) => Some((call.station, a, false, seq)),
                 (None, None) => None,
             };
         }
     }
-    // Latest first; a trip's later ride before its earlier one at equal times.
     rides.sort_by_key(|r| Reverse((r.departure, r.arrival, r.seq)));
+    rides
+}
+
+/// Duration of the fastest real journey from each station to the destination,
+/// waits and walks included, over all departures in the timetable (profile
+/// connection scan). Any change time is allowed. Trains are boarded and left
+/// only where passengers may, as the box is built (`ride_backward`).
+pub fn fastest_journeys(tt: &Timetable) -> Result<PerStation<Option<SignedDuration>>> {
+    let rides = rides(tt);
     // Walks of one or more footpaths in a row, the shortest way, as connections walk (`Walks`).
     let mut out: PerStation<Vec<(FootpathIdx, StationIdx, SignedDuration)>> = tt.per_station(Vec::new());
     for (i, fp) in tt.footpaths.iter().enumerate() {
@@ -178,20 +192,23 @@ pub fn fastest_journeys(tt: &Timetable) -> Result<PerStation<Option<SignedDurati
                 goal = Some(goal.map_or(t, |g: Timestamp| g.min(t)));
             }
         };
-        if r.to == tt.destination {
-            consider(Some(r.arrival));
-        }
-        consider(reach(&profiles, r.to, r.arrival)?);
-        for (&next, &walk) in walks_from(r.to)? {
-            if next == r.to {
-                continue;
+        // Left there: only where passengers may.
+        if r.alightable {
+            if r.to == tt.destination {
+                consider(Some(r.arrival));
             }
-            // A walk ending after the latest time there is reaches nothing.
-            let Some(walked) = r.arrival.checked_add(walk).ok() else { continue };
-            if next == tt.destination {
-                consider(Some(walked));
+            consider(reach(&profiles, r.to, r.arrival)?);
+            for (&next, &walk) in walks_from(r.to)? {
+                if next == r.to {
+                    continue;
+                }
+                // A walk ending after the latest time there is reaches nothing.
+                let Some(walked) = r.arrival.checked_add(walk).ok() else { continue };
+                if next == tt.destination {
+                    consider(Some(walked));
+                }
+                consider(reach(&profiles, next, walked)?);
             }
-            consider(reach(&profiles, next, walked)?);
         }
         let Some(goal) = goal else { return Ok(false) };
         let changed = improve(stops.get_mut(r.seq.0).with_context(|| no_call(r.seq.0))?, goal);
@@ -255,16 +272,20 @@ pub struct Found {
     /// What the box is built on: the earliest time a connection leaving at
     /// the time given or later has arrived everywhere on the way
     /// ([`At::Departure`]), or the latest departure of one that has by it
-    /// ([`At::Arrival`]). Over connections making every change; only
-    /// if there is none, over those missing one by up to `missed_by`.
+    /// ([`At::Arrival`]), boarding and leaving trains only where passengers
+    /// may. Over connections making every change; only if there is none,
+    /// over those missing one by up to `missed_by`.
     pub pivot: Timestamp,
     pub time_box: TimeBox,
-    /// What every connection in the box uses.
+    /// What every connection in the box uses, also boarding or leaving a
+    /// train where passengers may not: the page decides (its switch), and
+    /// nothing outside the box is drawn either way.
     pub pieces: Pieces,
 }
 
 /// What the connections in the time box use, and what the box is; `None`
-/// if there is no connection. The box is found first: E, the earliest time
+/// if there is no connection boarding and leaving trains only where
+/// passengers may. The box is found first: E, the earliest time
 /// a connection leaving at A or later has arrived everywhere on the way,
 /// gives [A, E + extra]; L, the latest departure of one that has by B, gives
 /// [L − extra, B]. That is the arrival at the destination, unless a change
@@ -273,7 +294,8 @@ pub struct Found {
 /// it left. The box counts every arrival, so it is built on every arrival
 /// too: it then holds the connection it is built on, and never ends before
 /// it starts. E and L depend only on A or B, not on which connection is
-/// fastest, so a late fast connection never shrinks the box it is in.
+/// fastest, so a late fast connection never shrinks the box it is in. They
+/// keep to the boarding and alighting restrictions, the drawing doesn't.
 pub fn connections(net: &Network<'_>, limits: &Limits) -> Result<Option<Found>> {
     let graph = Graph::new(net, Some(limits.origin))?;
     let firsts = match limits.at {
@@ -281,7 +303,7 @@ pub fn connections(net: &Network<'_>, limits: &Limits) -> Result<Option<Found>> 
         At::Arrival(by) => graph.firsts(limits.origin, Timestamp::MIN, by)?,
     };
     let pivot_with = |missed_by| {
-        let tails = graph.backward(missed_by, Latest::Any, None)?;
+        let tails = graph.backward(missed_by, Latest::Any, None, true)?;
         match limits.at {
             At::Departure(_) => tails.earliest(firsts.iter().copied()),
             At::Arrival(by) => tails.latest_departure(&firsts, by),
@@ -306,6 +328,7 @@ pub fn connections(net: &Network<'_>, limits: &Limits) -> Result<Option<Found>> 
             Ok(Start { boarding, from: limits.origin, leaves, head: Head { deadline: time_box.end, now } })
         })
         .collect::<Result<Vec<_>>>()?;
+
     let mut pieces = Pieces::default();
     graph.draw(limits.missed_by, &starts, &mut pieces)?;
     Ok(Some(Found { pivot, time_box, pieces }))
@@ -363,7 +386,8 @@ pub fn from_each(net: &Network<'_>, sources: &[(StationIdx, Timestamp, TripIdx)]
     }
     // Per source: the earliest arrival with every change made (never catching the missed train:
     // every source leaves after it); only if none, with missed ones, never catching it either.
-    let made = graph.backward(SignedDuration::ZERO, Latest::Arrival, None)?;
+    // Both board and leave trains only where passengers may; the drawing doesn't keep to that.
+    let made = graph.backward(SignedDuration::ZERO, Latest::Arrival, None, true)?;
     let mut lacking: Lacking<'_> = BTreeMap::new();
     for (_, firsts, bounds) in &mut stations {
         for b in bounds {
@@ -375,7 +399,7 @@ pub fn from_each(net: &Network<'_>, sources: &[(StationIdx, Timestamp, TripIdx)]
     }
     if spread.missed_by > SignedDuration::ZERO {
         for (missed, bounds) in lacking {
-            let tails = graph.backward(spread.missed_by, Latest::Arrival, Some(missed))?;
+            let tails = graph.backward(spread.missed_by, Latest::Arrival, Some(missed), true)?;
             for (firsts, b) in bounds {
                 b.earliest = tails.earliest(from(firsts, b.after))?;
             }
@@ -486,7 +510,8 @@ struct Boarding {
     /// The first call the train isn't ridden to from here: one without
     /// times, one it reaches before it leaves here (merged data that
     /// disagrees), the origin when it is never come back to, the one after
-    /// a stop at the destination (nothing leaves it), or the end.
+    /// a stop at the destination passengers may leave it at (nothing leaves
+    /// the destination), or the end.
     end: usize,
 }
 
@@ -564,7 +589,10 @@ pub fn shortest_walks(
 }
 
 /// Where a train boarded at call `board` (leaving at `departure`) can't be
-/// ridden to any more: see [`Boarding::end`].
+/// ridden to any more: see [`Boarding::end`]. A stop at the destination ends
+/// the ride only where passengers may leave it there: one that may not be
+/// left (ICE 683 southwards at Hamburg-Harburg) is ridden past, to come back
+/// on another train. Without the restrictions it is left there as any stop.
 fn ride_end(tt: &Timetable, calls: &[Call], board: usize, departure: Timestamp, origin: Option<StationIdx>) -> usize {
     calls
         .iter()
@@ -573,7 +601,7 @@ fn ride_end(tt: &Timetable, calls: &[Call], board: usize, departure: Timestamp, 
         .find_map(|(j, k)| {
             if k.arrival_time().is_none_or(|a| a < departure) || Some(k.station) == origin {
                 Some(j)
-            } else if k.station == tt.destination && !k.cancelled {
+            } else if k.station == tt.destination && !k.cancelled && k.access.may_alight() {
                 Some(j.saturating_add(1))
             } else {
                 None
@@ -780,9 +808,11 @@ impl<'n> Graph<'n> {
     }
 
     /// What the connections beginning with `starts` use, catching trains
-    /// missed by up to `missed_by`, within their deadlines, added to `pieces`.
+    /// missed by up to `missed_by`, within their deadlines, added to `pieces`:
+    /// boarding and leaving trains anywhere they stop (the page's switch
+    /// decides about the restrictions).
     fn draw(&self, missed_by: SignedDuration, starts: &[Start], pieces: &mut Pieces) -> Result<()> {
-        let tails = self.backward(missed_by, Latest::Any, None)?;
+        let tails = self.backward(missed_by, Latest::Any, None, false)?;
         let heads = self.forward(missed_by, starts)?;
         let fit = |heads: &[Head], tails: &[Tail]| heads.iter().any(|h| tails.iter().any(|t| fits(missed_by, h, t)));
         // Each train from where it is boarded as far as a connection rides it.
@@ -1063,8 +1093,15 @@ impl<'n> Graph<'n> {
     }
 
     /// Backward from the destination: every way on, never catching
-    /// `missed`, in rounds (a train each) until nothing new is reached.
-    fn backward(&self, missed_by: SignedDuration, latest: Latest, missed: Option<TripIdx>) -> Result<Tails> {
+    /// `missed`, in rounds (a train each) until nothing new is reached; if
+    /// `restricted`, boarding and leaving trains only where passengers may.
+    fn backward(
+        &self,
+        missed_by: SignedDuration,
+        latest: Latest,
+        missed: Option<TripIdx>,
+        restricted: bool,
+    ) -> Result<Tails> {
         let mut tails =
             Tails { boards: vec![Vec::new(); self.boardings.len()], nodes: vec![Vec::new(); self.nodes.len()] };
         let mut fresh = Vec::new();
@@ -1077,7 +1114,7 @@ impl<'n> Graph<'n> {
         }
         while !fresh.is_empty() {
             self.walk_backward(latest, &mut fresh, &mut tails.nodes)?;
-            let boarded = self.ride_backward(missed_by, latest, missed, &fresh, &mut tails.boards)?;
+            let boarded = self.ride_backward(missed_by, latest, missed, restricted, &fresh, &mut tails.boards)?;
             fresh = self.board_backward(missed_by, &boarded, &mut tails.nodes)?;
         }
         Ok(tails)
@@ -1109,12 +1146,15 @@ impl<'n> Graph<'n> {
     /// are boarded: the ways on from there that are new. The `missed` train
     /// only as a change made: as if it left `missed_by` earlier, so that a
     /// train caught at most `missed_by` before a place's time is caught by
-    /// its departure.
+    /// its departure. If `restricted`, a train is boarded and left only
+    /// where passengers may: for the box and the fallbacks' earliest, never
+    /// for the drawing.
     fn ride_backward(
         &self,
         missed_by: SignedDuration,
         latest: Latest,
         missed: Option<TripIdx>,
+        restricted: bool,
         fresh: &[(usize, Tail)],
         boards: &mut [Vec<Tail>],
     ) -> Result<Vec<(usize, Tail)>> {
@@ -1126,11 +1166,18 @@ impl<'n> Graph<'n> {
         }
         left.sort_by_key(|&(trip, call, _)| (trip, call));
         let mut boarded = Vec::new();
+        let may = |call: &Call, what: fn(Access) -> bool| !restricted || what(call.access);
         for trip in left.chunk_by(|a, b| a.0 == b.0) {
             let (Some(&(t, _, _)), Some(&(_, last, _))) = (trip.first(), trip.last()) else { continue };
             let calls = &self.tt.trip(t)?.calls;
             for &b in self.board.get(t)?.iter().take(last.0).flatten() {
                 let boarding = self.boarding(b)?;
+                let from = calls
+                    .get(boarding.call.0)
+                    .with_context(|| format!("trip {} has no call {}", t.0, boarding.call.0))?;
+                if !may(from, Access::may_board) {
+                    continue;
+                }
                 let departure = if missed == Some(t) {
                     checked::earlier_or_min(boarding.departure, missed_by)
                 } else {
@@ -1141,10 +1188,14 @@ impl<'n> Graph<'n> {
                 for (j, call) in calls.iter().enumerate().take(boarding.end).skip(boarding.call.0.saturating_add(1)) {
                     let Some(arrival) = call.arrival_time() else { break };
                     furthest = furthest.max(arrival);
+                    let alight = may(call, Access::may_alight);
                     while let Some(&(_, c, tail)) = trip.get(k)
                         && c.0 == j
                     {
                         k = k.saturating_add(1);
+                        if !alight {
+                            continue;
+                        }
                         let latest = match latest {
                             Latest::Any => tail.latest.max(furthest),
                             Latest::Arrival => tail.latest,

@@ -82,7 +82,9 @@ export class Fallbacks {
    * being back on the `plan` (and since when) a criterion too, never
    * catching the missed train (the earliest neither: one never listed
    * bounds nothing); with `rideFirst`, the best of those boarding a train
-   * right there.
+   * right there. Trains are boarded and left only where passengers may if
+   * the limits say so (`restricted`, the page's switch), the earliest too,
+   * as the server builds the boxes (src/reach.rs).
    */
   private candidates(station: number, missed: Ride, ready: number, plan: Connection, rideFirst = false): Connection[] {
     const after = Math.max(boardAt(missed) + 60e3, ready);
@@ -192,10 +194,12 @@ const way = (steps: readonly Step[]): string => signature(steps.map((s) => ({ ..
  * of it can be boarded there (boarded there, ridden through or left there),
  * or a walk of it leaves from there (after getting off there, set-down only
  * too, or walking there); the first train too. Not where a train only
- * passes `at` (cancelled there) or only sets down there: none boards it
- * there. There, its rest from there was a candidate from `at`, so something
- * no worse is listed from there, and that beats `c`: it leaves later, lands
- * the same, with no more changes and no smaller buffer. Unless the rest
+ * passes `at` (cancelled there) or only sets down there, nor, while the
+ * search keeps to the restrictions, where passengers may not board it (both
+ * in the step's `setdowns`): none boards it there. There, its rest from
+ * there was a candidate from `at`, so something no worse is listed from
+ * there, and that beats `c`: it leaves later, lands the same, with no more
+ * changes and no smaller buffer. Unless the rest
  * lands past the box from `at` (whose end is no later than the box's from
  * here): such a detour is dropped too.
  */

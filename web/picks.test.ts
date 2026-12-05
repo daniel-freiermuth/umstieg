@@ -246,9 +246,12 @@ describe("reachedOver", () => {
         }),
         skips: [],
         setdowns: [],
+        noBoard: [],
+        noAlight: [],
       })),
       pieces.map((_, k) => k),
       [],
+      true,
     );
   // Train 0: A (station 0) at 0 → X (1) at 10 → B (2) at 20; train 1: X at 15 → C (3) at 30.
   const trains: Pick<Line, "kind" | "trip" | "raw">[] = [
@@ -394,5 +397,230 @@ describe("reachedOver", () => {
   test("picks without a highlight stay as they are", () => {
     const plain = pick("walk", null);
     expect(reachedOver([plain], withX)).toEqual([plain]);
+  });
+
+  test("a picked train stretch reaches over the network as the switch now says, both ways", () => {
+    // Origin: recorded — IRIS plan boards of Hamburg Hbf (0) and Hamburg-Harburg (1), 24 Oct
+    // 2026 10:00–11:00 (queried 24 Oct 2026), minutes after midnight, Berlin time: ME 82867 Hbf
+    // 10:26 → Harburg 10:36, a wait there, ICE 686 Harburg 10:46 → Hbf 10:57, its departure at
+    // Harburg hidden (not to be boarded there). Review of PR #157 (comment 4810938273).
+    const line = (kind: Line["kind"], trip: number | null, raw: [number, number][], noBoard: number[] = []): Line => ({
+      kind,
+      warn: false,
+      trip,
+      pts: raw.map(([t, s]): Pt => [t, 10 * s, s]),
+      raw,
+      skips: [],
+      setdowns: [],
+      noBoard,
+      noAlight: [],
+    });
+    const pieces = [
+      line("ride", 82867, [
+        [626, 0],
+        [636, 1],
+      ]),
+      line("wait", null, [
+        [636, 1],
+        [646, 1],
+      ]),
+      line(
+        "ride",
+        686,
+        [
+          [646, 1],
+          [657, 0],
+        ],
+        [0],
+      ),
+    ];
+    const over = (restricted: boolean): Network => network(pieces, [0, 1, 2], [], restricted);
+    // Picking ICE 686's stretch on a network, as the page does.
+    const picked = (net: Network): Picked => {
+      const ice = net.rides.find((r) => r.trip === 686);
+      if (!ice) throw new Error("no ICE 686");
+      const from = onStretch(ice);
+      const need = { kind: "ride", trip: 686, from: 1, at: 646, to: 0, until: 657 } as const;
+      return { ...pick("ice", null), need, reach: { key: "ice", segments: net.reach(from), from } };
+    };
+    const [on, off] = [over(true), over(false)];
+    // Not boarded at Harburg: the feeder and the wait lead nowhere; with the switch off they do.
+    expect(sorted(picked(on).reach?.segments ?? [])).toEqual([[2, 646, 657]]);
+    expect(sorted(picked(off).reach?.segments ?? [])).toEqual([
+      [0, 626, 636],
+      [1, 636, 646],
+      [2, 646, 657],
+    ]);
+    // After a flip, the highlight as picked under the new setting (the pick keeps where it was
+    // picked; what it reaches is found again).
+    const highlight = (p: Picked[]): Segment[] => sorted(p[0]?.reach?.segments ?? []);
+    expect(highlight(reachedOver([picked(off)], on))).toEqual(highlight([picked(on)]));
+    expect(highlight(reachedOver([picked(on)], off))).toEqual(highlight([picked(off)]));
+  });
+
+  // Picking a train's stretch from `station` at `at` on `net`, as the page does (its need names it).
+  const pickRide = (net: Network, trip: number, station: number, at: number): Picked => {
+    const r = net.rides.find((x) => x.trip === trip && x.pts[0][2] === station && x.pts[0][0] === at);
+    if (!r) throw new Error(`no stretch of ${String(trip)} from ${String(station)} at ${String(at)}`);
+    const [, b] = r.pts;
+    const src = onStretch(r);
+    const id = `ride:${String(trip)}:${String(at)}:${String(b[0])}`;
+    return {
+      ...pick(id, null),
+      need: { kind: "ride", trip, from: station, at, to: b[2], until: b[0] },
+      reach: { key: id, segments: net.reach(src), from: src },
+    };
+  };
+
+  test("a picked stretch is picked again as its own train's, where another leaves its start then", () => {
+    // Origin: recorded — IRIS plan boards of Hamburg Hbf (0), Hamburg-Harburg (1) and Lüneburg
+    // (2), 24 Oct 2026 10:00–12:00 (queried 24 Oct 2026), minutes after midnight, Berlin time:
+    // ME 81619 Hbf 10:33 → Harburg 10:43/10:46 → Lüneburg 11:24 (its calls between left out),
+    // listed first; ICE 686 Harburg 10:44/10:46 → Hbf 10:57. Both leave Harburg at 10:46.
+    const pieces: Pick<Line, "kind" | "trip" | "raw">[] = [
+      {
+        kind: "ride",
+        trip: 81619,
+        raw: [
+          [633, 0],
+          [643, 1],
+          [646, 1],
+          [684, 2],
+        ],
+      },
+      {
+        kind: "ride",
+        trip: 686,
+        raw: [
+          [644, 1],
+          [646, 1],
+          [657, 0],
+        ],
+      },
+    ];
+    const net = drawnAt(pieces, [20, 10, 0]);
+    const ice = pickRide(net, 686, 1, 646);
+    expect(covers(ice.reach?.segments ?? [], [], { piece: 0, from: 646, to: 684 })).toBe(false);
+    expect(reachedOver([ice], net)).toEqual([ice]);
+  });
+
+  test("a picked stretch is picked again from its own call, where its train calls at that station twice", () => {
+    // Origin: recorded — Transitous departures of Halmstad Centralstation for 21 Dec 2026
+    // (queried 4 Dec 2026), bus 316 (Hallandstrafiken), minutes after midnight, Swedish time:
+    // Oskarström Centrum (0) 17:53, Årniltsvägen (1) 17:54, Ekvägen (2) 17:55, Vrenninge (3)
+    // 17:58, Ekvägen 17:59, Årniltsvägen 18:00, Centrum 18:03: a loop through Vrenninge. Data
+    // invented: a bus 9 from Vrenninge at 18:05 to station 4 at 18:15.
+    const pieces: Pick<Line, "kind" | "trip" | "raw">[] = [
+      {
+        kind: "ride",
+        trip: 316,
+        raw: [
+          [1073, 0],
+          [1074, 1],
+          [1075, 2],
+          [1078, 3],
+          [1079, 2],
+          [1080, 1],
+          [1083, 0],
+        ],
+      },
+      {
+        kind: "ride",
+        trip: 9,
+        raw: [
+          [1085, 3],
+          [1095, 4],
+        ],
+      },
+    ];
+    const net = drawnAt(pieces, [0, 10, 20, 30, 40]);
+    // Picked Ekvägen 17:59 → Årniltsvägen 18:00: on the bus at Ekvägen 17:55 one gets off at
+    // Vrenninge for bus 9; on it from 17:59, one does not.
+    const second = pickRide(net, 316, 2, 1079);
+    expect(covers(pickRide(net, 316, 2, 1075).reach?.segments ?? [], [], { piece: 1, from: 1085, to: 1095 })).toBe(
+      true,
+    );
+    expect(covers(second.reach?.segments ?? [], [], { piece: 1, from: 1085, to: 1095 })).toBe(false);
+    expect(reachedOver([second], net)).toEqual([second]);
+  });
+
+  test("a picked stretch taking no time is picked again as itself, not as the train's next stretch", () => {
+    // Origin: review of PR #157 (comment 4811270168), its case; data invented. Squeezed live times
+    // make such stretches (ICE 1091 Ludwigshafen 05:15 → Mannheim 05:15 at +10/+6, src/reach.rs).
+    // Train 1 A (0) at 10 → B (1) at 10 → C (2) at 20, as two runs split at B, the later listed
+    // first (the network keeps no order); train 2 F (3) at 0 → B at 5, a wait at B 5–10:
+    // nothing leads onto A → B but its own start.
+    const pieces: Pick<Line, "kind" | "trip" | "raw">[] = [
+      {
+        kind: "ride",
+        trip: 1,
+        raw: [
+          [10, 1],
+          [20, 2],
+        ],
+      },
+      {
+        kind: "ride",
+        trip: 1,
+        raw: [
+          [10, 0],
+          [10, 1],
+        ],
+      },
+      {
+        kind: "ride",
+        trip: 2,
+        raw: [
+          [0, 3],
+          [5, 1],
+        ],
+      },
+      {
+        kind: "wait",
+        trip: null,
+        raw: [
+          [5, 1],
+          [10, 1],
+        ],
+      },
+    ];
+    const net = drawnAt(pieces, [30, 20, 0, 40]);
+    const picked = pickRide(net, 1, 0, 10);
+    expect(covers(picked.reach?.segments ?? [], [], { piece: 2, from: 0, to: 5 })).toBe(false);
+    expect(reachedOver([picked], net)).toEqual([picked]);
+  });
+
+  test("a picked stretch whose start loses its height, right after a hop taking no time, reaches what picking the line it lies on there does", () => {
+    // Origin: review of PR #157 (comment 4811270168), its case; data invented. Train 1 A (0) at
+    // 10 → B (1) at 10 → C (2) at 20; train 3 G (4) at 0 → A at 5. Picked B → C, train 1 leaving
+    // B is the one at A then: those coming to A by 10 ride through B on it.
+    const pieces: Pick<Line, "kind" | "trip" | "raw">[] = [
+      {
+        kind: "ride",
+        trip: 1,
+        raw: [
+          [10, 0],
+          [10, 1],
+          [20, 2],
+        ],
+      },
+      {
+        kind: "ride",
+        trip: 3,
+        raw: [
+          [0, 4],
+          [5, 0],
+        ],
+      },
+    ];
+    const all = drawnAt(pieces, [30, 20, 0, 40, 50]),
+      withoutB = drawnAt(pieces, [30, null, 0, 40, 50]);
+    const picked = pickRide(all, 1, 1, 10);
+    expect(covers(picked.reach?.segments ?? [], [], { piece: 1, from: 0, to: 5 })).toBe(true);
+    const across = withoutB.rides.find((r) => r.trip === 1);
+    if (!across) throw new Error("no A → C");
+    const [moved] = reachedOver([picked], withoutB);
+    expect(moved?.reach?.segments).toEqual(withoutB.reach(onStretch(across)));
+    expect(covers(moved?.reach?.segments ?? [], [], { piece: 1, from: 0, to: 5 })).toBe(true);
   });
 });

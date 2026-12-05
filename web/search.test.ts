@@ -20,7 +20,16 @@ const plot = load({
 });
 /** The ground as plot.ts sends it to the worker, through a message's copy (structured clone). */
 const ground: Ground = structuredClone({
-  pieces: plot.pieces.map(({ kind, trip, raw, skips, setdowns, span }) => ({ kind, trip, raw, skips, setdowns, span })),
+  pieces: plot.pieces.map(({ kind, trip, raw, skips, setdowns, noBoard, noAlight, span }) => ({
+    kind,
+    trip,
+    raw,
+    skips,
+    setdowns,
+    noBoard,
+    noAlight,
+    span,
+  })),
   network: plot.network,
   limits: plot.limits,
   names: plot.names,
@@ -30,7 +39,7 @@ const ground: Ground = structuredClone({
 
 // Origin: recorded — Mannheim Hbf → Frankfurt (Main) Hauptbahnhof, Transitous, 25 Oct 2026 (testdata/web/plot.json); feature: computations in a worker, c07965b (PR #155)
 test("the worker's list is McRAPTOR's on the page's data, through messages' copies", () => {
-  const answer = structuredClone(new Searches(ground).answer({ kind: "best", needs: [] }));
+  const answer = structuredClone(new Searches(ground).answer({ kind: "best", needs: [], restricted: true }));
   const direct = bestConnections(plot.pieces, plot.network, plot.limits, []);
   expect(answer).toEqual({ kind: "best", found: direct });
   expect(direct.map((c) => c.steps.flatMap((s) => (s.kind === "ride" ? [plot.trips[s.trip]] : [])))).toEqual([
@@ -46,11 +55,11 @@ test("the worker's list is McRAPTOR's on the page's data, through messages' copi
 // Origin: recorded — Mannheim Hbf → Frankfurt (Main) Hauptbahnhof, Transitous, 25 Oct 2026 (testdata/web/plot.json); feature: computations in a worker, c07965b (PR #155)
 test("the worker's fallbacks are fallback.ts's, one list per change of the plan, in order", () => {
   const searches = new Searches(ground);
-  const best = searches.answer({ kind: "best", needs: [] });
+  const best = searches.answer({ kind: "best", needs: [], restricted: true });
   if (best.kind !== "best") throw new Error(best.kind);
   const [plan] = best.found;
   if (!plan) throw new Error("no connection");
-  const answer = structuredClone(searches.answer({ kind: "fallbacks", plan }));
+  const answer = structuredClone(searches.answer({ kind: "fallbacks", plan, restricted: true }));
   const fallbacks = new Fallbacks({ ...plot, clock: clockIn(plot.tz) });
   expect(answer).toEqual({
     kind: "fallbacks",
@@ -71,4 +80,36 @@ test("times are written as the page writes them, in the plot's zone", () => {
   // 29881949 unix minutes: the sample's ICE leaving Mannheim, Thursday 26 November 2026.
   expect(clockIn("Europe/Berlin")(29881949 * 60e3)).toBe("09:29 CET");
   expect(clockIn("Europe/London")(29881949 * 60e3)).toBe("08:29 GMT");
+});
+
+// Origin: recorded — Hamburg-Altona → Hamburg Bf. Harburg after Sun 6 Dec 2026 16:30
+// (testdata/web/plot-altona-harburg.json, as plot.test.ts): southwards the ICEs may not be left
+// at Harburg. One worker answers each request as the switch was when it was asked.
+test("each request keeps to the restrictions or not, as it says", () => {
+  const altona = load(
+    decodeData(
+      parseJson(readFileSync(new URL("../testdata/web/plot-altona-harburg.json", import.meta.url), "utf8")),
+      "data",
+    ),
+  );
+  const searches = new Searches(structuredClone({ ...altona, tz: altona.tz }));
+  const count = (restricted: boolean): number => {
+    const a = searches.answer({ kind: "best", needs: [], restricted });
+    return a.kind === "best" ? a.found.length : -1;
+  };
+  expect([count(true), count(false), count(true)]).toEqual([28, 49, 28]);
+  // A connection changing to the RE3 (82131) at Hamburg Hbf.
+  const listed = searches.answer({ kind: "best", needs: [], restricted: true });
+  const plan = (listed.kind === "best" ? listed.found : []).find((c) =>
+    c.steps.some((s) => s.kind === "ride" && altona.trips[s.trip] === "RE3 (82131) → Uelzen"),
+  );
+  if (!plan) throw new Error("no connection with the RE3");
+  const ices = (restricted: boolean): string[] => {
+    const a = searches.answer({ kind: "fallbacks", plan, restricted });
+    return a.kind === "fallbacks" ? a.changes.flat().flatMap((f) => (f.line.includes("ICE") ? [f.line] : [])) : [];
+  };
+  // Missing the RE3 at Hamburg Hbf: the ICE 683 left at Harburg only with the switch off.
+  expect(ices(true)).toEqual([]);
+  expect(ices(false)).toContain("17:01 CET ICE 683 → 17:11 CET Hamburg Bf. Harburg");
+  expect(ices(true)).toEqual([]);
 });

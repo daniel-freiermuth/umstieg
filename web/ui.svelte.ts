@@ -53,6 +53,8 @@ export interface Panel {
   /** Listed connections beyond the rows shown. */
   more: number;
   selection: Selected | null;
+  /** The switch: the searches keep to boarding and alighting restrictions (`restrictions=off` in the link: not). */
+  restricted: boolean;
 }
 /** What the panel's clicks and hovers do. */
 export interface PanelActions {
@@ -60,6 +62,8 @@ export interface PanelActions {
   preview: (i: number | null) => void;
   select: (i: number) => void;
   back: () => void;
+  /** The switch flipped: the list, the picks' and the fallbacks found again as it says. */
+  restrict: (on: boolean) => void;
 }
 
 /** A line of the tooltip under the name: muted, accented (a fallback's heading), or a warning (the missed ones' label). */
@@ -87,5 +91,6 @@ export const panel: Panel = $state({
   missedLabel: "",
   more: 0,
   selection: null,
+  restricted: true,
 });
 export const tip: Tip = $state({ shown: false, swatch: null, name: "", sub: null, notes: [] });

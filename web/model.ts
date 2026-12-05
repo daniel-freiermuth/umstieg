@@ -20,6 +20,12 @@ export interface Stretch {
   skips: readonly number[];
   /** First points of stops a ride has no departure at (set-down only): left there, never boarded. */
   setdowns: readonly number[];
+  /**
+   * First points of stops passengers may not board the train at, and those they may not leave
+   * it at (the feeds' rules): kept to only while `Limits.restricted`.
+   */
+  noBoard: readonly number[];
+  noAlight: readonly number[];
   /** A ride's first and last call, as positions in its train's calls (where runs of it meet). */
   span: readonly [number, number] | null;
 }
@@ -41,6 +47,12 @@ export interface Limits {
   missedBy: number;
   /** Changes shorter than this are flagged. */
   minTransfer: number;
+  /**
+   * Trains are boarded and left only where passengers may (`Stretch.noBoard`, `noAlight`): the
+   * page's switch, on by default. The server builds the box on connections keeping to them, and
+   * draws in it whatever is within, keeping to them or not.
+   */
+  restricted: boolean;
 }
 
 /** What a connection must pass: a picked stretch, stay, walk or station. */
@@ -57,7 +69,10 @@ export type Step =
       calls: Call[];
       /** Positions in `calls` it only passes (cancelled). */
       passes: readonly number[];
-      /** Positions in `calls` it only sets down at (left there, never boarded). */
+      /**
+       * Positions in `calls` it is never boarded at: it only sets down there, or, while the search
+       * keeps to the restrictions (`Limits.restricted`), passengers may not board there.
+       */
       setdowns: readonly number[];
     }
   | { kind: "walk"; from: number; to: number; start: number; end: number };

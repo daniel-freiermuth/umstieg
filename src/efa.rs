@@ -11,7 +11,7 @@ use jiff::{SignedDuration, Timestamp};
 use serde::Deserialize;
 
 use crate::cache::DiskCache;
-use crate::motis::{Itinerary, Leg, Mode, Place};
+use crate::motis::{Itinerary, Leg, Mode, Place, Rule};
 use crate::sketch::{self, Sketch};
 use crate::zone;
 
@@ -60,6 +60,24 @@ struct EfaStop {
     arrival_time_estimated: Option<Timestamp>,
     departure_time_planned: Option<Timestamp>,
     departure_time_estimated: Option<Timestamp>,
+    properties: Option<StopProperties>,
+}
+
+/// What EFA says about a stop of a ride: `callType` `NOBOARDING` or
+/// `NOALIGHTING` where passengers may not board or alight (VRN EFA: ICE 886
+/// northwards at Hamburg-Harburg, `NOBOARDING`).
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct StopProperties {
+    #[serde(default)]
+    call_type: Vec<String>,
+}
+
+impl EfaStop {
+    /// Whether the stop has `call_type` among its properties.
+    fn says(&self, call_type: &str) -> bool {
+        self.properties.as_ref().is_some_and(|p| p.call_type.iter().any(|c| c == call_type))
+    }
 }
 
 #[derive(Deserialize)]
@@ -208,6 +226,9 @@ fn place(s: &EfaStop) -> Place {
         scheduled_arrival: s.arrival_time_planned,
         scheduled_departure: s.departure_time_planned,
         cancelled: false,
+        // EFA names the restricted calls only: the others allow.
+        pickup_type: Some(if s.says("NOBOARDING") { Rule::NotAllowed } else { Rule::Normal }),
+        dropoff_type: Some(if s.says("NOALIGHTING") { Rule::NotAllowed } else { Rule::Normal }),
     }
 }
 
