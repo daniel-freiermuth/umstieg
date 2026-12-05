@@ -19,7 +19,7 @@ fn stop(id: &str, name: &str) -> Stop {
 }
 
 fn query(origin: Stop, destination: Stop, vias: Vec<Stop>, auto_hubs: usize) -> Query {
-    Query { origin, destination, time: at("08:00"), window: SignedDuration::from_hours(2), vias, auto_hubs }
+    Query { origin, destination, time: at("08:00"), span: SignedDuration::from_hours(2), vias, auto_hubs }
 }
 
 /// A MOTIS leg; `trip` None is a walk.
@@ -103,6 +103,46 @@ fn windows_reaching_past_representable_time_end_there() {
 fn a_zero_window_still_asks_at_its_time() {
     assert_eq!(starts(at("08:00"), SignedDuration::ZERO, SLICE), vec![at("08:00")]);
     assert_eq!(starts(at("08:00"), SignedDuration::ZERO, EFA_STEP), vec![at("08:00")]);
+}
+
+// ---- the departures the box can hold ----
+
+const fn mins(m: i64) -> SignedDuration {
+    SignedDuration::from_mins(m)
+}
+
+/// Leaving after 08:00 with half an hour's tolerance: the planner's earliest
+/// arrival is 10:00 (leaving 08:30), its shortest trip 80 minutes (09:00 to
+/// 10:20): nothing leaving after 10:00 + 0:30 + the hour's margin − 1:20 =
+/// 10:10 can be in the box. An answer leaving before 08:00 counts for neither.
+#[test]
+fn leaving_after_a_time_the_departures_run_to_the_earliest_arrival_and_tolerance_less_the_shortest_trip() {
+    let (o, d) = (("o", "Origin"), ("d", "Dest"));
+    let answers = [
+        itinerary(vec![leg(Some("a"), o, d, "08:30", "10:00")]),
+        itinerary(vec![leg(Some("b"), o, d, "09:00", "10:20")]),
+        itinerary(vec![leg(Some("c"), o, d, "07:50", "08:30")]),
+    ];
+    assert_eq!(leaving_after(&answers, at("08:00"), mins(30)), mins(130));
+    assert_eq!(leaving_after(&[], at("08:00"), mins(30)), mins(90), "no answer: tolerance and margin");
+    let unbounded = leaving_after(&answers, at("08:00"), SignedDuration::MAX);
+    assert!(unbounded > SignedDuration::from_hours(24 * 365), "saturating: {unbounded:?}");
+}
+
+/// Arriving by 12:00 with half an hour's tolerance: the planner's latest
+/// departure still arriving by then is 10:00, its shortest trip 80 minutes:
+/// the departures run from 10:00 − 0:30 − the hour's margin = 08:30 to 12:00
+/// − 1:20 = 10:40. An answer arriving after 12:00 counts for neither.
+#[test]
+fn arriving_by_a_time_the_departures_run_from_the_latest_departure_less_tolerance_to_the_time_less_the_shortest_trip() {
+    let (o, d) = (("o", "Origin"), ("d", "Dest"));
+    let answers = [
+        itinerary(vec![leg(Some("a"), o, d, "10:00", "11:30")]),
+        itinerary(vec![leg(Some("b"), o, d, "09:00", "10:20")]),
+        itinerary(vec![leg(Some("c"), o, d, "11:30", "12:10")]),
+    ];
+    assert_eq!(arriving_by(&answers, at("12:00"), mins(30)), (at("08:30"), mins(130)));
+    assert_eq!(arriving_by(&[], at("12:00"), mins(30)), (at("10:30"), mins(90)), "no answer: tolerance and margin");
 }
 
 // ---- hubs ----
@@ -294,13 +334,13 @@ async fn fake_efa(fake: FakeEfa) -> (Efa, Arc<FakeEfa>) {
 async fn windows_are_asked_in_hour_slices() {
     let (motis, fake) =
         fake_motis(FakeMotis::default().route(vec![leg(Some("t"), ("o", "O"), ("d", "D"), "09:30", "10:00")])).await;
-    let found = sliced(&motis, "o", "d", at("08:00"), SignedDuration::from_mins(150)).await.unwrap();
+    let found = sliced(&motis, "o", "d", at("08:00"), SignedDuration::from_mins(150), None).await.unwrap();
     let asked: Vec<(String, String)> = fake.asked().into_iter().map(|(_, _, t, w)| (t, w)).collect();
     let expected = [("08:00", "3600"), ("09:00", "3600"), ("10:00", "3600")].map(|(t, w)| (t.to_owned(), w.to_owned()));
     assert_eq!(asked, expected);
     assert_eq!(found.len(), 2, "unfiltered: the 08:00 and 09:00 slices both see the 09:30 train");
 
-    sliced(&motis, "o", "d", at("08:30"), SignedDuration::ZERO).await.unwrap();
+    sliced(&motis, "o", "d", at("08:30"), SignedDuration::ZERO, None).await.unwrap();
     let asked: Vec<(String, String)> = fake.asked().into_iter().map(|(_, _, t, w)| (t, w)).collect();
     assert_eq!(asked.len(), 4, "an empty window asks one slice");
     assert!(asked.contains(&("08:30".to_owned(), "3600".to_owned())), "{asked:?}");
@@ -337,7 +377,7 @@ fn corridor() -> FakeMotis {
 async fn collect_adds_halves_through_hubs() {
     let (motis, fake) = fake_motis(corridor()).await;
     let q = query(stop("o", "Origin"), stop("d", "Dest"), Vec::new(), 2);
-    let rough = collect(&motis, None, &q).await.unwrap();
+    let rough = collect(&motis, None, &q, None).await.unwrap();
 
     assert_eq!(rough.hubs, ["Hub", "Elsewhere"], "padded answers still show the corridor");
     assert!(rough.warnings.is_empty(), "{:?}", rough.warnings);
@@ -357,6 +397,23 @@ async fn collect_adds_halves_through_hubs() {
     assert_eq!(halves, ["h 08:00 3600", "h 09:00 3600", "x 08:00 3600", "x 09:00 3600"], "hour slices");
 }
 
+// Origin: bug — hunter review on PR #148: with `--fresh` (or no cache) the
+// estimate's request went to Transitous again as the first slice; stand-in corridor.
+#[tokio::test]
+async fn the_estimates_answer_is_the_first_slice_not_asked_again() {
+    let (motis, fake) = fake_motis(corridor()).await;
+    let motis = motis.refreshing(true);
+    let (origin, destination) = (stop("o", "Origin"), stop("d", "Dest"));
+    let found =
+        departures(&motis, &origin, &destination, At::Departure(at("08:00")), SignedDuration::ZERO).await.unwrap();
+    // Earliest arrival 10:00, shortest trip 1:00 (C1 13:00–14:00): 08:00 to 10:00.
+    assert_eq!((found.time, found.span), (at("08:00"), SignedDuration::from_hours(2)));
+    let q = Query { origin, destination, time: found.time, span: found.span, vias: Vec::new(), auto_hubs: 2 };
+    collect(&motis, None, &q, found.first_slice).await.unwrap();
+    let main: Vec<String> = fake.asked().into_iter().filter(|a| (&*a.0, &*a.1) == ("o", "d")).map(|a| a.2).collect();
+    assert_eq!(main, ["08:00", "09:00"], "each slice once, the first being the estimate's");
+}
+
 #[tokio::test]
 async fn the_planners_first_whole_answer_is_kept_even_after_the_window() {
     // Nothing reaches Dest before 13:00 (the last bus has gone); a half to the
@@ -365,12 +422,13 @@ async fn the_planners_first_whole_answer_is_kept_even_after_the_window() {
         .route(vec![leg(Some("C1"), O, X, "13:00", "13:30"), leg(Some("C2"), X, D, "13:40", "14:00")])
         .route(vec![leg(Some("Y1"), O, X, "08:30", "09:00")]);
     let (motis, _) = fake_motis(fake).await;
-    let rough = collect(&motis, None, &query(stop("o", "Origin"), stop("d", "Dest"), Vec::new(), 2)).await.unwrap();
+    let q = query(stop("o", "Origin"), stop("d", "Dest"), Vec::new(), 2);
+    let rough = collect(&motis, None, &q, None).await.unwrap();
     assert_eq!(rough.first, Some((at("13:00"), at("14:00"))));
     assert_eq!(trips(&rough.itineraries), BTreeSet::from(["Y1".to_owned()]), "only the half leaves in the window");
 
     let (motis, _) = fake_motis(corridor()).await;
-    let rough = collect(&motis, None, &query(stop("o", "Origin"), stop("d", "Dest"), Vec::new(), 2)).await.unwrap();
+    let rough = collect(&motis, None, &q, None).await.unwrap();
     assert_eq!(rough.first, Some((at("08:10"), at("10:00"))));
 }
 
@@ -378,7 +436,7 @@ async fn the_planners_first_whole_answer_is_kept_even_after_the_window() {
 async fn failing_hubs_become_warnings_failing_baselines_errors() {
     let (motis, _) = fake_motis(corridor().fail("o", "x")).await;
     let q = query(stop("o", "Origin"), stop("d", "Dest"), Vec::new(), 2);
-    let rough = collect(&motis, None, &q).await.unwrap();
+    let rough = collect(&motis, None, &q, None).await.unwrap();
     assert_eq!(rough.warnings.len(), 1);
     assert!(
         rough.warnings[0].starts_with("hub Elsewhere: ") && rough.warnings[0].contains("500"),
@@ -388,7 +446,7 @@ async fn failing_hubs_become_warnings_failing_baselines_errors() {
     assert!(trips(&rough.itineraries).contains("L1"), "the other hub still counts");
 
     let (motis, _) = fake_motis(corridor().fail("o", "d")).await;
-    assert!(collect(&motis, None, &q).await.is_err());
+    assert!(collect(&motis, None, &q, None).await.is_err());
 }
 
 #[tokio::test]
@@ -419,7 +477,7 @@ async fn efa_is_asked_between_german_stops_and_its_failures_only_warn() {
     )
     .await;
     let q = query(stop(origin.0, origin.1), stop(destination.0, destination.1), Vec::new(), 2);
-    let rough = collect(&motis, Some(&efa), &q).await.unwrap();
+    let rough = collect(&motis, Some(&efa), &q, None).await.unwrap();
 
     assert_eq!(rough.hubs, ["LU Berliner Platz", "København H"]);
     let ids: Vec<&str> = rough.itineraries.iter().flat_map(|i| &i.legs).filter_map(|l| l.trip_id.as_deref()).collect();
@@ -436,4 +494,22 @@ async fn efa_is_asked_between_german_stops_and_its_failures_only_warn() {
     let onward = fake.asked(h, d).len();
     assert_eq!(onward, 4, "08:00 until three hours after the 08:55 arrival");
     assert_eq!(fake.log.lock().unwrap().len(), 2 + 2 * 3 + onward, "failures are retried");
+}
+
+// Origin: bug — an empty planner answer left the box empty, so EFA's journeys
+// were dropped (hunter review); data invented.
+#[tokio::test]
+async fn with_no_planner_answer_efa_journeys_within_tolerance_and_margin_are_kept() {
+    let (motis, _) = fake_motis(FakeMotis::default()).await;
+    let origin = stop("de-DELFI_de:07332:116_G", "Bad Dürkheim");
+    let destination = stop("de-DELFI_de:08222:2417", "Mannheim Hbf");
+    let after = At::Departure(at("08:00"));
+    let found = departures(&motis, &origin, &destination, after, mins(30)).await.unwrap();
+    let (o, d) = ("de:07332:116", "de:08222:2417");
+    let (efa, _) =
+        fake_efa(FakeEfa::default().journey(o, d, 1, "09:13", "10:05").journey(o, d, 2, "09:43", "10:35")).await;
+    let q = Query { origin, destination, time: found.time, span: found.span, vias: Vec::new(), auto_hubs: 0 };
+    let rough = collect(&motis, Some(&efa), &q, found.first_slice).await.unwrap();
+    // 08:00 + 0:30 + the hour's margin: departures until 09:30.
+    assert_eq!(trips(&rough.itineraries), BTreeSet::from(["efa:tram:1:20261024".to_owned()]));
 }

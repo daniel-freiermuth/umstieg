@@ -40,12 +40,6 @@ exclude_re = [
   # A node with no way there or no way on draws nothing either way: the
   # walks and the wait from it need a fitting pair. Only more work.
   "replace \\|\\| with && in Graph<'n>::draw$",
-  # The rounds: going on while one is left with nothing fresh hangs (the
-  # fallbacks' fastest allows any number of trains); one round more rides
-  # nothing new (no fresh boardings after the last), and boarding one train
-  # more than allowed gives ways with too many trains to fit any way on.
-  "replace && with \\|\\| in Graph<'n>::forward$",
-  "replace < with <= in Graph<'n>::forward$",
   # A tail leaving at the node's time is either among the later ones (taken
   # at the node's time) or among the earlier ones (taken as is): the same.
   "replace < with <= in Graph<'n>::board_backward$",

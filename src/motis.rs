@@ -514,14 +514,37 @@ impl Motis {
     /// (MOTIS may pad with later ones). Their trains are drawn, answers from
     /// the cache too.
     pub async fn plan(&self, from: &str, to: &str, time: Timestamp, window: SignedDuration) -> Result<Vec<Itinerary>> {
-        let query = [
+        self.plan_query(&[
             ("fromPlace", from.to_owned()),
             ("toPlace", to.to_owned()),
             ("time", zone::utc_seconds(time)),
             ("searchWindow", window.as_secs().max(0).to_string()),
-        ];
+        ])
+        .await
+    }
+
+    /// Pareto-optimal itineraries arriving within `[time − window, time]`
+    /// (MOTIS may pad with earlier ones), as [`Self::plan`] otherwise.
+    pub async fn plan_arriving(
+        &self,
+        from: &str,
+        to: &str,
+        time: Timestamp,
+        window: SignedDuration,
+    ) -> Result<Vec<Itinerary>> {
+        self.plan_query(&[
+            ("fromPlace", from.to_owned()),
+            ("toPlace", to.to_owned()),
+            ("time", zone::utc_seconds(time)),
+            ("searchWindow", window.as_secs().max(0).to_string()),
+            ("arriveBy", "true".to_owned()),
+        ])
+        .await
+    }
+
+    async fn plan_query(&self, query: &[(&str, String)]) -> Result<Vec<Itinerary>> {
         let key = format!("{}{query:?}", self.base);
-        let text = self.disk.get_or_fetch(&key, self.get_text("/api/v5/plan", &query)).await?;
+        let text = self.disk.get_or_fetch(&key, self.get_text("/api/v5/plan", query)).await?;
         let resp: PlanResponse = serde_json::from_str(&text).context("decoding plan")?;
         self.sketch.draw_all(|| sketch::itineraries(&resp.itineraries));
         Ok(resp.itineraries)

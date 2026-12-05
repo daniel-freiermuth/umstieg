@@ -12,22 +12,18 @@ use crate::reach::{self, Network, Spread};
 use crate::timetable::{CallIdx, FootpathIdx, PerStation, StationIdx, Timetable, TripIdx};
 use crate::usable::{Pieces, Usable};
 
-/// How long after a missed train fallbacks may leave, and how they're bounded.
-pub const WINDOW: SignedDuration = SignedDuration::from_hours(2);
-const EXTRA: SignedDuration = SignedDuration::from_hours(1);
-
 /// What the fallbacks of every change a connection on `network` can make
-/// use: from the change station, connections leaving within `WINDOW` after
-/// the missed train, once there, with any number of changes (the page
-/// prefers fewer; a limit would count the plan's own trains after a rejoin
-/// too, and leave out the way there), missed by up to the search's
-/// `missed_by` as the list's, and at most `EXTRA` above the fastest
-/// connection from there (with every change made; only if none, with missed
-/// ones; never catching the missed train), and that fastest too: the page
-/// bounds the fallbacks it finds by it.
-pub fn drawn(net: &Network<'_>, network: &Usable, missed_by: SignedDuration) -> Result<Pieces> {
+/// use: from the change station, connections leaving after the missed
+/// train, once there, with any number of changes (the page prefers fewer; a
+/// limit would count the plan's own trains after a rejoin too, and leave out
+/// the way there), missed by up to the search's `missed_by` as the list's,
+/// arriving by `extra` after the earliest arrival from there (with every
+/// change made; only if none, with missed ones; never catching the missed
+/// train): the main search's box, from there. The page bounds the fallbacks
+/// it finds the same way.
+pub fn drawn(net: &Network<'_>, network: &Usable, missed_by: SignedDuration, extra: SignedDuration) -> Result<Pieces> {
     let sources = sources(net.tt, network, missed_by)?;
-    reach::from_each(net, &sources, &Spread { window: WINDOW, extra: EXTRA, rides: usize::MAX, missed_by })
+    reach::from_each(net, &sources, &Spread { extra, missed_by })
 }
 
 /// Where and from when fallbacks leave, and the train missed, for every
@@ -75,7 +71,7 @@ fn sources(
                     sources.insert((station, after.max(arrival), run.trip));
                     // After a walk, also from where the next train
                     // leaves (without a walk, the first again). All of them, also what
-                    // walks first: the fastest of those bounds what is listed from there.
+                    // walks first: the earliest arrival of those bounds what is listed from there.
                     sources.insert((call.station, after.max(at), run.trip));
                 }
             }

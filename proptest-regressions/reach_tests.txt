@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 87a2f4e2cad37343e95189cec510bdcb9583cb0456989c75122cdaf3ab41b618 # shrinks to spec = Spec { stations: 5, trips: [(44, [StopSpec { station: 2, run: 0, dwell: 0, delay: 15, cancelled: false, missing: 0 }, StopSpec { station: 4, run: 0, dwell: 0, delay: 0, cancelled: false, missing: 0 }]), (52, [StopSpec { station: 0, run: 0, dwell: 0, delay: 13, cancelled: false, missing: 0 }, StopSpec { station: 2, run: 0, dwell: 0, delay: 0, cancelled: false, missing: 0 }])], walks: [] }, (time, extra, missed_by, arrive) = (59, 0, 6, true)

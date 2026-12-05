@@ -1,6 +1,6 @@
 //! Rough routes from MOTIS, plus an EFA journey planner for local legs where
 //! stops are German. They decide which stations and trains the timetable
-//! covers; the connections themselves are enumerated later.
+//! covers; the connections themselves are found later.
 
 use std::collections::{HashMap, HashSet};
 
@@ -11,6 +11,7 @@ use jiff::{SignedDuration, Timestamp};
 use crate::checked;
 use crate::efa::{self, Efa};
 use crate::motis::{Itinerary, Leg, Motis, Stop};
+use crate::reach::At;
 
 /// How far past the latest hub arrival we look for onward connections.
 const ONWARD_WINDOW: SignedDuration = SignedDuration::from_hours(3);
@@ -18,23 +19,101 @@ const ONWARD_WINDOW: SignedDuration = SignedDuration::from_hours(3);
 const EARLIER_ONWARD: SignedDuration = SignedDuration::from_hours(2);
 /// Width of the departure slices the planner is asked for separately.
 const SLICE: SignedDuration = SignedDuration::from_hours(1);
-/// EFA answers with several trips per request; ask it this often across a window.
+/// EFA answers with several trips per request; ask it this often across the departures.
 const EFA_STEP: SignedDuration = SignedDuration::from_hours(1);
+/// How much further the rough routes reach than the time box the planner's
+/// answers suggest: the exact box comes from the timetable built from them,
+/// and its earliest arrival can be later than the planner's (a change it
+/// plans that live data breaks), its latest departure earlier. A box
+/// reaching beyond that margin may miss a little at its far end.
+const MARGIN: SignedDuration = SignedDuration::from_hours(1);
 
 pub struct Query {
     pub origin: Stop,
     pub destination: Stop,
+    /// The departures the rough routes cover: from `time` for `span`.
     pub time: Timestamp,
-    pub window: SignedDuration,
+    pub span: SignedDuration,
     /// Hubs forced by the user, tried in addition to automatic ones.
     pub vias: Vec<Stop>,
     pub auto_hubs: usize,
 }
 
+/// The departures the rough routes cover: from `time` for `span`.
+pub struct Departures {
+    pub time: Timestamp,
+    pub span: SignedDuration,
+    /// Leaving after a time, the planner's answer the estimate came from is
+    /// the one [`collect`] would ask first (the hour from `time`): it is
+    /// passed on, not asked again. Arriving by a time it answered another
+    /// question (`arriveBy`).
+    pub first_slice: Option<Vec<Itinerary>>,
+}
+
+/// The departures that can be in the time box `at` and `extra` give,
+/// estimated from the planner's answers about `at`. Leaving after A: from A
+/// until E + extra + `MARGIN` less the shortest travel time, E the planner's
+/// earliest arrival. Arriving by B: from L − extra − `MARGIN`, L the
+/// planner's latest departure still arriving by B, until B less the shortest
+/// travel time. With no such answer, the tolerance and margin after A (before
+/// B): EFA may know services the planner misses.
+pub async fn departures(
+    motis: &Motis,
+    origin: &Stop,
+    destination: &Stop,
+    at: At,
+    extra: SignedDuration,
+) -> Result<Departures> {
+    Ok(match at {
+        At::Departure(after) => {
+            let answers = motis.plan(&origin.id, &destination.id, after, SLICE).await?;
+            Departures { time: after, span: leaving_after(&answers, after, extra), first_slice: Some(answers) }
+        }
+        At::Arrival(by) => {
+            let answers = motis.plan_arriving(&origin.id, &destination.id, by, SLICE).await?;
+            let (time, span) = arriving_by(&answers, by, extra);
+            Departures { time, span, first_slice: None }
+        }
+    })
+}
+
+/// When an itinerary leaves and arrives.
+fn ends(i: &Itinerary) -> Option<(Timestamp, Timestamp)> {
+    Some((i.legs.first()?.start_time, i.legs.last()?.end_time))
+}
+
+/// How long after `after` departures can be in the box, by the `answers`
+/// leaving then or later; none: the tolerance and margin after it.
+fn leaving_after(answers: &[Itinerary], after: Timestamp, extra: SignedDuration) -> SignedDuration {
+    let spans: Vec<(Timestamp, Timestamp)> = answers.iter().filter_map(ends).filter(|s| s.0 >= after).collect();
+    let (Some(earliest), Some(shortest)) =
+        (spans.iter().map(|s| s.1).min(), spans.iter().map(|s| s.1.duration_since(s.0)).min())
+    else {
+        return extra.saturating_add(MARGIN);
+    };
+    // Saturating: a box beyond representable time ends there.
+    let end = checked::earlier_or_min(checked::later_or_max(earliest, extra.saturating_add(MARGIN)), shortest);
+    end.duration_since(after).max(SignedDuration::ZERO)
+}
+
+/// The departures that can be in the box, by the `answers` arriving by `by`;
+/// none: those within the tolerance and margin before it.
+fn arriving_by(answers: &[Itinerary], by: Timestamp, extra: SignedDuration) -> (Timestamp, SignedDuration) {
+    let spans: Vec<(Timestamp, Timestamp)> = answers.iter().filter_map(ends).filter(|s| s.1 <= by).collect();
+    let reach = extra.saturating_add(MARGIN);
+    let (Some(latest), Some(shortest)) =
+        (spans.iter().map(|s| s.0).max(), spans.iter().map(|s| s.1.duration_since(s.0)).min())
+    else {
+        return (checked::earlier_or_min(by, reach), reach);
+    };
+    let from = checked::earlier_or_min(latest, reach);
+    (from, checked::earlier_or_min(by, shortest).duration_since(from).max(SignedDuration::ZERO))
+}
+
 pub struct Rough {
     pub itineraries: Vec<Itinerary>,
-    /// When the planner's first answer leaves and arrives, in the window or
-    /// after it (the last bus may have gone).
+    /// When the planner's first answer leaves and arrives, in the departures
+    /// asked for or after them (the last bus may have gone).
     pub first: Option<(Timestamp, Timestamp)>,
     pub hubs: Vec<String>,
     pub warnings: Vec<String>,
@@ -42,20 +121,27 @@ pub struct Rough {
 
 /// The planner's answers plus origin→hub and hub→destination halves for hubs
 /// taken from those answers. Halves reach trains the planner never combines.
-/// With an EFA planner, the halves are also asked there.
-pub async fn collect(motis: &Motis, efa: Option<&Efa>, q: &Query) -> Result<Rough> {
-    let answers = sliced(motis, &q.origin.id, &q.destination.id, q.time, q.window).await?;
+/// With an EFA planner, the halves are also asked there. `first_slice`: the
+/// planner's answer for the hour from `q.time` between origin and
+/// destination, if already asked ([`Departures::first_slice`]).
+pub async fn collect(
+    motis: &Motis,
+    efa: Option<&Efa>,
+    q: &Query,
+    first_slice: Option<Vec<Itinerary>>,
+) -> Result<Rough> {
+    let answers = sliced(motis, &q.origin.id, &q.destination.id, q.time, q.span, first_slice).await?;
     // Later departures the planner pads with still show the corridor, which
-    // matters when only local services (missing in Transitous) run in the window.
+    // matters when only local services (missing in Transitous) run in the span.
     let hubs = pick_hubs(&answers, q);
-    let first = answers.iter().filter_map(|i| Some((i.legs.first()?.start_time, i.legs.last()?.end_time))).min();
-    let baseline = departing(answers, q.time, q.window);
+    let first = answers.iter().filter_map(ends).min();
+    let baseline = departing(answers, q.time, q.span);
     let halves = join_all(hubs.iter().map(|hub| via_hub(motis, efa, q, hub))).await;
 
     let mut itineraries = baseline;
     let mut warnings = Vec::new();
     if let (Some(efa), Some(from), Some(to)) = (efa, efa::dhid(&q.origin.id), efa::dhid(&q.destination.id)) {
-        itineraries.extend(efa_window(efa, &from, &to, q.time, q.window, &mut warnings).await);
+        itineraries.extend(efa_window(efa, &from, &to, q.time, q.span, &mut warnings).await);
     }
     for (hub, result) in hubs.iter().zip(halves) {
         match result {
@@ -111,12 +197,12 @@ fn pick_hubs(baseline: &[Itinerary], q: &Query) -> Vec<Stop> {
 
 async fn via_hub(motis: &Motis, efa: Option<&Efa>, q: &Query, hub: &Stop) -> Result<(Vec<Itinerary>, Vec<String>)> {
     let mut notes = Vec::new();
-    // Sliced like the other requests: one wide window would lose earlier
+    // Sliced like the other requests: one wide request would lose earlier
     // departures that a later one matches on arrival.
-    let mut first = departing(sliced(motis, &q.origin.id, &hub.id, q.time, q.window).await?, q.time, q.window);
+    let mut first = departing(sliced(motis, &q.origin.id, &hub.id, q.time, q.span, None).await?, q.time, q.span);
     let (origin, at_hub, destination) = (efa::dhid(&q.origin.id), efa::dhid(&hub.id), efa::dhid(&q.destination.id));
     if let (Some(efa), Some(o), Some(h)) = (efa, &origin, &at_hub) {
-        first.extend(efa_window(efa, o, h, q.time, q.window, &mut notes).await);
+        first.extend(efa_window(efa, o, h, q.time, q.span, &mut notes).await);
     }
     let arrivals = first.iter().filter_map(|i| i.legs.last().map(|l| l.end_time));
     let (Some(lo), Some(hi)) = (arrivals.clone().min(), arrivals.max()) else {
@@ -128,7 +214,7 @@ async fn via_hub(motis: &Motis, efa: Option<&Efa>, q: &Query, hub: &Stop) -> Res
     let from = checked::earlier_or_min(lo, EARLIER_ONWARD).max(q.time);
     // A window: saturating only widens it past anything a feed answers.
     let onward = hi.duration_since(from).saturating_add(ONWARD_WINDOW);
-    let second = departing(sliced(motis, &hub.id, &q.destination.id, from, onward).await?, from, onward);
+    let second = departing(sliced(motis, &hub.id, &q.destination.id, from, onward, None).await?, from, onward);
     first.extend(second);
     if let (Some(efa), Some(h), Some(d)) = (efa, &at_hub, &destination) {
         first.extend(efa_window(efa, h, d, from, onward, &mut notes).await);
@@ -160,17 +246,20 @@ async fn efa_window(
 /// 378 at Mannheim vs. 08:03 ICE 774, both reaching Göteborg at 22:05). Such
 /// earlier departures are the buffer-rich alternatives this tool is about, so
 /// the window is asked for in slices: each slice keeps its own best departures.
-/// Answers are unfiltered: MOTIS pads them with later departures.
+/// Answers are unfiltered: MOTIS pads them with later departures. `first`:
+/// the answer for the first slice, if already asked.
 async fn sliced(
     motis: &Motis,
     from: &str,
     to: &str,
     time: Timestamp,
     window: SignedDuration,
+    first: Option<Vec<Itinerary>>,
 ) -> Result<Vec<Itinerary>> {
     let starts = starts(time, window, SLICE);
-    let slices = futures::future::try_join_all(starts.iter().map(|&t| motis.plan(from, to, t, SLICE))).await?;
-    Ok(slices.into_iter().flatten().collect())
+    let asked = starts.iter().skip(usize::from(first.is_some())).map(|&t| motis.plan(from, to, t, SLICE));
+    let slices = futures::future::try_join_all(asked).await?;
+    Ok(first.into_iter().chain(slices).flatten().collect())
 }
 
 /// Request times `step` apart across the window, the first at its start even
