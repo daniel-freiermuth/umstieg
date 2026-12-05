@@ -21,6 +21,6 @@
     "isolatedModules": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["*.ts"],
+  "include": ["*.ts", "*.svelte"],
   "exclude": ["*.test.ts", "*.config.ts", "build.ts"]
 }

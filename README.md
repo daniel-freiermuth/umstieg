@@ -23,10 +23,19 @@ see the best connections through it.
 ## Quick start
 
 ```sh
-cargo build --release
+just build                                        # npm ci, the pages, then cargo build --release
 target/release/umstieg serve                      # http://127.0.0.1:8080/
 target/release/umstieg serve --addr 127.0.0.1:8765 --parallel 1 --contact you@example.org
 ```
+
+Building needs Rust (pinned in `rust-toolchain.toml`), Node with npm, and
+[just](https://just.systems). `just build` installs the pages' dependencies
+as `web/package-lock.json` pins them (`npm ci` in `web/`, skipped while
+`web/node_modules` is newer than the lock file), bundles the pages' scripts
+into `web/dist/` (not committed), then runs `cargo build --release --locked`.
+The binary embeds the bundles, so it is all a server needs: to deploy, build
+it where Node is and copy `target/release/umstieg` over. Without the bundles,
+`cargo build` stops with "web/dist is missing: run `just web`".
 
 `--parallel` is how many searches run at once (default 1); more wait their
 turn, as each loads Transitous and the DB quota. `--contact` (or
@@ -109,7 +118,20 @@ stations, the requests sent, and where the data comes from.
 The mouse wheel zooms around the pointer (`Shift`: time only, `Alt`: height
 only), dragging pans, two fingers on a touch screen zoom (spread sideways:
 time, up and down: height), double-click or "Reset zoom" shows everything
-again. On a phone the plot sits above the lists.
+again.
+
+On a wide screen (from 900 px) the panel with the list stands left of the
+plot, at 30 % of the width. Drag the divider between them to resize (or
+focus it and use the arrow keys); dragged to an edge, that side closes, and
+the divider's ‹ › buttons widen the plot or the panel to the whole width
+and back. The browser remembers the split. On a narrow screen (a phone)
+the plot fills the width and the panel is a sheet below it: drag its handle
+up or down, or tap it, for the title only, half or the whole height.
+
+On a touch screen, where nothing hovers, the first tap on a line or station
+name shows what hovering would (the highlight and the tooltip), a second
+tap on it picks it, and a tap on the background clears both. A tap on a
+connection in the list selects it.
 
 The station height is chosen in the page (`Height`). Stations without a
 height in a metric (no coordinates for the distance ones, goal unreachable)
@@ -128,7 +150,7 @@ away from the goal goes up (e.g. København → Malmö on the way to Göteborg).
 
 ### The list
 
-The side panel lists the best connections, feasible ones first, each by
+The panel lists the best connections, feasible ones first, each by
 departure; hovering one previews it, clicking selects it. A connection reads,
 e.g.:
 
@@ -148,7 +170,7 @@ list shows one; a pick of the other finds that.
 ### Picks
 
 Clicking a line (a train between two stops, a wait at a moment, a walk) or a
-station name picks it: picks are shown at the top of the side panel, marked
+station name picks it: picks are shown under the panel's title, marked
 with an orange band, and clicking a pick (or its line again) removes it. The
 list then shows the best connections passing every pick, also ones beaten
 overall (marked so): picking ICE 593 Ulm → Augsburg lists the 09:21 via
@@ -158,7 +180,14 @@ the background clears picks and selection.
 
 The page finds these connections itself, over the drawn network, which holds
 every connection within the limits; how, and by which rules, is in
-[ARCHITECTURE.md](ARCHITECTURE.md).
+[ARCHITECTURE.md](ARCHITECTURE.md). It searches in the background: the
+plot, the picks and their highlight show at once, and while the list (on
+load, after a pick) or a selected connection's fallbacks are being found the
+panel says "Finding connections…" (or "Finding the fallbacks…"), with a
+light running under its title. Picking on meanwhile is fine: only the
+latest picks' list is shown. Should a search fail, the panel says so where
+its answer would be; picking again, or selecting the connection again,
+runs it again.
 
 ### Hovering
 
@@ -427,36 +456,61 @@ search with an error, internal bounds saturate (`src/checked.rs`), and form
 limits are range-checked.
 
 The pages' scripts are TypeScript in `web/` (`plot.ts`, `form.ts`,
-`progress.ts` and the modules they share; templates next to them), bundled by
-Vite (`web/build.ts`: one build per page, so each is a single self-contained,
-unminified ES module) into `web/dist/`, which is committed and embedded by the
-binary — building umstieg needs no Node. After changing them: `cd web &&
-npm install` once, then `just web`. `just check` also type-checks them
-(`strict` plus `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes` &
-co.), lints with typescript-eslint's `strictTypeChecked` and
-`stylisticTypeChecked`, checks Prettier formatting and that `web/dist`
-matches a fresh bundle. No `any`, no type assertions, and `unknown` only
-where `decode.ts` checks `JSON.parse`'s output: all server data is decoded
-field by field.
+`progress.ts` and the modules they share; templates next to them), with
+the plot page below its header as [Svelte 5](https://svelte.dev) components
+(`web/*.svelte`, runes mode: the layout in `Shell.svelte` and `layout.ts`,
+the panel, tooltip and ⓘ card; their state in `web/ui.svelte.ts`, written
+by `plot.ts`, which still draws the SVG itself), bundled by Vite
+(`web/vite.config.ts`, `web/build.ts`: one build per page, so each is a
+single self-contained, minified ES module, the components' styles injected
+by it) into `web/dist/`, which the binary
+embeds. `web/dist/` is not committed: `just web` builds it (after `just
+web-deps`: `npm ci` unless `web/node_modules` is newer than the lock file),
+`just build` builds it and then the release binary, and
+`build.rs` stops a Rust build without it. Source maps lie next to the
+bundles (`plot.js.map`, …), not referenced by them and not embedded: load
+one into the browser's developer tools to read a minified stack trace.
+`just check` builds the bundles first, then also type-checks the scripts
+and components (`svelte-check`: `strict` plus `noUncheckedIndexedAccess`,
+`exactOptionalPropertyTypes` & co.), lints both with typescript-eslint's
+`strictTypeChecked` and `stylisticTypeChecked` and eslint-plugin-svelte's
+recommended rules, checks Prettier formatting (`prettier-plugin-svelte`)
+and that no bundle contains `</script`. No `any`, no type assertions, and
+`unknown` only where `decode.ts` checks `JSON.parse`'s output: all server
+data is decoded field by field.
+
+`cd web && npm run dev` starts Vite's dev server (http://localhost:5173/)
+in front of a running `umstieg serve` (`UMSTIEG=http://127.0.0.1:8080`, the
+default). The pages are templates umstieg fills in with their data, so the
+dev server asks umstieg for every page (`/`, `/search`) and swaps the
+bundle inlined into it (`<script type="module" data-entry="plot">`) for the
+live entry module (`/plot.ts`), adding Vite's client: editing a script
+reloads the page, editing a component updates it in place. What the pages
+fetch (`/stops`, `/job/…/status`) passes through. A search's plot thus
+comes from umstieg as is, data included; the templates (`web/*.html`) and
+`web/theme.css` are embedded in the binary, so changes to them show after
+rebuilding and restarting umstieg.
 
 Tests: `cargo nextest run` (or `cargo test`) for the Rust code, `cd web && npx
 vitest run` (Vitest) for the page logic; both are part of `just check`. Unit tests sit next
 to each module (`src/<module>_tests.rs`, `web/<module>.test.ts`), with
 timetables written as small tables (`src/testkit.rs`) and trimmed real
 answers of the APIs in `testdata/`; property tests compare the reachability
-passes and McRAPTOR against brute force on random timetables.
+passes and McRAPTOR against brute force on random timetables. Components
+are tested rendered into jsdom with
+[Testing Library](https://testing-library.com/docs/svelte-testing-library/intro)
+(`web/InfoCard.test.ts`; such a test file starts with
+`// @vitest-environment jsdom`, the others run in Node).
 `src/e2e_tests.rs` runs whole searches and the server's web front end
 against local stand-ins for Transitous, EFA and the DB API — no test touches
 the network or the user's caches. `just coverage` reports line coverage.
 
 CI (`.github/workflows/ci.yml`) runs the same `just` recipes on every push to
 `main` and every pull request, one job each: rustfmt, clippy, tests, rustdoc,
-web (TypeScript, ESLint, Prettier, Vitest, `web/dist` up to date) and
-coverage (summary on the run page, lcov as artifact). The Rust toolchain is
-pinned in `rust-toolchain.toml`, Vite and Vitest in `web/package-lock.json`.
-There is no dev server yet: the pages are templates the server fills in. When
-they move to Svelte, `npm run dev` will run Vite's dev server with hot reload,
-proxying the data endpoints to a running `umstieg serve`.
+web (TypeScript, ESLint, Prettier, Vitest, the bundles) and coverage (summary
+on the run page, lcov as artifact); each job compiling Rust bundles the pages
+first. The Rust toolchain is pinned in `rust-toolchain.toml`, Vite, Svelte
+and Vitest in `web/package-lock.json`.
 
 Pull requests also pass a mutation gate (`.github/workflows/mutants.yml`),
 informed by the diff: a mutant — a small change like `<` → `<=` — in a line

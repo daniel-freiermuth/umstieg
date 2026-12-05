@@ -1,6 +1,8 @@
-// Strictest typescript-eslint presets, type-aware.
+// Strictest typescript-eslint presets, type-aware, for the TypeScript and the
+// Svelte components alike.
 import js from "@eslint/js";
 import { defineConfig } from "eslint/config";
+import svelte from "eslint-plugin-svelte";
 import tseslint from "typescript-eslint";
 
 export default defineConfig(
@@ -8,8 +10,11 @@ export default defineConfig(
   js.configs.recommended,
   tseslint.configs.strictTypeChecked,
   tseslint.configs.stylisticTypeChecked,
+  svelte.configs.recommended,
   {
-    languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } },
+    languageOptions: {
+      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname, extraFileExtensions: [".svelte"] },
+    },
     rules: {
       eqeqeq: "error",
       "no-console": "error",
@@ -24,6 +29,13 @@ export default defineConfig(
         { types: { unknown: "Decode JSON with decode.ts; nothing else is untyped." } },
       ],
     },
+  },
+  // Components: their <script lang="ts"> through typescript-eslint's parser;
+  // undefined names are TypeScript's to find, as in .ts files.
+  {
+    files: ["*.svelte", "*.svelte.ts"],
+    languageOptions: { parserOptions: { parser: tseslint.parser } },
+    rules: { "no-undef": "off" },
   },
   // The one place unchecked input (JSON.parse) is looked at.
   { files: ["decode.ts"], rules: { "@typescript-eslint/no-restricted-types": "off" } },

@@ -9,13 +9,13 @@
       body {
         font-size: 13px;
         line-height: 1.4;
-        display: grid;
-        grid-template-columns: 1fr 340px;
-        grid-template-rows: auto 1fr;
+        display: flex;
+        flex-direction: column;
         height: 100vh;
+        height: 100dvh;
       }
       header {
-        grid-column: 1 / 3;
+        flex: none;
         padding: 10px 16px;
         border-bottom: 1px solid var(--grid);
         display: flex;
@@ -52,204 +52,6 @@
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        color: var(--muted);
-      }
-      #plot {
-        position: relative;
-        background: var(--bg);
-        overflow: hidden;
-        cursor: grab;
-        user-select: none;
-        /* Touch pans and pinches the plot, not the page. */
-        touch-action: none;
-      }
-      #plot:active {
-        cursor: grabbing;
-      }
-      aside {
-        border-left: 1px solid var(--grid);
-        background: var(--panel);
-        overflow: auto;
-        padding: 12px 14px;
-      }
-      aside h2 {
-        font-size: 11px;
-        font-weight: 600;
-        text-transform: uppercase;
-        letter-spacing: 0.06em;
-        color: var(--muted);
-        margin: 18px 0 8px;
-        padding-top: 14px;
-        border-top: 1px solid var(--grid);
-      }
-      aside h2:first-of-type {
-        margin-top: 4px;
-        padding-top: 0;
-        border-top: 0;
-      }
-      .missed-label {
-        color: var(--warn);
-        font-size: 11px;
-        margin: 10px 0 4px;
-      }
-      #details {
-        white-space: pre-wrap;
-        font-size: 12px;
-      }
-      #details .fb {
-        color: var(--accent);
-      }
-      .pick {
-        display: flex;
-        gap: 6px;
-        align-items: baseline;
-        padding: 4px 8px;
-        margin-bottom: 4px;
-        border-radius: 8px;
-        border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--grid));
-        background: color-mix(in srgb, var(--accent) 10%, var(--bg));
-        font-size: 12px;
-        cursor: pointer;
-      }
-      .pick .x {
-        margin-left: auto;
-        color: var(--muted);
-      }
-      .pick:hover .x {
-        color: var(--warn);
-      }
-      .pick-hint {
-        color: var(--muted);
-        font-size: 11px;
-        margin: 2px 0 4px;
-      }
-      #tip {
-        position: absolute;
-        pointer-events: none;
-        background: var(--panel);
-        border: 1px solid var(--grid);
-        border-radius: 10px;
-        padding: 8px 10px;
-        max-width: 560px;
-        font-size: 12px;
-        display: none;
-        box-shadow: var(--shadow);
-      }
-      #tip b {
-        display: block;
-      }
-      /* How to read and use the plot: a button in the corner, opening on hover (or tap).
-         It spans the plot's height so the card can scroll within it, but only the
-         button and the open card take the pointer: closed, the plot is all the plot's. */
-      .info {
-        position: absolute;
-        top: 10px;
-        right: 12px;
-        bottom: 10px;
-        display: flex;
-        flex-direction: column;
-        align-items: flex-end;
-        cursor: default;
-        user-select: text;
-        pointer-events: none;
-      }
-      .info-btn {
-        position: relative;
-        flex-shrink: 0;
-        pointer-events: auto;
-        width: 28px;
-        height: 28px;
-        padding: 0;
-        border-radius: 50%;
-        border: 1px solid var(--grid);
-        background: var(--panel);
-        color: var(--muted);
-        font:
-          italic 600 15px/1 Georgia,
-          "Times New Roman",
-          serif;
-        box-shadow: var(--shadow);
-        cursor: pointer;
-        transition:
-          color 0.15s,
-          border-color 0.15s;
-      }
-      .info:hover .info-btn,
-      .info.open .info-btn,
-      .info-btn:focus-visible {
-        color: var(--accent);
-        border-color: color-mix(in srgb, var(--accent) 50%, var(--grid));
-      }
-      .info-body {
-        width: min(380px, calc(100vw - 48px));
-        min-height: 0;
-        overflow: auto;
-        margin-top: 6px;
-        padding: 12px 14px;
-        border: 1px solid var(--grid);
-        border-radius: 12px;
-        background: color-mix(in srgb, var(--panel) 92%, transparent);
-        backdrop-filter: blur(6px);
-        box-shadow: var(--shadow);
-        font-size: 12px;
-        line-height: 1.45;
-        opacity: 0;
-        visibility: hidden;
-        transform: translateY(-4px);
-        transition:
-          opacity 0.15s,
-          transform 0.15s,
-          visibility 0.15s;
-      }
-      /* While open, across the gap below the button, so moving onto the card keeps it open. */
-      .info:hover .info-btn::after,
-      .info.open .info-btn::after {
-        content: "";
-        position: absolute;
-        top: 100%;
-        right: -1px;
-        width: min(380px, calc(100vw - 48px));
-        height: 8px;
-      }
-      /* Not on the button's focus: clicking it again must close the card. */
-      .info:hover .info-body,
-      .info-body:focus-within,
-      .info.open .info-body {
-        opacity: 1;
-        visibility: visible;
-        transform: none;
-        pointer-events: auto;
-      }
-      .info h3 {
-        font-size: 11px;
-        font-weight: 600;
-        text-transform: uppercase;
-        letter-spacing: 0.06em;
-        color: var(--muted);
-        margin: 12px 0 6px;
-      }
-      .info h3:first-child {
-        margin-top: 0;
-      }
-      .info ul {
-        list-style: none;
-        margin: 0;
-        padding: 0;
-      }
-      .info li {
-        display: flex;
-        gap: 8px;
-        align-items: baseline;
-        margin: 3px 0;
-      }
-      .info li svg {
-        flex-shrink: 0;
-        align-self: center;
-      }
-      .info p {
-        margin: 0 0 4px;
-      }
-      .info .muted {
         color: var(--muted);
       }
       svg {
@@ -376,38 +178,9 @@
         stroke-linecap: round;
         pointer-events: none;
       }
-      .candidate {
-        padding: 4px 6px;
-        border-radius: 4px;
-        cursor: pointer;
-      }
-      .candidate .unlisted {
-        color: var(--muted);
-        font-size: 11px;
-      }
-      .candidate:hover,
-      .candidate.on {
-        background: var(--grid);
-      }
-      .candidate .route {
-        color: var(--muted);
-        font-size: 11px;
-      }
-      .back {
-        color: var(--accent);
-        cursor: pointer;
-        display: block;
-        margin-bottom: 6px;
-      }
-      /* Phones: the plot over the lists, the page scrolls. */
+      /* Narrow: the header wraps; below it, the shell's plot and sheet. */
       @media (max-width: 760px) {
-        body {
-          grid-template-columns: 1fr;
-          grid-template-rows: auto 65vh auto;
-          height: auto;
-        }
         header {
-          grid-column: 1;
           flex-wrap: wrap;
           gap: 8px 14px;
         }
@@ -424,11 +197,10 @@
           flex-basis: 100%;
           order: 2;
         }
-        aside {
-          border-left: 0;
-          border-top: 1px solid var(--grid);
-          overflow: visible;
-        }
+      }
+      #shell {
+        flex: 1;
+        min-height: 0;
       }
     </style>
   </head>
@@ -448,24 +220,12 @@
         <button id="reset" class="btn" title="Or double-click the plot">Reset zoom</button>
       </div>
     </header>
-    <div id="plot">
-      <div id="tip"></div>
-      <div id="info" class="info">
-        <button id="info-btn" class="info-btn" type="button" aria-label="How to read the plot" aria-expanded="false">
-          i
-        </button>
-        <div id="legend" class="info-body"></div>
-      </div>
-    </div>
-    <aside>
-      <div id="picks"></div>
-      <h2 id="panel-title">Selection</h2>
-      <div id="details"></div>
-    </aside>
+    <!-- The panel, the divider or sheet, the plot (Shell.svelte). -->
+    <main id="shell"></main>
     <script id="data" type="application/json">
       /*__DATA__*/
     </script>
-    <script type="module">
+    <script type="module" data-entry="plot">
       /*__SCRIPT__*/
     </script>
   </body>

@@ -1849,17 +1849,15 @@ test("fallbacks of several changes come working first, then the missed ones unde
     missed,
   });
   // As a wait shared by two changes holds them: the first change's, then the second's.
-  const lines = fallbackLines(
-    [f("A", false), f("B ✗", true), f("C", false), f("D ✗", true)],
-    "waits",
-    (text, label) => (label ? `[${text}]` : text) + "\n",
+  const lines = fallbackLines([f("A", false), f("B ✗", true), f("C", false), f("D ✗", true)], "waits", (text, label) =>
+    label ? `[${text}]` : text,
   );
-  expect(lines.split("\n").filter(Boolean)).toEqual([
+  expect(lines).toEqual([
     "• A · arrive 10:00",
     "• C · arrive 10:00",
     "[waits]",
     "• B ✗ · arrive 10:00",
     "• D ✗ · arrive 10:00",
   ]);
-  expect(fallbackLines([f("A", false)], "waits", (text) => text)).toBe("• A · arrive 10:00");
+  expect(fallbackLines([f("A", false)], "waits", (text) => text)).toEqual(["• A · arrive 10:00"]);
 });

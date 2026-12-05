@@ -1,3 +1,6 @@
+import { flushSync, mount } from "svelte";
+import Shell from "./Shell.svelte";
+import { trainColor } from "./color";
 import { type Detail, type Fallback, type Piece, type Row, applyHeights, decodeData, extent, load } from "./data";
 import { parseJson } from "./decode";
 import { byId } from "./dom";
@@ -17,9 +20,12 @@ import {
 } from "./geometry";
 import type { Connection, Need } from "./model";
 import { type Drawn, type ListKey, duration, header, inListOrder, piecesOf, route, signature } from "./connections";
-import { Fallbacks, arrive, fallbackLines, transfers } from "./fallback";
+import { arrive, fallbackLines, transfers } from "./fallback";
+import { Lanes, type Reply } from "./lanes";
 import { type Narrowed, type Picked, atHeights, narrow, pinAfter, reachedOver, toggle } from "./picks";
-import { beats, bestConnections } from "./raptor";
+import { beats } from "./raptor";
+import { type Answer, type Ask, type ToWorker, clockIn } from "./search";
+import SearchWorker from "./search.worker?worker&inline";
 import {
   type Reach,
   type Ride,
@@ -35,6 +41,7 @@ import {
 } from "./reach";
 import { againIn } from "./hover";
 import { entry, item } from "./util";
+import { type Note, type PanelActions, legend, panel, tip } from "./ui.svelte";
 
 // What the mouse is over: a line, a station, a fallback.
 interface Hover {
@@ -89,14 +96,7 @@ interface View {
 }
 
 const D = load(decodeData(parseJson(byId("data", HTMLScriptElement).text), "data"));
-const clockFmt = new Intl.DateTimeFormat("en-GB", {
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-  timeZone: D.tz,
-  timeZoneName: "short",
-});
-const clock = (ms: number): string => clockFmt.format(ms);
+const clock = clockIn(D.tz);
 /** When connection `i` leaves: the earliest point of its pieces. */
 const departureOf = (i: number): number =>
   Math.min(...item(D.chains, i).pieces.map((pi) => item(D.pieces, pi).raw[0]?.[0] ?? Infinity));
@@ -109,50 +109,95 @@ const listKey = (i: number): ListKey => ({
   departure: departureOf(i),
   arrival: arrivalOf(i),
 });
-/** Fallbacks of the connections, over the network (which holds every fallback's stretches). */
-const alternatives = new Fallbacks({
-  pieces: D.pieces,
-  network: D.network,
-  limits: D.limits,
-  names: D.names,
-  trips: D.trips,
-  clock,
+/**
+ * The searches (McRAPTOR for the list and the picks, the selection's
+ * fallbacks) run in a worker (search.worker.ts), so the page stays
+ * responsive while they do. Each lane takes only the answer to its latest
+ * request: "list" (the best connections, once), "picks" (the best through
+ * the picks), "detail" (the selection's fallbacks). A search that fails says
+ * so where its answer would show, until asked again.
+ */
+const worker = new SearchWorker();
+const lanes = new Lanes<Ask, Answer>((request) => {
+  worker.postMessage({ kind: "ask", ...request } satisfies ToWorker);
 });
+worker.addEventListener("message", (e: MessageEvent<Reply<Answer>>) => {
+  lanes.receive(e.data);
+});
+// The worker failing outside a search (it could not start, say): no answer awaited will come.
+worker.addEventListener("error", (e) => {
+  lanes.failAll(e.message);
+});
+worker.postMessage({
+  kind: "ground",
+  ground: {
+    pieces: D.pieces.map(({ kind, trip, raw, skips, setdowns, span }) => ({ kind, trip, raw, skips, setdowns, span })),
+    network: D.network,
+    limits: D.limits,
+    names: D.names,
+    trips: D.trips,
+    tz: D.tz,
+  },
+} satisfies ToWorker);
 
 /** Each connection as found, by its index in `D.chains`: its route and fallbacks are worked out when shown. */
 const found: Connection[] = [];
 const bySignature = new Map<string, number>();
 /**
  * The best connections, feasible first, each by departure: what the panel
- * lists without picks. They come first in `D.chains`; those found through
- * picks follow.
+ * lists without picks, null until found. They come first in `D.chains`
+ * (`nListed` of them); those found through picks follow.
  */
-const listed = inListOrder(bestConnections(D.pieces, D.network, D.limits, []).map(chainOf), listKey);
-const LISTED = D.chains.length;
+let listed: number[] | null = null;
+let nListed = 0;
+/** Why the list's search failed, if it did. */
+let listFailed: string | null = null;
 
 /** Connections listed in the panel at most. */
 const MAX_LISTED = 200;
 const routeOf = (i: number): string => route(item(found, i), D.names, D.trips, D.limits.minTransfer, clock);
-/** The connection's route and fallbacks per change (over the network, which holds every fallback's stretches), worked out when first shown. */
-function detailOf(i: number): Detail {
+/** The connection whose fallbacks were asked for last. */
+let detailAsked: number | null = null;
+/** The connection whose fallbacks' search failed, and why: asked again once it is selected again. */
+let detailFailed: { i: number; why: string } | null = null;
+/**
+ * The connection's route and fallbacks per change (over the network, which
+ * holds every fallback's stretches), asked of the worker when first shown:
+ * null until they come, or if their search failed (`detailFailed`).
+ */
+function detailOf(i: number): Detail | null {
   const known = D.details.get(i);
   if (known) return known;
+  if (detailFailed?.i === i || (detailAsked === i && lanes.pending("detail"))) return null;
+  detailAsked = i;
+  detailFailed = null;
   const c = item(found, i);
-  const changes = transfers(c).map((t, change) => ({
-    at: item(D.names, t.station),
-    fallbacks: alternatives.forChange(c, change).map((a) => ({
-      at: item(D.names, a.station),
-      line: a.line,
-      pieces: a.pieces.map(addPiece),
-      arrive: arrive(a.lands, c.arrival, clock),
-      missed: a.missed,
-    })),
-  }));
-  const detail = { route: routeOf(i), changes };
-  D.details.set(i, detail);
-  // The fallbacks' pieces drawn at the chosen heights.
-  applyHeights(D, metricIndex);
-  return detail;
+  lanes.ask(
+    "detail",
+    { kind: "fallbacks", plan: c },
+    (answer) => {
+      if (answer.kind !== "fallbacks") return;
+      const changes = transfers(c).map((t, change) => ({
+        at: item(D.names, t.station),
+        fallbacks: (answer.changes[change] ?? []).map((a) => ({
+          at: item(D.names, a.station),
+          line: a.line,
+          pieces: a.pieces.map(addPiece),
+          arrive: arrive(a.lands, c.arrival, clock),
+          missed: a.missed,
+        })),
+      }));
+      D.details.set(i, { route: routeOf(i), changes });
+      // The fallbacks' pieces drawn at the chosen heights.
+      applyHeights(D, metricIndex);
+      refresh();
+    },
+    (why) => {
+      detailFailed = { i, why };
+      refresh();
+    },
+  );
+  return null;
 }
 /** A piece the page draws itself; the search runs over `D.network`, which these never join. */
 function addPiece(p: Drawn): Piece {
@@ -162,11 +207,33 @@ function addPiece(p: Drawn): Piece {
 }
 
 const NS = "http://www.w3.org/2000/svg";
+// The page's shell (Shell.svelte): the panel, the divider or sheet, and the
+// plot's element, drawn into here; mounted at once, so the plot is there.
+const actions: PanelActions = {
+  unpick: (id) => {
+    const p = picks.find((q) => q.id === id);
+    if (p) choose(p);
+  },
+  preview: (i) => {
+    preview = i;
+    refresh();
+  },
+  select: (i) => {
+    preview = null;
+    pinned = i;
+    // Selected again after its fallbacks' search failed: asked again.
+    if (detailFailed?.i === i) detailFailed = null;
+    refresh();
+  },
+  back: () => {
+    pinned = null;
+    refresh();
+  },
+};
+mount(Shell, { target: byId("shell", HTMLElement), props: { actions } });
+flushSync();
 const plotEl = byId("plot", HTMLDivElement);
-const tip = byId("tip", HTMLDivElement);
-const details = byId("details", HTMLDivElement);
-const panelTitle = byId("panel-title", HTMLHeadingElement);
-const picksEl = byId("picks", HTMLDivElement);
+const tipEl = byId("tip", HTMLDivElement);
 // Axis ticks: the legend names the zone. Times in texts carry it themselves ("08:10 CET").
 const tickFmt = new Intl.DateTimeFormat(undefined, {
   hour: "2-digit",
@@ -181,8 +248,6 @@ const timeFmt = new Intl.DateTimeFormat(undefined, {
   timeZone: D.tz,
   timeZoneName: "short",
 });
-// One colour per train, so a train can be followed across all connections.
-const trainColor = (t: number): string => `hsl(${String((t * 137.508) % 360)}, 70%, 45%)`;
 // Interaction state. Selection only changes on click; hovering only previews.
 let pinned: number | null = null; // selected connection
 let picks: Picked[] = []; // clicked lines/stations narrowing the list
@@ -193,62 +258,11 @@ let preview: number | null = null; // connection hovered in the candidate list
 byId("title", HTMLHeadingElement).textContent = D.title;
 byId("subtitle", HTMLParagraphElement).textContent = D.subtitle;
 if (D.back) Object.assign(byId("new-search", HTMLAnchorElement), { href: D.back, hidden: false });
-const legend = byId("legend", HTMLDivElement);
-/** A short line in the legend, drawn as the plot draws it. */
-const swatch = (stroke: string, width: number, dash = ""): string =>
-  `<svg width="28" height="8" aria-hidden="true"><line x1="2" y1="4" x2="26" y2="4" stroke="${stroke}" ` +
-  `stroke-width="${String(width)}" stroke-linecap="round"${dash ? ` stroke-dasharray="${dash}"` : ""}/></svg>`;
+Object.assign(legend, { tz: D.tz, about: D.about });
 function writeLegend(): void {
   const metric = item(D.metrics, metricIndex);
-  const ride = `<svg width="28" height="8" aria-hidden="true"><line x1="2" y1="6" x2="14" y2="2" stroke="${trainColor(1)}" stroke-width="2" stroke-linecap="round"/><line x1="14" y1="6" x2="26" y2="2" stroke="${trainColor(2)}" stroke-width="2" stroke-linecap="round"/></svg>`;
-  legend.innerHTML =
-    `<h3>Reading the plot</h3>` +
-    `<p><b>x</b> time (${esc(D.tz)}) · <b>y</b> ${esc(metric.description)} (${esc(metric.unit)}), goal at the bottom</p>` +
-    `<ul>` +
-    `<li>${ride}<span>riding, one colour per train: steeper is faster, parallel is the same route later</span></li>` +
-    `<li>${swatch("var(--wait)", 1.2)}<span>waiting</span></li>` +
-    `<li>${swatch("var(--warn)", 1.6)}<span>a change below the minimum transfer, or missed ✗: works only if a train waits</span></li>` +
-    `<li>${swatch("var(--wait)", 1.2, "3 3")}<span>walking</span></li>` +
-    `<li>${swatch(trainColor(3), 2.2, "7 4")}<span>fallbacks of the selection, <span style="color:var(--accent)">orange dots</span> their waits</span></li>` +
-    `</ul>` +
-    `<h3>Using it</h3>` +
-    `<ul class="muted">` +
-    `<li>Hover a line or station name: what is reachable through it.</li>` +
-    `<li>Click it: only the best connections passing it are listed; click more to narrow down, the background to clear.</li>` +
-    `<li>Wheel zooms (Shift: time only, Alt: height only), drag pans, two fingers zoom, double-click resets.</li>` +
-    `</ul>` +
-    `<h3>This search</h3>` +
-    `<ul class="muted">${D.about.map((line) => `<li><span>${linked(line)}</span></li>`).join("")}</ul>`;
+  Object.assign(legend, { description: metric.description, unit: metric.unit });
 }
-/** `text` escaped, its web addresses as links. */
-function linked(text: string): string {
-  return esc(text).replace(
-    /https:\/\/[^\s<]+[^\s<.,)]/g,
-    (url) => `<a href="${url}" target="_blank" rel="noopener">${url}</a>`,
-  );
-}
-// Opens on hover; a click (a tap) keeps it open until the next press elsewhere.
-const info = byId("info", HTMLDivElement);
-const infoBtn = byId("info-btn", HTMLButtonElement);
-infoBtn.addEventListener("click", () => {
-  infoBtn.setAttribute("aria-expanded", String(info.classList.toggle("open")));
-});
-// Captured: the plot stops its clicks from bubbling.
-document.addEventListener(
-  "pointerdown",
-  (e) => {
-    if (e.target instanceof Node && info.contains(e.target)) return;
-    info.classList.remove("open");
-    infoBtn.setAttribute("aria-expanded", "false");
-  },
-  true,
-);
-// Not through to the plot: no panning, zooming or clearing from inside it.
-for (const type of ["pointerdown", "wheel", "dblclick", "click"])
-  info.addEventListener(type, (e) => {
-    e.stopPropagation();
-  });
-
 /** `text` in `t`, cut with "…" to at most `width` pixels; the whole name as its tooltip. */
 function fitText(t: SVGTextElement, text: string, width: number): void {
   t.textContent = text;
@@ -270,10 +284,6 @@ function el<K extends keyof SVGElementTagNameMap>(
   for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
   if (parent) parent.appendChild(e);
   return e;
-}
-const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
-function esc(s: string): string {
-  return s.replace(/[&<>"]/g, (ch) => ESCAPES[ch] ?? ch);
 }
 
 let metricIndex = D.metric;
@@ -458,19 +468,25 @@ function buildModel(): void {
 function render(): void {
   const md = model;
   if (!md) return;
-  // The plot's own drawing only, not the legend's line samples.
-  plotEl.querySelectorAll(":scope > svg").forEach((s) => {
-    s.remove();
-  });
   const W = plotEl.clientWidth,
     H = plotEl.clientHeight;
   // Station names take up to 40 % of a narrow plot (phones), else 240 px.
   const m = { l: Math.min(240, Math.round(W * 0.4)), r: 16, t: 14, b: 28 };
+  // Closed (the panel or its sheet over the whole page): drawn again when
+  // opened; what was found meanwhile reaches the panel all the same.
+  if (W - m.l - m.r < 1 || H - m.t - m.b < 1) {
+    refresh();
+    return;
+  }
+  // The plot's own drawing only, not the legend's line samples.
+  plotEl.querySelectorAll(":scope > svg").forEach((s) => {
+    s.remove();
+  });
   geom = { W, H, m };
   const x = (t: number): number => m.l + ((t - dom.t0) / (dom.t1 - dom.t0)) * (W - m.l - m.r);
   const y = (v: number): number => m.t + ((dom.y1 - v) / (dom.y1 - dom.y0 || 1)) * (H - m.t - m.b);
   const svg = el("svg", { width: W, height: H });
-  plotEl.insertBefore(svg, tip);
+  plotEl.insertBefore(svg, tipEl);
   const clip = el("clipPath", { id: "area" }, el("defs", {}, svg));
   el("rect", { x: m.l, y: m.t - 6, width: W - m.l - m.r, height: H - m.b - m.t + 6 }, clip);
 
@@ -529,8 +545,8 @@ function render(): void {
     names.push([s.i, [t, leader]]);
     // Like a line in the plot: hovering previews what passes through the
     // station at any time, clicking lists the connections touching it.
-    t.addEventListener("mousemove", (e) => {
-      if (drag) return;
+    t.addEventListener("pointermove", (e) => {
+      if (drag || e.pointerType === "touch") return;
       // Outside the picks' highlight a name is as dead as a grey line.
       if (!liveStation(s.i)) {
         if (hoverTarget !== null) {
@@ -543,14 +559,15 @@ function render(): void {
       refresh();
       moveTip(e);
     });
-    t.addEventListener("mouseleave", () => {
+    t.addEventListener("pointerleave", (e) => {
+      if (e.pointerType === "touch") return;
       hoverTarget = null;
       refresh();
     });
     t.addEventListener("click", (e) => {
       // Not through to the plot either: that would clear the picks.
       e.stopPropagation();
-      if (!dragged && liveStation(s.i)) choose(md.stationTarget(s.i));
+      if (!dragged && liveStation(s.i)) clicked(md.stationTarget(s.i), e);
     });
   });
 
@@ -601,13 +618,14 @@ function render(): void {
     }
     return null;
   };
-  hits.addEventListener("mousemove", (e) => {
-    if (drag) return;
+  hits.addEventListener("pointermove", (e) => {
+    if (drag || e.pointerType === "touch") return;
     hoverTarget = targetAt(e);
     refresh();
     moveTip(e);
   });
-  hits.addEventListener("mouseout", () => {
+  hits.addEventListener("pointerout", (e) => {
+    if (e.pointerType === "touch") return;
     hoverTarget = null;
     refresh();
   });
@@ -615,7 +633,7 @@ function render(): void {
     e.stopPropagation();
     if (dragged) return;
     const t = targetAt(e);
-    if (t) choose(t);
+    if (t) clicked(t, e);
   });
 
   const hoverLayer = el("g", { "clip-path": "url(#area)" }, svg);
@@ -624,24 +642,31 @@ function render(): void {
     const i = nearest(e, "f");
     return i === null ? null : (view?.fbTargets[i]?.at(timeAt(e)) ?? null);
   };
-  fbLayer.addEventListener("mousemove", (e) => {
-    if (drag) return;
+  fbLayer.addEventListener("pointermove", (e) => {
+    if (drag || e.pointerType === "touch") return;
     hoverTarget = fbTargetAt(e);
     refresh();
     moveTip(e);
   });
-  fbLayer.addEventListener("mouseout", () => {
+  fbLayer.addEventListener("pointerout", (e) => {
+    if (e.pointerType === "touch") return;
     hoverTarget = null;
     refresh();
   });
-  // Clicking a fallback keeps the selection it belongs to.
+  // Clicking a fallback keeps the selection it belongs to; a tap names it, as hovering does.
   fbLayer.addEventListener("click", (e) => {
     e.stopPropagation();
+    if (dragged || pressedBy !== "touch") return;
+    hoverTarget = fbTargetAt(e);
+    refresh();
+    moveTip(e);
   });
   const labels = el("g", { class: "change-labels", "clip-path": "url(#area)" }, svg);
   svg.addEventListener("click", () => {
     if (dragged) return;
     clearPicks();
+    // A tap's preview goes too; a mouse's follows the mouse anyway.
+    hoverTarget = null;
     refresh();
   });
 
@@ -703,6 +728,7 @@ const two = (): [Finger, Finger] | null => {
   return a !== undefined && b !== undefined ? [a, b] : null;
 };
 plotEl.addEventListener("pointerdown", (e) => {
+  pressedBy = e.pointerType;
   if (e.pointerType === "mouse" && e.button !== 0) return;
   fingers.set(e.pointerId, inPlot(e));
   const pair = two();
@@ -711,7 +737,7 @@ plotEl.addEventListener("pointerdown", (e) => {
     pinching = { from: pair, dom: { ...dom } };
     drag = null;
     dragged = true;
-    tip.style.display = "none";
+    tip.shown = false;
   } else {
     drag = { x: e.clientX, y: e.clientY, dom: { ...dom } };
     dragged = false;
@@ -731,7 +757,7 @@ window.addEventListener("pointermove", (e) => {
     dy = e.clientY - drag.y;
   if (!dragged && Math.hypot(dx, dy) < 4) return;
   dragged = true;
-  tip.style.display = "none";
+  tip.shown = false;
   dom = pan(drag.dom, full, dx, dy, geom);
   scheduleRender();
 });
@@ -761,13 +787,34 @@ byId("reset", HTMLButtonElement).addEventListener("click", () => {
 // what is reachable through each. One connection left is selected directly.
 function choose(target: Target | Picked): void {
   picks = toggle(picks, asPick(target));
-  // A rebuilt model is drawn: the hover handlers use the drawn one, and so
-  // does the hover, so the connections just found count on it at once.
-  if (applyPicks()) {
-    if (model && hoverTarget && isTarget(hoverTarget))
-      hoverTarget = againIn(hoverTarget, model.targets, model.stationTarget);
-    render();
-  } else refresh();
+  applyPicks();
+  refresh();
+}
+/** What last pressed on the plot: "mouse", "pen" or "touch". */
+let pressedBy = "mouse";
+/**
+ * A click on a line or station name picks it. A finger hovers nowhere, so
+ * there a first tap shows what hovering shows (the highlight, the tooltip),
+ * and a tap on the same line again picks it.
+ */
+function clicked(target: Target, e: MouseEvent): void {
+  if (pressedBy === "touch" && !(hoverTarget && isTarget(hoverTarget) && hoverTarget.id === target.id)) {
+    hoverTarget = target;
+    refresh();
+    moveTip(e);
+  } else choose(target);
+}
+/**
+ * Connections just found (the list's or the picks' search) are drawn and
+ * counted on hover at once: the model is rebuilt and drawn, as the hover
+ * handlers use the drawn one, and so does the hover.
+ */
+function foundMore(): void {
+  applyHeights(D, metricIndex);
+  buildModel();
+  if (model && hoverTarget && isTarget(hoverTarget))
+    hoverTarget = againIn(hoverTarget, model.targets, model.stationTarget);
+  render();
 }
 /** A line's or station's hover, not a fallback's: the model has it. */
 const isTarget = (h: Hover): h is Target => "id" in h;
@@ -780,38 +827,74 @@ const asPick = (t: Target | Picked): Picked => ({
   reach: t.reach ?? null,
   ...(t.spot === undefined ? {} : { spot: t.spot }),
 });
-/** Whether the model was rebuilt (the click's search found connections). */
-function applyPicks(): boolean {
-  const known = D.chains.length;
+/** The picks' list, or its search; a selection follows once it is found. */
+function applyPicks(): void {
+  // A change of picks asks anew, also for fallbacks whose search failed: the
+  // connection it leaves may be selected without the panel's select (pinAfter).
+  detailFailed = null;
   candidates = withBest(narrow(picks));
-  // Connections found now are counted on hover too.
-  const found = D.chains.length > known;
-  if (found) buildModel();
   // Without picks the list is the server's: a selection from it stays while listed.
-  if (candidates) pinned = pinAfter(candidates.chains, pinned);
-  else if (pinned !== null && pinned >= LISTED) pinned = null;
-  return found;
+  if (candidates) {
+    if (!candidates.pending) pinned = pinAfter(candidates.chains, pinned);
+  } else if (pinned !== null && pinned >= nListed) pinned = null;
 }
 
 /**
  * The picks together with the best connections passing all of them, found
- * in the page over the drawn network (raptor.ts): the server's listed ones,
- * and others beaten overall but best through the picks. Searches are kept.
+ * in the page over the drawn network (raptor.ts, in the worker): the
+ * server's listed ones, and others beaten overall but best through the
+ * picks. Searches are kept.
  */
 interface Candidates extends Narrowed {
   chains: number[];
+  /** Being searched: `chains` is empty until found. */
+  pending: boolean;
+  /** Why the search failed, if it did: `chains` is empty; picking again asks again. */
+  failed: string | null;
 }
 const searched = new Map<string, number[]>();
+/** The needs whose search was asked for last. */
+let picksAsked: string | null = null;
 function withBest(n: Narrowed | null): Candidates | null {
-  if (n === null) return null;
-  const key = JSON.stringify(n.needs);
-  let chains = searched.get(key);
-  if (chains === undefined) {
-    chains = inListOrder(bestConnections(D.pieces, D.network, D.limits, n.needs).map(chainOf), listKey);
-    searched.set(key, chains);
-    applyHeights(D, metricIndex);
+  // A search still running for other picks is of no use any more.
+  if (n === null) {
+    lanes.drop("picks");
+    return null;
   }
-  return { ...n, chains };
+  const key = JSON.stringify(n.needs);
+  const chains = searched.get(key);
+  if (chains !== undefined) {
+    lanes.drop("picks");
+    return { ...n, chains, pending: false, failed: null };
+  }
+  if (picksAsked !== key || !lanes.pending("picks")) {
+    picksAsked = key;
+    lanes.ask(
+      "picks",
+      { kind: "best", needs: n.needs },
+      (answer) => {
+        if (answer.kind !== "best") return;
+        const known = D.chains.length;
+        searched.set(key, inListOrder(answer.found.map(chainOf), listKey));
+        applyPicks();
+        if (D.chains.length > known) foundMore();
+        else refresh();
+      },
+      (why) => {
+        // The lane hands on only the latest search, which is for the picks
+        // waiting for it (other picks drop or replace it). Not kept: the
+        // next change of the picks asks again. Their list empty, the
+        // selection kept while searching goes (pinAfter), so the panel
+        // says why there is none.
+        if (candidates?.pending) {
+          candidates = { ...candidates, pending: false, failed: why };
+          pinned = pinAfter(candidates.chains, pinned);
+        }
+        refresh();
+      },
+    );
+  }
+  return { ...n, chains: [], pending: true, failed: null };
 }
 
 /** The connection's index in `D.chains`: a known one's, else a new one, drawn and described here. */
@@ -834,6 +917,7 @@ function clearPicks(): void {
   candidates = null;
   pinned = null;
   preview = null;
+  lanes.drop("picks");
 }
 
 /** Whether `t` can be hovered and picked: with picks, only inside their highlight (or picked itself). */
@@ -878,14 +962,41 @@ function narrowedOf(h: Hover | null): Narrowed | null {
 
 /** Of `chains`, those in the list shown: the best through the picks, or without picks the best overall. */
 function shownOf(chains: Iterable<number>): number[] {
-  const list = new Set(candidates?.chains ?? listed);
+  const list = new Set(candidates?.chains ?? listed ?? []);
   return [...chains].filter((i) => list.has(i));
 }
 /** The listed connections passing the hovered line or station. */
 const ridingOf = (h: Hover): number[] => shownOf(h.chains);
 
+/**
+ * What follows a change of hover, picks, selection or search: the plot's
+ * highlights where it is drawn, the tooltip, the panel. The panel never
+ * waits for the plot: closed (the panel or its sheet over all of it, as the
+ * split may be stored) the plot has no drawing, and the panel still lists,
+ * selects and asks for fallbacks; the plot draws all of it once opened.
+ */
 function refresh(): void {
-  if (!view) return;
+  if (view) highlight(view);
+  if (hoverTarget) {
+    const { info, lines, trip } = hoverTarget;
+    // A ride: the train and where it goes, then the stretch on its own line.
+    Object.assign(tip, {
+      shown: true,
+      swatch: trip === undefined ? null : trainColor(trip),
+      name: lines ? lines[0] : info,
+      sub: lines ? lines[1] : null,
+      notes: whoAt(hoverTarget),
+    });
+  } else {
+    tip.shown = false;
+  }
+  renderPanel();
+  // The tooltip and panel as written, so the tooltip is placed by its new size.
+  flushSync();
+}
+
+/** The highlights over the drawn plot: the hovered, picked, previewed and selected connections, the selection's fallbacks. */
+function highlight(view: View): void {
   const { svg, x, y, pts, overlay, hoverLayer, fbLayer, labels } = view;
   const strong = [pinned, preview].filter((i): i is number => i !== null);
   // Hovered stretch shows at full strength; the rest of a clicked list
@@ -958,15 +1069,16 @@ function refresh(): void {
   // only when the selection changes, so hovering them doesn't replace them.
   const fbKey = (focus: number | null): number | null => (focus === pinned ? focus : null);
   const focus = preview ?? pinned;
-  // Drawn once the selection's details are known.
+  // Drawn once the selection's details are known (the worker finds its fallbacks).
   const fk = fbKey(focus);
-  const fbDetail = fk === null ? undefined : detailOf(fk);
-  if (fk !== view.fbKey) {
-    view.fbKey = fk;
+  const fbDetail = fk === null ? null : detailOf(fk);
+  const drawn = fbDetail === null ? null : fk;
+  if (drawn !== view.fbKey) {
+    view.fbKey = drawn;
     fbLayer.replaceChildren();
     const fbTargets: FbTarget[] = [];
     view.fbTargets = fbTargets;
-    if (fbDetail !== undefined) {
+    if (fbDetail !== null) {
       // Fallbacks share stretches (the same S1, the wait after the missed
       // train): one target per stretch and per continuous stay, naming all.
       const byPiece = new Map<Piece, Set<Fallback>>(),
@@ -1037,150 +1149,110 @@ function refresh(): void {
       el("text", { x: x(t) + 4, y: y(v) - 5 }, labels).textContent = p.info;
     }
   }
-
-  if (hoverTarget) {
-    const { info, lines, trip } = hoverTarget;
-    const swatch = trip === undefined ? "" : `<span style="color:${trainColor(trip)}">■</span> `;
-    // A ride: the train and where it goes, then the stretch on its own line (`b` is a block).
-    const name = lines ? `<b>${swatch}${esc(lines[0])}</b>${esc(lines[1])}` : `<b>${swatch}${esc(info)}</b>`;
-    tip.innerHTML = name + whoAt(hoverTarget);
-    tip.style.display = "block";
-  } else {
-    tip.style.display = "none";
-  }
-  renderPanel();
 }
 
 /** Above the connections or fallbacks missing a change, which come after those making every one. */
 const WAITS_LABEL = `Only if a train waits: a change missed by up to ${duration(D.limits.missedBy)} ✗`;
-
-/** A line of its own under the name (a block, as the name is: no `<br>`, which would leave one empty). */
-const muted = (html: string): string => `<span style="display:block;color:var(--muted)">${html}</span>`;
-
 /**
  * The tooltip below the hovered thing's name: the fallbacks there, or how
  * many listed connections pass it (with picks, of those they left).
  */
-function whoAt(h: Hover): string {
+function whoAt(h: Hover): Note[] {
+  const muted = (text: string): Note => ({ text, tone: "muted" });
   if (h.fallbacks) {
     const at = [...new Set(h.fallbacks.map((f) => f.at))];
-    return (
-      `<span style="display:block;color:var(--accent)">If the change at ${esc(at.join(" / "))} is missed:</span>` +
-      fallbackLines(h.fallbacks, WAITS_LABEL, (text, label) =>
-        label ? `<span style="display:block;color:var(--warn)">${esc(text)}</span>` : muted(esc(text)),
-      )
-    );
+    return [
+      { text: `If the change at ${at.join(" / ")} is missed:`, tone: "accent" },
+      ...fallbackLines(h.fallbacks, WAITS_LABEL, (text, label): Note => ({ text, tone: label ? "warn" : "muted" })),
+    ];
   }
-  if ("id" in h && picks.some((p) => p.id === h.id)) return muted("picked · click to remove it");
+  if ("id" in h && picks.some((p) => p.id === h.id)) return [muted("picked · click to remove it")];
+  const failed = candidates ? candidates.failed : listFailed;
+  if (failed !== null) return [muted(`the search failed: ${failed}`)];
+  if (candidates ? candidates.pending : listed === null) return [muted("finding the best connections…")];
   const riding = ridingOf(h).length;
-  return muted(
-    riding
-      ? `${String(riding)} of the listed connections · click for the best through it`
-      : "none of the listed connections · click for the best through it",
-  );
+  return [
+    muted(
+      riding
+        ? `${String(riding)} of the listed connections · click for the best through it`
+        : "none of the listed connections · click for the best through it",
+    ),
+  ];
 }
 
 function moveTip(e: MouseEvent): void {
   const r = plotEl.getBoundingClientRect();
-  tip.style.left = `${String(Math.min(e.clientX - r.left + 14, r.width - tip.offsetWidth - 8))}px`;
-  tip.style.top = `${String(e.clientY - r.top + 14)}px`;
+  tipEl.style.left = `${String(Math.max(8, Math.min(e.clientX - r.left + 14, r.width - tipEl.offsetWidth - 8)))}px`;
+  tipEl.style.top = `${String(e.clientY - r.top + 14)}px`;
 }
 
-let panelKey: string | null = null; // avoid rebuilding the panel (and losing its hover) on every mouse move
+let panelKey: string | null = null; // avoid rewriting the panel on every mouse move
 function renderPanel(): void {
-  const key = JSON.stringify([pinned, picks.map((p) => p.id), candidates?.chains.length ?? null]);
+  // Why the list's search failed (the picks' or the best overall), and the selection's fallbacks'.
+  const failed = candidates ? candidates.failed : listFailed;
+  const fbFailed = detailFailed !== null && detailFailed.i === pinned ? detailFailed.why : null;
+  // A search waited for: the list (the picks' or the best overall), the selection's fallbacks.
+  const listing = candidates ? candidates.pending : listed === null && failed === null;
+  const waiting = listing || (pinned !== null && !D.details.has(pinned) && fbFailed === null);
+  const key = JSON.stringify([
+    pinned,
+    picks.map((p) => p.id),
+    candidates?.chains.length ?? null,
+    listed === null,
+    listing,
+    waiting,
+    failed,
+    fbFailed,
+    // The selection's fallbacks found: on their own, as they may come while the list is searched.
+    pinned !== null && D.details.has(pinned),
+  ]);
   if (key === panelKey) return;
   panelKey = key;
   // The picks, each unpicked by clicking it (or its line again).
-  picksEl.replaceChildren();
-  for (const p of picks) {
-    const row = document.createElement("div");
-    row.className = "pick";
-    row.title = "Click to remove";
-    row.innerHTML = `<span>${esc(p.info)}</span><span class="x">×</span>`;
-    row.addEventListener("click", () => {
-      choose(p);
-    });
-    picksEl.appendChild(row);
-  }
-  if (picks.length) {
-    const hint = document.createElement("div");
-    hint.className = "pick-hint";
-    hint.textContent = "Click more lines or stations to narrow down, the background to clear.";
-    picksEl.appendChild(hint);
-  }
+  Object.assign(panel, {
+    busy: waiting,
+    picks: picks.map(({ id, info }) => ({ id, info })),
+    rows: [],
+    more: 0,
+    selection: null,
+  });
   // Without picks, the best connections; with picks, the best passing them all.
-  const list = candidates ? candidates.chains : listed;
+  const list = candidates ? candidates.chains : (listed ?? []);
   if (pinned !== null) {
-    panelTitle.textContent = "Selected connection";
-    const c = item(D.chains, pinned);
     const d = detailOf(pinned);
-    let html = list.length > 1 ? `<span class="back" id="back">← all ${String(list.length)} connections</span>` : "";
-    html += `<b>${esc(c.header)}</b>\n${esc(d.route).replaceAll(" ‖", "\n‖").replaceAll("‖ ", "‖\n")}`;
-    // Every change, also one nothing goes from if missed: the riskiest.
-    for (const ch of d.changes) {
-      html += `\n\n<span class="fb">If the change at ${esc(ch.at)} is missed:</span>`;
-      if (ch.fallbacks.length === 0) html += `\n<span class="fb">no other connection from there</span>`;
-      html += fallbackLines(ch.fallbacks, WAITS_LABEL, (text, label) =>
-        label ? `\n<span class="missed-label">${esc(text)}</span>` : `\n<span class="fb">${esc(text)}</span>`,
-      );
-    }
-    details.innerHTML = html;
-    document.getElementById("back")?.addEventListener("click", () => {
-      pinned = null;
-      refresh();
-    });
+    panel.title = "Selected connection";
+    panel.selection = {
+      header: item(D.chains, pinned).header,
+      route: (d?.route ?? routeOf(pinned)).replaceAll(" ‖", "\n‖").replaceAll("‖ ", "‖\n"),
+      all: list.length,
+      changes:
+        d?.changes.map((ch) => ({
+          at: ch.at,
+          fallbacks: fallbackLines(ch.fallbacks, WAITS_LABEL, (text, label) => ({ text, label })),
+        })) ?? null,
+      failed: fbFailed,
+    };
+    return;
+  }
+  if (failed !== null || listing) {
+    panel.title = failed === null ? "Finding connections…" : `The search failed: ${failed}`;
     return;
   }
   const n = String(list.length);
-  panelTitle.textContent = candidates
+  panel.title = candidates
     ? picks.length > 1
       ? `${n} best connections pass all ${String(picks.length)}`
       : `${n} best connections pass it`
     : `${n} best connections`;
-  details.replaceChildren();
   // The first ones: the rest takes picks to narrow down, not scrolling.
   const shown = list.slice(0, MAX_LISTED);
-  // Feasible ones come first: the missed ones get a label above them.
-  let labelled = false;
-  for (const i of shown) {
+  panel.rows = shown.map((i) => {
     const c = item(D.chains, i);
-    if (c.missed && !labelled) {
-      labelled = true;
-      const label = document.createElement("div");
-      label.className = "missed-label";
-      label.textContent = WAITS_LABEL;
-      details.appendChild(label);
-    }
-    const row = document.createElement("div");
-    row.className = "candidate";
-    const route = routeOf(i);
     // Found through the picks: beaten by one listed, or a tie of one listed (no label).
-    const beaten = i >= LISTED && listed.some((j) => beats(item(found, j), item(found, i)));
-    const note = beaten ? ` <span class="unlisted">· beaten overall</span>` : "";
-    row.innerHTML = `<b>${esc(c.header)}</b>${note}<div class="route">${esc(route)}</div>`;
-    row.addEventListener("mouseenter", () => {
-      preview = i;
-      refresh();
-    });
-    row.addEventListener("mouseleave", () => {
-      preview = null;
-      refresh();
-    });
-    row.addEventListener("click", () => {
-      preview = null;
-      pinned = i;
-      refresh();
-    });
-    details.appendChild(row);
-  }
-  const more = list.length - shown.length;
-  if (more > 0) {
-    const note = document.createElement("div");
-    note.className = "pick-hint";
-    note.textContent = `… and ${String(more)} more: click lines or stations to narrow down.`;
-    details.appendChild(note);
-  }
+    const beaten = i >= nListed && (listed ?? []).some((j) => beats(item(found, j), item(found, i)));
+    return { i, header: c.header, route: routeOf(i), beaten, missed: c.missed };
+  });
+  panel.more = list.length - shown.length;
 }
 
 document.addEventListener("keydown", (e) => {
@@ -1189,5 +1261,22 @@ document.addEventListener("keydown", (e) => {
   refresh();
 });
 
+// The network is drawn at once; the list follows from the worker.
+panel.missedLabel = WAITS_LABEL;
 buildModel();
-new ResizeObserver(render).observe(plotEl);
+lanes.ask(
+  "list",
+  { kind: "best", needs: [] },
+  (answer) => {
+    if (answer.kind !== "best") return;
+    listed = inListOrder(answer.found.map(chainOf), listKey);
+    nListed = D.chains.length;
+    foundMore();
+  },
+  (why) => {
+    listFailed = why;
+    refresh();
+  },
+);
+// Resizing the window, dragging the divider or the sheet: drawn once per frame.
+new ResizeObserver(scheduleRender).observe(plotEl);

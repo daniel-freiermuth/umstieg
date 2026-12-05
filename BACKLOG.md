@@ -48,7 +48,7 @@ the single hub. Both trains are in Transitous.
   still everything reachable over the network (loops included, e.g. Eslöv ↔
   Lund C); the union of the best connections found would be exact.
 - **Canvas instead of SVG**, with own hit-testing (`distanceToLine` exists);
-  WebGL beyond that. Calculation in a Web Worker; less detail when zoomed out.
+  WebGL beyond that; less detail when zoomed out.
 - **Headless-browser tests** for the DOM code (form, pointer handling, plot
   interaction), which is checked by hand today.
 
@@ -60,7 +60,8 @@ the single hub. Both trains are in Transitous.
 
 ## Running it
 
-- **Deploy on entrop**: no Node there, so build from the committed
-  `web/dist`; systemd unit `ExecStart=/usr/local/bin/umstieg serve --addr
-  127.0.0.1:8765 --parallel 1 --contact …`; Caddy `umstieg.freiermuth.dev`
-  with basic auth; copy `keys.env`.
+- **Deploy on entrop**: no Node there, so build the binary elsewhere (`just
+  build`; it embeds the pages) and copy it; systemd unit
+  `ExecStart=/usr/local/bin/umstieg serve --addr 127.0.0.1:8765 --parallel 1
+  --contact …`; Caddy `umstieg.freiermuth.dev` with basic auth; copy
+  `keys.env`.

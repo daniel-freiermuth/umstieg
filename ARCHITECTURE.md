@@ -615,7 +615,7 @@ highlight (below). How McRAPTOR meets each need:
 | `ride` | a stop-to-stop stretch of a train | it rides that train from that stop at that time to that stop at that time |
 | `walk` | a walk | it walks that footpath starting then |
 
-`picks.ts::narrow` collects the needs; `plot.ts::withBest` runs
+`picks.ts::narrow` collects the needs; `plot.ts::withBest` asks for
 `bestConnections` with them on each click and keeps the result per set of
 needs. Connections found through picks are added to the list's model
 (`chainOf`), marked when beaten overall. If one connection is left it is
@@ -623,9 +623,44 @@ selected (`pinAfter`).
 
 ### The list on load and on click
 
-On load the page runs `bestConnections` with no needs (`plot.ts`, `listed`).
-On a click the picks narrow it as above; `Esc` or a click on the background
-clears picks and selection.
+On load the page asks for `bestConnections` with no needs (`plot.ts`,
+`listed`). On a click the picks narrow it as above; `Esc` or a click on the
+background clears picks and selection.
+
+### The worker (`web/search.worker.ts`)
+
+The searches run in a Web Worker, so the page stays responsive however
+long they take (hundreds of milliseconds for picks on big searches, up to
+a second or more for a selection's fallbacks, section 7): the list on
+load, the best through the picks, and a selection's fallbacks
+(`search.ts::Searches`, which calls
+`bestConnections` and `Fallbacks.forChange` as the page did). `plot.ts`
+sends the worker the network once (the pieces as the search reads them,
+the limits, names and zone), then requests; answers are plain data
+(`Connection`s, `Alternative`s), which `plot.ts` turns into drawn pieces
+and texts (`chainOf`, `addPiece`) as before. Requests go in lanes
+(`lanes.ts`): "list", "picks", "detail". Per lane only the latest request
+counts: the worker skips one replaced before it started (`Desk`: one
+request per task, so requests arriving meanwhile replace waiting ones), and
+the page drops an answer to a replaced request, or to a lane it dropped
+(`Lanes`: `Esc`, picks whose list is known already). A burst of picks thus
+runs at most the search under way and the last one, and a slow answer
+never overwrites a newer state. While a lane the panel shows waits, its
+title says "Finding connections…" (the selection: "Finding the
+fallbacks…") with a light running under it (`Panel.svelte`, `busy`); the
+highlight and the picks show at once, as they don't need the search. A
+search that throws is answered with why (`Desk` catches it, and runs the
+requests waiting as before), which closes its lane as an answer does: the
+panel says "The search failed: …" where the answer would show (the list's
+title, or the selection's fallbacks), without the light; the picks' failed
+list is empty, so a selection kept while their search ran goes, as it would
+for an empty list (`pinAfter`). Asking again (picking, selecting the
+connection again) runs it again; an answer then replaces the failure. Only
+the worker failing outside a search (it could not start) comes as its
+`error` event, failing every request awaited
+(`Lanes.failAll`). The worker is
+part of the page's one script: Vite bundles it into a string started from
+a Blob URL (`?worker&inline`), as the server embeds one script per page.
 
 ### Selection: route and fallbacks (`web/fallback.ts`)
 
@@ -784,6 +819,50 @@ click finds new connections the model is rebuilt (`applyPicks` →
 `buildModel`) and the plot redrawn (`choose` → `render`), as the hover
 handlers use the model drawn: connections listed only through picks count
 on hover too, right after the click rather than after the next zoom.
+
+### The page's shell (`web/Shell.svelte`)
+
+Below the header the page is a Svelte component tree; the plot itself is
+not. `Shell.svelte` lays out the panel (`Panel.svelte`: picks, title, the
+list or the selection with its route and fallbacks), the plot's element
+with the tooltip (`Tooltip.svelte`) and the ⓘ card (`InfoCard.svelte`) on
+it. The SVG is drawn into that element by `plot.ts` as before, imperatively:
+one `<div id="plot">` in every layout, so the drawing code keeps its
+reference, and a `ResizeObserver` redraws it once per frame whenever the
+window, the divider or the sheet changes its size. A plot with no room
+(its side closed) is not drawn until it has some again. The panel doesn't
+wait for it: `refresh` highlights the drawing only if there is one
+(`highlight`), and writes the tooltip and the panel either way, so a page
+loaded with the split stored at the panel's edge lists, selects and finds
+fallbacks with nothing drawn, and the plot draws all of it once opened.
+
+The components hold no search state. `plot.ts` writes what they show into
+Svelte state in `ui.svelte.ts` (`panel`, `tip`, `legend`), as plain texts
+and flags (`Panel`, `Tip`, `Legend`), and they call back through
+`PanelActions` (unpick, preview, select, back), which change `plot.ts`'s
+variables and call `refresh` as the old DOM handlers did. `refresh` ends
+with `flushSync`, so the tooltip has its new size before `moveTip` places
+it.
+
+The layout's rules are in `layout.ts` (tested in `layout.test.ts`): from a
+900 px wide shell on (`WIDE`; 270 px of panel at the default 30 %), the
+panel stands left of the plot with a divider between them. Dragged to
+within 8 % of an edge, the side beyond it closes; elsewhere neither side
+gets under 15 %; arrow keys move it by 5 % (`Home`/`End`: to the edges);
+the ‹ › buttons widen either side to the whole width or bring back the
+last split between the edges. The split is kept in `localStorage`
+(`umstieg.split`, "panel last"); anything stored that doesn't read as one
+gives the default. Narrower, the plot is on top and the panel a sheet
+below it, its handle dragged (snapping to the nearest of title only, half
+or the whole height) or tapped (one height up, from the top back to the
+title).
+
+A finger hovers nowhere, so on touch (`pointerType`) the hover handlers
+stay quiet and a click does what hovering does: the first tap on a line,
+station name or fallback shows its highlight and tooltip, a second tap on
+the same line or station picks it (`plot.ts::clicked`), and a tap on the
+background clears picks and the tooltip. The panel's rows preview on
+mouse or pen hover only; a tap selects.
 
 ## 5. Guarantees and how they are checked
 

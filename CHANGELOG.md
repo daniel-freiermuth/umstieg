@@ -168,6 +168,35 @@ Pull requests #137, #140, #142, #143, #144, #145 (December 2026).
   (`best.ts` is `model.ts`, its types only).
 - The web toolchain is Vite (bundling `web/dist`) and Vitest (tests,
   coverage, Stryker's runner) instead of Bun; npm and Node stay.
+- `web/dist` is no longer committed: building needs Node (`just build`
+  installs the web dependencies with `npm ci` unless they are newer than
+  the lock file, bundles the pages, then builds the binary; `build.rs`
+  stops a build without them), CI bundles before every Rust job, and the
+  check that the committed bundles match a fresh build is gone. The
+  bundles are minified, with source maps beside them, not embedded: the
+  plot page's script 90 KB → 46 KB (gzip 28 → 17 KB), the form's 22 → 11
+  KB, the progress page's 23 → 12 KB.
+- Svelte 5 joins the web toolchain (components in `web/*.svelte`,
+  svelte-check, ESLint and Prettier for them, component tests in jsdom),
+  and `npm run dev` serves the pages from a running umstieg with the
+  scripts live. The plot page's ⓘ card is the first component; the Svelte
+  runtime takes the plot page's script from 46 to 95 KB (gzip 17 → 35 KB).
+- The page's searches (the list, the picks' lists, a selection's
+  fallbacks) run in a Web Worker bundled into the page's script: before,
+  the page froze while they ran (0.3 s for three picks on Göteborg →
+  Freiburg-Littenweiler). The panel says "Finding connections…" meanwhile;
+  only the latest request's answer is shown. The plot page's script
+  95 → 101 KB (gzip 35 → 37 KB).
+- The plot page's shell is Svelte: the panel moved from the right to the
+  left of the plot, with a divider to drag (default 30/70; to an edge, or
+  with its ‹ › buttons, either side takes the whole width; the split is
+  remembered). On narrow screens the plot no longer sits above a page that
+  scrolls to the list: the panel is a sheet below the plot, dragged or
+  tapped to its title, half or the whole height. On touch the first tap on
+  a line shows its tooltip and highlight, the second picks it. The picks
+  now sit under the panel's title. The panel, tooltip and ⓘ card are
+  components; the plot is drawn as before. The plot page's script 101 →
+  118 KB (gzip 37 → 42 KB).
 
 ### What turned up on the way
 
