@@ -4,6 +4,82 @@ What changed and why, newest first. How things work now is in
 [ARCHITECTURE.md](ARCHITECTURE.md); this file keeps what they replaced and
 what that cost. Numbers are as measured at the time.
 
+## Unreleased: the time box replaces the departure window
+
+### Before
+
+- A search was bounded by a departure window (`window`, 120 minutes from
+  `at`), a travel time limit (the fastest connection leaving in the window
+  plus `extra_hours`) and `max_changes` (15). Both time limits depended on
+  which connections leave in the window: a late, fast connection just past
+  its end was not in it, and widening the window to take it in shrank the
+  travel time limit, which could then drop slower connections it had held.
+  A loop leaving early inside the window and coming back was a loophole the
+  "never back to the origin" rule closed.
+- Fallbacks had limits of their own: leaving within 2 h after the missed
+  train, at most an hour above the fastest from there. A good fallback
+  leaving later, or one landing within the tolerance but slower than an
+  hour above the fastest, was left out.
+- `forward_only` left a train only where the best-case remaining travel time
+  (`reach.rs::lower_bounds`, sent to the page as `lower_bound`) was less than
+  where it was boarded: a speed-up for the old enumeration; with the passes
+  it only hid connections.
+
+### Now
+
+- A search gives a time and one tolerance X (`extra_hours`, new meaning).
+  Leaving after A, E is the earliest arrival leaving at A or later and the
+  box is [A, E + X]; with the new `arrive_by`, L is the latest departure
+  arriving by B and the box is [L − X, B]. A connection counts iff it
+  leaves in the box and arrives everywhere by its end. E and L depend only
+  on the time given, so the box is stable, and a loop leaving early is
+  beaten by leaving later directly. E and L come in two steps, as the
+  fastest did: missing no change, and only if nothing does, with missed
+  ones.
+- No limit on changes: the passes and McRAPTOR run their rounds until
+  nothing new; changes stay one of the page's four criteria.
+- Fallbacks are the main search's box again, from the change: leaving
+  after the missed train, arriving by X after E', the earliest arrival from
+  there (with every change made; only if none, with missed ones; never
+  catching the missed train), on the server (`reach::from_each`) and the
+  page alike; in arrive mode too, as who missed a train leaves after it.
+  With X = 75 minutes, RJ 388 from Hamburg at 14:02, two hours after the
+  missed train, is a fallback (`fallback_tests.rs`). With none, the panel
+  says "no other connection from there", not "nothing within 2h00".
+- The rough routes cover the departures the planner's first answer says can
+  be in the box, with an hour's margin (`rough::departures`, MOTIS's
+  `arriveBy` for arrive mode). Leaving after a time, that answer is also
+  the first hour's slice and is not asked again.
+- The plot data's limits are the box (`start`, `end`), the tolerance
+  (`extra`, for the fallbacks), `missed_by` and `min_transfer`; the subtitle names the time, E or L and X. The form's
+  time field is "Time".
+
+### Removed, and why
+
+- `window`, `max_changes` and the old meaning of `extra_hours`: the box
+  replaces all three with one knob.
+- The fallbacks' 2 h window and hour above the fastest (`fallback::WINDOW`,
+  `EXTRA`, the page's alike): the box from the change replaces them.
+- `forward_only`, `reach.rs::lower_bounds`, `Network::lower_bound`, the
+  page's `lowerBound` and the `bound` of McRAPTOR's riders: a speed-up for
+  the old enumeration; with the passes it only hid connections.
+- Tests of only those options. "Never back to the origin" stays: with
+  missed changes it is more than pruning (ARCHITECTURE.md section 2).
+
+### What it costs
+
+- With no departure window, a large tolerance covers many departures:
+  more rough-route requests, a bigger timetable. Not measured on real
+  searches yet. Hours without departures are not asked: the next slice
+  starts at the first departure an answer shows, so leaving Elmstein for
+  Neustadt (Weinstr) after Saturday 23:00, with the next bus on Sunday
+  09:36, costs 3 Transitous requests for the pair, not 13 (one an hour,
+  until hunter's review of #148). EFA is still asked every hour.
+- Fallbacks have no window either: with a large tolerance the server draws,
+  and the page searches, more of them. Not measured.
+- The rough routes' departures are an estimate; a box ending more than the
+  margin after it may miss connections at its far end.
+
 ## Unreleased: the server finds the network, the page the best connections
 
 Pull requests #137, #140, #142, #143, #144, #145 (December 2026).
