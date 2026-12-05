@@ -73,14 +73,41 @@
         fill: none;
         stroke-width: 1;
       }
-      .station .station-name:not(.blocked) {
+      .station .station-name:not(.blocked),
+      .station .station-hit:not(.blocked) {
         cursor: pointer;
       }
       .station .station-name:not(.blocked):hover {
         fill: var(--fg);
       }
+      /* A row without a name: a tick at the axis, the margin beside it hovered like a name.
+         The tick, drawn over the margin, leaves the pointer to it. */
+      .station .tick {
+        fill: none;
+        stroke-width: 1.5;
+        pointer-events: none;
+      }
+      .station .station-hit {
+        fill: transparent;
+      }
       /* Stations a highlight (picks, a hovered line) doesn't touch. */
       .station .out {
+        opacity: 0.3;
+      }
+      /* The name of a hovered row without one, over its neighbours. */
+      .peek {
+        pointer-events: none;
+      }
+      .peek rect {
+        fill: var(--bg);
+      }
+      .peek text {
+        fill: var(--fg);
+        font-size: 11px;
+      }
+      /* A row the picks' highlight leaves grey: greyed as its name would be. */
+      .peek.blocked text {
+        fill: var(--muted);
         opacity: 0.3;
       }
       /* Base: every stretch drawn once, rides coloured by train. */

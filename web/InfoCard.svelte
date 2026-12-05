@@ -99,7 +99,9 @@
     </ul>
     <h3>Using it</h3>
     <ul class="muted">
-      <li>Hover a line or station name: what is reachable through it.</li>
+      <li>
+        Hover a line or station name (where names are crowded out, beside a row's tick): what is reachable through it.
+      </li>
       <li>
         Click it: only the best connections passing it are listed; click more to narrow down, the background to clear.
       </li>
