@@ -20,7 +20,8 @@ const M = 60e3;
  * A train: [station, minute] boards or alights, [station, arrival, departure] stops between;
  * `cancelled`: positions in `calls` of stops it passes without stopping; `from`: the
  * position of its first call in the train's calls; `setdowns`: positions in `calls` of
- * stops it has no departure at, given as [station, arrival, arrival] (drawn so).
+ * stops it has no departure at, given as [station, arrival, arrival] (drawn so); `rules`:
+ * positions in `calls` of stops passengers may not board it at, or leave it at.
  */
 function ride(
   trip: number,
@@ -28,6 +29,7 @@ function ride(
   cancelled: number[] = [],
   from = 0,
   setdowns: number[] = [],
+  rules: { noBoard?: number[]; noAlight?: number[] } = {},
 ): Stretch {
   const raw = calls.flatMap(([s, ...ts]) => ts.map((t): [number, number] => [t * M, s]));
   // As the data names them: by the index of their first point.
@@ -38,6 +40,8 @@ function ride(
     raw,
     skips: cancelled.map(first),
     setdowns: setdowns.map(first),
+    noBoard: (rules.noBoard ?? []).map(first),
+    noAlight: (rules.noAlight ?? []).map(first),
     span: [from, from + calls.length - 1],
   };
 }
@@ -51,6 +55,8 @@ const walk = (a: number, b: number, minutes: number, at = 0): Stretch => ({
   ],
   skips: [],
   setdowns: [],
+  noBoard: [],
+  noAlight: [],
   span: null,
 });
 /** A box from 0 to 600 minutes. */
@@ -62,6 +68,7 @@ const limits = (over: Partial<Limits> = {}): Limits => ({
   extra: 60 * M,
   missedBy: 5 * M,
   minTransfer: 3 * M,
+  restricted: true,
   ...over,
 });
 /** A connection as "trip:from>to@dep … walk a>b@start", for comparing. */
@@ -860,6 +867,86 @@ describe("bestConnections: runs of one train", () => {
   test("never boarded where either run sets down only or passes", () => {
     for (const origin of [2, 5, 6, 8]) expect([origin, search([first, second], [], { origin })]).toEqual([origin, []]);
     expect(search([first, second], [], { origin: 4 })).toEqual(["7:4>9@29"]);
+  });
+});
+
+describe("bestConnections: boarding and alighting restrictions", () => {
+  // Origin: recorded — Snälltåget's night train from Stockholm (Entur's ServiceJourney
+  // fae5d39f), Transitous departures at Lund C for 21 Dec 2026 (queried 4 Dec 2026), minutes
+  // UTC from 21 Dec: Lund C (1) 20:15 boarding only, Malmö C (2) 20:30/20:55 neither,
+  // København syd (3) 21:33/21:37, Hamburg Hbf (4) 04:05/04:09 and Berlin Hbf (9) 06:51
+  // alighting only. (Entur's journey e14b9d82 from Malmö C, a train of its own, may be boarded
+  // at Hamburg Hbf for Berlin.)
+  const nt = (from = 0, calls = [0, 1, 2, 3, 4]): Stretch => {
+    const all: [number, number, number][] = [
+      [1, 1215, 1215],
+      [2, 1230, 1255],
+      [3, 1293, 1297],
+      [4, 1685, 1689],
+      [9, 1851, 1851],
+    ];
+    const picked = calls.map((k): [number, number] | [number, number, number] => {
+      const [s, a, d] = all[k] ?? [0, 0, 0];
+      return k === calls[0] ? [s, d] : k === calls[calls.length - 1] ? [s, a] : [s, a, d];
+    });
+    const at = (ks: number[]): number[] => ks.flatMap((k) => (calls.includes(k) ? [calls.indexOf(k)] : []));
+    return ride(5, picked, [], from, [], { noBoard: at([1, 2, 3, 4]), noAlight: at([0, 1]) });
+  };
+  // Leaving at `at`: the box from then until after Berlin.
+  const window = (origin: number, at: number): Partial<Limits> => ({ origin, start: at * M, end: 2000 * M });
+
+  test("the train from Stockholm is not boarded at Hamburg for Berlin, unless the switch is off", () => {
+    expect(search([nt()], [], window(4, 1689))).toEqual([]);
+    expect(search([nt()], [], { ...window(4, 1689), restricted: false })).toEqual(["5:4>9@1689"]);
+  });
+
+  test("nor boarded or left at Malmö C, but ridden through it", () => {
+    for (const [origin, destination, at] of [
+      [1, 2, 1215],
+      [2, 3, 1255],
+    ] as const) {
+      const over = { ...window(origin, at), destination };
+      expect(search([nt()], [], over)).toEqual([]);
+      expect(search([nt()], [], { ...over, restricted: false })).toEqual([
+        `5:${String(origin)}>${String(destination)}@${String(at)}`,
+      ]);
+    }
+    expect(search([nt()], [], { ...window(1, 1215), destination: 3 })).toEqual(["5:1>3@1215"]);
+  });
+
+  test("where two runs of it meet, either run's rules hold there", () => {
+    // The network splits it at Malmö C: Lund C → Malmö C, and Malmö C → Berlin.
+    const runs = [nt(0, [0, 1]), nt(1, [1, 2, 3, 4])];
+    expect(search(runs, [], { ...window(1, 1215), destination: 2 })).toEqual([]);
+    expect(search(runs, [], { ...window(2, 1255), destination: 3 })).toEqual([]);
+    expect(search(runs, [], { ...window(1, 1215), destination: 3 })).toEqual(["5:1>3@1215"]);
+    expect(search(runs, [], { ...window(2, 1255), destination: 3, restricted: false })).toEqual(["5:2>3@1255"]);
+  });
+
+  test("an ICE northwards is not boarded at Hamburg-Harburg for Hamburg Hbf", () => {
+    // Origin: recorded — IRIS plan boards of Hamburg-Harburg (1) and Hamburg Hbf (9), 24 Oct
+    // 2026 (queried 24 Oct 2026), minutes in Berlin time: ICE 686 10:44/10:46, its departure
+    // hidden (`hi="1"`), at Hbf 10:57; RE 14508 10:43, at Hbf 10:56.
+    const net = [
+      ride(
+        686,
+        [
+          [1, 644, 646],
+          [9, 657],
+        ],
+        [],
+        0,
+        [],
+        { noBoard: [0] },
+      ),
+      ride(14508, [
+        [1, 643],
+        [9, 656],
+      ]),
+    ];
+    const over = { origin: 1, start: 640 * M, end: 700 * M };
+    expect(search(net, [], over)).toEqual(["14508:1>9@643"]);
+    expect(search(net, [], { ...over, restricted: false })).toEqual(["686:1>9@646", "14508:1>9@643"]);
   });
 });
 

@@ -203,6 +203,13 @@ struct Piece {
     /// first point: the page's search leaves the train there but never boards
     /// it, as the server's.
     setdowns: Vec<usize>,
+    /// Stops passengers may not board the train at, and those they may not
+    /// leave it at ([`crate::timetable::Access`]), as the index of their
+    /// first point: the page's search keeps to them while its switch says
+    /// so (by default). The server's network ignores them; only its fastest,
+    /// which bounds the network, keeps to them.
+    no_board: Vec<usize>,
+    no_alight: Vec<usize>,
     /// Positions of a ride's first and last call in its train's calls: where
     /// the network splits a train into runs at a stop, the page's search
     /// counts that call once, as the server's, and tells it from a second call
@@ -286,6 +293,7 @@ fn network_pieces(builder: &mut Builder<'_>, usable: &Usable) -> Result<Vec<usiz
     for run in &usable.rides {
         let t = tt.trip(run.trip)?;
         let (mut pts, mut skips, mut setdowns) = (Vec::new(), Vec::new(), Vec::new());
+        let (mut no_board, mut no_alight) = (Vec::new(), Vec::new());
         for k in (run.from.0..=run.to.0).map(CallIdx) {
             let call = tt.call(run.trip, k)?;
             let first = pts.len();
@@ -300,6 +308,14 @@ fn network_pieces(builder: &mut Builder<'_>, usable: &Usable) -> Result<Vec<usiz
                 skips.push(first);
             } else if past_board && k < run.to && call.departure_time().is_none() && pts.len() > first {
                 setdowns.push(first);
+            }
+            // Every call of a ride has a time (one without ends the ride:
+            // `reach::ride_end`), so `first` is its own point.
+            if !call.access.may_board() {
+                no_board.push(first);
+            }
+            if !call.access.may_alight() {
+                no_alight.push(first);
             }
         }
         // Rows for where trains are boarded or left, as for connections.
@@ -322,6 +338,8 @@ fn network_pieces(builder: &mut Builder<'_>, usable: &Usable) -> Result<Vec<usiz
             pts,
             skips,
             setdowns,
+            no_board,
+            no_alight,
             span: Some((run.from, run.to)),
         }));
     }
@@ -337,6 +355,8 @@ fn network_pieces(builder: &mut Builder<'_>, usable: &Usable) -> Result<Vec<usiz
             pts,
             skips: Vec::new(),
             setdowns: Vec::new(),
+            no_board: Vec::new(),
+            no_alight: Vec::new(),
             span: None,
         }));
     }
@@ -354,6 +374,8 @@ fn network_pieces(builder: &mut Builder<'_>, usable: &Usable) -> Result<Vec<usiz
             pts,
             skips: Vec::new(),
             setdowns: Vec::new(),
+            no_board: Vec::new(),
+            no_alight: Vec::new(),
             span: None,
         }));
     }

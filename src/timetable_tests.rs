@@ -7,9 +7,9 @@ use proptest::prelude::*;
 
 use super::ProductClass::{LongDistance, Regional, SBahn};
 use super::{
-    Boards, Call, Footpath, ProductClass, Sighting, Station, Stations, Time, Trip, add_departures, angle_between,
-    bearing, change_points, db_places, fed_trip, finish, footpaths, from_motis, hours, merge, meters, propagate_delays,
-    swedish, tv_station, whole_seconds,
+    Access, Boards, Call, Footpath, ProductClass, Sighting, Station, Stations, Time, Trip, add_departures,
+    angle_between, bearing, board_trip, change_points, db_places, fed_trip, finish, footpaths, from_motis, hours,
+    merge, meters, propagate_delays, swedish, tv_station, whole_seconds,
 };
 use crate::db::{Coverage, Event, Visit};
 use crate::motis::{Itinerary, Leg, Mode, Place, Stop};
@@ -107,6 +107,7 @@ fn call(station: usize, from_board: bool, arrival: &str, departure: &str) -> Cal
         departure: time(departure),
         cancelled: false,
         from_board,
+        access: Access::UNKNOWN,
     }
 }
 
@@ -163,6 +164,8 @@ fn place(name: &str, stop_id: Option<&str>, arrival: &str, departure: &str) -> P
         scheduled_arrival: arrival.map(|t| t.planned),
         scheduled_departure: departure.map(|t| t.planned),
         cancelled: false,
+        pickup_type: None,
+        dropoff_type: None,
     }
 }
 
@@ -375,6 +378,7 @@ fn absurd_delays_make_later_stops_unreachable_instead_of_panicking() {
             departure: Some(Time { planned: min, actual: max }),
             cancelled: false,
             from_board: true,
+            access: Access::UNKNOWN,
         },
         call(1, false, "09:00", ""),
     ];
@@ -424,6 +428,7 @@ proptest! {
                 departure,
                 cancelled: false,
                 from_board,
+                access: Access::UNKNOWN,
             });
         }
         let before: Vec<(bool, Time)> = calls
@@ -2762,6 +2767,157 @@ fn coupled_portions_of_one_feed_ending_together_stay_two_trains() {
     let (stations, rough) = rough(&itineraries, false);
     let trips = merge(&stations.list, &Boards::new(), rough.trips, Vec::new(), false);
     assert_eq!(labels(&trips), ["ICE 76", "ICE 2558"]);
+}
+
+// Origin: recorded — IRIS plan boards of Hamburg-Harburg and Hamburg Hbf,
+// 24 Oct 2026 10:00–11:00 (queried 24 Oct 2026): ICE 686 arrives at
+// Harburg 10:44 and leaves 10:46 hidden (hi="1": not to be boarded there
+// for Hamburg Hbf), arriving there 10:57.
+#[test]
+fn db_trains_are_boarded_and_left_only_where_iris_shows_the_event() {
+    let stations = db_stations(&["Hamburg-Harburg", "Hamburg Hbf"]);
+    let mut visits = run(
+        "-3171428142048177713-2610240511",
+        "ICE 686",
+        Some(LongDistance),
+        &[(0, "10:44", "10:46"), (1, "10:57", "")],
+    );
+    visits[0].1.departure.as_mut().unwrap().hidden = true;
+    let (trip, ..) = board_trip(&stations, visits.iter().map(|(s, v)| (StationIdx(*s), v)).collect());
+    let access: Vec<Access> = trip.calls.iter().map(|c| c.access).collect();
+    // The arrival's rule at Hamburg Hbf; it has no departure there to say one for.
+    let hbf = Access { board: None, alight: Some(true) };
+    assert_eq!(access, [Access { board: Some(false), alight: Some(true) }, hbf]);
+}
+
+// Origin: recorded — IRIS plan boards of Düsseldorf Hbf (24 Oct 2026, 23:00)
+// and Frankfurt(Main)Hbf (25 Oct 2026, 03:00), queried 24 Oct 2026: NJ 403
+// and IC 60403 coupled (runs -5851721557238592488 and 7582314568044505717 of
+// 24 Oct 20:40), the NJ hiding its arrival at Düsseldorf (23:40) and both
+// events at Frankfurt (02:58/03:21), the IC none; NJ 402 and IC 60402
+// (runs 8868050453695511606 and 4753870957390372842 of 24 Oct 19:20) at
+// Frankfurt 02:44/03:11, the NJ hiding both. Review of PR #157: the joined
+// train had the rules of the run whose trip id sorts first. Times CEST.
+#[test]
+fn coupled_db_runs_are_boarded_and_left_where_either_lets_passengers() {
+    let stations = db_stations(&["Düsseldorf Hbf", "Frankfurt(Main)Hbf"]);
+    let event = |t: &str, hidden: bool| {
+        Some(Event {
+            planned: Some(format!("2026-{t}:00+02:00").parse::<Timestamp>().unwrap()),
+            hidden,
+            ..Event::default()
+        })
+    };
+    let visit = |trip: &str, seq, label: &str, arrival: (&str, bool), departure: (&str, bool)| {
+        let (category, number) = label.split_once(' ').unwrap();
+        Visit {
+            trip: trip.to_owned(),
+            seq,
+            number: number.parse().ok(),
+            class: Some(LongDistance),
+            category: Some(category.to_owned()),
+            line: None,
+            arrival: event(arrival.0, arrival.1),
+            departure: event(departure.0, departure.1),
+        }
+    };
+    let (nj, ic) = ("-5851721557238592488-2610242040", "7582314568044505717-2610242040");
+    let night = boards([
+        (0, visit(nj, 6, "NJ 403", ("10-24T23:40", true), ("10-24T23:42", false))),
+        (1, visit(nj, 12, "NJ 403", ("10-25T02:58", true), ("10-25T03:21", true))),
+        (0, visit(ic, 6, "IC 60403", ("10-24T23:40", false), ("10-24T23:42", false))),
+        (1, visit(ic, 12, "IC 60403", ("10-25T02:58", false), ("10-25T03:21", false))),
+    ]);
+    let (nj, ic) = ("8868050453695511606-2610241920", "4753870957390372842-2610241920");
+    let south = boards([
+        (1, visit(nj, 8, "NJ 402", ("10-25T02:44", true), ("10-25T03:11", true))),
+        (1, visit(ic, 8, "IC 60402", ("10-25T02:44", false), ("10-25T03:11", false))),
+    ]);
+    // NJ 403's trip id sorts before IC 60403's, IC 60402's before NJ 402's.
+    for (boards, label, calls) in [(night, "NJ 403 + IC 60403", 2), (south, "IC 60402 + NJ 402", 1)] {
+        let trips = merge(&stations, &boards, HashMap::new(), Vec::new(), false);
+        assert_eq!(labels(&trips), [label]);
+        let may: Vec<_> = trips[0].calls.iter().map(|c| (c.access.may_board(), c.access.may_alight())).collect();
+        assert_eq!(may, vec![(true, true); calls], "{label}");
+    }
+}
+
+// Origin: recorded — Snälltåget 3943 Stockholm C → Malmö C on 10 Dec 2026,
+// queried 5 Dec 2026: Trafikverket's announcements (Cst departs 16:25 CET,
+// Södertälje syd departs 16:45 only, Norrköping and Hässleholm arrive and
+// depart, Malmö C arrives 21:30) and Transitous' departures at Stockholm C
+// (Trafiklab's 3943: Södertälje boarding only, Hässleholm and Malmö C
+// alighting only, Norrköping both). Review finding 4810173481 on PR #157:
+// Trafikverket's run, the base, wiped Transitous' rules. Times UTC.
+#[test]
+fn trafikverket_runs_keep_their_announced_events_and_take_a_copys_other_rules() {
+    let sigs = [("Cst", (59.33, 18.06)), ("Söö", (59.16, 17.65)), ("Nr", (58.6, 16.18)), ("Hm", (56.16, 13.77))];
+    let stations = tv_stations(&[sigs[0], sigs[1], sigs[2], sigs[3], ("Mc", (55.61, 13.0))]);
+    let by_sig = stations.iter().map(|s| (s.signature.as_str(), s)).collect();
+    let moment = |hhmm: &str| {
+        (!hhmm.is_empty()).then(|| crate::trafikverket::Moment { planned: at(hhmm), live: None, cancelled: false })
+    };
+    let stop = |sig: &str, arrival: &str, departure: &str| crate::trafikverket::Stop {
+        signature: sig.to_owned(),
+        arrival: moment(arrival),
+        departure: moment(departure),
+    };
+    let run = crate::trafikverket::Run {
+        key: crate::trafikverket::RunKey { ident: "3943".to_owned(), date: "2026-12-10".to_owned() },
+        product: Some("Snälltåget".to_owned()),
+        class: LongDistance,
+        stops: vec![
+            stop("Cst", "", "15:25"),
+            stop("Söö", "", "15:45"),
+            stop("Nr", "16:53", "16:53"),
+            stop("Hm", "19:40", "19:40"),
+            stop("Mc", "20:30", ""),
+        ],
+    };
+    let mut interned = Stations::default();
+    let fed = fed_trip(&run, &by_sig, &mut interned);
+    // What Trafikverket says itself: an event left unannounced may not be used.
+    let own: Vec<_> = fed.0.calls.iter().map(|c| c.access).collect();
+    let says = |board, alight| Access { board, alight };
+    assert_eq!(own[1..3], [says(None, Some(false)), says(None, None)]);
+    // Transitous' copy, its ends' halves without rules as `leg_calls` gives them.
+    let mut copy = motis_trip(
+        "3943",
+        Some(LongDistance),
+        &[(0, "", "15:25"), (1, "15:45", "15:45"), (2, "16:53", "16:53"), (3, "19:40", "19:40"), (4, "20:30", "")],
+    );
+    let rules = [(Some(true), None), (Some(true), Some(false)), (Some(true), Some(true)), (Some(false), Some(true))];
+    for (call, (board, alight)) in copy.calls.iter_mut().zip(rules.into_iter().chain([(None, Some(true))])) {
+        call.access = says(board, alight);
+    }
+    let trips = merge(&interned.list, &Boards::new(), raw(vec![("3943", copy)]), vec![fed], false);
+    assert_eq!(labels(&trips), ["Snälltåget 3943"]);
+    let may: Vec<_> = trips[0].calls.iter().map(|c| (c.access.may_board(), c.access.may_alight())).collect();
+    assert_eq!(may, [(true, false), (true, false), (true, true), (false, true), (false, true)]);
+}
+
+// Origin: recorded — Entur's NT e14b9d82 Malmö C → Hamburg Hbf, Transitous
+// plan answers for 21 Dec 2026 (queried 4 Dec 2026): Malmö C, its first
+// stop, has drop-off NOT_ALLOWED. Review finding 4810173486 on PR #157: a
+// copy passing through there gives the train an arrival, and then its own
+// rule for it, not the first stop's.
+#[test]
+fn a_ride_says_only_the_rules_of_the_halves_it_rides() {
+    let plan: serde_json::Value =
+        serde_json::from_str(include_str!("../testdata/motis/plan_snalltaget_e14b.json")).unwrap();
+    let itineraries: Vec<Itinerary> = serde_json::from_value(plan["itineraries"].clone()).unwrap();
+    let (stations, rough) = rough(&itineraries, false);
+    let [(_, nt)] = rough.trips.iter().collect::<Vec<_>>()[..] else { panic!("one train") };
+    let rules: Vec<_> =
+        nt.calls.iter().map(|c| (stations.list[c.station.0].name.as_str(), c.access.board, c.access.alight)).collect();
+    assert_eq!(
+        rules,
+        [
+            ("Malmö Centralstation", Some(true), None),
+            ("København syd station", Some(true), Some(true)),
+            ("Hamburg Hauptbahnhof", None, Some(true)),
+        ]
+    );
 }
 
 // ---------------------------------------------------------------- DB boards

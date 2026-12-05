@@ -87,13 +87,16 @@ export function atHeights(
 }
 
 /**
- * The picks' highlights over the network at another metric's heights: what
- * picking them there reaches, from where each started. A station without a
- * height there is on no line, so nothing changes trains at it, and a train
- * picked from a stop of it without one lies on the stretch of `net` across
- * it: as picking that stretch (its own start stays, for heights it has one
- * at again). A highlight from one moment at a station (a stay) is named again
- * as `net` names it: moments alike over one network can reach otherwise over
+ * The picks' highlights over another network (another metric's heights, or
+ * the switch flipped): what picking them there reaches, from where each
+ * started. A picked train stretch is picked again on `net`'s stretch of its
+ * train under way at its boarding time (`onStretch`): whether it is boarded
+ * there depends on the switch. A station without a height there is on no
+ * line, so nothing changes trains at it, and a train picked from a stop of
+ * it without one lies on the stretch of `net` across it: as picking that
+ * stretch (its own start stays, for heights it has one at again). A
+ * highlight from one moment at a station (a stay) is named again as `net`
+ * names it: moments alike over one network can reach otherwise over
  * another.
  */
 export function reachedOver(picks: readonly Picked[], net: Pick<Network, "reach" | "moment" | "rides">): Picked[] {
@@ -101,17 +104,10 @@ export function reachedOver(picks: readonly Picked[], net: Pick<Network, "reach"
     if (p.reach?.from === undefined) return p;
     const { from } = p.reach;
     const { ride } = from;
-    // The stretch of its train under way at its boarding time, if it starts
+    // The stretch of its train starting at its boarding time, or under way then if it starts
     // earlier (a stop between without a height).
-    const across =
-      ride &&
-      net.rides.find(
-        (r) =>
-          r.trip === ride.trip &&
-          // Stryker disable next-line EqualityOperator: one starting then is the stretch it was picked on, whose onStretch is its own start.
-          r.pts[0][0] < ride.from &&
-          ride.from < r.pts[1][0],
-      );
+    const stretch =
+      ride && net.rides.find((r) => r.trip === ride.trip && r.pts[0][0] <= ride.from && ride.from < r.pts[1][0]);
     const [at, ...more] = from.at;
     const one = at !== undefined && more.length === 0 && from.fwd === undefined && from.back === undefined && !ride;
     return {
@@ -119,7 +115,7 @@ export function reachedOver(picks: readonly Picked[], net: Pick<Network, "reach"
       reach: {
         ...p.reach,
         key: one ? net.moment(...at) : p.reach.key,
-        segments: net.reach(across ? onStretch(across) : from),
+        segments: net.reach(stretch ? onStretch(stretch) : from),
       },
     };
   });

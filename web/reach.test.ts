@@ -21,13 +21,15 @@ const pt = (s: number, t: number): Pt => [t, 100 - 10 * s, s];
 /**
  * A ride: [station, time] boards or alights, [station, arrival, departure] is
  * a stop in between; `cancelled` are positions in `calls` it only passes,
- * `setdown` those it has no departure at.
+ * `setdown` those it has no departure at, `rules` those passengers may not
+ * board it at or leave it at.
  */
 function ride(
   trip: number,
   calls: ([number, number] | [number, number, number])[],
   cancelled: number[] = [],
   setdown: number[] = [],
+  rules: { noBoard?: number[]; noAlight?: number[] } = {},
 ): Line {
   const raw = calls.flatMap(([s, ...ts]) => ts.map((t): [number, number] => [t, s]));
   // As the data names them: by the index of their first point.
@@ -40,6 +42,8 @@ function ride(
     raw,
     skips: cancelled.map(first),
     setdowns: setdown.map(first),
+    noBoard: (rules.noBoard ?? []).map(first),
+    noAlight: (rules.noAlight ?? []).map(first),
   };
 }
 const wait = (s: number, from: number, to: number, warn = false): Line => ({
@@ -53,6 +57,8 @@ const wait = (s: number, from: number, to: number, warn = false): Line => ({
   ],
   skips: [],
   setdowns: [],
+  noBoard: [],
+  noAlight: [],
 });
 const walk = (a: number, t: number, b: number, t2: number): Line => ({
   kind: "walk",
@@ -65,6 +71,8 @@ const walk = (a: number, t: number, b: number, t2: number): Line => ({
   ],
   skips: [],
   setdowns: [],
+  noBoard: [],
+  noAlight: [],
 });
 
 /**
@@ -94,8 +102,8 @@ class Plot {
   get base(): number[] {
     return this.pieces.map((_, i) => i);
   }
-  net(): Network {
-    return network(this.pieces, this.base, this.chains);
+  net(restricted = true): Network {
+    return network(this.pieces, this.base, this.chains, restricted);
   }
   reach(src: Source): string[] {
     return this.show(this.net().reach(src));
@@ -574,6 +582,47 @@ describe("reach is transitive over everything plotted", () => {
 });
 
 describe("network", () => {
+  test("trains are boarded and left only where passengers may, while the switch says so", () => {
+    // Origin: recorded — ICE 686 northwards at Hamburg-Harburg (1), IRIS plan board 24 Oct 2026
+    // (queried 24 Oct 2026): arriving 10:44, leaving 10:46 hidden, at Hamburg Hbf (9) 10:57;
+    // ICE 619 southwards, Transitous for 5 Dec 2026 (queried 5 Dec 2026, UTC): Hamburg Hbf
+    // (9) 18:45, not to be left at Hamburg-Harburg (1) 18:55. Minutes after midnight.
+    const plot = new Plot({
+      ice686: ride(
+        686,
+        [
+          [1, 644, 646],
+          [9, 657],
+        ],
+        [],
+        [],
+        { noBoard: [0] },
+      ),
+      ice619: ride(
+        619,
+        [
+          [9, 1125],
+          [1, 1135],
+        ],
+        [],
+        [],
+        { noAlight: [0, 1] },
+      ),
+    });
+    const stops = (restricted: boolean): [number, number, boolean, boolean][] =>
+      plot.net(restricted).rides.map((r) => [r.trip, r.pts[0][0], ...r.stops]);
+    expect(stops(true)).toEqual([
+      [686, 644, false, true],
+      [686, 646, false, true],
+      [619, 1125, true, false],
+    ]);
+    expect(stops(false)).toEqual([
+      [686, 644, true, true],
+      [686, 646, true, true],
+      [619, 1125, true, true],
+    ]);
+  });
+
   test("stretches of the network's rides, with the listed connections riding them", () => {
     const plot = new Plot(
       {
@@ -595,7 +644,7 @@ describe("network", () => {
       ["short"],
     );
     // Only "long" and "other" are the network here; "short" is a listed connection's piece.
-    const net = network(plot.pieces, [plot.index("long"), plot.index("other")], plot.chains);
+    const net = network(plot.pieces, [plot.index("long"), plot.index("other")], plot.chains, true);
     expect(net.rides.map((r) => [r.trip, r.pts[0][0], r.pts[1][0], plot.names[r.piece], [...r.chains]])).toEqual([
       [1, 0, 10, "long", [0, 1]],
       [1, 10, 12, "long", [0]],
@@ -672,7 +721,7 @@ describe("network", () => {
       ["T1", "own"],
       ["T1", "later"],
     );
-    const net = network(plot.pieces, [plot.index("T1"), plot.index("w")], plot.chains);
+    const net = network(plot.pieces, [plot.index("T1"), plot.index("w")], plot.chains, true);
     expect([...net.walks].map(([pi, cs]) => [pi, [...cs]])).toEqual([[plot.index("w"), [0]]]);
   });
 
@@ -907,7 +956,7 @@ describe("reach on random timetables", () => {
     for (let seed = 1; seed <= 200; seed++) {
       const rnd = random(seed);
       const { pieces, chains } = randomPlot(rnd);
-      const net = network(pieces, base(pieces), chains);
+      const net = network(pieces, base(pieces), chains, true);
       // A station something stays at, so there is something to reach.
       const stations = [...net.stays.keys()];
       const s = stations[rnd(stations.length)] ?? 0,
@@ -928,7 +977,7 @@ describe("reach on random timetables", () => {
     for (let seed = 1; seed <= 200; seed++) {
       const rnd = random(seed);
       const { pieces, chains } = randomPlot(rnd);
-      const net = network(pieces, base(pieces), chains);
+      const net = network(pieces, base(pieces), chains, true);
       chains.forEach((c, i) => {
         for (const pi of c.pieces) {
           const p = pieces[pi];
@@ -948,7 +997,7 @@ describe("reach on random timetables", () => {
   // The closure the slow way: relax every stretch and walk until nothing
   // changes, then mark what is reached as the fast way does.
   function slowReach(pieces: readonly Line[], chains: readonly Route[], src: Source): Segment[] {
-    const net = network(pieces, base(pieces), chains);
+    const net = network(pieces, base(pieces), chains, true);
     const ea = new Map<number, number>(),
       ld = new Map<number, number>(),
       boarded = new Map<number, number>(),
@@ -1043,7 +1092,7 @@ describe("reach on random timetables", () => {
     for (let seed = 1; seed <= 200; seed++) {
       const rnd = random(seed);
       const { pieces, chains } = randomPlot(rnd);
-      const net = network(pieces, base(pieces), chains);
+      const net = network(pieces, base(pieces), chains, true);
       const s = rnd(5),
         t = 10 + rnd(30);
       // On a random stretch, as hovering it asks.
@@ -1065,7 +1114,7 @@ describe("reach on random timetables", () => {
     for (let seed = 1; seed <= 200; seed++) {
       const rnd = random(seed);
       const { pieces, chains } = randomPlot(rnd);
-      const net = network(pieces, base(pieces), chains);
+      const net = network(pieces, base(pieces), chains, true);
       const stations = [...net.stays.keys()];
       const s = stations[rnd(stations.length)] ?? 0;
       for (let t1 = 0; t1 <= 60; t1 += 3)

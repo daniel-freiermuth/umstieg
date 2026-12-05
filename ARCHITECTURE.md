@@ -195,6 +195,55 @@ leaves the boarding stop (merged data that disagrees) or one without any
 time ends the ride (`reach.rs::ride_end`). The page gets the same
 information as `skips` and `setdowns` per ride piece (`src/plot.rs::Piece`).
 
+**Boarding and alighting restrictions.** Some calls may not be used to board
+or to leave the train: per call, `timetable::Access` says whether passengers
+may board and alight, or that its source says nothing (`None`: passengers
+may, unless a merged copy says otherwise; riding through is always allowed).
+They come from Transitous' `pickupType`/`dropoffType` (`NOT_ALLOWED`), EFA's
+`callType` (`NOBOARDING`, `NOALIGHTING`), DB's hidden events (`hi="1"`) and
+Trafikverket's announced events; SJ gives none. Measured on two searches'
+Transitous answers (21 Dec 2026): 800 of 96 882 calls between a train's ends
+(0.8 %, 310 trips), mostly long-distance trains: ICEs southwards may not be
+left at Hamburg Hbf, Dammtor and Harburg, northwards not boarded there;
+RE7/RE70 at Dammtor; Snälltåget. DB shows no restriction by leaving out an
+arrival: no board lists a later call of a run with a departure only.
+Trafikverket does: it announces the events passengers use, so a call with
+a departure only may not be left (3943 Stockholm C → Malmö C departs
+Södertälje syd only, 10 Dec 2026; Transitous: boarding only), one with an
+arrival only not boarded. Where it announces both it says nothing (3943
+departs Hässleholm, where Transitous has it alighting only). A ride from a
+planner says only the rules of the halves it rides: none for its first
+call's arrival nor its last call's departure (GTFS marks a trip's first
+stop no-alighting, as Entur's NT from Malmö C at Malmö C).
+
+Where copies merge (`timetable::merge`), a rule the base doesn't know is
+the copy's: Trafikverket's run of 3943 takes Transitous' no-boarding at
+Hässleholm; a planner's ride starting where the copy passes takes the
+copy's rule for the arrival the copy gives it. Where both know, the base's
+stands: no recorded copies from two sources disagree. Entur's Snälltåget
+portions are separate trains (coupled portions of one source, see the merge
+rows in section 8): the NT from Stockholm (fae5d39f; Malmö C neither boarded
+nor left, Hamburg Hbf alighting only) may not be taken from Hamburg Hbf to
+Berlin, the NT from Malmö C (e14b9d82; boarded at Malmö C, København syd and
+Hamburg Hbf) may.
+
+The server keeps to the restrictions where it builds a box: E and L of the
+search (`connections`), E' of each fallback source (`from_each`), both in
+`Graph::backward` with `restricted` (`ride_backward` boards and leaves
+trains only where passengers may), and the `fastest-real` heights. It
+**draws** without them: the network holds every stretch in the box, usable
+with the restrictions or without. The page keeps to them while its switch
+says so (on by default; `restrictions=off` in the link, which the server's
+job key ignores), in the list, the picks' searches, the fallbacks (and the
+E' their box is built on) and the hover highlight. The box is the same
+either way, built on connections keeping to them: E with them is no earlier
+than without, so the box holds what the page finds with the switch off,
+and the network holds it. If no connection keeps to the restrictions, there
+is none (the switch can't help: nothing is drawn). Harburg → Hamburg Hbf
+leaving after 10:44 (24 Oct 2026): ICE 686 would arrive first, 10:57, but
+may not be boarded at Harburg; the box is built on ME 82116's 11:05 and
+holds ICE 686 too.
+
 **Walks.** Footpaths come from MOTIS's walk legs, plus a 5-minute walk
 between nearby stations kept apart (platforms within 300 m;
 `timetable.rs::footpaths`). A walk may chain several footpaths, the
@@ -450,7 +499,9 @@ through a stop filled in, is not completed. There is no warning for either.
 ### What goes into the plot data (`src/plot.rs::render`)
 
 - `pieces`: rides (points per call, `skips` for cancelled calls, `setdowns`
-  for calls without departure, `span`: the run's first and last call in its
+  for calls without departure, `no_board` and `no_alight` for calls
+  passengers may not board or leave the train at, `span`: the run's first
+  and last call in its
   train), waits and walks, each once. Times are whole unix minutes.
 - `network`: the indexes of the pieces on the network (connections and
   fallbacks alike; the page can't tell them apart and needn't).
@@ -987,6 +1038,14 @@ server (`src/reach.rs`), P page (`web/raptor.ts`).
 | Hover counts the listed connections passing a line, those a click just found too; no search on hover | P | one behaviour with and without picks; a search per hover was most of its cost | decided in discussion, `5490702`; counting the click's finds at once: bug found in review of #145 (the handlers kept the model drawn before the click until the next zoom) | browser check (no DOM tests) |
 | The hover highlight follows any change with a buffer ≥ 0, no limits, no missed changes | P | inherited from before McRAPTOR (`web/reach.ts`) | not decided anew; differs from the searches (section 6) | `reach.test.ts` |
 | Copies merge only across sources; within a source, trip ids at identical times are coupled portions (separate trains). Sources: each Transitous feed (in the trip id), EFA (its ids of one run, dated by the day boarded, are one) | S (timetable, `merge`) | a source lists each train once, so another of its trips is another train: Entur lists the Snälltåget Stockholm–Berlin as three trips (IC to Malmö C, NT to Berlin, NT from Malmö C), at the same times as far as they run together; merged by those times, the IC to Malmö C ran on to Hamburg and Berlin. The cost: coupled stretches are drawn twice, and a ride known only as far as Hamburg can't stay on past it: going on is a change between portions | bug found in review of #147 (Göteborg C → Bad Dürkheim, 21 Dec 2026, past Trafikverket's horizon); decided in discussion | `coupled_portions_of_one_feed_stay_separate_trains` (recorded), `northbound_portions_and_the_day_train_they_meet_stay_three_trains` (recorded) |
+| Trains are boarded and left only where passengers may (Transitous' pickup/drop-off types, EFA's `callType`, DB's hidden events), in the page by default | P (switch, on by default; `restrictions=off` in the link) | ICEs southwards may not be left at Hamburg-Harburg (they serve Hamburg only for boarding); offered, such a ride can't be taken. Off, the page shows what the trains would allow | decided with the user; commit "feat: respect boarding and alighting restrictions" | `raptor.test.ts` "boarding and alighting restrictions"; `fallback.test.ts` "follow the switch …"; `reach.test.ts` "trains are boarded and left only where passengers may …"; `fields.test.ts` "the restrictions switch in the link" |
+| The box (E, L, the fallbacks' E') and the `fastest-real` heights keep to the restrictions; the network ignores them | S | the box is built on what the default page lists; the network holds every stretch in it either way, so the switch needs no new search. A box or height from a train that may not be boarded there (Hamburg-Harburg's from ICE 686) is built on a journey nobody can take | decided with the user; heights: review of PR #157; box: rebase onto the time box; same commit | `the_box_boards_trains_only_where_passengers_may_the_network_anywhere`, `the_box_leaves_trains_only_where_passengers_may`, `fastest_journeys_board_and_leave_trains_only_where_passengers_may` |
+| Where copies merge, a boarding rule the base doesn't know is the copy's; where both know, the base's stands | S | Trafikverket says nothing where it announces both events, SJ nothing at all, a planner's ride nothing for the halves it doesn't ride: taking the base's silence for "allowed" wiped Transitous' Snälltåget rules within Trafikverket's horizon. No recorded copies from two sources disagree where both know | review findings 4810173481 and 4810173486 on PR #157; same commit | `trafikverket_runs_keep_their_announced_events_and_take_a_copys_other_rules`, `a_ride_says_only_the_rules_of_the_halves_it_rides` |
+| Trafikverket: a call with a departure only may not be left, one with an arrival only not boarded | S | it announces only the events passengers use (3943 at Södertälje syd: departure only; Transitous: boarding only) | review finding 4810173481 on PR #157, checked on Trafikverket's and Transitous' answers for 10 Dec 2026; same commit | `trafikverket_runs_keep_their_announced_events_and_take_a_copys_other_rules` |
+| Coupled DB runs joined into one train (`join_coupled`): a call is boarded or left where either run lets passengers (yes over no, either over unsaid), whichever run's trip id sorts first | S | coupled runs are one train sold as several products: NJ 403 hides its events at Frankfurt(Main)Hbf, IC 60403 coupled to it doesn't, and DB sells the IC there; the run kept first decided (73 groups in the cached IRIS boards differ in `hi`) | review of PR #157 (comment 4810604138), checked on the IRIS boards of 24/25 Oct 2026; same commit | `coupled_db_runs_are_boarded_and_left_where_either_lets_passengers` (NJ 403 + IC 60403, NJ 402 + IC 60402: both orders) |
+| A fallback from where the next train leaves is "at" the arrival station only where its train may be boarded there: not where it only passes or only sets down, nor, while the switch is on, where passengers may not board | P | none boards it there, so no candidate from there stands in for it; dropped, it was lost (RE 6 from Hbf, 30 minutes before BUS 1) | review 6202543007 of PR #157 (hunter's probe); same commit | `fallback.test.ts` "after a change with a walk, a train passengers may not board at Zentrum is not there while the switch is on" |
+| The hover highlight follows the switch's restrictions, a picked train stretch's after a flip too (`reachedOver` picks it again on the new network's stretch, whose boarding depends on the switch) | P | the highlight shows what a click can find | same commit; picks after a flip: review of PR #157 (comment 4810938273) | `reach.test.ts` "trains are boarded and left only where passengers may …"; `picks.test.ts` "a picked train stretch reaches over the network as the switch now says, both ways" |
+| The side panel follows the switch: flipping it with a connection selected shows that connection's fallbacks found anew | P | the panel is rebuilt only when what it shows depends on changes (`renderPanel`'s key, which holds the switch); without it a flip that left the list as it was kept the old fallbacks, one of them a train passengers may not board | review of PR #157 (comment 4810759307); same commit | browser check (no DOM tests): the reviewer's scenario (T1 A 07:00 → B 07:30, T2 B 09:05 → C 09:30, TX B 09:10 → C 09:40 not boarded at B, T3 B 10:00 → C 10:30; data invented): with T1 + T2 selected, off lists TX and T3, on only T3; before the fix T3 only both ways |
 
 ## 9. Trade-offs: what the design costs
 

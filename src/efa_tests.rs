@@ -229,6 +229,39 @@ fn places_drop_unusable_coordinates() {
     assert!(leg.is_transit());
 }
 
+// Origin: recorded — VRN EFA trip answers for 24 Oct 2026 (queried 25 Oct
+// 2026), cut to the fields read: ICE 616 northwards may not be boarded at
+// Hamburg-Harburg, RE70 11216 northwards not left at Hamburg Dammtor
+// (`callType` `NOBOARDING`, `NOALIGHTING`).
+#[test]
+fn stops_say_where_passengers_may_not_board_or_alight() {
+    let stop = |name: &str, arrival: Option<&str>, departure: Option<&str>, call_type: &[&str]| {
+        json!({
+            "name": name,
+            "arrivalTimePlanned": arrival,
+            "departureTimePlanned": departure,
+            "properties": { "callType": call_type },
+        })
+    };
+    let ride = |stops: [serde_json::Value; 3]| {
+        let (from, to) = (stops[0]["departureTimePlanned"].as_str(), stops[2]["arrivalTimePlanned"].as_str());
+        let text = journey(&[(0, from, to, json!({ "stopSequence": stops }))]);
+        let access = itineraries(&text)[0].legs[0].intermediate_stops[0].access();
+        (access.may_board(), access.may_alight())
+    };
+    let ice_616 = ride([
+        stop("Bremen Hbf", Some("2026-10-24T09:14:00Z"), Some("2026-10-24T09:17:00Z"), &[]),
+        stop("Hamburg-Harburg", Some("2026-10-24T10:02:00Z"), Some("2026-10-24T10:04:00Z"), &["NOBOARDING"]),
+        stop("Hamburg Hbf", Some("2026-10-24T10:15:00Z"), None, &["NOBOARDING"]),
+    ]);
+    let re_70 = ride([
+        stop("Hamburg Hbf", None, Some("2026-10-24T10:08:00Z"), &[]),
+        stop("Hamburg Dammtor", Some("2026-10-24T10:11:00Z"), Some("2026-10-24T10:11:00Z"), &["NOALIGHTING"]),
+        stop("Elmshorn", Some("2026-10-24T10:37:00Z"), Some("2026-10-24T10:38:00Z"), &[]),
+    ]);
+    assert_eq!((ice_616, re_70), ((false, true), (true, false)));
+}
+
 // ---- client ----
 
 #[derive(Default)]

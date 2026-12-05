@@ -1,4 +1,14 @@
-import { type Detail, type Fallback, type Piece, type Row, applyHeights, decodeData, extent, load } from "./data";
+import {
+  type Detail,
+  type Fallback,
+  type Piece,
+  type Row,
+  addPiece,
+  applyHeights,
+  decodeData,
+  extent,
+  load,
+} from "./data";
 import { parseJson } from "./decode";
 import { byId } from "./dom";
 import {
@@ -16,8 +26,9 @@ import {
   zoom,
 } from "./geometry";
 import type { Connection, Need } from "./model";
-import { type Drawn, type ListKey, duration, header, inListOrder, piecesOf, route, signature } from "./connections";
+import { type ListKey, duration, header, inListOrder, piecesOf, route, signature } from "./connections";
 import { Fallbacks, arrive, fallbackLines, transfers } from "./fallback";
+import { restrictedIn, withRestrictions } from "./fields";
 import { type Narrowed, type Picked, atHeights, narrow, pinAfter, reachedOver, toggle } from "./picks";
 import { beats, bestConnections } from "./raptor";
 import {
@@ -89,6 +100,8 @@ interface View {
 }
 
 const D = load(decodeData(parseJson(byId("data", HTMLScriptElement).text), "data"));
+// The heights shown: pieces the page adds get their points at them (`addPiece`).
+let metricIndex = D.metric;
 const clockFmt = new Intl.DateTimeFormat("en-GB", {
   hour: "2-digit",
   minute: "2-digit",
@@ -109,26 +122,31 @@ const listKey = (i: number): ListKey => ({
   departure: departureOf(i),
   arrival: arrivalOf(i),
 });
+// The list, the picks' searches and highlight and the fallbacks keep to boarding and alighting
+// restrictions while the panel's switch says so: as the link says, on unless it says off.
+D.limits = { ...D.limits, restricted: restrictedIn(location.search) };
 /** Fallbacks of the connections, over the network (which holds every fallback's stretches). */
-const alternatives = new Fallbacks({
-  pieces: D.pieces,
-  network: D.network,
-  limits: D.limits,
-  names: D.names,
-  trips: D.trips,
-  clock,
-});
+const fallbacksNow = (): Fallbacks =>
+  new Fallbacks({
+    pieces: D.pieces,
+    network: D.network,
+    limits: D.limits,
+    names: D.names,
+    trips: D.trips,
+    clock,
+  });
+let alternatives = fallbacksNow();
 
 /** Each connection as found, by its index in `D.chains`: its route and fallbacks are worked out when shown. */
 const found: Connection[] = [];
 const bySignature = new Map<string, number>();
 /**
  * The best connections, feasible first, each by departure: what the panel
- * lists without picks. They come first in `D.chains`; those found through
- * picks follow.
+ * lists without picks. Found again when the switch flips; `D.chains` keeps
+ * every connection found, through picks too.
  */
-const listed = inListOrder(bestConnections(D.pieces, D.network, D.limits, []).map(chainOf), listKey);
-const LISTED = D.chains.length;
+const best = (): number[] => inListOrder(bestConnections(D.pieces, D.network, D.limits, []).map(chainOf), listKey);
+let listed = best();
 
 /** Connections listed in the panel at most. */
 const MAX_LISTED = 200;
@@ -143,22 +161,14 @@ function detailOf(i: number): Detail {
     fallbacks: alternatives.forChange(c, change).map((a) => ({
       at: item(D.names, a.station),
       line: a.line,
-      pieces: a.pieces.map(addPiece),
+      pieces: a.pieces.map((p) => addPiece(D, p, metricIndex)),
       arrive: arrive(a.lands, c.arrival, clock),
       missed: a.missed,
     })),
   }));
   const detail = { route: routeOf(i), changes };
   D.details.set(i, detail);
-  // The fallbacks' pieces drawn at the chosen heights.
-  applyHeights(D, metricIndex);
   return detail;
-}
-/** A piece the page draws itself; the search runs over `D.network`, which these never join. */
-function addPiece(p: Drawn): Piece {
-  const piece = { ...p, skips: [], setdowns: [], span: null, pts: [] };
-  D.pieces.push(piece);
-  return piece;
 }
 
 const NS = "http://www.w3.org/2000/svg";
@@ -276,7 +286,6 @@ function esc(s: string): string {
   return s.replace(/[&<>"]/g, (ch) => ESCAPES[ch] ?? ch);
 }
 
-let metricIndex = D.metric;
 let rows: Row[] = []; // stations with a row, top to bottom
 let full: Domain = { t0: Infinity, t1: -Infinity, y0: 0, y1: 0 };
 let dom: Domain = { ...full }; // visible part: zoomed and panned
@@ -315,12 +324,28 @@ metricSelect.addEventListener("change", () => {
 });
 applyMetric(D.metric);
 
+// The switch: flipping it finds the list, the picks' connections and the fallbacks again over
+// the same network (which holds the stretches either way), and puts it in the link.
+const restrictedBox = byId("restricted", HTMLInputElement);
+restrictedBox.checked = D.limits.restricted;
+restrictedBox.addEventListener("change", () => {
+  D.limits = { ...D.limits, restricted: restrictedBox.checked };
+  history.replaceState(history.state, "", withRestrictions(location.href, restrictedBox.checked));
+  alternatives = fallbacksNow();
+  D.details.clear();
+  searched.clear();
+  listed = best();
+  buildModel();
+  applyPicks();
+  render();
+});
+
 // The network's smallest units (reach.ts), each drawn once and used as hover
 // target; stays are resolved by the time under the mouse. Depends only on
 // the heights, not on zoom, and on the connections found so far (those
 // through picks too), which the hovered ones count among.
 function buildModel(): void {
-  const net = network(D.pieces, D.network, D.chains);
+  const net = network(D.pieces, D.network, D.chains, D.limits.restricted);
   const { stays, walks, touching, chainsAt, reach: closure, moment } = net;
   // Which stations one changes trains at depends on the heights: the picks
   // reach over this network what picking them here does, named as here.
@@ -787,9 +812,9 @@ function applyPicks(): boolean {
   // Connections found now are counted on hover too.
   const found = D.chains.length > known;
   if (found) buildModel();
-  // Without picks the list is the server's: a selection from it stays while listed.
+  // Without picks the list is the best overall: a selection from it stays while listed.
   if (candidates) pinned = pinAfter(candidates.chains, pinned);
-  else if (pinned !== null && pinned >= LISTED) pinned = null;
+  else if (pinned !== null && !listed.includes(pinned)) pinned = null;
   return found;
 }
 
@@ -809,7 +834,6 @@ function withBest(n: Narrowed | null): Candidates | null {
   if (chains === undefined) {
     chains = inListOrder(bestConnections(D.pieces, D.network, D.limits, n.needs).map(chainOf), listKey);
     searched.set(key, chains);
-    applyHeights(D, metricIndex);
   }
   return { ...n, chains };
 }
@@ -819,7 +843,7 @@ function chainOf(c: Connection): number {
   const known = bySignature.get(signature(c.steps));
   if (known !== undefined) return known;
   const pieces = piecesOf(c, D.names, D.trips, D.limits.minTransfer, clock).map((p) => {
-    addPiece(p);
+    addPiece(D, p, metricIndex);
     return D.pieces.length - 1;
   });
   const missed = c.slack !== null && c.slack < 0;
@@ -871,7 +895,7 @@ let hoverPick: { key: string; result: Narrowed | null } | null = null;
 function narrowedOf(h: Hover | null): Narrowed | null {
   if (h === null || !("id" in h) || typeof h.id !== "string" || picks.length === 0) return null;
   const target = asPick({ ...h, id: h.id });
-  const key = JSON.stringify([target.id, target.reach?.key, picks.map((p) => p.id), metricIndex]);
+  const key = JSON.stringify([target.id, target.reach?.key, picks.map((p) => p.id), metricIndex, D.limits.restricted]);
   if (hoverPick?.key !== key) hoverPick = { key, result: narrow(toggle(picks, target)) };
   return hoverPick.result;
 }
@@ -1088,7 +1112,8 @@ function moveTip(e: MouseEvent): void {
 
 let panelKey: string | null = null; // avoid rebuilding the panel (and losing its hover) on every mouse move
 function renderPanel(): void {
-  const key = JSON.stringify([pinned, picks.map((p) => p.id), candidates?.chains.length ?? null]);
+  // Everything the panel shows depends on: the selection's fallbacks follow the switch too.
+  const key = JSON.stringify([pinned, picks.map((p) => p.id), candidates?.chains ?? null, listed, D.limits.restricted]);
   if (key === panelKey) return;
   panelKey = key;
   // The picks, each unpicked by clicking it (or its line again).
@@ -1156,7 +1181,7 @@ function renderPanel(): void {
     row.className = "candidate";
     const route = routeOf(i);
     // Found through the picks: beaten by one listed, or a tie of one listed (no label).
-    const beaten = i >= LISTED && listed.some((j) => beats(item(found, j), item(found, i)));
+    const beaten = !listed.includes(i) && listed.some((j) => beats(item(found, j), item(found, i)));
     const note = beaten ? ` <span class="unlisted">· beaten overall</span>` : "";
     row.innerHTML = `<b>${esc(c.header)}</b>${note}<div class="route">${esc(route)}</div>`;
     row.addEventListener("mouseenter", () => {

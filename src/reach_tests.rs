@@ -235,6 +235,81 @@ fn a_stop_without_departure_time_is_ridden_through() {
     assert_eq!((fastest[a], fastest[bb]), (Some(min(60)), None));
 }
 
+/// Hamburg-Harburg → Hamburg Hbf: ICE 686 may not be boarded at Harburg
+/// (IRIS hides its departure there, `hi="1"`), the others may.
+// Origin: recorded — IRIS plan boards of Hamburg-Harburg and Hamburg Hbf,
+// 24 Oct 2026, 10:00–11:00 (queried 24 Oct 2026); Berlin times.
+fn harburg_to_hamburg() -> (Timetable, TripIdx) {
+    let mut b = Builder::new();
+    let re = b.trip("RE 14508", &[("Harburg", "", "10:43"), ("Hamburg Hbf", "10:56", "")]);
+    let ice = b.trip("ICE 686", &[("Harburg", "10:44", "10:46"), ("Hamburg Hbf", "10:57", "")]);
+    b.trip("ME 82116", &[("Harburg", "", "10:53"), ("Hamburg Hbf", "11:05", "")]);
+    b.access(ice, "Harburg", Access { board: Some(false), alight: Some(true) });
+    (b.build("Harburg", "Hamburg Hbf"), re)
+}
+
+#[test]
+fn the_box_boards_trains_only_where_passengers_may_the_network_anywhere() {
+    let (tt, re) = harburg_to_hamburg();
+    // Leaving after 10:44 (RE 14508 gone): ICE 686 would arrive first, at
+    // 10:57, but may not be boarded at Harburg: the box is built on ME
+    // 82116's 11:05. ICE 686 is drawn in it all the same: the page may be
+    // told to ignore the rule.
+    let both = strings(&["ICE 686 Harburg-Hamburg Hbf", "ME 82116 Harburg-Hamburg Hbf"]);
+    assert_eq!(
+        boxed(&tt, &departing(&tt, "10:44", 0)),
+        Some(("11:05".to_owned(), "10:44–11:05".to_owned(), both.clone()))
+    );
+    // Arriving by 11:00, the latest departure is RE 14508's 10:43, not ICE 686's 10:46.
+    let by_eleven = strings(&["ICE 686 Harburg-Hamburg Hbf", "RE 14508 Harburg-Hamburg Hbf"]);
+    assert_eq!(boxed(&tt, &arriving(&tt, "11:00", 0)), Some(("10:43".to_owned(), "10:43–11:00".to_owned(), by_eleven)));
+    // So for fallbacks: from Harburg after RE 14508 left.
+    let (net, harburg) = (Network::new(&tt).unwrap(), station(&tt, "Harburg"));
+    let spread = Spread { extra: min(0), missed_by: min(0) };
+    let pieces = from_each(&net, &[(harburg, at("10:44"), re)], &spread).unwrap();
+    assert_eq!(drawn(&tt, &pieces.usable()), both);
+}
+
+// Origin: recorded — ICE 619, Transitous plan answers for 5 Dec 2026
+// (queried 5 Dec 2026): Hamburg Hbf 18:45, Hamburg-Harburg 18:55 with
+// drop-off not allowed (southwards it serves Hamburg only for boarding).
+// Times UTC.
+#[test]
+fn the_box_leaves_trains_only_where_passengers_may() {
+    let mut b = Builder::new();
+    let ice =
+        b.trip("ICE 619", &[("Hamburg Hbf", "", "18:45"), ("Harburg", "18:55", "18:57"), ("Bremen Hbf", "19:41", "")]);
+    b.access(ice, "Harburg", Access { board: Some(true), alight: Some(false) });
+    let tt = b.build("Hamburg Hbf", "Harburg");
+    // The only train can't be left at Harburg: no connection.
+    assert_eq!(found(&tt, &limits(&tt, "18:40")), (None, Vec::new()));
+}
+
+/// The fastest real remaining journey (the height metric) keeps to the
+/// restrictions as the box does.
+// Origin: recorded — ICE 686 and RE 14508 Hamburg-Harburg → Hamburg Hbf,
+// IRIS plan boards of 24 Oct 2026 (queried 24 Oct 2026), ICE 686's departure
+// at Harburg hidden; ICE 619 Hamburg Hbf → Harburg, Transitous for 5 Dec
+// 2026 (queried 5 Dec 2026), not to be left at Harburg. Review of PR #157.
+#[test]
+fn fastest_journeys_board_and_leave_trains_only_where_passengers_may() {
+    let mut b = Builder::new();
+    let ice = b.trip("ICE 686", &[("Harburg", "10:44", "10:46"), ("Hamburg Hbf", "10:57", "")]);
+    b.trip("RE 14508", &[("Harburg", "", "10:43"), ("Hamburg Hbf", "10:56", "")]);
+    b.access(ice, "Harburg", Access { board: Some(false), alight: Some(true) });
+    let tt = b.build("Harburg", "Hamburg Hbf");
+    // Harburg's height from RE 14508's 13 minutes, not ICE 686's 11.
+    assert_eq!(fastest_journeys(&tt).unwrap()[station(&tt, "Harburg")], Some(min(13)));
+
+    let mut b = Builder::new();
+    let ice =
+        b.trip("ICE 619", &[("Hamburg Hbf", "", "18:45"), ("Harburg", "18:55", "18:57"), ("Bremen Hbf", "19:41", "")]);
+    b.access(ice, "Harburg", Access { board: Some(true), alight: Some(false) });
+    let tt = b.build("Hamburg Hbf", "Harburg");
+    // It can't be left at Harburg: from Hamburg Hbf there is no journey.
+    assert_eq!(fastest_journeys(&tt).unwrap()[station(&tt, "Hamburg Hbf")], None);
+}
+
 /// No limit on changes: the box bounds the time, the page compares changes.
 /// RB 1, RB 2 and RB 3 change twice and arrive within ten minutes of ICE 5.
 #[test]

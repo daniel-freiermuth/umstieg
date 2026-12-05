@@ -106,10 +106,15 @@ export interface Line {
   warn: boolean;
   trip: number | null;
   pts: readonly Pt[];
-  /** Points as (time, station), and the first point of each call it only passes (cancelled), or has no departure at (set-down only). */
+  /**
+   * Points as (time, station), and the first point of each call it only passes (cancelled), has
+   * no departure at (set-down only), or where passengers may not board or leave the train.
+   */
   raw: readonly (readonly [number, number])[];
   skips: readonly number[];
   setdowns: readonly number[];
+  noBoard: readonly number[];
+  noAlight: readonly number[];
 }
 /** A connection: its pieces by index. */
 export interface Route {
@@ -214,7 +219,7 @@ export interface Ride {
   /** The network piece it is part of. */
   piece: number;
   chains: Set<number>;
-  /** Whether the train can be boarded at its start (left at its end); false where it only passes, nor boarded where it only sets down. */
+  /** Whether the train can be boarded at its start (left at its end); false where it only passes, nor boarded where it only sets down, nor, keeping to the rules, where passengers may not. */
   stops: [boolean, boolean];
 }
 
@@ -277,8 +282,15 @@ const stretchKey = (trip: number, a: Pt, b: Pt): string =>
  *   walks: per walk.
  * `base` are the network's pieces (everything on some connection within the
  * limits); `chains` the listed connections, which only say who passes where.
+ * `restricted`: trains are boarded and left only where passengers may, as
+ * the page's search keeps to while its switch says so.
  */
-export function network(pieces: readonly Line[], base: readonly number[], chains: readonly Route[]): Network {
+export function network(
+  pieces: readonly Line[],
+  base: readonly number[],
+  chains: readonly Route[],
+  restricted: boolean,
+): Network {
   const rides = new Map<string, Ride>(),
     waits: number[] = [],
     walks = new Map<number, Set<number>>(),
@@ -295,11 +307,13 @@ export function network(pieces: readonly Line[], base: readonly number[], chains
     // Rides carry their train, waits and walks none.
     if (p.trip !== null) {
       const stops = callsAt(p),
-        setsDown = inCalls(p, p.setdowns);
+        setsDown = inCalls(p, p.setdowns),
+        noBoard = inCalls(p, restricted ? p.noBoard : []),
+        noAlight = inCalls(p, restricted ? p.noAlight : []);
       for (let k = 1; k < p.pts.length; k++) {
         const a = item(p.pts, k - 1),
           b = item(p.pts, k);
-        const at: [boolean, boolean] = [stops(a) && !setsDown(a), stops(b)];
+        const at: [boolean, boolean] = [stops(a) && !setsDown(a) && !noBoard(a), stops(b) && !noAlight(b)];
         rides.set(stretchKey(p.trip, a, b), { trip: p.trip, pts: [a, b], piece: pi, chains: new Set(), stops: at });
         // Passing a stop is no standing there.
         if (a[2] === b[2] && stops(a)) stay(a[2], a[1], { from: a[0], to: b[0], trip: p.trip });
