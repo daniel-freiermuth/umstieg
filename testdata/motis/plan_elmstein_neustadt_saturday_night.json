@@ -1,0 +1,1256 @@
+{
+  "2026-12-05T22:00:00Z": {
+    "itineraries": [
+      {
+        "legs": [
+          {
+            "mode": "BUS",
+            "startTime": "2026-12-06T08:36:00Z",
+            "endTime": "2026-12-06T09:33:00Z",
+            "displayName": "517",
+            "routeShortName": "517",
+            "tripId": "20261206_09:31_de-DELFI_3488586055",
+            "tripShortName": "7290702",
+            "headsign": "Neustadt, Hauptbahnhof",
+            "agencyName": "PalatinaBus GmbH",
+            "from": {
+              "name": "Elmstein, Schule",
+              "stopId": "de-DELFI_de:07332:669:0:1",
+              "tz": "Europe/Berlin",
+              "lat": 4.935114299999999E1,
+              "lon": 7.935978E0,
+              "track": "1",
+              "departure": "2026-12-06T08:36:00Z",
+              "scheduledDeparture": "2026-12-06T08:36:00Z",
+              "cancelled": false
+            },
+            "to": {
+              "name": "Neustadt, Hauptbahnhof",
+              "stopId": "de-DELFI_de:07316:3144:2:5",
+              "tz": "Europe/Berlin",
+              "lat": 4.935043699999999E1,
+              "lon": 8.140659E0,
+              "track": "E",
+              "arrival": "2026-12-06T09:33:00Z",
+              "scheduledArrival": "2026-12-06T09:33:00Z",
+              "cancelled": false
+            }
+          }
+        ]
+      },
+      {
+        "legs": [
+          {
+            "mode": "BUS",
+            "startTime": "2026-12-06T08:36:00Z",
+            "endTime": "2026-12-06T09:11:00Z",
+            "displayName": "517",
+            "routeShortName": "517",
+            "tripId": "20261206_09:31_de-DELFI_3488586055",
+            "tripShortName": "7290702",
+            "headsign": "Neustadt, Hauptbahnhof",
+            "agencyName": "PalatinaBus GmbH",
+            "from": {
+              "name": "Elmstein, Schule",
+              "stopId": "de-DELFI_de:07332:669:0:1",
+              "tz": "Europe/Berlin",
+              "lat": 4.935114299999999E1,
+              "lon": 7.935978E0,
+              "track": "1",
+              "departure": "2026-12-06T08:36:00Z",
+              "scheduledDeparture": "2026-12-06T08:36:00Z",
+              "cancelled": false
+            },
+            "to": {
+              "name": "Lambrecht, Bahnhof",
+              "stopId": "de-DELFI_de:07332:1730:2:5",
+              "tz": "Europe/Berlin",
+              "lat": 4.9372906E1,
+              "lon": 8.074758E0,
+              "track": "5",
+              "arrival": "2026-12-06T09:11:00Z",
+              "scheduledArrival": "2026-12-06T09:11:00Z",
+              "cancelled": false
+            }
+          },
+          {
+            "mode": "WALK",
+            "startTime": "2026-12-06T09:11:00Z",
+            "endTime": "2026-12-06T09:14:00Z",
+            "from": {
+              "name": "Lambrecht, Bahnhof",
+              "stopId": "de-DELFI_de:07332:1730:2:5",
+              "tz": "Europe/Berlin",
+              "lat": 4.9372906E1,
+              "lon": 8.074758E0,
+              "track": "5",
+              "arrival": "2026-12-06T09:11:00Z",
+              "departure": "2026-12-06T09:11:00Z",
+              "scheduledArrival": "2026-12-06T09:11:00Z",
+              "scheduledDeparture": "2026-12-06T09:11:00Z",
+              "cancelled": false
+            },
+            "to": {
+              "name": "Lambrecht, Bahnhof",
+              "stopId": "de-DELFI_de:07332:1730:1:2",
+              "parentId": "de-DELFI_de:07332:1730",
+              "tz": "Europe/Berlin",
+              "lat": 4.9373245E1,
+              "lon": 8.074884E0,
+              "track": "2",
+              "arrival": "2026-12-06T09:14:00Z",
+              "scheduledArrival": "2026-12-06T09:14:00Z"
+            }
+          },
+          {
+            "mode": "SUBURBAN",
+            "startTime": "2026-12-06T09:20:00Z",
+            "endTime": "2026-12-06T09:25:00Z",
+            "displayName": "S2",
+            "routeShortName": "S2",
+            "tripId": "20261206_09:58_de-DELFI_3500835559",
+            "tripShortName": "038231",
+            "headsign": "Ludwigshafen, Hauptbahnhof",
+            "agencyName": "DB Regio AG Mitte Region Südwest",
+            "from": {
+              "name": "Lambrecht, Bahnhof",
+              "stopId": "de-DELFI_de:07332:1730:1:2",
+              "parentId": "de-DELFI_de:07332:1730",
+              "tz": "Europe/Berlin",
+              "lat": 4.9373245E1,
+              "lon": 8.074884E0,
+              "track": "2",
+              "departure": "2026-12-06T09:20:00Z",
+              "scheduledDeparture": "2026-12-06T09:20:00Z",
+              "cancelled": false
+            },
+            "to": {
+              "name": "Neustadt, Hauptbahnhof",
+              "stopId": "de-DELFI_de:07316:3144:6:4",
+              "parentId": "de-DELFI_de:07316:3144",
+              "tz": "Europe/Berlin",
+              "lat": 4.9349506E1,
+              "lon": 8.141556999999999E0,
+              "track": "4",
+              "arrival": "2026-12-06T09:25:00Z",
+              "scheduledArrival": "2026-12-06T09:25:00Z",
+              "cancelled": false
+            }
+          }
+        ]
+      },
+      {
+        "legs": [
+          {
+            "mode": "BUS",
+            "startTime": "2026-12-06T10:36:00Z",
+            "endTime": "2026-12-06T11:33:00Z",
+            "displayName": "517",
+            "routeShortName": "517",
+            "tripId": "20261206_11:31_de-DELFI_3488586054",
+            "tripShortName": "7290704",
+            "headsign": "Neustadt, Hauptbahnhof",
+            "agencyName": "PalatinaBus GmbH",
+            "from": {
+              "name": "Elmstein, Schule",
+              "stopId": "de-DELFI_de:07332:669:0:1",
+              "tz": "Europe/Berlin",
+              "lat": 4.935114299999999E1,
+              "lon": 7.935978E0,
+              "track": "1",
+              "departure": "2026-12-06T10:36:00Z",
+              "scheduledDeparture": "2026-12-06T10:36:00Z",
+              "cancelled": false
+            },
+            "to": {
+              "name": "Neustadt, Hauptbahnhof",
+              "stopId": "de-DELFI_de:07316:3144:2:5",
+              "tz": "Europe/Berlin",
+              "lat": 4.935043699999999E1,
+              "lon": 8.140659E0,
+              "track": "E",
+              "arrival": "2026-12-06T11:33:00Z",
+              "scheduledArrival": "2026-12-06T11:33:00Z",
+              "cancelled": false
+            }
+          }
+        ]
+      },
+      {
+        "legs": [
+          {
+            "mode": "BUS",
+            "startTime": "2026-12-06T10:36:00Z",
+            "endTime": "2026-12-06T11:11:00Z",
+            "displayName": "517",
+            "routeShortName": "517",
+            "tripId": "20261206_11:31_de-DELFI_3488586054",
+            "tripShortName": "7290704",
+            "headsign": "Neustadt, Hauptbahnhof",
+            "agencyName": "PalatinaBus GmbH",
+            "from": {
+              "name": "Elmstein, Schule",
+              "stopId": "de-DELFI_de:07332:669:0:1",
+              "tz": "Europe/Berlin",
+              "lat": 4.935114299999999E1,
+              "lon": 7.935978E0,
+              "track": "1",
+              "departure": "2026-12-06T10:36:00Z",
+              "scheduledDeparture": "2026-12-06T10:36:00Z",
+              "cancelled": false
+            },
+            "to": {
+              "name": "Lambrecht, Bahnhof",
+              "stopId": "de-DELFI_de:07332:1730:2:5",
+              "tz": "Europe/Berlin",
+              "lat": 4.9372906E1,
+              "lon": 8.074758E0,
+              "track": "5",
+              "arrival": "2026-12-06T11:11:00Z",
+              "scheduledArrival": "2026-12-06T11:11:00Z",
+              "cancelled": false
+            }
+          },
+          {
+            "mode": "WALK",
+            "startTime": "2026-12-06T11:11:00Z",
+            "endTime": "2026-12-06T11:14:00Z",
+            "from": {
+              "name": "Lambrecht, Bahnhof",
+              "stopId": "de-DELFI_de:07332:1730:2:5",
+              "tz": "Europe/Berlin",
+              "lat": 4.9372906E1,
+              "lon": 8.074758E0,
+              "track": "5",
+              "arrival": "2026-12-06T11:11:00Z",
+              "departure": "2026-12-06T11:11:00Z",
+              "scheduledArrival": "2026-12-06T11:11:00Z",
+              "scheduledDeparture": "2026-12-06T11:11:00Z",
+              "cancelled": false
+            },
+            "to": {
+              "name": "Lambrecht, Bahnhof",
+              "stopId": "de-DELFI_de:07332:1730:1:2",
+              "parentId": "de-DELFI_de:07332:1730",
+              "tz": "Europe/Berlin",
+              "lat": 4.9373245E1,
+              "lon": 8.074884E0,
+              "track": "2",
+              "arrival": "2026-12-06T11:14:00Z",
+              "scheduledArrival": "2026-12-06T11:14:00Z"
+            }
+          },
+          {
+            "mode": "SUBURBAN",
+            "startTime": "2026-12-06T11:20:00Z",
+            "endTime": "2026-12-06T11:25:00Z",
+            "displayName": "S2",
+            "routeShortName": "S2",
+            "tripId": "20261206_11:58_de-DELFI_3500835556",
+            "tripShortName": "038233",
+            "headsign": "Ludwigshafen, Hauptbahnhof",
+            "agencyName": "DB Regio AG Mitte Region Südwest",
+            "from": {
+              "name": "Lambrecht, Bahnhof",
+              "stopId": "de-DELFI_de:07332:1730:1:2",
+              "parentId": "de-DELFI_de:07332:1730",
+              "tz": "Europe/Berlin",
+              "lat": 4.9373245E1,
+              "lon": 8.074884E0,
+              "track": "2",
+              "departure": "2026-12-06T11:20:00Z",
+              "scheduledDeparture": "2026-12-06T11:20:00Z",
+              "cancelled": false
+            },
+            "to": {
+              "name": "Neustadt, Hauptbahnhof",
+              "stopId": "de-DELFI_de:07316:3144:6:4",
+              "parentId": "de-DELFI_de:07316:3144",
+              "tz": "Europe/Berlin",
+              "lat": 4.9349506E1,
+              "lon": 8.141556999999999E0,
+              "track": "4",
+              "arrival": "2026-12-06T11:25:00Z",
+              "scheduledArrival": "2026-12-06T11:25:00Z",
+              "cancelled": false
+            }
+          }
+        ]
+      },
+      {
+        "legs": [
+          {
+            "mode": "BUS",
+            "startTime": "2026-12-06T11:36:00Z",
+            "endTime": "2026-12-06T12:33:00Z",
+            "displayName": "517",
+            "routeShortName": "517",
+            "tripId": "20261206_12:31_de-DELFI_3488586053",
+            "tripShortName": "7290706",
+            "headsign": "Neustadt, Hauptbahnhof",
+            "agencyName": "PalatinaBus GmbH",
+            "from": {
+              "name": "Elmstein, Schule",
+              "stopId": "de-DELFI_de:07332:669:0:1",
+              "tz": "Europe/Berlin",
+              "lat": 4.935114299999999E1,
+              "lon": 7.935978E0,
+              "track": "1",
+              "departure": "2026-12-06T11:36:00Z",
+              "scheduledDeparture": "2026-12-06T11:36:00Z",
+              "cancelled": false
+            },
+            "to": {
+              "name": "Neustadt, Hauptbahnhof",
+              "stopId": "de-DELFI_de:07316:3144:2:5",
+              "tz": "Europe/Berlin",
+              "lat": 4.935043699999999E1,
+              "lon": 8.140659E0,
+              "track": "E",
+              "arrival": "2026-12-06T12:33:00Z",
+              "scheduledArrival": "2026-12-06T12:33:00Z",
+              "cancelled": false
+            }
+          }
+        ]
+      },
+      {
+        "legs": [
+          {
+            "mode": "BUS",
+            "startTime": "2026-12-06T11:36:00Z",
+            "endTime": "2026-12-06T12:11:00Z",
+            "displayName": "517",
+            "routeShortName": "517",
+            "tripId": "20261206_12:31_de-DELFI_3488586053",
+            "tripShortName": "7290706",
+            "headsign": "Neustadt, Hauptbahnhof",
+            "agencyName": "PalatinaBus GmbH",
+            "from": {
+              "name": "Elmstein, Schule",
+              "stopId": "de-DELFI_de:07332:669:0:1",
+              "tz": "Europe/Berlin",
+              "lat": 4.935114299999999E1,
+              "lon": 7.935978E0,
+              "track": "1",
+              "departure": "2026-12-06T11:36:00Z",
+              "scheduledDeparture": "2026-12-06T11:36:00Z",
+              "cancelled": false
+            },
+            "to": {
+              "name": "Lambrecht, Bahnhof",
+              "stopId": "de-DELFI_de:07332:1730:2:5",
+              "tz": "Europe/Berlin",
+              "lat": 4.9372906E1,
+              "lon": 8.074758E0,
+              "track": "5",
+              "arrival": "2026-12-06T12:11:00Z",
+              "scheduledArrival": "2026-12-06T12:11:00Z",
+              "cancelled": false
+            }
+          },
+          {
+            "mode": "WALK",
+            "startTime": "2026-12-06T12:11:00Z",
+            "endTime": "2026-12-06T12:14:00Z",
+            "from": {
+              "name": "Lambrecht, Bahnhof",
+              "stopId": "de-DELFI_de:07332:1730:2:5",
+              "tz": "Europe/Berlin",
+              "lat": 4.9372906E1,
+              "lon": 8.074758E0,
+              "track": "5",
+              "arrival": "2026-12-06T12:11:00Z",
+              "departure": "2026-12-06T12:11:00Z",
+              "scheduledArrival": "2026-12-06T12:11:00Z",
+              "scheduledDeparture": "2026-12-06T12:11:00Z",
+              "cancelled": false
+            },
+            "to": {
+              "name": "Lambrecht, Bahnhof",
+              "stopId": "de-DELFI_de:07332:1730:1:2",
+              "parentId": "de-DELFI_de:07332:1730",
+              "tz": "Europe/Berlin",
+              "lat": 4.9373245E1,
+              "lon": 8.074884E0,
+              "track": "2",
+              "arrival": "2026-12-06T12:14:00Z",
+              "scheduledArrival": "2026-12-06T12:14:00Z"
+            }
+          },
+          {
+            "mode": "SUBURBAN",
+            "startTime": "2026-12-06T12:20:00Z",
+            "endTime": "2026-12-06T12:26:00Z",
+            "displayName": "S2",
+            "routeShortName": "S2",
+            "tripId": "20261206_12:58_de-DELFI_3500835553",
+            "tripShortName": "038235",
+            "headsign": "Ludwigshafen, Hauptbahnhof",
+            "agencyName": "DB Regio AG Mitte Region Südwest",
+            "from": {
+              "name": "Lambrecht, Bahnhof",
+              "stopId": "de-DELFI_de:07332:1730:1:2",
+              "parentId": "de-DELFI_de:07332:1730",
+              "tz": "Europe/Berlin",
+              "lat": 4.9373245E1,
+              "lon": 8.074884E0,
+              "track": "2",
+              "departure": "2026-12-06T12:20:00Z",
+              "scheduledDeparture": "2026-12-06T12:20:00Z",
+              "cancelled": false
+            },
+            "to": {
+              "name": "Neustadt, Hauptbahnhof",
+              "stopId": "de-DELFI_de:07316:3144:6:4",
+              "parentId": "de-DELFI_de:07316:3144",
+              "tz": "Europe/Berlin",
+              "lat": 4.9349506E1,
+              "lon": 8.141556999999999E0,
+              "track": "4",
+              "arrival": "2026-12-06T12:26:00Z",
+              "scheduledArrival": "2026-12-06T12:26:00Z",
+              "cancelled": false
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "2026-12-06T08:36:00Z": {
+    "itineraries": [
+      {
+        "legs": [
+          {
+            "mode": "BUS",
+            "startTime": "2026-12-06T08:36:00Z",
+            "endTime": "2026-12-06T09:33:00Z",
+            "displayName": "517",
+            "routeShortName": "517",
+            "tripId": "20261206_09:31_de-DELFI_3488586055",
+            "tripShortName": "7290702",
+            "headsign": "Neustadt, Hauptbahnhof",
+            "agencyName": "PalatinaBus GmbH",
+            "from": {
+              "name": "Elmstein, Schule",
+              "stopId": "de-DELFI_de:07332:669:0:1",
+              "tz": "Europe/Berlin",
+              "lat": 4.935114299999999E1,
+              "lon": 7.935978E0,
+              "track": "1",
+              "departure": "2026-12-06T08:36:00Z",
+              "scheduledDeparture": "2026-12-06T08:36:00Z",
+              "cancelled": false
+            },
+            "to": {
+              "name": "Neustadt, Hauptbahnhof",
+              "stopId": "de-DELFI_de:07316:3144:2:5",
+              "tz": "Europe/Berlin",
+              "lat": 4.935043699999999E1,
+              "lon": 8.140659E0,
+              "track": "E",
+              "arrival": "2026-12-06T09:33:00Z",
+              "scheduledArrival": "2026-12-06T09:33:00Z",
+              "cancelled": false
+            }
+          }
+        ]
+      },
+      {
+        "legs": [
+          {
+            "mode": "BUS",
+            "startTime": "2026-12-06T08:36:00Z",
+            "endTime": "2026-12-06T09:11:00Z",
+            "displayName": "517",
+            "routeShortName": "517",
+            "tripId": "20261206_09:31_de-DELFI_3488586055",
+            "tripShortName": "7290702",
+            "headsign": "Neustadt, Hauptbahnhof",
+            "agencyName": "PalatinaBus GmbH",
+            "from": {
+              "name": "Elmstein, Schule",
+              "stopId": "de-DELFI_de:07332:669:0:1",
+              "tz": "Europe/Berlin",
+              "lat": 4.935114299999999E1,
+              "lon": 7.935978E0,
+              "track": "1",
+              "departure": "2026-12-06T08:36:00Z",
+              "scheduledDeparture": "2026-12-06T08:36:00Z",
+              "cancelled": false
+            },
+            "to": {
+              "name": "Lambrecht, Bahnhof",
+              "stopId": "de-DELFI_de:07332:1730:2:5",
+              "tz": "Europe/Berlin",
+              "lat": 4.9372906E1,
+              "lon": 8.074758E0,
+              "track": "5",
+              "arrival": "2026-12-06T09:11:00Z",
+              "scheduledArrival": "2026-12-06T09:11:00Z",
+              "cancelled": false
+            }
+          },
+          {
+            "mode": "WALK",
+            "startTime": "2026-12-06T09:11:00Z",
+            "endTime": "2026-12-06T09:14:00Z",
+            "from": {
+              "name": "Lambrecht, Bahnhof",
+              "stopId": "de-DELFI_de:07332:1730:2:5",
+              "tz": "Europe/Berlin",
+              "lat": 4.9372906E1,
+              "lon": 8.074758E0,
+              "track": "5",
+              "arrival": "2026-12-06T09:11:00Z",
+              "departure": "2026-12-06T09:11:00Z",
+              "scheduledArrival": "2026-12-06T09:11:00Z",
+              "scheduledDeparture": "2026-12-06T09:11:00Z",
+              "cancelled": false
+            },
+            "to": {
+              "name": "Lambrecht, Bahnhof",
+              "stopId": "de-DELFI_de:07332:1730:1:2",
+              "parentId": "de-DELFI_de:07332:1730",
+              "tz": "Europe/Berlin",
+              "lat": 4.9373245E1,
+              "lon": 8.074884E0,
+              "track": "2",
+              "arrival": "2026-12-06T09:14:00Z",
+              "scheduledArrival": "2026-12-06T09:14:00Z"
+            }
+          },
+          {
+            "mode": "SUBURBAN",
+            "startTime": "2026-12-06T09:20:00Z",
+            "endTime": "2026-12-06T09:25:00Z",
+            "displayName": "S2",
+            "routeShortName": "S2",
+            "tripId": "20261206_09:58_de-DELFI_3500835559",
+            "tripShortName": "038231",
+            "headsign": "Ludwigshafen, Hauptbahnhof",
+            "agencyName": "DB Regio AG Mitte Region Südwest",
+            "from": {
+              "name": "Lambrecht, Bahnhof",
+              "stopId": "de-DELFI_de:07332:1730:1:2",
+              "parentId": "de-DELFI_de:07332:1730",
+              "tz": "Europe/Berlin",
+              "lat": 4.9373245E1,
+              "lon": 8.074884E0,
+              "track": "2",
+              "departure": "2026-12-06T09:20:00Z",
+              "scheduledDeparture": "2026-12-06T09:20:00Z",
+              "cancelled": false
+            },
+            "to": {
+              "name": "Neustadt, Hauptbahnhof",
+              "stopId": "de-DELFI_de:07316:3144:6:4",
+              "parentId": "de-DELFI_de:07316:3144",
+              "tz": "Europe/Berlin",
+              "lat": 4.9349506E1,
+              "lon": 8.141556999999999E0,
+              "track": "4",
+              "arrival": "2026-12-06T09:25:00Z",
+              "scheduledArrival": "2026-12-06T09:25:00Z",
+              "cancelled": false
+            }
+          }
+        ]
+      },
+      {
+        "legs": [
+          {
+            "mode": "BUS",
+            "startTime": "2026-12-06T10:36:00Z",
+            "endTime": "2026-12-06T11:33:00Z",
+            "displayName": "517",
+            "routeShortName": "517",
+            "tripId": "20261206_11:31_de-DELFI_3488586054",
+            "tripShortName": "7290704",
+            "headsign": "Neustadt, Hauptbahnhof",
+            "agencyName": "PalatinaBus GmbH",
+            "from": {
+              "name": "Elmstein, Schule",
+              "stopId": "de-DELFI_de:07332:669:0:1",
+              "tz": "Europe/Berlin",
+              "lat": 4.935114299999999E1,
+              "lon": 7.935978E0,
+              "track": "1",
+              "departure": "2026-12-06T10:36:00Z",
+              "scheduledDeparture": "2026-12-06T10:36:00Z",
+              "cancelled": false
+            },
+            "to": {
+              "name": "Neustadt, Hauptbahnhof",
+              "stopId": "de-DELFI_de:07316:3144:2:5",
+              "tz": "Europe/Berlin",
+              "lat": 4.935043699999999E1,
+              "lon": 8.140659E0,
+              "track": "E",
+              "arrival": "2026-12-06T11:33:00Z",
+              "scheduledArrival": "2026-12-06T11:33:00Z",
+              "cancelled": false
+            }
+          }
+        ]
+      },
+      {
+        "legs": [
+          {
+            "mode": "BUS",
+            "startTime": "2026-12-06T10:36:00Z",
+            "endTime": "2026-12-06T11:11:00Z",
+            "displayName": "517",
+            "routeShortName": "517",
+            "tripId": "20261206_11:31_de-DELFI_3488586054",
+            "tripShortName": "7290704",
+            "headsign": "Neustadt, Hauptbahnhof",
+            "agencyName": "PalatinaBus GmbH",
+            "from": {
+              "name": "Elmstein, Schule",
+              "stopId": "de-DELFI_de:07332:669:0:1",
+              "tz": "Europe/Berlin",
+              "lat": 4.935114299999999E1,
+              "lon": 7.935978E0,
+              "track": "1",
+              "departure": "2026-12-06T10:36:00Z",
+              "scheduledDeparture": "2026-12-06T10:36:00Z",
+              "cancelled": false
+            },
+            "to": {
+              "name": "Lambrecht, Bahnhof",
+              "stopId": "de-DELFI_de:07332:1730:2:5",
+              "tz": "Europe/Berlin",
+              "lat": 4.9372906E1,
+              "lon": 8.074758E0,
+              "track": "5",
+              "arrival": "2026-12-06T11:11:00Z",
+              "scheduledArrival": "2026-12-06T11:11:00Z",
+              "cancelled": false
+            }
+          },
+          {
+            "mode": "WALK",
+            "startTime": "2026-12-06T11:11:00Z",
+            "endTime": "2026-12-06T11:14:00Z",
+            "from": {
+              "name": "Lambrecht, Bahnhof",
+              "stopId": "de-DELFI_de:07332:1730:2:5",
+              "tz": "Europe/Berlin",
+              "lat": 4.9372906E1,
+              "lon": 8.074758E0,
+              "track": "5",
+              "arrival": "2026-12-06T11:11:00Z",
+              "departure": "2026-12-06T11:11:00Z",
+              "scheduledArrival": "2026-12-06T11:11:00Z",
+              "scheduledDeparture": "2026-12-06T11:11:00Z",
+              "cancelled": false
+            },
+            "to": {
+              "name": "Lambrecht, Bahnhof",
+              "stopId": "de-DELFI_de:07332:1730:1:2",
+              "parentId": "de-DELFI_de:07332:1730",
+              "tz": "Europe/Berlin",
+              "lat": 4.9373245E1,
+              "lon": 8.074884E0,
+              "track": "2",
+              "arrival": "2026-12-06T11:14:00Z",
+              "scheduledArrival": "2026-12-06T11:14:00Z"
+            }
+          },
+          {
+            "mode": "SUBURBAN",
+            "startTime": "2026-12-06T11:20:00Z",
+            "endTime": "2026-12-06T11:25:00Z",
+            "displayName": "S2",
+            "routeShortName": "S2",
+            "tripId": "20261206_11:58_de-DELFI_3500835556",
+            "tripShortName": "038233",
+            "headsign": "Ludwigshafen, Hauptbahnhof",
+            "agencyName": "DB Regio AG Mitte Region Südwest",
+            "from": {
+              "name": "Lambrecht, Bahnhof",
+              "stopId": "de-DELFI_de:07332:1730:1:2",
+              "parentId": "de-DELFI_de:07332:1730",
+              "tz": "Europe/Berlin",
+              "lat": 4.9373245E1,
+              "lon": 8.074884E0,
+              "track": "2",
+              "departure": "2026-12-06T11:20:00Z",
+              "scheduledDeparture": "2026-12-06T11:20:00Z",
+              "cancelled": false
+            },
+            "to": {
+              "name": "Neustadt, Hauptbahnhof",
+              "stopId": "de-DELFI_de:07316:3144:6:4",
+              "parentId": "de-DELFI_de:07316:3144",
+              "tz": "Europe/Berlin",
+              "lat": 4.9349506E1,
+              "lon": 8.141556999999999E0,
+              "track": "4",
+              "arrival": "2026-12-06T11:25:00Z",
+              "scheduledArrival": "2026-12-06T11:25:00Z",
+              "cancelled": false
+            }
+          }
+        ]
+      },
+      {
+        "legs": [
+          {
+            "mode": "BUS",
+            "startTime": "2026-12-06T11:36:00Z",
+            "endTime": "2026-12-06T12:33:00Z",
+            "displayName": "517",
+            "routeShortName": "517",
+            "tripId": "20261206_12:31_de-DELFI_3488586053",
+            "tripShortName": "7290706",
+            "headsign": "Neustadt, Hauptbahnhof",
+            "agencyName": "PalatinaBus GmbH",
+            "from": {
+              "name": "Elmstein, Schule",
+              "stopId": "de-DELFI_de:07332:669:0:1",
+              "tz": "Europe/Berlin",
+              "lat": 4.935114299999999E1,
+              "lon": 7.935978E0,
+              "track": "1",
+              "departure": "2026-12-06T11:36:00Z",
+              "scheduledDeparture": "2026-12-06T11:36:00Z",
+              "cancelled": false
+            },
+            "to": {
+              "name": "Neustadt, Hauptbahnhof",
+              "stopId": "de-DELFI_de:07316:3144:2:5",
+              "tz": "Europe/Berlin",
+              "lat": 4.935043699999999E1,
+              "lon": 8.140659E0,
+              "track": "E",
+              "arrival": "2026-12-06T12:33:00Z",
+              "scheduledArrival": "2026-12-06T12:33:00Z",
+              "cancelled": false
+            }
+          }
+        ]
+      },
+      {
+        "legs": [
+          {
+            "mode": "BUS",
+            "startTime": "2026-12-06T11:36:00Z",
+            "endTime": "2026-12-06T12:11:00Z",
+            "displayName": "517",
+            "routeShortName": "517",
+            "tripId": "20261206_12:31_de-DELFI_3488586053",
+            "tripShortName": "7290706",
+            "headsign": "Neustadt, Hauptbahnhof",
+            "agencyName": "PalatinaBus GmbH",
+            "from": {
+              "name": "Elmstein, Schule",
+              "stopId": "de-DELFI_de:07332:669:0:1",
+              "tz": "Europe/Berlin",
+              "lat": 4.935114299999999E1,
+              "lon": 7.935978E0,
+              "track": "1",
+              "departure": "2026-12-06T11:36:00Z",
+              "scheduledDeparture": "2026-12-06T11:36:00Z",
+              "cancelled": false
+            },
+            "to": {
+              "name": "Lambrecht, Bahnhof",
+              "stopId": "de-DELFI_de:07332:1730:2:5",
+              "tz": "Europe/Berlin",
+              "lat": 4.9372906E1,
+              "lon": 8.074758E0,
+              "track": "5",
+              "arrival": "2026-12-06T12:11:00Z",
+              "scheduledArrival": "2026-12-06T12:11:00Z",
+              "cancelled": false
+            }
+          },
+          {
+            "mode": "WALK",
+            "startTime": "2026-12-06T12:11:00Z",
+            "endTime": "2026-12-06T12:14:00Z",
+            "from": {
+              "name": "Lambrecht, Bahnhof",
+              "stopId": "de-DELFI_de:07332:1730:2:5",
+              "tz": "Europe/Berlin",
+              "lat": 4.9372906E1,
+              "lon": 8.074758E0,
+              "track": "5",
+              "arrival": "2026-12-06T12:11:00Z",
+              "departure": "2026-12-06T12:11:00Z",
+              "scheduledArrival": "2026-12-06T12:11:00Z",
+              "scheduledDeparture": "2026-12-06T12:11:00Z",
+              "cancelled": false
+            },
+            "to": {
+              "name": "Lambrecht, Bahnhof",
+              "stopId": "de-DELFI_de:07332:1730:1:2",
+              "parentId": "de-DELFI_de:07332:1730",
+              "tz": "Europe/Berlin",
+              "lat": 4.9373245E1,
+              "lon": 8.074884E0,
+              "track": "2",
+              "arrival": "2026-12-06T12:14:00Z",
+              "scheduledArrival": "2026-12-06T12:14:00Z"
+            }
+          },
+          {
+            "mode": "SUBURBAN",
+            "startTime": "2026-12-06T12:20:00Z",
+            "endTime": "2026-12-06T12:26:00Z",
+            "displayName": "S2",
+            "routeShortName": "S2",
+            "tripId": "20261206_12:58_de-DELFI_3500835553",
+            "tripShortName": "038235",
+            "headsign": "Ludwigshafen, Hauptbahnhof",
+            "agencyName": "DB Regio AG Mitte Region Südwest",
+            "from": {
+              "name": "Lambrecht, Bahnhof",
+              "stopId": "de-DELFI_de:07332:1730:1:2",
+              "parentId": "de-DELFI_de:07332:1730",
+              "tz": "Europe/Berlin",
+              "lat": 4.9373245E1,
+              "lon": 8.074884E0,
+              "track": "2",
+              "departure": "2026-12-06T12:20:00Z",
+              "scheduledDeparture": "2026-12-06T12:20:00Z",
+              "cancelled": false
+            },
+            "to": {
+              "name": "Neustadt, Hauptbahnhof",
+              "stopId": "de-DELFI_de:07316:3144:6:4",
+              "parentId": "de-DELFI_de:07316:3144",
+              "tz": "Europe/Berlin",
+              "lat": 4.9349506E1,
+              "lon": 8.141556999999999E0,
+              "track": "4",
+              "arrival": "2026-12-06T12:26:00Z",
+              "scheduledArrival": "2026-12-06T12:26:00Z",
+              "cancelled": false
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "2026-12-06T09:36:00Z": {
+    "itineraries": [
+      {
+        "legs": [
+          {
+            "mode": "BUS",
+            "startTime": "2026-12-06T10:36:00Z",
+            "endTime": "2026-12-06T11:33:00Z",
+            "displayName": "517",
+            "routeShortName": "517",
+            "tripId": "20261206_11:31_de-DELFI_3488586054",
+            "tripShortName": "7290704",
+            "headsign": "Neustadt, Hauptbahnhof",
+            "agencyName": "PalatinaBus GmbH",
+            "from": {
+              "name": "Elmstein, Schule",
+              "stopId": "de-DELFI_de:07332:669:0:1",
+              "tz": "Europe/Berlin",
+              "lat": 4.935114299999999E1,
+              "lon": 7.935978E0,
+              "track": "1",
+              "departure": "2026-12-06T10:36:00Z",
+              "scheduledDeparture": "2026-12-06T10:36:00Z",
+              "cancelled": false
+            },
+            "to": {
+              "name": "Neustadt, Hauptbahnhof",
+              "stopId": "de-DELFI_de:07316:3144:2:5",
+              "tz": "Europe/Berlin",
+              "lat": 4.935043699999999E1,
+              "lon": 8.140659E0,
+              "track": "E",
+              "arrival": "2026-12-06T11:33:00Z",
+              "scheduledArrival": "2026-12-06T11:33:00Z",
+              "cancelled": false
+            }
+          }
+        ]
+      },
+      {
+        "legs": [
+          {
+            "mode": "BUS",
+            "startTime": "2026-12-06T10:36:00Z",
+            "endTime": "2026-12-06T11:11:00Z",
+            "displayName": "517",
+            "routeShortName": "517",
+            "tripId": "20261206_11:31_de-DELFI_3488586054",
+            "tripShortName": "7290704",
+            "headsign": "Neustadt, Hauptbahnhof",
+            "agencyName": "PalatinaBus GmbH",
+            "from": {
+              "name": "Elmstein, Schule",
+              "stopId": "de-DELFI_de:07332:669:0:1",
+              "tz": "Europe/Berlin",
+              "lat": 4.935114299999999E1,
+              "lon": 7.935978E0,
+              "track": "1",
+              "departure": "2026-12-06T10:36:00Z",
+              "scheduledDeparture": "2026-12-06T10:36:00Z",
+              "cancelled": false
+            },
+            "to": {
+              "name": "Lambrecht, Bahnhof",
+              "stopId": "de-DELFI_de:07332:1730:2:5",
+              "tz": "Europe/Berlin",
+              "lat": 4.9372906E1,
+              "lon": 8.074758E0,
+              "track": "5",
+              "arrival": "2026-12-06T11:11:00Z",
+              "scheduledArrival": "2026-12-06T11:11:00Z",
+              "cancelled": false
+            }
+          },
+          {
+            "mode": "WALK",
+            "startTime": "2026-12-06T11:11:00Z",
+            "endTime": "2026-12-06T11:14:00Z",
+            "from": {
+              "name": "Lambrecht, Bahnhof",
+              "stopId": "de-DELFI_de:07332:1730:2:5",
+              "tz": "Europe/Berlin",
+              "lat": 4.9372906E1,
+              "lon": 8.074758E0,
+              "track": "5",
+              "arrival": "2026-12-06T11:11:00Z",
+              "departure": "2026-12-06T11:11:00Z",
+              "scheduledArrival": "2026-12-06T11:11:00Z",
+              "scheduledDeparture": "2026-12-06T11:11:00Z",
+              "cancelled": false
+            },
+            "to": {
+              "name": "Lambrecht, Bahnhof",
+              "stopId": "de-DELFI_de:07332:1730:1:2",
+              "parentId": "de-DELFI_de:07332:1730",
+              "tz": "Europe/Berlin",
+              "lat": 4.9373245E1,
+              "lon": 8.074884E0,
+              "track": "2",
+              "arrival": "2026-12-06T11:14:00Z",
+              "scheduledArrival": "2026-12-06T11:14:00Z"
+            }
+          },
+          {
+            "mode": "SUBURBAN",
+            "startTime": "2026-12-06T11:20:00Z",
+            "endTime": "2026-12-06T11:25:00Z",
+            "displayName": "S2",
+            "routeShortName": "S2",
+            "tripId": "20261206_11:58_de-DELFI_3500835556",
+            "tripShortName": "038233",
+            "headsign": "Ludwigshafen, Hauptbahnhof",
+            "agencyName": "DB Regio AG Mitte Region Südwest",
+            "from": {
+              "name": "Lambrecht, Bahnhof",
+              "stopId": "de-DELFI_de:07332:1730:1:2",
+              "parentId": "de-DELFI_de:07332:1730",
+              "tz": "Europe/Berlin",
+              "lat": 4.9373245E1,
+              "lon": 8.074884E0,
+              "track": "2",
+              "departure": "2026-12-06T11:20:00Z",
+              "scheduledDeparture": "2026-12-06T11:20:00Z",
+              "cancelled": false
+            },
+            "to": {
+              "name": "Neustadt, Hauptbahnhof",
+              "stopId": "de-DELFI_de:07316:3144:6:4",
+              "parentId": "de-DELFI_de:07316:3144",
+              "tz": "Europe/Berlin",
+              "lat": 4.9349506E1,
+              "lon": 8.141556999999999E0,
+              "track": "4",
+              "arrival": "2026-12-06T11:25:00Z",
+              "scheduledArrival": "2026-12-06T11:25:00Z",
+              "cancelled": false
+            }
+          }
+        ]
+      },
+      {
+        "legs": [
+          {
+            "mode": "BUS",
+            "startTime": "2026-12-06T11:36:00Z",
+            "endTime": "2026-12-06T12:33:00Z",
+            "displayName": "517",
+            "routeShortName": "517",
+            "tripId": "20261206_12:31_de-DELFI_3488586053",
+            "tripShortName": "7290706",
+            "headsign": "Neustadt, Hauptbahnhof",
+            "agencyName": "PalatinaBus GmbH",
+            "from": {
+              "name": "Elmstein, Schule",
+              "stopId": "de-DELFI_de:07332:669:0:1",
+              "tz": "Europe/Berlin",
+              "lat": 4.935114299999999E1,
+              "lon": 7.935978E0,
+              "track": "1",
+              "departure": "2026-12-06T11:36:00Z",
+              "scheduledDeparture": "2026-12-06T11:36:00Z",
+              "cancelled": false
+            },
+            "to": {
+              "name": "Neustadt, Hauptbahnhof",
+              "stopId": "de-DELFI_de:07316:3144:2:5",
+              "tz": "Europe/Berlin",
+              "lat": 4.935043699999999E1,
+              "lon": 8.140659E0,
+              "track": "E",
+              "arrival": "2026-12-06T12:33:00Z",
+              "scheduledArrival": "2026-12-06T12:33:00Z",
+              "cancelled": false
+            }
+          }
+        ]
+      },
+      {
+        "legs": [
+          {
+            "mode": "BUS",
+            "startTime": "2026-12-06T11:36:00Z",
+            "endTime": "2026-12-06T12:11:00Z",
+            "displayName": "517",
+            "routeShortName": "517",
+            "tripId": "20261206_12:31_de-DELFI_3488586053",
+            "tripShortName": "7290706",
+            "headsign": "Neustadt, Hauptbahnhof",
+            "agencyName": "PalatinaBus GmbH",
+            "from": {
+              "name": "Elmstein, Schule",
+              "stopId": "de-DELFI_de:07332:669:0:1",
+              "tz": "Europe/Berlin",
+              "lat": 4.935114299999999E1,
+              "lon": 7.935978E0,
+              "track": "1",
+              "departure": "2026-12-06T11:36:00Z",
+              "scheduledDeparture": "2026-12-06T11:36:00Z",
+              "cancelled": false
+            },
+            "to": {
+              "name": "Lambrecht, Bahnhof",
+              "stopId": "de-DELFI_de:07332:1730:2:5",
+              "tz": "Europe/Berlin",
+              "lat": 4.9372906E1,
+              "lon": 8.074758E0,
+              "track": "5",
+              "arrival": "2026-12-06T12:11:00Z",
+              "scheduledArrival": "2026-12-06T12:11:00Z",
+              "cancelled": false
+            }
+          },
+          {
+            "mode": "WALK",
+            "startTime": "2026-12-06T12:11:00Z",
+            "endTime": "2026-12-06T12:14:00Z",
+            "from": {
+              "name": "Lambrecht, Bahnhof",
+              "stopId": "de-DELFI_de:07332:1730:2:5",
+              "tz": "Europe/Berlin",
+              "lat": 4.9372906E1,
+              "lon": 8.074758E0,
+              "track": "5",
+              "arrival": "2026-12-06T12:11:00Z",
+              "departure": "2026-12-06T12:11:00Z",
+              "scheduledArrival": "2026-12-06T12:11:00Z",
+              "scheduledDeparture": "2026-12-06T12:11:00Z",
+              "cancelled": false
+            },
+            "to": {
+              "name": "Lambrecht, Bahnhof",
+              "stopId": "de-DELFI_de:07332:1730:1:2",
+              "parentId": "de-DELFI_de:07332:1730",
+              "tz": "Europe/Berlin",
+              "lat": 4.9373245E1,
+              "lon": 8.074884E0,
+              "track": "2",
+              "arrival": "2026-12-06T12:14:00Z",
+              "scheduledArrival": "2026-12-06T12:14:00Z"
+            }
+          },
+          {
+            "mode": "SUBURBAN",
+            "startTime": "2026-12-06T12:20:00Z",
+            "endTime": "2026-12-06T12:26:00Z",
+            "displayName": "S2",
+            "routeShortName": "S2",
+            "tripId": "20261206_12:58_de-DELFI_3500835553",
+            "tripShortName": "038235",
+            "headsign": "Ludwigshafen, Hauptbahnhof",
+            "agencyName": "DB Regio AG Mitte Region Südwest",
+            "from": {
+              "name": "Lambrecht, Bahnhof",
+              "stopId": "de-DELFI_de:07332:1730:1:2",
+              "parentId": "de-DELFI_de:07332:1730",
+              "tz": "Europe/Berlin",
+              "lat": 4.9373245E1,
+              "lon": 8.074884E0,
+              "track": "2",
+              "departure": "2026-12-06T12:20:00Z",
+              "scheduledDeparture": "2026-12-06T12:20:00Z",
+              "cancelled": false
+            },
+            "to": {
+              "name": "Neustadt, Hauptbahnhof",
+              "stopId": "de-DELFI_de:07316:3144:6:4",
+              "parentId": "de-DELFI_de:07316:3144",
+              "tz": "Europe/Berlin",
+              "lat": 4.9349506E1,
+              "lon": 8.141556999999999E0,
+              "track": "4",
+              "arrival": "2026-12-06T12:26:00Z",
+              "scheduledArrival": "2026-12-06T12:26:00Z",
+              "cancelled": false
+            }
+          }
+        ]
+      },
+      {
+        "legs": [
+          {
+            "mode": "BUS",
+            "startTime": "2026-12-06T12:36:00Z",
+            "endTime": "2026-12-06T13:33:00Z",
+            "displayName": "517",
+            "routeShortName": "517",
+            "tripId": "20261206_13:31_de-DELFI_3488586052",
+            "tripShortName": "7290708",
+            "headsign": "Neustadt, Hauptbahnhof",
+            "agencyName": "PalatinaBus GmbH",
+            "from": {
+              "name": "Elmstein, Schule",
+              "stopId": "de-DELFI_de:07332:669:0:1",
+              "tz": "Europe/Berlin",
+              "lat": 4.935114299999999E1,
+              "lon": 7.935978E0,
+              "track": "1",
+              "departure": "2026-12-06T12:36:00Z",
+              "scheduledDeparture": "2026-12-06T12:36:00Z",
+              "cancelled": false
+            },
+            "to": {
+              "name": "Neustadt, Hauptbahnhof",
+              "stopId": "de-DELFI_de:07316:3144:2:5",
+              "tz": "Europe/Berlin",
+              "lat": 4.935043699999999E1,
+              "lon": 8.140659E0,
+              "track": "E",
+              "arrival": "2026-12-06T13:33:00Z",
+              "scheduledArrival": "2026-12-06T13:33:00Z",
+              "cancelled": false
+            }
+          }
+        ]
+      },
+      {
+        "legs": [
+          {
+            "mode": "BUS",
+            "startTime": "2026-12-06T12:36:00Z",
+            "endTime": "2026-12-06T13:11:00Z",
+            "displayName": "517",
+            "routeShortName": "517",
+            "tripId": "20261206_13:31_de-DELFI_3488586052",
+            "tripShortName": "7290708",
+            "headsign": "Neustadt, Hauptbahnhof",
+            "agencyName": "PalatinaBus GmbH",
+            "from": {
+              "name": "Elmstein, Schule",
+              "stopId": "de-DELFI_de:07332:669:0:1",
+              "tz": "Europe/Berlin",
+              "lat": 4.935114299999999E1,
+              "lon": 7.935978E0,
+              "track": "1",
+              "departure": "2026-12-06T12:36:00Z",
+              "scheduledDeparture": "2026-12-06T12:36:00Z",
+              "cancelled": false
+            },
+            "to": {
+              "name": "Lambrecht, Bahnhof",
+              "stopId": "de-DELFI_de:07332:1730:2:5",
+              "tz": "Europe/Berlin",
+              "lat": 4.9372906E1,
+              "lon": 8.074758E0,
+              "track": "5",
+              "arrival": "2026-12-06T13:11:00Z",
+              "scheduledArrival": "2026-12-06T13:11:00Z",
+              "cancelled": false
+            }
+          },
+          {
+            "mode": "WALK",
+            "startTime": "2026-12-06T13:11:00Z",
+            "endTime": "2026-12-06T13:14:00Z",
+            "from": {
+              "name": "Lambrecht, Bahnhof",
+              "stopId": "de-DELFI_de:07332:1730:2:5",
+              "tz": "Europe/Berlin",
+              "lat": 4.9372906E1,
+              "lon": 8.074758E0,
+              "track": "5",
+              "arrival": "2026-12-06T13:11:00Z",
+              "departure": "2026-12-06T13:11:00Z",
+              "scheduledArrival": "2026-12-06T13:11:00Z",
+              "scheduledDeparture": "2026-12-06T13:11:00Z",
+              "cancelled": false
+            },
+            "to": {
+              "name": "Lambrecht, Bahnhof",
+              "stopId": "de-DELFI_de:07332:1730:1:2",
+              "parentId": "de-DELFI_de:07332:1730",
+              "tz": "Europe/Berlin",
+              "lat": 4.9373245E1,
+              "lon": 8.074884E0,
+              "track": "2",
+              "arrival": "2026-12-06T13:14:00Z",
+              "scheduledArrival": "2026-12-06T13:14:00Z"
+            }
+          },
+          {
+            "mode": "SUBURBAN",
+            "startTime": "2026-12-06T13:20:00Z",
+            "endTime": "2026-12-06T13:26:00Z",
+            "displayName": "S2",
+            "routeShortName": "S2",
+            "tripId": "20261206_13:58_de-DELFI_3500835549",
+            "tripShortName": "038237",
+            "headsign": "Ludwigshafen, Hauptbahnhof",
+            "agencyName": "DB Regio AG Mitte Region Südwest",
+            "from": {
+              "name": "Lambrecht, Bahnhof",
+              "stopId": "de-DELFI_de:07332:1730:1:2",
+              "parentId": "de-DELFI_de:07332:1730",
+              "tz": "Europe/Berlin",
+              "lat": 4.9373245E1,
+              "lon": 8.074884E0,
+              "track": "2",
+              "departure": "2026-12-06T13:20:00Z",
+              "scheduledDeparture": "2026-12-06T13:20:00Z",
+              "cancelled": false
+            },
+            "to": {
+              "name": "Neustadt, Hauptbahnhof",
+              "stopId": "de-DELFI_de:07316:3144:6:4",
+              "parentId": "de-DELFI_de:07316:3144",
+              "tz": "Europe/Berlin",
+              "lat": 4.9349506E1,
+              "lon": 8.141556999999999E0,
+              "track": "4",
+              "arrival": "2026-12-06T13:26:00Z",
+              "scheduledArrival": "2026-12-06T13:26:00Z",
+              "cancelled": false
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,6 +1,7 @@
 #![expect(clippy::arithmetic_side_effects, reason = "fixture times")]
 
 use std::collections::{BTreeSet, HashMap};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use axum::Router;
@@ -13,6 +14,7 @@ use super::*;
 use crate::testkit::{self, at};
 
 const PLAN: &str = include_str!("../testdata/motis/plan_neustadt_goeteborg.json");
+const ELMSTEIN_SATURDAY_NIGHT: &str = include_str!("../testdata/motis/plan_elmstein_neustadt_saturday_night.json");
 
 fn stop(id: &str, name: &str) -> Stop {
     Stop { id: id.to_owned(), name: name.to_owned(), position: None }
@@ -198,12 +200,20 @@ fn vias_come_first_and_count_on_top_of_auto_hubs() {
 /// Stand-in MOTIS: every itinerary of the asked pair whose first train leaves
 /// at or after the asked time (MOTIS pads with later ones), except that,
 /// like MOTIS, it drops a departure inside the search window if a later one
-/// there arrives as early; pairs in `failing` answer 500.
+/// there arrives as early; pairs in `failing` answer 500. A recorded answer
+/// is given as recorded for the pair and time it was asked for. `peak`: the
+/// most requests it had in hand at once; with `rendezvous`, a request waits
+/// (up to a second) until two have been in hand at once, so requests sent
+/// together are seen together however the test's threads are scheduled.
 #[derive(Default)]
 struct FakeMotis {
     routes: Vec<((String, String), Value)>,
+    recorded: HashMap<(String, String, String), Value>,
     failing: Vec<(String, String)>,
     log: Mutex<Vec<HashMap<String, String>>>,
+    rendezvous: bool,
+    in_flight: AtomicUsize,
+    peak: AtomicUsize,
 }
 
 impl FakeMotis {
@@ -215,8 +225,29 @@ impl FakeMotis {
         self
     }
 
+    /// Answers recorded from `from` to `to`, by the time asked (UTC); their
+    /// itineraries answer other times of the pair as routes do.
+    fn recorded(mut self, from: &str, to: &str, answers: &str) -> Self {
+        let pair = (from.to_owned(), to.to_owned());
+        let answers: HashMap<String, Value> = serde_json::from_str(answers).unwrap();
+        for (time, answer) in answers {
+            for itinerary in answer["itineraries"].as_array().unwrap() {
+                if !self.routes.iter().any(|(p, i)| *p == pair && i == itinerary) {
+                    self.routes.push((pair.clone(), itinerary.clone()));
+                }
+            }
+            self.recorded.insert((pair.0.clone(), pair.1.clone(), time), answer);
+        }
+        self
+    }
+
     fn fail(mut self, from: &str, to: &str) -> Self {
         self.failing.push((from.to_owned(), to.to_owned()));
+        self
+    }
+
+    fn rendezvous(mut self) -> Self {
+        self.rendezvous = true;
         self
     }
 
@@ -239,9 +270,21 @@ impl FakeMotis {
 
 async fn plan(State(fake): State<Arc<FakeMotis>>, Params(q): Params<HashMap<String, String>>) -> (StatusCode, String) {
     fake.log.lock().unwrap().push(q.clone());
+    let in_hand = fake.in_flight.fetch_add(1, Ordering::SeqCst) + 1;
+    fake.peak.fetch_max(in_hand, Ordering::SeqCst);
+    for _ in 0..200 {
+        if !fake.rendezvous || fake.peak.load(Ordering::SeqCst) >= 2 {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+    }
+    fake.in_flight.fetch_sub(1, Ordering::SeqCst);
     let pair = (q["fromPlace"].clone(), q["toPlace"].clone());
     if fake.failing.contains(&pair) {
         return (StatusCode::INTERNAL_SERVER_ERROR, "down".to_owned());
+    }
+    if let Some(answer) = fake.recorded.get(&(pair.0.clone(), pair.1.clone(), q["time"].clone())) {
+        return (StatusCode::OK, answer.to_string());
     }
     let time: Timestamp = q["time"].parse().unwrap();
     let end = time + SignedDuration::from_secs(q["searchWindow"].parse().unwrap());
@@ -332,13 +375,15 @@ async fn fake_efa(fake: FakeEfa) -> (Efa, Arc<FakeEfa>) {
 
 #[tokio::test]
 async fn windows_are_asked_in_hour_slices() {
-    let (motis, fake) =
-        fake_motis(FakeMotis::default().route(vec![leg(Some("t"), ("o", "O"), ("d", "D"), "09:30", "10:00")])).await;
+    let planner = FakeMotis::default()
+        .route(vec![leg(Some("s"), ("o", "O"), ("d", "D"), "08:20", "08:50")])
+        .route(vec![leg(Some("t"), ("o", "O"), ("d", "D"), "09:30", "10:00")]);
+    let (motis, fake) = fake_motis(planner).await;
     let found = sliced(&motis, "o", "d", at("08:00"), SignedDuration::from_mins(150), None).await.unwrap();
     let asked: Vec<(String, String)> = fake.asked().into_iter().map(|(_, _, t, w)| (t, w)).collect();
     let expected = [("08:00", "3600"), ("09:00", "3600"), ("10:00", "3600")].map(|(t, w)| (t.to_owned(), w.to_owned()));
     assert_eq!(asked, expected);
-    assert_eq!(found.len(), 2, "unfiltered: the 08:00 and 09:00 slices both see the 09:30 train");
+    assert_eq!(found.len(), 3, "unfiltered: the 08:00 and 09:00 slices both see the 09:30 train");
 
     sliced(&motis, "o", "d", at("08:30"), SignedDuration::ZERO, None).await.unwrap();
     let asked: Vec<(String, String)> = fake.asked().into_iter().map(|(_, _, t, w)| (t, w)).collect();
@@ -388,8 +433,10 @@ async fn collect_adds_halves_through_hubs() {
 
     // Onward from the hub: from 08:00 (two hours before the 08:40 arrival,
     // but not before the query) to three hours after the last arrival (09:45).
+    // Nothing leaves the hub 11:00–12:40: the 11:00 slice's first answer is
+    // L1, and the next slice starts there.
     let onward: Vec<String> = fake.asked().into_iter().filter(|a| a.0 == "h").map(|a| a.2).collect();
-    assert_eq!(onward, ["08:00", "09:00", "10:00", "11:00", "12:00"]);
+    assert_eq!(onward, ["08:00", "09:00", "10:00", "11:00", "12:40"]);
     let to_x = fake.asked().into_iter().filter(|a| a.0 == "x").count();
     assert_eq!(to_x, 0, "nothing reaches X in the window: nothing onward is asked");
     let halves: Vec<String> =
@@ -412,6 +459,69 @@ async fn the_estimates_answer_is_the_first_slice_not_asked_again() {
     collect(&motis, None, &q, found.first_slice).await.unwrap();
     let main: Vec<String> = fake.asked().into_iter().filter(|a| (&*a.0, &*a.1) == ("o", "d")).map(|a| a.2).collect();
     assert_eq!(main, ["08:00", "09:00"], "each slice once, the first being the estimate's");
+}
+
+// Origin: recorded — Elmstein, Schule → Neustadt (Weinstr) Hbf, leaving after
+// Saturday 5 Dec 2026 23:00: the last bus 517 left at 22:06, the next leaves
+// Sunday 09:36. Transitous's answers to the three requests expected here,
+// queried 3 Dec 2026 (intermediate stops dropped); hunter review on PR #148.
+#[tokio::test]
+async fn hours_without_departures_are_not_asked() {
+    let origin = stop("de-DELFI_de:07332:669:0:1", "Elmstein, Schule");
+    let destination = stop("de-DELFI_de:07316:3144_G", "Neustadt (Weinstr) Hbf");
+    let planner = FakeMotis::default().recorded(&origin.id, &destination.id, ELMSTEIN_SATURDAY_NIGHT);
+    let (motis, fake) = fake_motis(planner).await;
+    let utc = |t: &str| t.parse::<Timestamp>().unwrap();
+    let after = At::Departure(utc("2026-12-05T22:00:00Z"));
+    let found = departures(&motis, &origin, &destination, after, SignedDuration::from_hours(1)).await.unwrap();
+    // Earliest arrival Sunday 10:25 (517, then S2 from Lambrecht), shortest trip
+    // 49 minutes: departures until 10:25 + 1:00 + the hour's margin − 0:49 = 11:36.
+    assert_eq!(found.time.checked_add(found.span).unwrap(), utc("2026-12-06T10:36:00Z"));
+    // The recorded pair only: no hubs.
+    let q = Query { origin, destination, time: found.time, span: found.span, vias: Vec::new(), auto_hubs: 0 };
+    let rough = collect(&motis, None, &q, found.first_slice).await;
+    let mut asked: Vec<String> = fake.log.lock().unwrap().iter().map(|q| q["time"].clone()).collect();
+    asked.sort();
+    // Saturday 23:00 (the estimate's), then the first departure it shows,
+    // Sunday 09:36, and the hour after it (whose first departure, 11:36, ends
+    // the departures), those two together. One request an hour would be 13,
+    // 23:00 to 11:00.
+    assert_eq!(asked, ["2026-12-05T22:00:00Z", "2026-12-06T08:36:00Z", "2026-12-06T09:36:00Z"]);
+    let leaving: BTreeSet<Timestamp> = rough.unwrap().itineraries.iter().filter_map(ends).map(|e| e.0).collect();
+    assert_eq!(leaving, BTreeSet::from([utc("2026-12-06T08:36:00Z"), utc("2026-12-06T10:36:00Z")]));
+}
+
+// Origin: review — slices asked one after another lost Transitous' two
+// concurrent requests, hunter review on PR #148; recorded — Elmstein, Schule
+// → Neustadt (Weinstr) Hbf from Saturday 5 Dec 2026 23:00 to Sunday 11:36,
+// as in hours_without_departures_are_not_asked but without the estimate's
+// answer, so the first slice and the hour after it are asked together.
+#[tokio::test]
+async fn the_hour_after_a_slice_is_asked_alongside_it() {
+    let (from, to) = ("de-DELFI_de:07332:669:0:1", "de-DELFI_de:07316:3144_G");
+    let planner = || FakeMotis::default().recorded(from, to, ELMSTEIN_SATURDAY_NIGHT);
+    let (motis, fake) = fake_motis(planner().rendezvous()).await;
+    let utc = |t: &str| t.parse::<Timestamp>().unwrap();
+    let (time, end) = (utc("2026-12-05T22:00:00Z"), utc("2026-12-06T10:36:00Z"));
+    let found = sliced(&motis, from, to, time, end.duration_since(time), None).await.unwrap();
+
+    let mut asked: Vec<String> = fake.log.lock().unwrap().iter().map(|q| q["time"].clone()).collect();
+    asked.sort();
+    // Sunday 00:00 is asked alongside Saturday 23:00, whose answer then shows
+    // nothing until 09:36: the gap costs that one request. 09:36 and 10:36
+    // are asked together and are both slices.
+    let expected = ["2026-12-05T22:00:00Z", "2026-12-05T23:00:00Z", "2026-12-06T08:36:00Z", "2026-12-06T09:36:00Z"];
+    assert_eq!(asked, expected);
+    assert_eq!(fake.peak.load(Ordering::SeqCst), 2, "two at a time");
+
+    // The answers are those of the slices asked one after another.
+    let (reference, _) = fake_motis(planner()).await;
+    let mut serial = Vec::new();
+    for slice in ["2026-12-05T22:00:00Z", "2026-12-06T08:36:00Z", "2026-12-06T09:36:00Z"] {
+        serial.extend(reference.plan(from, to, utc(slice), SLICE).await.unwrap());
+    }
+    let leaving = |answers: &[Itinerary]| answers.iter().filter_map(ends).collect::<Vec<_>>();
+    assert_eq!(leaving(&found), leaving(&serial));
 }
 
 #[tokio::test]

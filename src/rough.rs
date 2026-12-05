@@ -5,7 +5,7 @@
 use std::collections::{HashMap, HashSet};
 
 use anyhow::Result;
-use futures::future::join_all;
+use futures::future::{OptionFuture, join, join_all};
 use jiff::{SignedDuration, Timestamp};
 
 use crate::checked;
@@ -223,6 +223,11 @@ async fn via_hub(motis: &Motis, efa: Option<&Efa>, q: &Query, hub: &Stop) -> Res
 }
 
 /// EFA journeys departing within the window. Failures only cost coverage.
+/// Asked every `EFA_STEP` across it, without skipping empty hours as
+/// [`sliced`] does: EFA answers journeys whose first train leaves before the
+/// time asked (RNV 4 at 04:13 for 05:00), so the time it answers from is not
+/// the first departure, and its first departure doesn't show that the hours
+/// before it are empty.
 async fn efa_window(
     efa: &Efa,
     from: &str,
@@ -248,6 +253,15 @@ async fn efa_window(
 /// the window is asked for in slices: each slice keeps its own best departures.
 /// Answers are unfiltered: MOTIS pads them with later departures. `first`:
 /// the answer for the first slice, if already asked.
+///
+/// Each slice starts where the one before it says: an hour on, or later
+/// ([`next_slice`]). As that is known only from the answer, slices are asked
+/// in pairs, a slice together with the hour after it, keeping the planner's
+/// two concurrent requests ([`Motis`]) busy: where service is dense, that
+/// hour is the next slice. Where the answer shows it empty, its request was
+/// spent for nothing (one per gap) and its answer, or failure, is dropped;
+/// the slices and answers are those asked one after another. Pairs (main,
+/// hubs) run side by side.
 async fn sliced(
     motis: &Motis,
     from: &str,
@@ -256,10 +270,40 @@ async fn sliced(
     window: SignedDuration,
     first: Option<Vec<Itinerary>>,
 ) -> Result<Vec<Itinerary>> {
-    let starts = starts(time, window, SLICE);
-    let asked = starts.iter().skip(usize::from(first.is_some())).map(|&t| motis.plan(from, to, t, SLICE));
-    let slices = futures::future::try_join_all(asked).await?;
-    Ok(first.into_iter().chain(slices).flatten().collect())
+    let end = checked::later_or_max(time, window);
+    let mut found = Vec::new();
+    let (mut start, mut known) = (Some(time), first);
+    while let Some(at) = start {
+        let (answers, ahead) = if let Some(answers) = known.take() {
+            (answers, None)
+        } else {
+            let ahead = at.checked_add(SLICE).ok().filter(|&ahead| ahead < end);
+            let asked_ahead = OptionFuture::from(ahead.map(|ahead| motis.plan(from, to, ahead, SLICE)));
+            let (answers, answered_ahead) = join(motis.plan(from, to, at, SLICE), asked_ahead).await;
+            (answers?, ahead.zip(answered_ahead))
+        };
+        start = next_slice(&answers, at).filter(|&next| next < end);
+        found.extend(answers);
+        if let Some((ahead, answers)) = ahead
+            && start == Some(ahead)
+        {
+            known = Some(answers?);
+        }
+    }
+    Ok(found)
+}
+
+/// Where the slice after the one asked at `start` begins: an hour on, or at
+/// the first departure its `answers` show if that is later. MOTIS pads an
+/// hour without departures with later ones, so the first of them is the
+/// next departure: the hours before it are empty, and a night without
+/// service (the last bus 517 from Elmstein leaving Saturday 22:06, the next
+/// Sunday 09:36) costs one request, not one an hour. None: past
+/// representable time.
+fn next_slice(answers: &[Itinerary], start: Timestamp) -> Option<Timestamp> {
+    let hour_on = start.checked_add(SLICE).ok()?;
+    let first = answers.iter().filter_map(ends).map(|(leaves, _)| leaves).filter(|&leaves| leaves >= start).min();
+    Some(first.map_or(hour_on, |first| first.max(hour_on)))
 }
 
 /// Request times `step` apart across the window, the first at its start even
