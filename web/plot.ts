@@ -1,5 +1,5 @@
-import { mount } from "svelte";
-import InfoCard from "./InfoCard.svelte";
+import { flushSync, mount } from "svelte";
+import Shell from "./Shell.svelte";
 import { trainColor } from "./color";
 import { type Detail, type Fallback, type Piece, type Row, applyHeights, decodeData, extent, load } from "./data";
 import { parseJson } from "./decode";
@@ -41,7 +41,7 @@ import {
 } from "./reach";
 import { againIn } from "./hover";
 import { entry, item } from "./util";
-import { legend } from "./ui.svelte";
+import { type Note, type PanelActions, legend, panel, tip } from "./ui.svelte";
 
 // What the mouse is over: a line, a station, a fallback.
 interface Hover {
@@ -207,12 +207,33 @@ function addPiece(p: Drawn): Piece {
 }
 
 const NS = "http://www.w3.org/2000/svg";
+// The page's shell (Shell.svelte): the panel, the divider or sheet, and the
+// plot's element, drawn into here; mounted at once, so the plot is there.
+const actions: PanelActions = {
+  unpick: (id) => {
+    const p = picks.find((q) => q.id === id);
+    if (p) choose(p);
+  },
+  preview: (i) => {
+    preview = i;
+    refresh();
+  },
+  select: (i) => {
+    preview = null;
+    pinned = i;
+    // Selected again after its fallbacks' search failed: asked again.
+    if (detailFailed?.i === i) detailFailed = null;
+    refresh();
+  },
+  back: () => {
+    pinned = null;
+    refresh();
+  },
+};
+mount(Shell, { target: byId("shell", HTMLElement), props: { actions } });
+flushSync();
 const plotEl = byId("plot", HTMLDivElement);
-const tip = byId("tip", HTMLDivElement);
-const details = byId("details", HTMLDivElement);
-const panelTitle = byId("panel-title", HTMLHeadingElement);
-const picksEl = byId("picks", HTMLDivElement);
-const panel = byId("panel", HTMLElement);
+const tipEl = byId("tip", HTMLDivElement);
 // Axis ticks: the legend names the zone. Times in texts carry it themselves ("08:10 CET").
 const tickFmt = new Intl.DateTimeFormat(undefined, {
   hour: "2-digit",
@@ -238,7 +259,6 @@ byId("title", HTMLHeadingElement).textContent = D.title;
 byId("subtitle", HTMLParagraphElement).textContent = D.subtitle;
 if (D.back) Object.assign(byId("new-search", HTMLAnchorElement), { href: D.back, hidden: false });
 Object.assign(legend, { tz: D.tz, about: D.about });
-mount(InfoCard, { target: byId("info", HTMLDivElement), props: legend });
 function writeLegend(): void {
   const metric = item(D.metrics, metricIndex);
   Object.assign(legend, { description: metric.description, unit: metric.unit });
@@ -264,10 +284,6 @@ function el<K extends keyof SVGElementTagNameMap>(
   for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
   if (parent) parent.appendChild(e);
   return e;
-}
-const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
-function esc(s: string): string {
-  return s.replace(/[&<>"]/g, (ch) => ESCAPES[ch] ?? ch);
 }
 
 let metricIndex = D.metric;
@@ -452,19 +468,25 @@ function buildModel(): void {
 function render(): void {
   const md = model;
   if (!md) return;
-  // The plot's own drawing only, not the legend's line samples.
-  plotEl.querySelectorAll(":scope > svg").forEach((s) => {
-    s.remove();
-  });
   const W = plotEl.clientWidth,
     H = plotEl.clientHeight;
   // Station names take up to 40 % of a narrow plot (phones), else 240 px.
   const m = { l: Math.min(240, Math.round(W * 0.4)), r: 16, t: 14, b: 28 };
+  // Closed (the panel or its sheet over the whole page): drawn again when
+  // opened; what was found meanwhile reaches the panel all the same.
+  if (W - m.l - m.r < 1 || H - m.t - m.b < 1) {
+    refresh();
+    return;
+  }
+  // The plot's own drawing only, not the legend's line samples.
+  plotEl.querySelectorAll(":scope > svg").forEach((s) => {
+    s.remove();
+  });
   geom = { W, H, m };
   const x = (t: number): number => m.l + ((t - dom.t0) / (dom.t1 - dom.t0)) * (W - m.l - m.r);
   const y = (v: number): number => m.t + ((dom.y1 - v) / (dom.y1 - dom.y0 || 1)) * (H - m.t - m.b);
   const svg = el("svg", { width: W, height: H });
-  plotEl.insertBefore(svg, tip);
+  plotEl.insertBefore(svg, tipEl);
   const clip = el("clipPath", { id: "area" }, el("defs", {}, svg));
   el("rect", { x: m.l, y: m.t - 6, width: W - m.l - m.r, height: H - m.b - m.t + 6 }, clip);
 
@@ -523,8 +545,8 @@ function render(): void {
     names.push([s.i, [t, leader]]);
     // Like a line in the plot: hovering previews what passes through the
     // station at any time, clicking lists the connections touching it.
-    t.addEventListener("mousemove", (e) => {
-      if (drag) return;
+    t.addEventListener("pointermove", (e) => {
+      if (drag || e.pointerType === "touch") return;
       // Outside the picks' highlight a name is as dead as a grey line.
       if (!liveStation(s.i)) {
         if (hoverTarget !== null) {
@@ -537,14 +559,15 @@ function render(): void {
       refresh();
       moveTip(e);
     });
-    t.addEventListener("mouseleave", () => {
+    t.addEventListener("pointerleave", (e) => {
+      if (e.pointerType === "touch") return;
       hoverTarget = null;
       refresh();
     });
     t.addEventListener("click", (e) => {
       // Not through to the plot either: that would clear the picks.
       e.stopPropagation();
-      if (!dragged && liveStation(s.i)) choose(md.stationTarget(s.i));
+      if (!dragged && liveStation(s.i)) clicked(md.stationTarget(s.i), e);
     });
   });
 
@@ -595,13 +618,14 @@ function render(): void {
     }
     return null;
   };
-  hits.addEventListener("mousemove", (e) => {
-    if (drag) return;
+  hits.addEventListener("pointermove", (e) => {
+    if (drag || e.pointerType === "touch") return;
     hoverTarget = targetAt(e);
     refresh();
     moveTip(e);
   });
-  hits.addEventListener("mouseout", () => {
+  hits.addEventListener("pointerout", (e) => {
+    if (e.pointerType === "touch") return;
     hoverTarget = null;
     refresh();
   });
@@ -609,7 +633,7 @@ function render(): void {
     e.stopPropagation();
     if (dragged) return;
     const t = targetAt(e);
-    if (t) choose(t);
+    if (t) clicked(t, e);
   });
 
   const hoverLayer = el("g", { "clip-path": "url(#area)" }, svg);
@@ -618,24 +642,31 @@ function render(): void {
     const i = nearest(e, "f");
     return i === null ? null : (view?.fbTargets[i]?.at(timeAt(e)) ?? null);
   };
-  fbLayer.addEventListener("mousemove", (e) => {
-    if (drag) return;
+  fbLayer.addEventListener("pointermove", (e) => {
+    if (drag || e.pointerType === "touch") return;
     hoverTarget = fbTargetAt(e);
     refresh();
     moveTip(e);
   });
-  fbLayer.addEventListener("mouseout", () => {
+  fbLayer.addEventListener("pointerout", (e) => {
+    if (e.pointerType === "touch") return;
     hoverTarget = null;
     refresh();
   });
-  // Clicking a fallback keeps the selection it belongs to.
+  // Clicking a fallback keeps the selection it belongs to; a tap names it, as hovering does.
   fbLayer.addEventListener("click", (e) => {
     e.stopPropagation();
+    if (dragged || pressedBy !== "touch") return;
+    hoverTarget = fbTargetAt(e);
+    refresh();
+    moveTip(e);
   });
   const labels = el("g", { class: "change-labels", "clip-path": "url(#area)" }, svg);
   svg.addEventListener("click", () => {
     if (dragged) return;
     clearPicks();
+    // A tap's preview goes too; a mouse's follows the mouse anyway.
+    hoverTarget = null;
     refresh();
   });
 
@@ -697,6 +728,7 @@ const two = (): [Finger, Finger] | null => {
   return a !== undefined && b !== undefined ? [a, b] : null;
 };
 plotEl.addEventListener("pointerdown", (e) => {
+  pressedBy = e.pointerType;
   if (e.pointerType === "mouse" && e.button !== 0) return;
   fingers.set(e.pointerId, inPlot(e));
   const pair = two();
@@ -705,7 +737,7 @@ plotEl.addEventListener("pointerdown", (e) => {
     pinching = { from: pair, dom: { ...dom } };
     drag = null;
     dragged = true;
-    tip.style.display = "none";
+    tip.shown = false;
   } else {
     drag = { x: e.clientX, y: e.clientY, dom: { ...dom } };
     dragged = false;
@@ -725,7 +757,7 @@ window.addEventListener("pointermove", (e) => {
     dy = e.clientY - drag.y;
   if (!dragged && Math.hypot(dx, dy) < 4) return;
   dragged = true;
-  tip.style.display = "none";
+  tip.shown = false;
   dom = pan(drag.dom, full, dx, dy, geom);
   scheduleRender();
 });
@@ -757,6 +789,20 @@ function choose(target: Target | Picked): void {
   picks = toggle(picks, asPick(target));
   applyPicks();
   refresh();
+}
+/** What last pressed on the plot: "mouse", "pen" or "touch". */
+let pressedBy = "mouse";
+/**
+ * A click on a line or station name picks it. A finger hovers nowhere, so
+ * there a first tap shows what hovering shows (the highlight, the tooltip),
+ * and a tap on the same line again picks it.
+ */
+function clicked(target: Target, e: MouseEvent): void {
+  if (pressedBy === "touch" && !(hoverTarget && isTarget(hoverTarget) && hoverTarget.id === target.id)) {
+    hoverTarget = target;
+    refresh();
+    moveTip(e);
+  } else choose(target);
 }
 /**
  * Connections just found (the list's or the picks' search) are drawn and
@@ -922,8 +968,35 @@ function shownOf(chains: Iterable<number>): number[] {
 /** The listed connections passing the hovered line or station. */
 const ridingOf = (h: Hover): number[] => shownOf(h.chains);
 
+/**
+ * What follows a change of hover, picks, selection or search: the plot's
+ * highlights where it is drawn, the tooltip, the panel. The panel never
+ * waits for the plot: closed (the panel or its sheet over all of it, as the
+ * split may be stored) the plot has no drawing, and the panel still lists,
+ * selects and asks for fallbacks; the plot draws all of it once opened.
+ */
 function refresh(): void {
-  if (!view) return;
+  if (view) highlight(view);
+  if (hoverTarget) {
+    const { info, lines, trip } = hoverTarget;
+    // A ride: the train and where it goes, then the stretch on its own line.
+    Object.assign(tip, {
+      shown: true,
+      swatch: trip === undefined ? null : trainColor(trip),
+      name: lines ? lines[0] : info,
+      sub: lines ? lines[1] : null,
+      notes: whoAt(hoverTarget),
+    });
+  } else {
+    tip.shown = false;
+  }
+  renderPanel();
+  // The tooltip and panel as written, so the tooltip is placed by its new size.
+  flushSync();
+}
+
+/** The highlights over the drawn plot: the hovered, picked, previewed and selected connections, the selection's fallbacks. */
+function highlight(view: View): void {
   const { svg, x, y, pts, overlay, hoverLayer, fbLayer, labels } = view;
   const strong = [pinned, preview].filter((i): i is number => i !== null);
   // Hovered stretch shows at full strength; the rest of a clicked list
@@ -1076,59 +1149,44 @@ function refresh(): void {
       el("text", { x: x(t) + 4, y: y(v) - 5 }, labels).textContent = p.info;
     }
   }
-
-  if (hoverTarget) {
-    const { info, lines, trip } = hoverTarget;
-    const swatch = trip === undefined ? "" : `<span style="color:${trainColor(trip)}">■</span> `;
-    // A ride: the train and where it goes, then the stretch on its own line (`b` is a block).
-    const name = lines ? `<b>${swatch}${esc(lines[0])}</b>${esc(lines[1])}` : `<b>${swatch}${esc(info)}</b>`;
-    tip.innerHTML = name + whoAt(hoverTarget);
-    tip.style.display = "block";
-  } else {
-    tip.style.display = "none";
-  }
-  renderPanel();
 }
 
 /** Above the connections or fallbacks missing a change, which come after those making every one. */
 const WAITS_LABEL = `Only if a train waits: a change missed by up to ${duration(D.limits.missedBy)} ✗`;
-
-/** A line of its own under the name (a block, as the name is: no `<br>`, which would leave one empty). */
-const muted = (html: string): string => `<span style="display:block;color:var(--muted)">${html}</span>`;
-
 /**
  * The tooltip below the hovered thing's name: the fallbacks there, or how
  * many listed connections pass it (with picks, of those they left).
  */
-function whoAt(h: Hover): string {
+function whoAt(h: Hover): Note[] {
+  const muted = (text: string): Note => ({ text, tone: "muted" });
   if (h.fallbacks) {
     const at = [...new Set(h.fallbacks.map((f) => f.at))];
-    return (
-      `<span style="display:block;color:var(--accent)">If the change at ${esc(at.join(" / "))} is missed:</span>` +
-      fallbackLines(h.fallbacks, WAITS_LABEL, (text, label) =>
-        label ? `<span style="display:block;color:var(--warn)">${esc(text)}</span>` : muted(esc(text)),
-      )
-    );
+    return [
+      { text: `If the change at ${at.join(" / ")} is missed:`, tone: "accent" },
+      ...fallbackLines(h.fallbacks, WAITS_LABEL, (text, label): Note => ({ text, tone: label ? "warn" : "muted" })),
+    ];
   }
-  if ("id" in h && picks.some((p) => p.id === h.id)) return muted("picked · click to remove it");
+  if ("id" in h && picks.some((p) => p.id === h.id)) return [muted("picked · click to remove it")];
   const failed = candidates ? candidates.failed : listFailed;
-  if (failed !== null) return muted(esc(`the search failed: ${failed}`));
-  if (candidates ? candidates.pending : listed === null) return muted("finding the best connections…");
+  if (failed !== null) return [muted(`the search failed: ${failed}`)];
+  if (candidates ? candidates.pending : listed === null) return [muted("finding the best connections…")];
   const riding = ridingOf(h).length;
-  return muted(
-    riding
-      ? `${String(riding)} of the listed connections · click for the best through it`
-      : "none of the listed connections · click for the best through it",
-  );
+  return [
+    muted(
+      riding
+        ? `${String(riding)} of the listed connections · click for the best through it`
+        : "none of the listed connections · click for the best through it",
+    ),
+  ];
 }
 
 function moveTip(e: MouseEvent): void {
   const r = plotEl.getBoundingClientRect();
-  tip.style.left = `${String(Math.min(e.clientX - r.left + 14, r.width - tip.offsetWidth - 8))}px`;
-  tip.style.top = `${String(e.clientY - r.top + 14)}px`;
+  tipEl.style.left = `${String(Math.max(8, Math.min(e.clientX - r.left + 14, r.width - tipEl.offsetWidth - 8)))}px`;
+  tipEl.style.top = `${String(e.clientY - r.top + 14)}px`;
 }
 
-let panelKey: string | null = null; // avoid rebuilding the panel (and losing its hover) on every mouse move
+let panelKey: string | null = null; // avoid rewriting the panel on every mouse move
 function renderPanel(): void {
   // Why the list's search failed (the picks' or the best overall), and the selection's fallbacks'.
   const failed = candidates ? candidates.failed : listFailed;
@@ -1150,108 +1208,51 @@ function renderPanel(): void {
   ]);
   if (key === panelKey) return;
   panelKey = key;
-  panel.classList.toggle("busy", waiting);
-  panel.setAttribute("aria-busy", String(waiting));
   // The picks, each unpicked by clicking it (or its line again).
-  picksEl.replaceChildren();
-  for (const p of picks) {
-    const row = document.createElement("div");
-    row.className = "pick";
-    row.title = "Click to remove";
-    row.innerHTML = `<span>${esc(p.info)}</span><span class="x">×</span>`;
-    row.addEventListener("click", () => {
-      choose(p);
-    });
-    picksEl.appendChild(row);
-  }
-  if (picks.length) {
-    const hint = document.createElement("div");
-    hint.className = "pick-hint";
-    hint.textContent = "Click more lines or stations to narrow down, the background to clear.";
-    picksEl.appendChild(hint);
-  }
+  Object.assign(panel, {
+    busy: waiting,
+    picks: picks.map(({ id, info }) => ({ id, info })),
+    rows: [],
+    more: 0,
+    selection: null,
+  });
   // Without picks, the best connections; with picks, the best passing them all.
   const list = candidates ? candidates.chains : (listed ?? []);
   if (pinned !== null) {
-    panelTitle.textContent = "Selected connection";
-    const c = item(D.chains, pinned);
     const d = detailOf(pinned);
-    let html = list.length > 1 ? `<span class="back" id="back">← all ${String(list.length)} connections</span>` : "";
-    html += `<b>${esc(c.header)}</b>\n${esc(d?.route ?? routeOf(pinned))
-      .replaceAll(" ‖", "\n‖")
-      .replaceAll("‖ ", "‖\n")}`;
-    if (fbFailed !== null) html += `\n\n<span class="fb">The search failed: ${esc(fbFailed)}</span>`;
-    else if (d === null) html += `\n\n<span class="fb">Finding the fallbacks…</span>`;
-    // Every change, also one nothing goes from if missed: the riskiest.
-    for (const ch of d?.changes ?? []) {
-      html += `\n\n<span class="fb">If the change at ${esc(ch.at)} is missed:</span>`;
-      if (ch.fallbacks.length === 0) html += `\n<span class="fb">no other connection from there</span>`;
-      html += fallbackLines(ch.fallbacks, WAITS_LABEL, (text, label) =>
-        label ? `\n<span class="missed-label">${esc(text)}</span>` : `\n<span class="fb">${esc(text)}</span>`,
-      );
-    }
-    details.innerHTML = html;
-    document.getElementById("back")?.addEventListener("click", () => {
-      pinned = null;
-      refresh();
-    });
+    panel.title = "Selected connection";
+    panel.selection = {
+      header: item(D.chains, pinned).header,
+      route: (d?.route ?? routeOf(pinned)).replaceAll(" ‖", "\n‖").replaceAll("‖ ", "‖\n"),
+      all: list.length,
+      changes:
+        d?.changes.map((ch) => ({
+          at: ch.at,
+          fallbacks: fallbackLines(ch.fallbacks, WAITS_LABEL, (text, label) => ({ text, label })),
+        })) ?? null,
+      failed: fbFailed,
+    };
     return;
   }
-  details.replaceChildren();
   if (failed !== null || listing) {
-    panelTitle.textContent = failed === null ? "Finding connections…" : `The search failed: ${failed}`;
+    panel.title = failed === null ? "Finding connections…" : `The search failed: ${failed}`;
     return;
   }
   const n = String(list.length);
-  panelTitle.textContent = candidates
+  panel.title = candidates
     ? picks.length > 1
       ? `${n} best connections pass all ${String(picks.length)}`
       : `${n} best connections pass it`
     : `${n} best connections`;
   // The first ones: the rest takes picks to narrow down, not scrolling.
   const shown = list.slice(0, MAX_LISTED);
-  // Feasible ones come first: the missed ones get a label above them.
-  let labelled = false;
-  for (const i of shown) {
+  panel.rows = shown.map((i) => {
     const c = item(D.chains, i);
-    if (c.missed && !labelled) {
-      labelled = true;
-      const label = document.createElement("div");
-      label.className = "missed-label";
-      label.textContent = WAITS_LABEL;
-      details.appendChild(label);
-    }
-    const row = document.createElement("div");
-    row.className = "candidate";
-    const route = routeOf(i);
     // Found through the picks: beaten by one listed, or a tie of one listed (no label).
     const beaten = i >= nListed && (listed ?? []).some((j) => beats(item(found, j), item(found, i)));
-    const note = beaten ? ` <span class="unlisted">· beaten overall</span>` : "";
-    row.innerHTML = `<b>${esc(c.header)}</b>${note}<div class="route">${esc(route)}</div>`;
-    row.addEventListener("mouseenter", () => {
-      preview = i;
-      refresh();
-    });
-    row.addEventListener("mouseleave", () => {
-      preview = null;
-      refresh();
-    });
-    row.addEventListener("click", () => {
-      preview = null;
-      pinned = i;
-      // Selected again after its fallbacks' search failed: asked again.
-      if (detailFailed?.i === i) detailFailed = null;
-      refresh();
-    });
-    details.appendChild(row);
-  }
-  const more = list.length - shown.length;
-  if (more > 0) {
-    const note = document.createElement("div");
-    note.className = "pick-hint";
-    note.textContent = `… and ${String(more)} more: click lines or stations to narrow down.`;
-    details.appendChild(note);
-  }
+    return { i, header: c.header, route: routeOf(i), beaten, missed: c.missed };
+  });
+  panel.more = list.length - shown.length;
 }
 
 document.addEventListener("keydown", (e) => {
@@ -1261,6 +1262,7 @@ document.addEventListener("keydown", (e) => {
 });
 
 // The network is drawn at once; the list follows from the worker.
+panel.missedLabel = WAITS_LABEL;
 buildModel();
 lanes.ask(
   "list",
@@ -1276,4 +1278,5 @@ lanes.ask(
     refresh();
   },
 );
-new ResizeObserver(render).observe(plotEl);
+// Resizing the window, dragging the divider or the sheet: drawn once per frame.
+new ResizeObserver(scheduleRender).observe(plotEl);

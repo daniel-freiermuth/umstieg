@@ -1,0 +1,342 @@
+// @vitest-environment jsdom
+// The plot page's script (plot.ts) as a whole, on the page the server
+// serves (plot.html) with a real plot's data: testdata/web/plot-worms-
+// heidelberg.json, Worms Hbf → Heidelberg Hbf departing after Sat 5 Dec
+// 2026 09:00, the box to 13:32 (earliest arrival 10:32, up to 3h00 later;
+// Transitous + EFA + DB, searched 5 Dec 2026 with `umstieg serve`, the data
+// as its page carried it). jsdom lays nothing out: the plot
+// has the room the test gives it, none unless told. The worker is one
+// running the same searches (search.ts, lanes.ts' Desk) in the page's
+// thread; a search the test says fails throws, which a browser reports as
+// the worker's "error" event unless the worker catches it.
+// Origin: review of PR #155 (the shell in Svelte), findings 1 (the panel
+// stayed at "Finding connections…" when the page was loaded with the plot
+// closed) and 2 (a failed search stuck for the whole visit).
+/// <reference types="vite/client" />
+import { fireEvent, screen, waitFor } from "@testing-library/svelte";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import data from "../testdata/web/plot-worms-heidelberg.json?raw";
+import { Desk } from "./lanes";
+import html from "./plot.html?raw";
+import { type Answer, type Ask, Searches, type ToWorker } from "./search";
+
+/** What the page's worker is told and does. */
+const worker: {
+  failing: Set<string>;
+  asked: string[];
+  holding: Set<string>;
+  held: { lane: string; send: () => void }[];
+} = {
+  /** The kinds of search ("best", "fallbacks") whose next request fails. */
+  failing: new Set(),
+  /** The kinds of search run, in order. */
+  asked: [],
+  /** The lanes ("picks", "detail") whose answers are held back, as a slow search's would be, until released. */
+  holding: new Set(),
+  /** The answers held back. */
+  held: [],
+};
+/** Sends the answers held back on `lane`, in order, and holds none from now on. */
+function release(lane: string): void {
+  worker.holding.delete(lane);
+  for (const h of worker.held.filter((h) => h.lane === lane)) h.send();
+  worker.held = worker.held.filter((h) => h.lane !== lane);
+}
+// The page's script loads its worker as Vite bundles it (`?worker&inline`): here the one below.
+vi.mock("./search.worker?worker&inline", () => ({ default: InPage }));
+
+/** The page's worker in its thread: each search run in a task of its own, as the worker runs them. */
+class InPage extends EventTarget {
+  private searches: Searches | null = null;
+  private readonly desk = new Desk<Ask, Answer>(
+    (ask) => {
+      worker.asked.push(ask.kind);
+      if (worker.failing.delete(ask.kind)) throw new Error("out of memory");
+      if (this.searches === null) throw new Error("asked before the ground came");
+      return this.searches.answer(ask);
+    },
+    (reply) => {
+      const send = (): boolean => this.dispatchEvent(new MessageEvent("message", { data: reply }));
+      if (worker.holding.has(reply.lane)) worker.held.push({ lane: reply.lane, send });
+      else send();
+    },
+    (run) =>
+      setTimeout(() => {
+        try {
+          run();
+        } catch (e) {
+          // What a browser does with an error the worker leaves uncaught.
+          this.dispatchEvent(new ErrorEvent("error", { message: `Uncaught ${String(e)}` }));
+        }
+      }, 0),
+  );
+  postMessage(m: ToWorker): void {
+    if (m.kind === "ground") this.searches = new Searches(m.ground);
+    else this.desk.receive(m);
+  }
+}
+
+/** The plot's size: none (closed) unless the test opens it. The shell has the window's. */
+let room = { width: 0, height: 0 };
+/** What watches the plot's size (plot.ts redraws on it). */
+let watchingPlot: (() => void)[] = [];
+
+beforeEach(() => {
+  vi.resetModules();
+  worker.failing.clear();
+  worker.asked.length = 0;
+  worker.holding.clear();
+  worker.held = [];
+  room = { width: 0, height: 0 };
+  watchingPlot = [];
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(private readonly seen: () => void) {}
+      observe(target: Element): void {
+        if (target.id === "plot") watchingPlot.push(this.seen);
+      }
+      disconnect(): void {
+        // Nothing watched.
+      }
+    },
+  );
+  for (const [key, plot, shell] of [
+    ["clientWidth", () => room.width, () => window.innerWidth],
+    ["clientHeight", () => room.height, () => window.innerHeight],
+  ] as const)
+    Object.defineProperty(HTMLElement.prototype, key, {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.id === "plot" ? plot() : this.classList.contains("shell") ? shell() : 0;
+      },
+    });
+  // jsdom measures no text.
+  Object.assign(SVGElement.prototype, { getComputedTextLength: () => 0 });
+  document.body.innerHTML = (/<body>([\s\S]*)<\/body>/.exec(html)?.[1] ?? "").replace("/*__DATA__*/", data);
+});
+afterEach(() => {
+  localStorage.clear();
+  vi.unstubAllGlobals();
+});
+
+/** The page loaded: its script run, afresh for each test (the modules were reset), hence imported here. */
+async function load(): Promise<void> {
+  await import("./plot");
+}
+const title = (): string => screen.getByRole("heading", { level: 2 }).textContent;
+const rows = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>(".candidate")];
+const busy = (): string | null => document.querySelector(".panel")?.getAttribute("aria-busy") ?? null;
+const fallbacks = (): string[] => [...document.querySelectorAll(".change")].map((c) => c.textContent.trim());
+const asked = (kind: string): number => worker.asked.filter((k) => k === kind).length;
+
+test("loaded with the panel over the whole width, the panel lists, selects and shows fallbacks; opened, the plot draws the selection", async () => {
+  // As the panel's › button, End on the divider or a drag past 92 % store it.
+  localStorage.setItem("umstieg.split", "1 0.3");
+  await load();
+  await waitFor(() => {
+    expect(title()).toBe("58 best connections");
+  });
+  expect(busy()).toBe("false");
+  const [first] = rows();
+  if (!first) throw new Error("nothing listed");
+  expect(first.textContent).toMatch(/^09:18 CET → 10:37 CET {2}1h19 {2}1× {2}min 33m/);
+  await fireEvent.click(first);
+  expect(title()).toBe("Selected connection");
+  await waitFor(() => {
+    expect(fallbacks()).not.toEqual(["Finding the fallbacks…"]);
+  });
+  expect(fallbacks()).toEqual([
+    expect.stringMatching(/^If the change at Mannheim, Hauptbahnhof is missed:\s+• 10:48 CET S1 \(38117\)/),
+  ]);
+  // Not drawn (the ⓘ card's line samples are the plot element's too).
+  expect(document.querySelector("#plot > svg")).toBeNull();
+
+  // The plot's › button, and the plot has room.
+  await fireEvent.click(screen.getByRole("button", { name: "Show the plot" }));
+  room = { width: 800, height: 500 };
+  for (const seen of watchingPlot) seen();
+  await waitFor(() => {
+    expect(document.querySelectorAll("#plot > svg .overlay .strong").length).toBeGreaterThan(0);
+  });
+  expect(document.querySelectorAll("#plot > svg .fallback polyline").length).toBeGreaterThan(0);
+});
+
+test("the list's search failing says so where the list would be, not busy", async () => {
+  worker.failing.add("best");
+  await load();
+  await waitFor(() => {
+    expect(title()).toMatch(/^The search failed: .*out of memory$/);
+  });
+  expect(busy()).toBe("false");
+  expect(rows()).toEqual([]);
+});
+
+test("the fallbacks' search failing says so where they would be; back to the list, it is there, and selecting again asks again", async () => {
+  worker.failing.add("fallbacks");
+  await load();
+  await waitFor(() => {
+    expect(title()).toBe("58 best connections");
+  });
+  const [first] = rows();
+  if (!first) throw new Error("nothing listed");
+  await fireEvent.click(first);
+  await waitFor(() => {
+    expect(fallbacks()).toEqual([expect.stringMatching(/^The search failed: .*out of memory$/)]);
+  });
+  expect(busy()).toBe("false");
+
+  await fireEvent.click(screen.getByRole("button", { name: "← all 58 connections" }));
+  expect(title()).toBe("58 best connections");
+  expect(rows()).toHaveLength(58);
+
+  const [again] = rows();
+  if (!again) throw new Error("nothing listed");
+  await fireEvent.click(again);
+  await waitFor(() => {
+    expect(fallbacks()).toEqual([
+      expect.stringMatching(/^If the change at Mannheim, Hauptbahnhof is missed:\s+• 10:48 CET S1 \(38117\)/),
+    ]);
+  });
+  expect(asked("fallbacks")).toBe(2);
+  expect(busy()).toBe("false");
+});
+
+test("the picks' search failing says so where their list would be; picking again asks again", async () => {
+  room = { width: 800, height: 500 };
+  await load();
+  await waitFor(() => {
+    expect(title()).toBe("58 best connections");
+  });
+  const station = (): Element => {
+    const name = [...document.querySelectorAll("#plot > svg .station-name")].find(
+      (t) => t.textContent === "Mannheim, Hauptbahnhof",
+    );
+    if (!name) throw new Error("Mannheim Hbf not drawn");
+    return name;
+  };
+  worker.failing.add("best");
+  await fireEvent.click(station());
+  await waitFor(() => {
+    expect(title()).toMatch(/^The search failed: .*out of memory$/);
+  });
+  expect(busy()).toBe("false");
+  expect(rows()).toEqual([]);
+
+  // Unpicked: the list; picked again: its search again, its list.
+  await fireEvent.click(station());
+  expect(title()).toBe("58 best connections");
+  await fireEvent.click(station());
+  await waitFor(() => {
+    expect(title()).toBe("48 best connections pass it");
+  });
+  expect(rows()).toHaveLength(48);
+  expect(asked("best")).toBe(3);
+});
+
+// Origin: review of PR #155, round 3: with a connection selected, the picks'
+// failed search kept the selection (kept while the search ran), so the
+// failure never reached the panel.
+test("a connection selected, the picks' search failing says so where their list would be", async () => {
+  room = { width: 800, height: 500 };
+  await load();
+  await waitFor(() => {
+    expect(title()).toBe("58 best connections");
+  });
+  const [first] = rows();
+  if (!first) throw new Error("nothing listed");
+  await fireEvent.click(first);
+  await waitFor(() => {
+    expect(fallbacks()).not.toEqual(["Finding the fallbacks…"]);
+  });
+  const station = [...document.querySelectorAll("#plot > svg .station-name")].find(
+    (t) => t.textContent === "Mannheim, Hauptbahnhof",
+  );
+  if (!station) throw new Error("Mannheim Hbf not drawn");
+  worker.failing.add("best");
+  await fireEvent.click(station);
+  await waitFor(() => {
+    expect(title()).toMatch(/^The search failed: .*out of memory$/);
+  });
+  expect(busy()).toBe("false");
+  expect(asked("best")).toBe(2);
+});
+
+// Origin: review of PR #155 (hunter): with a connection selected and
+// a pick's search still running, the fallbacks that came meanwhile were drawn
+// (37 fallback lines) but the panel stayed at "Finding the fallbacks…".
+test("a connection selected, its fallbacks found while the picks' search runs show at once", async () => {
+  room = { width: 800, height: 500 };
+  await load();
+  await waitFor(() => {
+    expect(title()).toBe("58 best connections");
+  });
+  const [first] = rows();
+  if (!first) throw new Error("nothing listed");
+  const station = [...document.querySelectorAll("#plot > svg .station-name")].find(
+    (t) => t.textContent === "Mannheim, Hauptbahnhof",
+  );
+  if (!station) throw new Error("Mannheim Hbf not drawn");
+  // Selected, then picked (its change station) before either search answers.
+  worker.holding.add("detail");
+  worker.holding.add("picks");
+  await fireEvent.click(first);
+  await fireEvent.click(station);
+  await waitFor(() => {
+    expect(worker.held.map((h) => h.lane).sort()).toEqual(["detail", "picks"]);
+  });
+  expect(title()).toBe("Selected connection");
+  expect(fallbacks()).toEqual(["Finding the fallbacks…"]);
+
+  release("detail");
+  await waitFor(() => {
+    expect(fallbacks()).toEqual([
+      expect.stringMatching(/^If the change at Mannheim, Hauptbahnhof is missed:\s+• 10:48 CET S1 \(38117\)/),
+    ]);
+  });
+  // The picks' search still runs.
+  expect(busy()).toBe("true");
+
+  release("picks");
+  await waitFor(() => {
+    expect(busy()).toBe("false");
+  });
+  expect(title()).toBe("Selected connection");
+  expect(fallbacks()).toHaveLength(1);
+});
+
+// Origin: review of PR #155, round 2: a connection selected because the picks
+// left only it never passed the panel's select, so its failed fallbacks stuck.
+test("picks leaving one connection, its fallbacks failing: picking again asks again", async () => {
+  room = { width: 800, height: 500 };
+  await load();
+  await waitFor(() => {
+    expect(title()).toBe("58 best connections");
+  });
+  const station = (name: string): Element => {
+    const found = [...document.querySelectorAll("#plot > svg .station-name")].find((t) => t.textContent === name);
+    if (!found) throw new Error(`${name} not drawn`);
+    return found;
+  };
+  await fireEvent.click(station("Hofheim, Bahnhof"));
+  await fireEvent.click(station("Frankenthal, Hauptbahnhof"));
+  await waitFor(() => {
+    expect(title()).toBe("3 best connections pass all 2");
+  });
+  worker.failing.add("fallbacks");
+  await fireEvent.click(station("Neuostheim"));
+  await waitFor(() => {
+    expect(fallbacks()).toEqual([expect.stringMatching(/^The search failed: .*out of memory$/)]);
+  });
+  expect(title()).toBe("Selected connection");
+
+  // Unpicked and picked again: the same one left (3 changes), its fallbacks asked again.
+  await fireEvent.click(station("Neuostheim"));
+  await fireEvent.click(station("Neuostheim"));
+  await waitFor(() => {
+    expect(fallbacks()).toHaveLength(3);
+  });
+  for (const change of fallbacks()) expect(change).toMatch(/^If the change at .* is missed:/);
+  expect(title()).toBe("Selected connection");
+  expect(asked("fallbacks")).toBe(2);
+});

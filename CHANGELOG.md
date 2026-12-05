@@ -187,6 +187,16 @@ Pull requests #137, #140, #142, #143, #144, #145 (December 2026).
   Freiburg-Littenweiler). The panel says "Finding connections…" meanwhile;
   only the latest request's answer is shown. The plot page's script
   95 → 101 KB (gzip 35 → 37 KB).
+- The plot page's shell is Svelte: the panel moved from the right to the
+  left of the plot, with a divider to drag (default 30/70; to an edge, or
+  with its ‹ › buttons, either side takes the whole width; the split is
+  remembered). On narrow screens the plot no longer sits above a page that
+  scrolls to the list: the panel is a sheet below the plot, dragged or
+  tapped to its title, half or the whole height. On touch the first tap on
+  a line shows its tooltip and highlight, the second picks it. The picks
+  now sit under the panel's title. The panel, tooltip and ⓘ card are
+  components; the plot is drawn as before. The plot page's script 101 →
+  118 KB (gzip 37 → 42 KB).
 
 ### What turned up on the way
 
