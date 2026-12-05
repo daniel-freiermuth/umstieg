@@ -129,6 +129,41 @@ const rows = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>(".c
 const busy = (): string | null => document.querySelector(".panel")?.getAttribute("aria-busy") ?? null;
 const fallbacks = (): string[] => [...document.querySelectorAll(".change")].map((c) => c.textContent.trim());
 const asked = (kind: string): number => worker.asked.filter((k) => k === kind).length;
+const named = (): string[] => [...document.querySelectorAll("#plot > svg .station-name")].map((t) => t.textContent);
+const unnamed = (): Element[] => [...document.querySelectorAll("#plot > svg .station-hit")];
+/** The name shown over an unnamed row, and whether greyed. */
+const peek = (): string | null => document.querySelector("#plot > svg .peek text")?.textContent ?? null;
+const greyed = (): boolean => document.querySelector("#plot > svg .peek")?.classList.contains("blocked") ?? false;
+const tipped = (): string | null => {
+  const tip = document.querySelector<HTMLElement>("#tip");
+  return tip?.style.display === "block" ? (tip.querySelector("b")?.textContent.trim() ?? null) : null;
+};
+const hovered = (): number => document.querySelectorAll("#plot > svg .hover-piece").length;
+const plot = (): Element => {
+  const svg = document.querySelector("#plot > svg");
+  if (!svg) throw new Error("no plot drawn");
+  return svg;
+};
+
+/**
+ * A click on the plot's line `t` (its hit line, by the model's target
+ * index), halfway along. jsdom does no hit testing and no SVG geometry: under
+ * the pointer is that line, its points read from its attribute.
+ */
+async function clickLine(t: number): Promise<void> {
+  const hit = document.querySelector(`#plot > svg .hit[data-t="${String(t)}"]`);
+  if (!hit) throw new Error(`no line ${String(t)}`);
+  const points = (hit.getAttribute("points") ?? "").split(" ").map((p) => {
+    const [x = 0, y = 0] = p.split(",").map(Number);
+    return { x, y };
+  });
+  const [a, b] = [points[0], points[points.length - 1]];
+  if (!a || !b) throw new Error(`line ${String(t)} has no points`);
+  vi.stubGlobal("SVGPolylineElement", SVGElement);
+  Object.defineProperty(hit, "points", { value: points, configurable: true });
+  Object.defineProperty(document, "elementsFromPoint", { value: () => [hit], configurable: true });
+  await fireEvent.click(hit, { clientX: (a.x + b.x) / 2, clientY: (a.y + b.y) / 2 });
+}
 
 test("loaded with the panel over the whole width, the panel lists, selects and shows fallbacks; opened, the plot draws the selection", async () => {
   // As the panel's › button, End on the divider or a drag past 92 % store it.
@@ -339,4 +374,222 @@ test("picks leaving one connection, its fallbacks failing: picking again asks ag
   for (const change of fallbacks()) expect(change).toMatch(/^If the change at .* is missed:/);
   expect(title()).toBe("Selected connection");
   expect(asked("fallbacks")).toBe(2);
+});
+
+// Origin: user decision of 5 Dec 2026: every row's name squeezed onto the
+// axis piled up unreadably on long trips and phones (Göteborg Centralstation
+// → Freiburg Littenweiler, 9 Jan 2027); when crowded, the important ones get
+// a name, the others a tick whose row shows its name when hovered or tapped.
+test("with little room only the important stations are named, the ends always; a selection names its stations; an unnamed row hovered or tapped shows its name and the station's tooltip", async () => {
+  // 100 px less the margins: 58 px, room for 5 names 12 px apart of the 51 rows.
+  room = { width: 400, height: 100 };
+  await load();
+  await waitFor(() => {
+    expect(title()).toBe("58 best connections");
+  });
+  // Where the listed connections change most: Mannheim, Ludwigshafen, Bensheim.
+  expect(named()).toEqual([
+    "Worms Hbf",
+    "Bensheim, Bahnhof",
+    "Ludwigshafen, Hauptbahnhof",
+    "Mannheim, Hauptbahnhof",
+    "Heidelberg Hbf",
+  ]);
+  expect(unnamed()).toHaveLength(46);
+
+  // The S5 to Mannheim (calling at Bobenheim and Frankenthal), the S3 on: where it boards, changes and
+  // alights named, then its calls between as far as they fit, displacing the others.
+  const [first] = rows();
+  if (!first) throw new Error("nothing listed");
+  await fireEvent.click(first);
+  expect(named()).toEqual([
+    "Worms Hbf",
+    "Bobenheim, Bahnhof",
+    "Frankenthal, Hauptbahnhof",
+    "Mannheim, Hauptbahnhof",
+    "Heidelberg Hbf",
+  ]);
+
+  // The top row without a name: hovered, its name over its neighbours and the station's tooltip; left, gone.
+  const [hofheim] = unnamed();
+  if (!hofheim) throw new Error("every row named");
+  await fireEvent.pointerMove(hofheim);
+  expect(peek()).toBe("Hofheim, Bahnhof");
+  expect(tipped()).toBe("Hofheim, Bahnhof · any time");
+  expect(document.querySelector("#tip")?.textContent).toMatch(
+    /12 of the listed connections · click for the best through it/,
+  );
+  await fireEvent.pointerLeave(hofheim);
+  expect(peek()).toBeNull();
+  expect(tipped()).toBeNull();
+
+  // A finger: the first tap shows it, the second picks it, which names it.
+  await fireEvent.pointerDown(hofheim, { pointerType: "touch" });
+  await fireEvent.click(hofheim);
+  expect([peek(), tipped(), title()]).toEqual([
+    "Hofheim, Bahnhof",
+    "Hofheim, Bahnhof · any time",
+    "Selected connection",
+  ]);
+  await fireEvent.pointerDown(hofheim, { pointerType: "touch" });
+  await fireEvent.click(hofheim);
+  await waitFor(() => {
+    expect(title()).toMatch(/pass it$/);
+  });
+  expect(named()).toContain("Hofheim, Bahnhof");
+  expect(peek()).toBeNull();
+
+  // Room for all: every row named.
+  room = { width: 400, height: 700 };
+  for (const seen of watchingPlot) seen();
+  await waitFor(() => {
+    expect(named()).toHaveLength(51);
+  });
+  expect(unnamed()).toEqual([]);
+});
+
+// Origin: review of PR #156: with picks, an unnamed row outside their
+// highlight hovered or tapped showed nothing at all, while before every such
+// row had its name, greyed and blocked.
+test("with picks, an unnamed row outside their highlight hovered or tapped shows its name greyed, without tooltip or pick", async () => {
+  room = { width: 400, height: 100 };
+  await load();
+  await waitFor(() => {
+    expect(title()).toBe("58 best connections");
+  });
+  // The S5 from Worms Hbf at 10:17 to Bobenheim: Lützelsachsen, on the line from Weinheim to Heidelberg, isn't
+  // reached through it.
+  await clickLine(14);
+  await waitFor(() => {
+    expect(title()).toMatch(/pass it$/);
+  });
+  expect(document.querySelector(".picks")?.textContent).toMatch(/^S5 \(38507\) → Bensheim · 10:17/);
+  const listed = title();
+  const [grey] = document.querySelectorAll("#plot > svg .station-hit.blocked");
+  if (!grey) throw new Error("every row reached");
+
+  await fireEvent.pointerMove(grey);
+  expect([peek(), greyed(), tipped(), hovered()]).toEqual(["Lützelsachsen, Bahnhof", true, null, 0]);
+  await fireEvent.click(grey);
+  expect(title()).toBe(listed);
+  await fireEvent.pointerLeave(grey);
+  expect(peek()).toBeNull();
+
+  // A finger: a tap shows it too, another picks nothing; a tap on the background clears it with the picks.
+  for (let tap = 0; tap < 2; tap++) {
+    await fireEvent.pointerDown(grey, { pointerType: "touch" });
+    await fireEvent.click(grey);
+    expect([peek(), greyed(), tipped(), title()]).toEqual(["Lützelsachsen, Bahnhof", true, null, listed]);
+  }
+  await fireEvent.pointerDown(plot(), { pointerType: "touch" });
+  await fireEvent.click(plot());
+  expect([peek(), title()]).toEqual([null, "58 best connections"]);
+});
+
+// Origin: review of PR #156: where rows are closer than 6 px (51 rows in
+// 58 px here, 112 in 269 px on a phone), every unnamed row's hover area was
+// 6 px tall all the same; they overlapped and the lowest one won, so the
+// pointer right on a tick hovered a row further down.
+test("unnamed rows share the margin between them: each one's area around its own tick, none over another's", async () => {
+  room = { width: 400, height: 100 };
+  await load();
+  await waitFor(() => {
+    expect(title()).toBe("58 best connections");
+  });
+  const areas = unnamed().map((r) => {
+    const y = Number(r.getAttribute("y"));
+    return [y, y + Number(r.getAttribute("height"))] as const;
+  });
+  const ticks = [...document.querySelectorAll("#plot > svg .tick")].map((t) =>
+    Number((t.getAttribute("points") ?? "").split(/[ ,]/)[1]),
+  );
+  expect(ticks).toHaveLength(areas.length);
+  areas.forEach(([top, bottom], k) => {
+    expect(top).toBeLessThanOrEqual(ticks[k] ?? NaN);
+    expect(bottom).toBeGreaterThanOrEqual(ticks[k] ?? NaN);
+    expect(bottom).toBeLessThanOrEqual(areas[k + 1]?.[0] ?? Infinity);
+  });
+});
+
+// Origin: review of PR #156: each unnamed row's tick was drawn over its
+// area and caught the pointer (SVG hit-tests a painted stroke), so pointing
+// at the tick ended the row's hover, and a click or tap on it reached the
+// plot's background, clearing the picks and the selection instead of
+// picking the station. jsdom tests no hits: what decides it is the page's
+// style for the tick.
+test("an unnamed row's tick leaves the pointer to the row's area", async () => {
+  // The page's stylesheet, which the other tests do without.
+  const style = document.createElement("style");
+  style.textContent = /<style>([\s\S]*?)<\/style>/.exec(html)?.[1] ?? "";
+  document.head.appendChild(style);
+  try {
+    room = { width: 400, height: 100 };
+    await load();
+    await waitFor(() => {
+      expect(title()).toBe("58 best connections");
+    });
+    const ticks = [...document.querySelectorAll("#plot > svg .tick")];
+    expect(ticks.length).toBeGreaterThan(0);
+    for (const tick of ticks) expect(getComputedStyle(tick).pointerEvents).toBe("none");
+    // The areas do catch it.
+    for (const area of unnamed()) expect(getComputedStyle(area).pointerEvents).not.toBe("none");
+  } finally {
+    style.remove();
+  }
+});
+
+// Origin: review of PR #156: a tapped grey row's name stayed after the picks
+// changed without a tap on the plot (unpicked in the panel, or Escape),
+// greyed although nothing left it grey.
+test("a tapped grey row's name goes when the picks change: unpicked in the panel, or Escape", async () => {
+  room = { width: 400, height: 100 };
+  await load();
+  await waitFor(() => {
+    expect(title()).toBe("58 best connections");
+  });
+  const unpicks = [
+    () => fireEvent.click(screen.getByTitle("Click to remove")),
+    () => fireEvent.keyDown(document, { key: "Escape" }),
+  ];
+  for (const unpick of unpicks) {
+    // As in the test above: the S5 from Worms Hbf at 10:17 doesn't reach Lützelsachsen.
+    await fireEvent.pointerDown(plot(), { pointerType: "mouse" });
+    await clickLine(14);
+    await waitFor(() => {
+      expect(title()).toMatch(/pass it$/);
+    });
+    const [grey] = document.querySelectorAll("#plot > svg .station-hit.blocked");
+    if (!grey) throw new Error("every row reached");
+    await fireEvent.pointerDown(grey, { pointerType: "touch" });
+    await fireEvent.click(grey);
+    expect([peek(), greyed()]).toEqual(["Lützelsachsen, Bahnhof", true]);
+    await unpick();
+    expect([peek(), title()]).toEqual([null, "58 best connections"]);
+  }
+});
+
+// Origin: review of PR #156: a click on a name or unnamed row re-placed the
+// names at once (the picks changed), removing the element under the mouse
+// without its pointerleave, the only thing that ended its hover: the
+// tooltip and highlight stayed when the mouse left over bare margin.
+test("an unnamed row clicked with the mouse is picked and named; its hover ends as the names are placed anew", async () => {
+  room = { width: 400, height: 100 };
+  await load();
+  await waitFor(() => {
+    expect(title()).toBe("58 best connections");
+  });
+  const [hofheim] = unnamed();
+  if (!hofheim) throw new Error("every row named");
+  await fireEvent.pointerMove(hofheim);
+  expect([tipped(), hovered()]).toEqual(["Hofheim, Bahnhof · any time", 1]);
+  await fireEvent.click(hofheim);
+  await waitFor(() => {
+    expect(title()).toMatch(/pass it$/);
+  });
+  expect(named()).toContain("Hofheim, Bahnhof");
+  expect(hofheim.isConnected).toBe(false);
+  // On over the bare margin, which nothing handles, and out of the plot.
+  await fireEvent.pointerMove(plot());
+  await fireEvent.pointerLeave(plot());
+  expect([tipped(), hovered(), peek()]).toEqual([null, 0, null]);
 });

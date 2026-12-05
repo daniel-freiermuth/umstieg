@@ -40,6 +40,7 @@ import {
   stayAt,
 } from "./reach";
 import { againIn } from "./hover";
+import { LABEL_GAP, type Weight, chooseLabels, labelGap, weigh } from "./labels";
 import { entry, item } from "./util";
 import { type Note, type PanelActions, legend, panel, tip } from "./ui.svelte";
 
@@ -78,6 +79,8 @@ interface Model {
   walks: number[];
   targets: HitTarget[];
   stationTarget: (s: number) => Target;
+  /** What makes a station worth a name when not all fit (labels.ts). */
+  weights: Map<number, Weight>;
 }
 interface View {
   svg: SVGSVGElement;
@@ -88,8 +91,18 @@ interface View {
   hoverLayer: SVGGElement;
   fbLayer: SVGGElement;
   labels: SVGGElement;
-  /** Each station's name and leader, by station. */
+  /** The stations with a row in view, top to bottom, at their pixel heights. */
+  rows: (Row & { py: number })[];
+  geom: Geom;
+  /** The names, their leaders, the other rows' ticks and hover areas (placeNames). */
+  nameLayer: SVGGElement;
+  /** Each station's name and leader, or tick and hover area, by station. */
   names: [station: number, els: SVGElement[]][];
+  /** The stations named. */
+  named: Set<number>;
+  /** What was looked at when the names were placed: placed again when it changes. */
+  lookKey: string | null;
+  peek: SVGGElement;
   overlayKey: string | null;
   fbKey: number | null | undefined;
   fbTargets: FbTarget[];
@@ -253,6 +266,12 @@ let pinned: number | null = null; // selected connection
 let picks: Picked[] = []; // clicked lines/stations narrowing the list
 let candidates: Candidates | null = null; // the picks and the best connections passing them all
 let hoverTarget: Hover | null = null; // line under the mouse
+// A row without a name the picks' highlight leaves grey, hovered or tapped:
+// its name shows (peekAt), greyed, without tooltip or pick.
+let peeked: number | null = null;
+// The mouse is over a station's name or row in the margin: names placed anew
+// under it go without a pointerleave.
+let onNames = false;
 let preview: number | null = null; // connection hovered in the candidate list
 
 byId("title", HTMLHeadingElement).textContent = D.title;
@@ -285,6 +304,9 @@ function el<K extends keyof SVGElementTagNameMap>(
   if (parent) parent.appendChild(e);
   return e;
 }
+
+/** A station's colour: its band's, its leader's, its tick's. By station, not position, so it stays put when zooming. */
+const bandColor = (s: number): string => `hsl(${String((s * 47) % 360)}, 60%, 50%)`;
 
 let metricIndex = D.metric;
 let rows: Row[] = []; // stations with a row, top to bottom
@@ -462,6 +484,14 @@ function buildModel(): void {
     walks: [...walks.keys()],
     targets,
     stationTarget,
+    // By the list found on load, not the picks': stable while exploring.
+    weights: weigh(
+      (listed ?? []).map((i) => item(found, i)),
+      [
+        ...edges.flatMap((e) => (e.pts[0][2] === e.pts[1][2] ? [] : [[e.pts[0][2], e.pts[1][2]]])),
+        ...[...walks.keys()].map((pi) => item(D.pieces, pi).raw.map(([, s]) => s)),
+      ],
+    ),
   };
 }
 
@@ -482,7 +512,8 @@ function render(): void {
   plotEl.querySelectorAll(":scope > svg").forEach((s) => {
     s.remove();
   });
-  geom = { W, H, m };
+  const g: Geom = { W, H, m };
+  geom = g;
   const x = (t: number): number => m.l + ((t - dom.t0) / (dom.t1 - dom.t0)) * (W - m.l - m.r);
   const y = (v: number): number => m.t + ((dom.y1 - v) / (dom.y1 - dom.y0 || 1)) * (H - m.t - m.b);
   const svg = el("svg", { width: W, height: H });
@@ -491,8 +522,6 @@ function render(): void {
   el("rect", { x: m.l, y: m.t - 6, width: W - m.l - m.r, height: H - m.b - m.t + 6 }, clip);
 
   // Station bands, alternating hue, so neighbouring stations are told apart.
-  // Hue follows the station, not its position, so it stays put when zooming.
-  const hue = (i: number): number => (i * 47) % 360;
   const st = rows.map((s) => ({ ...s, py: y(s.y) })).filter((s) => s.py >= m.t - 1 && s.py <= H - m.b + 1);
   const bands = el("g", { "clip-path": "url(#area)" }, svg);
   st.forEach((s, k) => {
@@ -507,69 +536,18 @@ function render(): void {
         y: above,
         width: W - m.l - m.r,
         height: Math.max(0, below - above),
-        fill: `hsl(${String(hue(s.i))}, 60%, 50%)`,
+        fill: bandColor(s.i),
         "fill-opacity": 0.05,
       },
       bands,
     );
   });
 
-  // Every visible station gets a label: labels of nearby stations are pushed
-  // apart and joined to their row by a leader line in the row's band colour.
-  const gap = Math.min(12, (H - m.t - m.b) / Math.max(1, st.length));
-  const at = spreadLabels(
-    st.map((s) => s.py),
-    gap,
-    H - m.b,
-  );
+  // A dashed line per row; the names go over them (placeNames), to the most
+  // important stations that fit, placed again as what is looked at changes.
   const stations = el("g", { class: "station" }, svg);
-  const names: [number, SVGElement[]][] = [];
-  st.forEach((s, k) => {
-    const ak = item(at, k);
-    el("line", { x1: m.l, x2: W - m.r, y1: s.py, y2: s.py }, stations);
-    const leader = el(
-      "polyline",
-      {
-        points: `${String(m.l - 26)},${String(ak)} ${String(m.l - 8)},${String(s.py)} ${String(m.l)},${String(s.py)}`,
-        class: "leader",
-        stroke: `hsl(${String(hue(s.i))}, 60%, 50%)`,
-      },
-      stations,
-    );
-    const t = el(
-      "text",
-      { x: m.l - 30, y: ak + gap / 3, "text-anchor": "end", "font-size": Math.min(11, gap), class: "station-name" },
-      stations,
-    );
-    fitText(t, s.name, m.l - 34);
-    names.push([s.i, [t, leader]]);
-    // Like a line in the plot: hovering previews what passes through the
-    // station at any time, clicking lists the connections touching it.
-    t.addEventListener("pointermove", (e) => {
-      if (drag || e.pointerType === "touch") return;
-      // Outside the picks' highlight a name is as dead as a grey line.
-      if (!liveStation(s.i)) {
-        if (hoverTarget !== null) {
-          hoverTarget = null;
-          refresh();
-        }
-        return;
-      }
-      hoverTarget = md.stationTarget(s.i);
-      refresh();
-      moveTip(e);
-    });
-    t.addEventListener("pointerleave", (e) => {
-      if (e.pointerType === "touch") return;
-      hoverTarget = null;
-      refresh();
-    });
-    t.addEventListener("click", (e) => {
-      // Not through to the plot either: that would clear the picks.
-      e.stopPropagation();
-      if (!dragged && liveStation(s.i)) clicked(md.stationTarget(s.i), e);
-    });
-  });
+  for (const s of st) el("line", { x1: m.l, x2: W - m.r, y1: s.py, y2: s.py }, stations);
+  const nameLayer = el("g", {}, stations);
 
   // Time ticks: the coarsest step that still gives about ten labels.
   const axis = el("g", { class: "axis" }, svg);
@@ -662,6 +640,8 @@ function render(): void {
     moveTip(e);
   });
   const labels = el("g", { class: "change-labels", "clip-path": "url(#area)" }, svg);
+  // A hovered or tapped station without a name shows it here, over everything.
+  const peek = el("g", { class: "peek" }, svg);
   svg.addEventListener("click", () => {
     if (dragged) return;
     clearPicks();
@@ -679,12 +659,184 @@ function render(): void {
     hoverLayer,
     fbLayer,
     labels,
-    names,
+    rows: st,
+    geom: g,
+    nameLayer,
+    names: [],
+    named: new Set(),
+    lookKey: null,
+    peek,
     overlayKey: null,
     fbKey: undefined,
     fbTargets: [],
   };
   refresh();
+}
+
+/**
+ * The station names over the rows in view (labels.ts): origin and
+ * destination, the stations of what is looked at (the selected and
+ * previewed connections, the picks), then the most important that fit, each
+ * joined to its row by a leader in its band's colour. The other rows get a
+ * tick, and their share of the margin hovers and taps like a name (peekAt
+ * shows theirs). Placed again only when what is looked at changes; whether
+ * they were.
+ */
+function placeNames(view: View): boolean {
+  const md = model;
+  const lookKey = JSON.stringify([pinned, preview, picks.map((p) => p.id)]);
+  if (!md || lookKey === view.lookKey) return false;
+  view.lookKey = lookKey;
+  // The names under the mouse go now, without their pointerleave, the only
+  // thing that ends their hover: it goes with them, else its tooltip and
+  // highlight stayed wherever the mouse went (a click on a name re-places them).
+  if (onNames) {
+    onNames = false;
+    hoverTarget = null;
+    peeked = null;
+  }
+  const { rows: st, nameLayer } = view;
+  const { H, m } = view.geom;
+  // Where the selected and previewed connections board, change and alight,
+  // and the picks: always named; their other calls as far as they fit.
+  const always = new Set<number>(),
+    passed = new Set<number>();
+  for (const i of [pinned, preview])
+    if (i !== null)
+      for (const pi of item(D.chains, i).pieces) {
+        const { raw } = item(D.pieces, pi);
+        for (const end of [raw[0], raw[raw.length - 1]]) if (end) always.add(end[1]);
+        for (const [, s] of raw) passed.add(s);
+      }
+  for (const p of picks) for (const [, s] of p.raw) always.add(s);
+  const height = H - m.t - m.b;
+  const named = chooseLabels(
+    st.map((s) => s.i),
+    height,
+    { ends: [D.limits.origin, D.limits.destination], always, passed, weights: md.weights },
+  );
+  view.named = named;
+  nameLayer.replaceChildren();
+  const names: [number, SVGElement[]][] = [];
+  // The rows without a name first, so names drawn over them are hovered as names.
+  const half = (d: number): number => Math.min(LABEL_GAP, d) / 2;
+  st.forEach((s, k) => {
+    if (named.has(s.i)) return;
+    // Its share of the margin: halfway to the neighbouring rows (close rows split it, none over another), at most a name's gap.
+    const prev = st[k - 1],
+      next = st[k + 1];
+    const up = half(prev ? s.py - prev.py : LABEL_GAP),
+      down = half(next ? next.py - s.py : LABEL_GAP);
+    const area = el("rect", { x: 0, y: s.py - up, width: m.l, height: up + down, class: "station-hit" }, nameLayer);
+    const tick = el(
+      "polyline",
+      {
+        points: `${String(m.l - 6)},${String(s.py)} ${String(m.l)},${String(s.py)}`,
+        class: "tick",
+        stroke: bandColor(s.i),
+      },
+      nameLayer,
+    );
+    hoverable(area, s.i, md);
+    names.push([s.i, [area, tick]]);
+  });
+  // The names pushed apart where rows are close, joined to their row by a leader.
+  const shown = st.filter((s) => named.has(s.i));
+  const gap = labelGap(shown.length, height);
+  const at = spreadLabels(
+    shown.map((s) => s.py),
+    gap,
+    H - m.b,
+  );
+  shown.forEach((s, k) => {
+    const ak = item(at, k);
+    const leader = el(
+      "polyline",
+      {
+        points: `${String(m.l - 26)},${String(ak)} ${String(m.l - 8)},${String(s.py)} ${String(m.l)},${String(s.py)}`,
+        class: "leader",
+        stroke: bandColor(s.i),
+      },
+      nameLayer,
+    );
+    const t = el(
+      "text",
+      { x: m.l - 30, y: ak + gap / 3, "text-anchor": "end", "font-size": Math.min(11, gap), class: "station-name" },
+      nameLayer,
+    );
+    fitText(t, s.name, m.l - 34);
+    hoverable(t, s.i, md);
+    names.push([s.i, [t, leader]]);
+  });
+  view.names = names;
+  return true;
+}
+
+/**
+ * Like a line in the plot: hovering a station's name (or its row without a
+ * name) previews what passes through the station at any time, clicking lists
+ * the connections touching it.
+ */
+function hoverable(e: SVGElement, s: number, md: Model): void {
+  e.addEventListener("pointermove", (ev) => {
+    if (drag || ev.pointerType === "touch") return;
+    onNames = true;
+    // Outside the picks' highlight a station is as dead as a grey line; a
+    // row without a name still shows it, greyed.
+    if (!liveStation(s)) {
+      if (hoverTarget !== null || peeked !== s) {
+        hoverTarget = null;
+        peeked = s;
+        refresh();
+      }
+      return;
+    }
+    hoverTarget = md.stationTarget(s);
+    refresh();
+    moveTip(ev);
+  });
+  e.addEventListener("pointerleave", (ev) => {
+    if (ev.pointerType === "touch") return;
+    onNames = false;
+    hoverTarget = null;
+    peeked = null;
+    refresh();
+  });
+  e.addEventListener("click", (ev) => {
+    // Not through to the plot either: that would clear the picks.
+    ev.stopPropagation();
+    if (dragged) return;
+    if (liveStation(s)) clicked(md.stationTarget(s), ev);
+    else {
+      // A tap shows a grey row's name as hovering does.
+      hoverTarget = null;
+      peeked = s;
+      refresh();
+    }
+  });
+}
+
+/**
+ * The hovered (or tapped) station's name if its row has none: at its row,
+ * over its neighbours; greyed for a station the picks' highlight leaves grey
+ * (`peeked`), as its name would be.
+ */
+function peekAt(view: View): void {
+  const { peek, rows: st, named } = view;
+  const { m } = view.geom;
+  peek.replaceChildren();
+  const need = hoverTarget && isTarget(hoverTarget) ? hoverTarget.need : undefined;
+  const s = need?.kind === "station" ? need.station : peeked;
+  if (s === null || named.has(s)) return;
+  const row = st.find((r) => r.i === s);
+  if (!row) return;
+  peek.classList.toggle("blocked", s === peeked);
+  const back = el("rect", { y: row.py - 8, height: 16, rx: 3 }, peek);
+  const t = el("text", { x: m.l - 10, y: row.py + 4, "text-anchor": "end" }, peek);
+  fitText(t, row.name, m.l - 14);
+  const w = t.getComputedTextLength();
+  back.setAttribute("x", String(m.l - 13 - w));
+  back.setAttribute("width", String(w + 6));
 }
 
 // Zoom and pan: wheel zooms around the mouse (Shift: time only, Alt: height
@@ -788,6 +940,7 @@ byId("reset", HTMLButtonElement).addEventListener("click", () => {
 function choose(target: Target | Picked): void {
   picks = toggle(picks, asPick(target));
   applyPicks();
+  peeked = null;
   refresh();
 }
 /** What last pressed on the plot: "mouse", "pen" or "touch". */
@@ -917,6 +1070,8 @@ function clearPicks(): void {
   candidates = null;
   pinned = null;
   preview = null;
+  // A grey row's peek: the picks that left it grey are gone.
+  peeked = null;
   lanes.drop("picks");
 }
 
@@ -976,6 +1131,8 @@ const ridingOf = (h: Hover): number[] => shownOf(h.chains);
  * selects and asks for fallbacks; the plot draws all of it once opened.
  */
 function refresh(): void {
+  // A hover or tap elsewhere ends a grey row's peek.
+  if (hoverTarget !== null) peeked = null;
   if (view) highlight(view);
   if (hoverTarget) {
     const { info, lines, trip } = hoverTarget;
@@ -998,6 +1155,8 @@ function refresh(): void {
 /** The highlights over the drawn plot: the hovered, picked, previewed and selected connections, the selection's fallbacks. */
 function highlight(view: View): void {
   const { svg, x, y, pts, overlay, hoverLayer, fbLayer, labels } = view;
+  // First: names placed anew may end the hover (placeNames).
+  const renamed = placeNames(view);
   const strong = [pinned, preview].filter((i): i is number => i !== null);
   // Hovered stretch shows at full strength; the rest of a clicked list
   // recedes once one of its connections is selected or previewed.
@@ -1027,7 +1186,8 @@ function highlight(view: View): void {
     reach?.key,
     reachFaded,
   ]);
-  if (key !== view.overlayKey) {
+  const recoloured = key !== view.overlayKey;
+  if (recoloured) {
     view.overlayKey = key;
     overlay.replaceChildren();
     // A piece, or its stretch between two times (reach highlights).
@@ -1054,11 +1214,14 @@ function highlight(view: View): void {
     for (const pi of bright) draw(pi, "soft");
     if (reach && !reachFaded) for (const [pi, ...cut] of reach.segments) if (!shown.has(pi)) draw(pi, "soft", ...cut);
     for (const pi of mine) draw(pi, "strong");
+  }
+  if (recoloured || renamed) {
     // Stations the highlight doesn't touch recede with its grey parts.
     const touched = reach ? touchedBy(reach.segments) : null;
     for (const [s, els] of view.names) for (const e of els) e.classList.toggle("out", touched?.has(s) === false);
   }
   for (const [s, [name]] of view.names) name?.classList.toggle("blocked", !liveStation(s));
+  peekAt(view);
 
   hoverLayer.replaceChildren();
   // The picks stay marked, under what is hovered.
