@@ -34,11 +34,13 @@ describe("weigh", () => {
     ride(20, [LU_MITTE, MANNHEIM, HEIDELBERG]),
   );
 
-  test("changes where a step ends and the next starts, both ends of a walk between trains; never at origin or destination", () => {
+  // Origin: feature — station labels that don't fit (PR #156); mutant — CI's Stryker on
+  // PR #156 found dropping the boarding equivalent, so this commit counts only where each
+  // step ends and no longer pins the ends' counts; data invented.
+  test("changes where a step ends and the next starts, both ends of a walk between trains", () => {
     const w = weigh([viaMannheim, walking], []);
-    expect([WORMS, HEIDELBERG, FRANKENTHAL, LUDWIGSHAFEN, MANNHEIM, LU_MITTE].map((s) => w.get(s)?.changes)).toEqual([
-      0, 0, 0, 1, 1, 1,
-    ]);
+    // Origin and destination are named anyway: how they count doesn't matter.
+    expect([FRANKENTHAL, LUDWIGSHAFEN, MANNHEIM, LU_MITTE].map((s) => w.get(s)?.changes)).toEqual([0, 1, 1, 1]);
   });
 
   test("calls once per connection, not where a train only passes", () => {
@@ -100,6 +102,26 @@ describe("chooseLabels", () => {
     expect(chosen(3 * LABEL_GAP)).toEqual([WORMS, HEIDELBERG, LUDWIGSHAFEN, MANNHEIM]);
     // Equal changes and calls: Frankenthal touches more stretches than Ludwigshafen Mitte.
     expect(chosen(4 * LABEL_GAP)).toEqual([WORMS, HEIDELBERG, FRANKENTHAL, LUDWIGSHAFEN, MANNHEIM]);
+  });
+
+  // Origin: mutant — kills `b.calls - a.calls → b.calls + a.calls` and the same for
+  // stretches in chooseLabels (CI's Stryker on PR #156), this commit: the heavier
+  // station is the lower row, so keeping the rows' order picks the wrong one; data invented.
+  test("calls, then stretches, decide also when the heavier station is further down", () => {
+    const pair = [WORMS, FRANKENTHAL, LU_MITTE, HEIDELBERG];
+    const pick = (above: Weight, below: Weight): number[] => [
+      ...chooseLabels(pair, 2 * LABEL_GAP, {
+        ends,
+        always: new Set(),
+        passed: new Set(),
+        weights: new Map([
+          [FRANKENTHAL, above],
+          [LU_MITTE, below],
+        ]),
+      }),
+    ];
+    expect(pick(weight(1, 2, 9), weight(1, 4, 0))).toContain(LU_MITTE);
+    expect(pick(weight(1, 4, 2), weight(1, 4, 6))).toContain(LU_MITTE);
   });
 
   test("what is looked at is named, displacing the weighty", () => {
