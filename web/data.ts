@@ -140,9 +140,8 @@ export interface Chain {
   pieces: number[];
 }
 export interface Detail {
-  route: string;
-  /** Per change, in order: where, and its fallbacks (none if no other connection goes from there). */
-  changes: { at: string; fallbacks: Fallback[] }[];
+  /** Per change, in order: its fallbacks (none if no other connection goes from there). */
+  changes: { fallbacks: Fallback[] }[];
 }
 export interface Plot extends Omit<Data, "pieces" | "limits"> {
   /** The search's limits in ms, for searching through picks. */

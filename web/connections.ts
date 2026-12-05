@@ -1,7 +1,7 @@
 // Connections the page found itself (raptor.ts), described the way the server
 // describes its listed ones: header, route line, and pieces to draw.
 
-import type { Connection, Step } from "./model";
+import { type Connection, type Step, alightAt, boardAt } from "./model";
 import type { Kind } from "./data";
 import { item } from "./util";
 
@@ -23,10 +23,16 @@ export function duration(ms: number): string {
   return m >= 60 ? `${String(Math.floor(m / 60))}h${String(m % 60).padStart(2, "0")}` : `${String(m)}m`;
 }
 
+/** A buffer's look: enough, below the minimum change time, missed. */
+export type Level = "ok" | "tight" | "missed";
+export const levelOf = (ms: number, minTransfer: number): Level =>
+  ms < 0 ? "missed" : ms < minTransfer ? "tight" : "ok";
+
 /** "12m", "3m⚠" below the minimum change time, "missed 2m✗" for a missed change. */
 export function buffer(ms: number, minTransfer: number): string {
-  if (ms < 0) return `missed ${duration(-ms)}✗`;
-  return `${duration(ms)}${ms < minTransfer ? "⚠" : ""}`;
+  const level = levelOf(ms, minTransfer);
+  if (level === "missed") return `missed ${duration(-ms)}✗`;
+  return `${duration(ms)}${level === "tight" ? "⚠" : ""}`;
 }
 
 /** A train's name without where it goes: "ICE 593" of "ICE 593 → München Hbf". */
@@ -79,6 +85,35 @@ export const inListOrder = (chains: readonly number[], keyOf: (i: number) => Lis
         Number(a.missed) - Number(b.missed) || a.departure - b.departure || a.arrival - b.arrival || i - j,
     )
     .map(([, i]) => i);
+/** A change between two trains: where the first arrives and the next leaves, the buffer, the walk between. */
+export interface Change {
+  arrived: number;
+  leaves: number;
+  /** From the latest time reached (a train's arrival, a walk's end), as McRAPTOR's slack. */
+  buffer: number;
+  walked: number;
+}
+
+/** A connection's changes, in order: what `route` writes and the panel's cards show. */
+export function changesOf(c: Connection): Change[] {
+  const out: Change[] = [];
+  let arrived: number | null = null;
+  // The latest time reached: after a loop a train's arrival is earlier, but the traveller isn't.
+  let now = -Infinity;
+  let walked = 0;
+  for (const s of c.steps) {
+    if (s.kind === "walk") {
+      walked += s.end - s.start;
+      now = Math.max(now, s.end);
+      continue;
+    }
+    if (arrived !== null) out.push({ arrived, leaves: item(s.calls, 0).station, buffer: boardAt(s) - now, walked });
+    arrived = item(s.calls, s.calls.length - 1).station;
+    now = Math.max(now, alightAt(s));
+    walked = 0;
+  }
+  return out;
+}
 
 /**
  * Trains, change stations and buffers on one line, from a walk to the first
@@ -106,12 +141,8 @@ export function route(
   const walks = (steps: readonly Step[]): string[] => steps.flatMap((s) => (s.kind === "walk" ? [walking(s)] : []));
   // Walks before the first train and after the last are listed; between trains they belong to the change.
   const parts: string[] = [];
-  // Where the last train arrived, when, and the walk since (counted in the next change);
-  // the latest time reached so far, train arrivals and walk ends, which a change's buffer
-  // counts from (after a loop the arrival is earlier, but the traveller isn't), as McRAPTOR's.
-  let last: [station: number, at: number] | null = null;
-  let walked = 0;
-  let now = -Infinity;
+  const changes = changesOf(c);
+  let ride = 0;
   // The first step after the last train.
   let after = 0;
   for (const [i, s] of c.steps.entries()) {
@@ -120,30 +151,28 @@ export function route(
         parts.push(...walks(c.steps.slice(after, i)), `${walking(s)} (back on plan)`);
         return parts.join(" ");
       }
-      walked += s.end - s.start;
-      now = Math.max(now, s.end);
       continue;
     }
     if (i === first) parts.push(...walks(c.steps.slice(0, i)));
     const a = item(s.calls, 0),
       b = item(s.calls, s.calls.length - 1);
-    if (a.dep === null || b.arr === null) continue;
+    const change = changes[ride - 1];
     let from = "";
-    if (last !== null) {
-      const walk = walked > 0 ? ` walk ${duration(walked)}` : "";
-      parts.push(`‖${buffer(a.dep - now, minTransfer)}${walk}‖`);
-      if (name(a.station) !== name(last[0])) from = ` ${name(a.station)}`;
+    if (change) {
+      const walk = change.walked > 0 ? ` walk ${duration(change.walked)}` : "";
+      parts.push(`‖${buffer(change.buffer, minTransfer)}${walk}‖`);
+      if (name(a.station) !== name(change.arrived)) from = ` ${name(a.station)}`;
     } else if (start !== null && c.steps[0]?.kind === "ride" && name(a.station) !== name(start)) {
       from = ` ${name(a.station)}`;
     }
     if (i === rejoin) {
-      parts.push(`${clock(a.dep)}${from} ${trainName(item(trips, s.trip))} (back on plan)`);
+      parts.push(`${clock(boardAt(s))}${from} ${trainName(item(trips, s.trip))} (back on plan)`);
       return parts.join(" ");
     }
-    parts.push(`${clock(a.dep)}${from} ${trainName(item(trips, s.trip))} → ${clock(b.arr)} ${name(b.station)}`);
-    last = [b.station, b.arr];
-    now = Math.max(now, b.arr);
-    walked = 0;
+    parts.push(
+      `${clock(boardAt(s))}${from} ${trainName(item(trips, s.trip))} → ${clock(alightAt(s))} ${name(b.station)}`,
+    );
+    ride++;
     after = i + 1;
   }
   parts.push(...walks(c.steps.slice(final + 1)));

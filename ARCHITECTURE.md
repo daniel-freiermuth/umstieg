@@ -844,6 +844,28 @@ variables and call `refresh` as the old DOM handlers did. `refresh` ends
 with `flushSync`, so the tooltip has its new size before `moveTip` places
 it.
 
+The list's cards and the selection's timeline come from `web/cards.ts`
+(pure, unit-tested, mutated by Stryker): `cardOf` gives a card's times,
+chips, change stations and bar (each step's start and width as shares of
+the connection's own departure to arrival; a missed train's block starts
+where the last one ended, its change a zero-width wait), `timelineOf` the
+selection's legs and changes. A change's buffer is `connections.ts::changesOf`,
+which `route` writes too. `ConnectionCard.svelte` draws a card; the bar's
+width in px (the panel's, measured once by `Panel.svelte`) decides which
+label fits a block (`fit`, by characters) and which changes' minutes show
+(`waitLabels`: the tightest change's first, none overlapping). The type of
+service (`serviceOf`) is read from the train's name, since the page's data
+carries no product class: S-Bahn and U-Bahn by "S"/"U" and a digit, trams
+and buses by parts of their names (Bus, RNV, XEV, Straßenbahn, Stadtbahn,
+Verkehrsgesellschaft, Verkehrsbetriebe), long-distance by category: all of
+the server's (`src/timetable.rs`, `LONG_DISTANCE`: ICE, IC, EC, ECE, EN,
+NJ, RJ, RJX, TGV, FLX, ICD), so a train the server counts as long-distance
+isn't drawn as regional, and those seen in real answers besides (ICL,
+EuroNight, FlixTrain, SJ, EFA's "Dänische Staatsbahnen"), the rest
+regional. Each has a real name testing it; others no answer has shown yet
+(Snälltåget, …) are left out until one does. A line known only by its
+number ("M85") reads as regional.
+
 The layout's rules are in `layout.ts` (tested in `layout.test.ts`): from a
 900 px wide shell on (`WIDE`; 270 px of panel at the default 30 %), the
 panel stands left of the plot with a divider between them. Dragged to
