@@ -232,9 +232,12 @@ describe("reachedOver", () => {
         }),
         skips: [],
         setdowns: [],
+        noBoard: [],
+        noAlight: [],
       })),
       pieces.map((_, k) => k),
       [],
+      true,
     );
   // Train 0: A (station 0) at 0 → X (1) at 10 → B (2) at 20; train 1: X at 15 → C (3) at 30.
   const trains: Pick<Line, "kind" | "trip" | "raw">[] = [
@@ -375,5 +378,63 @@ describe("reachedOver", () => {
   test("picks without a highlight stay as they are", () => {
     const plain = pick("walk", null);
     expect(reachedOver([plain], withX)).toEqual([plain]);
+  });
+
+  test("a picked train stretch reaches over the network as the switch now says, both ways", () => {
+    // Origin: recorded — IRIS plan boards of Hamburg Hbf (0) and Hamburg-Harburg (1), 24 Oct
+    // 2026 10:00–11:00 (queried 24 Oct 2026), minutes after midnight, Berlin time: ME 82867 Hbf
+    // 10:26 → Harburg 10:36, a wait there, ICE 686 Harburg 10:46 → Hbf 10:57, its departure at
+    // Harburg hidden (not to be boarded there). Review of PR #157 (comment 4810938273).
+    const line = (kind: Line["kind"], trip: number | null, raw: [number, number][], noBoard: number[] = []): Line => ({
+      kind,
+      warn: false,
+      trip,
+      pts: raw.map(([t, s]): Pt => [t, 10 * s, s]),
+      raw,
+      skips: [],
+      setdowns: [],
+      noBoard,
+      noAlight: [],
+    });
+    const pieces = [
+      line("ride", 82867, [
+        [626, 0],
+        [636, 1],
+      ]),
+      line("wait", null, [
+        [636, 1],
+        [646, 1],
+      ]),
+      line(
+        "ride",
+        686,
+        [
+          [646, 1],
+          [657, 0],
+        ],
+        [0],
+      ),
+    ];
+    const over = (restricted: boolean): Network => network(pieces, [0, 1, 2], [], restricted);
+    // Picking ICE 686's stretch on a network, as the page does.
+    const picked = (net: Network): Picked => {
+      const ice = net.rides.find((r) => r.trip === 686);
+      if (!ice) throw new Error("no ICE 686");
+      const from = onStretch(ice);
+      return { ...pick("ice", null), reach: { key: "ice", segments: net.reach(from), from } };
+    };
+    const [on, off] = [over(true), over(false)];
+    // Not boarded at Harburg: the feeder and the wait lead nowhere; with the switch off they do.
+    expect(sorted(picked(on).reach?.segments ?? [])).toEqual([[2, 646, 657]]);
+    expect(sorted(picked(off).reach?.segments ?? [])).toEqual([
+      [0, 626, 636],
+      [1, 636, 646],
+      [2, 646, 657],
+    ]);
+    // After a flip, the highlight as picked under the new setting (the pick keeps where it was
+    // picked; what it reaches is found again).
+    const highlight = (p: Picked[]): Segment[] => sorted(p[0]?.reach?.segments ?? []);
+    expect(highlight(reachedOver([picked(off)], on))).toEqual(highlight([picked(on)]));
+    expect(highlight(reachedOver([picked(on)], off))).toEqual(highlight([picked(off)]));
   });
 });

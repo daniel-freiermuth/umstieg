@@ -144,6 +144,31 @@ fn mode_names_are_the_api_names() {
     }
 }
 
+// Origin: recorded — Snälltåget's night train from Stockholm (Entur's
+// ServiceJourney fae5d39f), Transitous departures at Lund C for 21 Dec 2026
+// (queried 4 Dec 2026), the places cut to the fields read.
+#[test]
+fn places_say_where_passengers_may_board_and_alight() {
+    let place = |name: &str, at: &str, pickup: &str, dropoff: &str| json!({ "name": name, "arrival": at, "departure": at, "pickupType": pickup, "dropoffType": dropoff });
+    let departure: StopTime = serde_json::from_value(json!({
+        "place": place("Lund Centralstation", "2026-12-21T20:15:00Z", "NORMAL", "NOT_ALLOWED"),
+        "mode": "NIGHT_RAIL",
+        "tripId": "20261221_16:25_no-Entur_SNT:ServiceJourney:fae5d39f-76c0-50f5-9a77-ad7e858f6497",
+        "nextStops": [
+            place("Malmö Centralstation", "2026-12-21T20:55:00Z", "NOT_ALLOWED", "NOT_ALLOWED"),
+            place("København syd station", "2026-12-21T21:37:00Z", "NOT_ALLOWED", "NORMAL"),
+        ],
+    }))
+    .unwrap();
+    let leg = departure.onward().unwrap();
+    let access = |p: &crate::motis::Place| (p.access().board, p.access().alight);
+    let stops: Vec<_> = [&leg.from, &leg.intermediate_stops[0], &leg.to].map(access).to_vec();
+    assert_eq!(stops, [(Some(true), Some(false)), (Some(false), Some(false)), (Some(false), Some(true))]);
+    // Places saying nothing (SJ's) say nothing: another copy's rules count then.
+    let bare: crate::motis::Place = serde_json::from_value(json!({ "name": "Lund Centralstation" })).unwrap();
+    assert_eq!(access(&bare), (None, None));
+}
+
 #[test]
 fn legs_and_places_from_a_real_answer() {
     let plan: PlanResponse = serde_json::from_str(PLAN).unwrap();

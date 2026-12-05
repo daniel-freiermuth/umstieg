@@ -74,6 +74,8 @@ var decodePiece = (v, path) => {
 		pts: field(o, "pts", array(pair(number, number)), path),
 		skips: field(o, "skips", array(number), path),
 		setdowns: field(o, "setdowns", array(number), path),
+		no_board: field(o, "no_board", array(number), path),
+		no_alight: field(o, "no_alight", array(number), path),
 		span: field(o, "span", nullable(pair(number, number)), path)
 	};
 };
@@ -121,9 +123,10 @@ function load(data) {
 		end: l.end * 6e4,
 		extra: l.extra * 6e4,
 		missedBy: l.missed_by * 6e4,
-		minTransfer: l.min_transfer * 6e4
+		minTransfer: l.min_transfer * 6e4,
+		restricted: true
 	};
-	const pieces = rawPieces.map(({ kind, info, warn, trip, pts, skips, setdowns, span }) => ({
+	const pieces = rawPieces.map(({ kind, info, warn, trip, pts, skips, setdowns, no_board, no_alight, span }) => ({
 		kind,
 		info,
 		warn,
@@ -131,6 +134,8 @@ function load(data) {
 		raw: pts.map(([m, s]) => [m * 6e4, s]),
 		skips,
 		setdowns,
+		noBoard: no_board,
+		noAlight: no_alight,
 		span,
 		pts: []
 	}));
@@ -142,6 +147,15 @@ function load(data) {
 		details: /* @__PURE__ */ new Map()
 	};
 }
+/** `raw` as points at `heights`: (ms, height, station), stations without a height left out. */
+var pointsAt = (raw, heights) => raw.flatMap(([t, s]) => {
+	const h = heights[s] ?? null;
+	return h === null ? [] : [[
+		t,
+		h,
+		s
+	]];
+});
 /**
 * Heights per metric: piece points become (ms, height, station), stations
 * without a height in it are left out; rows are the stations with a height,
@@ -149,14 +163,7 @@ function load(data) {
 */
 function applyHeights(plot, metric) {
 	const heights = item(plot.metrics, metric).heights;
-	for (const p of plot.pieces) p.pts = p.raw.flatMap(([t, s]) => {
-		const h = heights[s] ?? null;
-		return h === null ? [] : [[
-			t,
-			h,
-			s
-		]];
-	});
+	for (const p of plot.pieces) p.pts = pointsAt(p.raw, heights);
 	return plot.stations.flatMap((s) => {
 		const h = heights[s] ?? null;
 		return h === null ? [] : [{
@@ -165,6 +172,25 @@ function applyHeights(plot, metric) {
 			y: h
 		}];
 	}).sort((a, b) => b.y - a.y || a.name.localeCompare(b.name));
+}
+/**
+* A piece the page draws itself (a connection's, a fallback's), with its points at `metric`'s
+* heights at once: whatever finds it (the list, a pick, the switch, a selection) draws and
+* counts it. The search runs over `plot.network`, which these never join.
+*/
+function addPiece(plot, p, metric) {
+	const pts = pointsAt(p.raw, item(plot.metrics, metric).heights);
+	const piece = {
+		...p,
+		skips: [],
+		setdowns: [],
+		noBoard: [],
+		noAlight: [],
+		span: null,
+		pts
+	};
+	plot.pieces.push(piece);
+	return piece;
 }
 /**
 * Full extent of the network (fallbacks reaching beyond are clipped): its
@@ -625,7 +651,9 @@ function joinedRuns(pieces, network) {
 				trip: p.trip,
 				calls,
 				skips: at(p.skips),
-				setdowns: at(p.setdowns)
+				setdowns: at(p.setdowns),
+				noBoard: at(p.noBoard),
+				noAlight: at(p.noAlight)
 			}
 		});
 	}
@@ -641,6 +669,7 @@ function joinedRuns(pieces, network) {
 					...item(current.run.calls, n),
 					dep: item(next.run.calls, 0).dep
 				};
+				const on = (own, after) => /* @__PURE__ */ new Set([...own, ...[...after].map((k) => k + n)]);
 				current.run = {
 					trip: current.run.trip,
 					calls: [
@@ -648,8 +677,10 @@ function joinedRuns(pieces, network) {
 						joint,
 						...next.run.calls.slice(1)
 					],
-					skips: /* @__PURE__ */ new Set([...current.run.skips, ...[...next.run.skips].map((k) => k + n)]),
-					setdowns: /* @__PURE__ */ new Set([...[...current.run.setdowns].filter((k) => k !== n), ...[...next.run.setdowns].map((k) => k + n)])
+					skips: on(current.run.skips, next.run.skips),
+					setdowns: on(new Set([...current.run.setdowns].filter((k) => k !== n)), next.run.setdowns),
+					noBoard: on(current.run.noBoard, next.run.noBoard),
+					noAlight: on(current.run.noAlight, next.run.noAlight)
 				};
 				current.span = [current.span?.[0] ?? 0, next.span[1]];
 			} else {
@@ -674,7 +705,8 @@ function bestConnections(pieces, network, limits, needs, { rideFirst = false, pl
 		walks.set(a[1], from);
 		from.set(b[1], Math.min(from.get(b[1]) ?? 1e400, b[0] - a[0]));
 	}
-	const { origin, destination, missedBy } = limits;
+	const { origin, destination, missedBy, restricted } = limits;
+	const closed = (rule, j) => restricted && rule.has(j);
 	const bit = (k) => 1 << k;
 	const all = (1 << needs.length) - 1;
 	const atStation = (s) => needs.reduce((m, n, k) => n.kind === "station" && n.station === s ? m | bit(k) : m, 0);
@@ -716,7 +748,7 @@ function bestConnections(pieces, network, limits, needs, { rideFirst = false, pl
 			trip: run.trip,
 			calls,
 			passes: calls.flatMap((_, k) => run.skips.has(from + k) ? [k] : []),
-			setdowns: calls.flatMap((_, k) => run.setdowns.has(from + k) ? [k] : [])
+			setdowns: calls.flatMap((_, k) => run.setdowns.has(from + k) || closed(run.noBoard, from + k) ? [k] : [])
 		};
 	};
 	const planAt = plan.flatMap((s, k) => [...k === 0 ? [s.kind === "walk" ? s.start : boardAt(s)] : [], s.kind === "walk" ? s.end : alightAt(s)]);
@@ -847,7 +879,7 @@ function bestConnections(pieces, network, limits, needs, { rideFirst = false, pl
 						if (!passed) a.met |= atStation(c.station);
 					}
 					for (const a of aboard) {
-						if (passed || arr === null) continue;
+						if (passed || arr === null || closed(run.noAlight, j)) continue;
 						const step = rideOf(run, a.board, j);
 						const back = a.backs.find(([call]) => call === j)?.[1] ?? null;
 						const label = {
@@ -870,7 +902,7 @@ function bestConnections(pieces, network, limits, needs, { rideFirst = false, pl
 					if (!passed && arr !== null && c.dep !== null) for (const a of aboard) a.met |= staying(c.station, arr, c.dep);
 				}
 				const boarded = c.dep;
-				if (boarded === null || run.skips.has(j) || run.setdowns.has(j)) return;
+				if (boarded === null || run.skips.has(j) || run.setdowns.has(j) || closed(run.noBoard, j)) return;
 				for (const l of boarding.get(c.station) ?? []) {
 					let dep, now, slack, met, here, kept;
 					if (l.rides === 0) {
@@ -997,7 +1029,9 @@ var Fallbacks = class {
 	* being back on the `plan` (and since when) a criterion too, never
 	* catching the missed train (the earliest neither: one never listed
 	* bounds nothing); with `rideFirst`, the best of those boarding a train
-	* right there.
+	* right there. Trains are boarded and left only where passengers may if
+	* the limits say so (`restricted`, the page's switch), the earliest too,
+	* as the server builds the boxes (src/reach.rs).
 	*/
 	candidates(station, missed, ready, plan, rideFirst = false) {
 		const after = Math.max(boardAt(missed) + 6e4, ready);
@@ -1094,10 +1128,12 @@ var way = (steps) => signature(steps.map((s) => ({
 * of it can be boarded there (boarded there, ridden through or left there),
 * or a walk of it leaves from there (after getting off there, set-down only
 * too, or walking there); the first train too. Not where a train only
-* passes `at` (cancelled there) or only sets down there: none boards it
-* there. There, its rest from there was a candidate from `at`, so something
-* no worse is listed from there, and that beats `c`: it leaves later, lands
-* the same, with no more changes and no smaller buffer. Unless the rest
+* passes `at` (cancelled there) or only sets down there, nor, while the
+* search keeps to the restrictions, where passengers may not board it (both
+* in the step's `setdowns`): none boards it there. There, its rest from
+* there was a candidate from `at`, so something no worse is listed from
+* there, and that beats `c`: it leaves later, lands the same, with no more
+* changes and no smaller buffer. Unless the rest
 * lands past the box from `at` (whose end is no later than the box's from
 * here): such a detour is dropped too.
 */
@@ -1178,6 +1214,23 @@ var fallbackLines = (fallbacks, label, line) => {
 	const text = (f) => line(`• ${f.line} · arrive ${f.arrive}`, false);
 	return fallbacks.filter((f) => !f.missed).map(text).join("") + (missed.length > 0 ? line(label, true) + missed.map(text).join("") : "");
 };
+// fields.ts
+/**
+* The search link's parameter for the plot's switch: `restrictions=off` lets the plot's search
+* board and leave trains wherever they stop; without it, only where passengers may. No search
+* value: the server keeps one search per link without it (src/serve.rs), so flipping the switch
+* never searches again.
+*/
+var RESTRICTIONS = "restrictions";
+/** Whether the link's query (`location.search`) keeps to boarding and alighting restrictions. */
+var restrictedIn = (search) => new URLSearchParams(search).get(RESTRICTIONS) !== "off";
+/** The link `href` with the switch: without the parameter when on (the default), `off` else. */
+function withRestrictions(href, restricted) {
+	const url = new URL(href);
+	if (restricted) url.searchParams.delete(RESTRICTIONS);
+	else url.searchParams.set(RESTRICTIONS, "off");
+	return url.href;
+}
 // reach.ts
 /**
 * Whether a point of `p` belongs to a call whose first point is in `firsts`,
@@ -1344,8 +1397,10 @@ var stretchKey = (trip, a, b) => `${String(trip)}:${String(a[0])}:${String(a[2])
 *   walks: per walk.
 * `base` are the network's pieces (everything on some connection within the
 * limits); `chains` the listed connections, which only say who passes where.
+* `restricted`: trains are boarded and left only where passengers may, as
+* the page's search keeps to while its switch says so.
 */
-function network(pieces, base, chains) {
+function network(pieces, base, chains, restricted) {
 	const rides = /* @__PURE__ */ new Map(), waits = [], walks = /* @__PURE__ */ new Map(), stays = /* @__PURE__ */ new Map();
 	const walkKey = (p) => p.pts.map(([t, , s]) => `${String(s)}@${String(t)}`).join(">");
 	const walkAt = /* @__PURE__ */ new Map();
@@ -1358,10 +1413,10 @@ function network(pieces, base, chains) {
 	for (const pi of base) {
 		const p = item(pieces, pi);
 		if (p.trip !== null) {
-			const stops = callsAt(p), setsDown = inCalls(p, p.setdowns);
+			const stops = callsAt(p), setsDown = inCalls(p, p.setdowns), noBoard = inCalls(p, restricted ? p.noBoard : []), noAlight = inCalls(p, restricted ? p.noAlight : []);
 			for (let k = 1; k < p.pts.length; k++) {
 				const a = item(p.pts, k - 1), b = item(p.pts, k);
-				const at = [stops(a) && !setsDown(a), stops(b)];
+				const at = [stops(a) && !setsDown(a) && !noBoard(a), stops(b) && !noAlight(b)];
 				rides.set(stretchKey(p.trip, a, b), {
 					trip: p.trip,
 					pts: [a, b],
@@ -1594,13 +1649,16 @@ function atHeights(picks, pieces, heights) {
 	});
 }
 /**
-* The picks' highlights over the network at another metric's heights: what
-* picking them there reaches, from where each started. A station without a
-* height there is on no line, so nothing changes trains at it, and a train
-* picked from a stop of it without one lies on the stretch of `net` across
-* it: as picking that stretch (its own start stays, for heights it has one
-* at again). A highlight from one moment at a station (a stay) is named again
-* as `net` names it: moments alike over one network can reach otherwise over
+* The picks' highlights over another network (another metric's heights, or
+* the switch flipped): what picking them there reaches, from where each
+* started. A picked train stretch is picked again on `net`'s stretch of its
+* train under way at its boarding time (`onStretch`): whether it is boarded
+* there depends on the switch. A station without a height there is on no
+* line, so nothing changes trains at it, and a train picked from a stop of
+* it without one lies on the stretch of `net` across it: as picking that
+* stretch (its own start stays, for heights it has one at again). A
+* highlight from one moment at a station (a stay) is named again as `net`
+* names it: moments alike over one network can reach otherwise over
 * another.
 */
 function reachedOver(picks, net) {
@@ -1608,7 +1666,7 @@ function reachedOver(picks, net) {
 		if (p.reach?.from === void 0) return p;
 		const { from } = p.reach;
 		const { ride } = from;
-		const across = ride && net.rides.find((r) => r.trip === ride.trip && r.pts[0][0] < ride.from && ride.from < r.pts[1][0]);
+		const stretch = ride && net.rides.find((r) => r.trip === ride.trip && r.pts[0][0] <= ride.from && ride.from < r.pts[1][0]);
 		const [at, ...more] = from.at;
 		const one = at !== void 0 && more.length === 0 && from.fwd === void 0 && from.back === void 0 && !ride;
 		return {
@@ -1616,7 +1674,7 @@ function reachedOver(picks, net) {
 			reach: {
 				...p.reach,
 				key: one ? net.moment(...at) : p.reach.key,
-				segments: net.reach(across ? onStretch(across) : from)
+				segments: net.reach(stretch ? onStretch(stretch) : from)
 			}
 		};
 	});
@@ -1679,6 +1737,7 @@ function againIn(old, targets, stationTarget) {
 }
 // plot.ts
 var D = load(decodeData(parseJson(byId("data", HTMLScriptElement).text), "data"));
+var metricIndex = D.metric;
 var clockFmt = new Intl.DateTimeFormat("en-GB", {
 	hour: "2-digit",
 	minute: "2-digit",
@@ -1697,8 +1756,12 @@ var listKey = (i) => ({
 	departure: departureOf(i),
 	arrival: arrivalOf(i)
 });
+D.limits = {
+	...D.limits,
+	restricted: restrictedIn(location.search)
+};
 /** Fallbacks of the connections, over the network (which holds every fallback's stretches). */
-var alternatives = new Fallbacks({
+var fallbacksNow = () => new Fallbacks({
 	pieces: D.pieces,
 	network: D.network,
 	limits: D.limits,
@@ -1706,16 +1769,17 @@ var alternatives = new Fallbacks({
 	trips: D.trips,
 	clock
 });
+var alternatives = fallbacksNow();
 /** Each connection as found, by its index in `D.chains`: its route and fallbacks are worked out when shown. */
 var found = [];
 var bySignature = /* @__PURE__ */ new Map();
 /**
 * The best connections, feasible first, each by departure: what the panel
-* lists without picks. They come first in `D.chains`; those found through
-* picks follow.
+* lists without picks. Found again when the switch flips; `D.chains` keeps
+* every connection found, through picks too.
 */
-var listed = inListOrder(bestConnections(D.pieces, D.network, D.limits, []).map(chainOf), listKey);
-var LISTED = D.chains.length;
+var best = () => inListOrder(bestConnections(D.pieces, D.network, D.limits, []).map(chainOf), listKey);
+var listed = best();
 /** Connections listed in the panel at most. */
 var MAX_LISTED = 200;
 var routeOf = (i) => route(item(found, i), D.names, D.trips, D.limits.minTransfer, clock);
@@ -1729,7 +1793,7 @@ function detailOf(i) {
 		fallbacks: alternatives.forChange(c, change).map((a) => ({
 			at: item(D.names, a.station),
 			line: a.line,
-			pieces: a.pieces.map(addPiece),
+			pieces: a.pieces.map((p) => addPiece(D, p, metricIndex)),
 			arrive: arrive(a.lands, c.arrival, clock),
 			missed: a.missed
 		}))
@@ -1739,20 +1803,7 @@ function detailOf(i) {
 		changes
 	};
 	D.details.set(i, detail);
-	applyHeights(D, metricIndex);
 	return detail;
-}
-/** A piece the page draws itself; the search runs over `D.network`, which these never join. */
-function addPiece(p) {
-	const piece = {
-		...p,
-		skips: [],
-		setdowns: [],
-		span: null,
-		pts: []
-	};
-	D.pieces.push(piece);
-	return piece;
 }
 var NS = "http://www.w3.org/2000/svg";
 var plotEl = byId("plot", HTMLDivElement);
@@ -1840,7 +1891,6 @@ var ESCAPES = {
 function esc(s) {
 	return s.replace(/[&<>"]/g, (ch) => ESCAPES[ch] ?? ch);
 }
-var metricIndex = D.metric;
 var rows = [];
 var full = {
 	t0: 1e400,
@@ -1879,8 +1929,24 @@ metricSelect.addEventListener("change", () => {
 	render();
 });
 applyMetric(D.metric);
+var restrictedBox = byId("restricted", HTMLInputElement);
+restrictedBox.checked = D.limits.restricted;
+restrictedBox.addEventListener("change", () => {
+	D.limits = {
+		...D.limits,
+		restricted: restrictedBox.checked
+	};
+	history.replaceState(history.state, "", withRestrictions(location.href, restrictedBox.checked));
+	alternatives = fallbacksNow();
+	D.details.clear();
+	searched.clear();
+	listed = best();
+	buildModel();
+	applyPicks();
+	render();
+});
 function buildModel() {
-	const net = network(D.pieces, D.network, D.chains);
+	const net = network(D.pieces, D.network, D.chains, D.limits.restricted);
 	const { stays, walks, touching, chainsAt, reach: closure, moment } = net;
 	picks = reachedOver(picks, net);
 	const edges = net.rides.map((r) => {
@@ -2403,7 +2469,7 @@ function applyPicks() {
 	const found = D.chains.length > known;
 	if (found) buildModel();
 	if (candidates) pinned = pinAfter(candidates.chains, pinned);
-	else if (pinned !== null && pinned >= LISTED) pinned = null;
+	else if (pinned !== null && !listed.includes(pinned)) pinned = null;
 	return found;
 }
 var searched = /* @__PURE__ */ new Map();
@@ -2414,7 +2480,6 @@ function withBest(n) {
 	if (chains === void 0) {
 		chains = inListOrder(bestConnections(D.pieces, D.network, D.limits, n.needs).map(chainOf), listKey);
 		searched.set(key, chains);
-		applyHeights(D, metricIndex);
 	}
 	return {
 		...n,
@@ -2426,7 +2491,7 @@ function chainOf(c) {
 	const known = bySignature.get(signature(c.steps));
 	if (known !== void 0) return known;
 	const pieces = piecesOf(c, D.names, D.trips, D.limits.minTransfer, clock).map((p) => {
-		addPiece(p);
+		addPiece(D, p, metricIndex);
 		return D.pieces.length - 1;
 	});
 	const missed = c.slack !== null && c.slack < 0;
@@ -2484,7 +2549,8 @@ function narrowedOf(h) {
 		target.id,
 		target.reach?.key,
 		picks.map((p) => p.id),
-		metricIndex
+		metricIndex,
+		D.limits.restricted
 	]);
 	if (hoverPick?.key !== key) hoverPick = {
 		key,
@@ -2675,7 +2741,9 @@ function renderPanel() {
 	const key = JSON.stringify([
 		pinned,
 		picks.map((p) => p.id),
-		candidates?.chains.length ?? null
+		candidates?.chains ?? null,
+		listed,
+		D.limits.restricted
 	]);
 	if (key === panelKey) return;
 	panelKey = key;
@@ -2732,7 +2800,7 @@ function renderPanel() {
 		const row = document.createElement("div");
 		row.className = "candidate";
 		const route = routeOf(i);
-		const note = i >= LISTED && listed.some((j) => beats(item(found, j), item(found, i))) ? ` <span class="unlisted">· beaten overall</span>` : "";
+		const note = !listed.includes(i) && listed.some((j) => beats(item(found, j), item(found, i))) ? ` <span class="unlisted">· beaten overall</span>` : "";
 		row.innerHTML = `<b>${esc(c.header)}</b>${note}<div class="route">${esc(route)}</div>`;
 		row.addEventListener("mouseenter", () => {
 			preview = i;

@@ -148,6 +148,17 @@ fn trains_without_class_or_with_a_bare_line_number_get_category_labels() {
     assert_eq!(unknown.class, None);
 }
 
+// Origin: recorded — IRIS plan board of Hamburg-Harburg, 24 Oct 2026 10:00
+// (queried 24 Oct 2026): ICE 686 from München stops, but may not be
+// boarded there for Hamburg Hbf.
+#[test]
+fn hidden_events_are_those_travellers_may_not_use() {
+    let xml = r#"<timetable station='Hamburg-Harburg'><s id="-3171428142048177713-2610240511-9"><tl f="F" t="p" o="80" c="ICE" n="686"/><ar pt="2610241044" pp="1" fb="ICE 686" ppth="München Hbf|Nürnberg Hbf|Würzburg Hbf|Fulda|Kassel-Wilhelmshöhe|Göttingen|Hannover Hbf|Lüneburg"/><dp pt="2610241046" pp="1" fb="ICE 686" hi="1" ppth="Hamburg Hbf"/></s></timetable>"#;
+    let ice = parse_visits(xml).unwrap().remove(0).1;
+    let hidden = |e: Option<&Event>| e.unwrap().hidden;
+    assert_eq!((hidden(ice.arrival.as_ref()), hidden(ice.departure.as_ref())), (false, true));
+}
+
 #[test]
 fn events_distinguish_planned_and_changed_data() {
     let doc = roxmltree::Document::parse(

@@ -47,6 +47,8 @@ interface PieceData {
   pts: [number, number][];
   skips: number[];
   setdowns: number[];
+  no_board: number[];
+  no_alight: number[];
   span: [number, number] | null;
 }
 const kinds = ["ride", "wait", "walk"] as const;
@@ -71,6 +73,8 @@ const decodePiece: Decoder<PieceData> = (v, path) => {
     pts: field(o, "pts", array(pair(number, number)), path),
     skips: field(o, "skips", array(number), path),
     setdowns: field(o, "setdowns", array(number), path),
+    no_board: field(o, "no_board", array(number), path),
+    no_alight: field(o, "no_alight", array(number), path),
     span: field(o, "span", nullable(pair(number, number)), path),
   };
 };
@@ -121,6 +125,9 @@ export interface Piece {
   skips: number[];
   /** First points of stops the ride has no departure at (set-down only). */
   setdowns: number[];
+  /** First points of stops passengers may not board, and may not leave, the train at. */
+  noBoard: number[];
+  noAlight: number[];
   /** A ride's first and last call, as positions in its train's calls. */
   span: [number, number] | null;
   pts: Pt[]; // per the chosen metric
@@ -169,18 +176,23 @@ export function load(data: Data): Plot {
     extra: l.extra * 60e3,
     missedBy: l.missed_by * 60e3,
     minTransfer: l.min_transfer * 60e3,
+    restricted: true,
   };
-  const pieces = rawPieces.map(({ kind, info, warn, trip, pts, skips, setdowns, span }): Piece => ({
-    kind,
-    info,
-    warn,
-    trip,
-    raw: pts.map(([m, s]) => [m * 60e3, s]),
-    skips,
-    setdowns,
-    span,
-    pts: [],
-  }));
+  const pieces = rawPieces.map(
+    ({ kind, info, warn, trip, pts, skips, setdowns, no_board, no_alight, span }): Piece => ({
+      kind,
+      info,
+      warn,
+      trip,
+      raw: pts.map(([m, s]) => [m * 60e3, s]),
+      skips,
+      setdowns,
+      noBoard: no_board,
+      noAlight: no_alight,
+      span,
+      pts: [],
+    }),
+  );
   return { ...rest, limits, pieces, chains: [], details: new Map() };
 }
 
@@ -190,6 +202,12 @@ export interface Row {
   name: string;
   y: number;
 }
+/** `raw` as points at `heights`: (ms, height, station), stations without a height left out. */
+const pointsAt = (raw: readonly (readonly [number, number])[], heights: readonly (number | null)[]): Pt[] =>
+  raw.flatMap(([t, s]): Pt[] => {
+    const h = heights[s] ?? null;
+    return h === null ? [] : [[t, h, s]];
+  });
 /**
  * Heights per metric: piece points become (ms, height, station), stations
  * without a height in it are left out; rows are the stations with a height,
@@ -197,17 +215,25 @@ export interface Row {
  */
 export function applyHeights(plot: Plot, metric: number): Row[] {
   const heights = item(plot.metrics, metric).heights;
-  for (const p of plot.pieces)
-    p.pts = p.raw.flatMap(([t, s]): Pt[] => {
-      const h = heights[s] ?? null;
-      return h === null ? [] : [[t, h, s]];
-    });
+  for (const p of plot.pieces) p.pts = pointsAt(p.raw, heights);
   return plot.stations
     .flatMap((s) => {
       const h = heights[s] ?? null;
       return h === null ? [] : [{ i: s, name: item(plot.names, s), y: h }];
     })
     .sort((a, b) => b.y - a.y || a.name.localeCompare(b.name));
+}
+
+/**
+ * A piece the page draws itself (a connection's, a fallback's), with its points at `metric`'s
+ * heights at once: whatever finds it (the list, a pick, the switch, a selection) draws and
+ * counts it. The search runs over `plot.network`, which these never join.
+ */
+export function addPiece(plot: Plot, p: Pick<Piece, "kind" | "info" | "warn" | "trip" | "raw">, metric: number): Piece {
+  const pts = pointsAt(p.raw, item(plot.metrics, metric).heights);
+  const piece = { ...p, skips: [], setdowns: [], noBoard: [], noAlight: [], span: null, pts };
+  plot.pieces.push(piece);
+  return piece;
 }
 
 /**

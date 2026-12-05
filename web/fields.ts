@@ -52,6 +52,25 @@ export const label = (name: string): string => name.replace(/_/g, " ").replace(/
 export const given = (values: Record<string, string>, name: string): string | undefined =>
   Object.hasOwn(values, name) ? values[name] : undefined;
 
+/**
+ * The search link's parameter for the plot's switch: `restrictions=off` lets the plot's search
+ * board and leave trains wherever they stop; without it, only where passengers may. No search
+ * value: the server keeps one search per link without it (src/serve.rs), so flipping the switch
+ * never searches again.
+ */
+export const RESTRICTIONS = "restrictions";
+
+/** Whether the link's query (`location.search`) keeps to boarding and alighting restrictions. */
+export const restrictedIn = (search: string): boolean => new URLSearchParams(search).get(RESTRICTIONS) !== "off";
+
+/** The link `href` with the switch: without the parameter when on (the default), `off` else. */
+export function withRestrictions(href: string, restricted: boolean): string {
+  const url = new URL(href);
+  if (restricted) url.searchParams.delete(RESTRICTIONS);
+  else url.searchParams.set(RESTRICTIONS, "off");
+  return url.href;
+}
+
 /** `d`'s wall time in `zone` as a datetime-local input value: "2026-10-25T08:05". */
 export function wallTime(d: Date, zone: string): string {
   // Swedish writes dates and times the ISO way: "2026-10-25 08:05".

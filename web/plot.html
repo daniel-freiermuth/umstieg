@@ -123,6 +123,14 @@
         font-size: 11px;
         margin: 2px 0 4px;
       }
+      .switch {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        font-size: 12px;
+        margin-bottom: 8px;
+        cursor: pointer;
+      }
       #tip {
         position: absolute;
         pointer-events: none;
@@ -458,6 +466,11 @@
       </div>
     </div>
     <aside>
+      <label
+        class="switch"
+        title="Board and leave trains only where passengers may (some long-distance trains don't take local passengers). Off: anywhere they stop, as the drawn network has it."
+        ><input type="checkbox" id="restricted" checked /> Respect boarding/alighting restrictions</label
+      >
       <div id="picks"></div>
       <h2 id="panel-title">Selection</h2>
       <div id="details"></div>

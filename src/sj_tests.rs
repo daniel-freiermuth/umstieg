@@ -215,6 +215,8 @@ fn route(stops: &[(&str, &str)]) -> Itinerary {
         scheduled_arrival: None,
         scheduled_departure: (!hhmm.is_empty()).then(|| swedish(hhmm)),
         cancelled: false,
+        pickup_type: None,
+        dropoff_type: None,
     };
     let places: Vec<Place> = stops.iter().map(place).collect();
     let leg = Leg {

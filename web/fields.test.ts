@@ -18,6 +18,8 @@ import {
   unpicked,
   sentTime,
   zoneOf,
+  restrictedIn,
+  withRestrictions,
 } from "./fields";
 
 const f = (name: string, kind: Kind, def = "", advanced = false): Field => ({
@@ -27,6 +29,21 @@ const f = (name: string, kind: Kind, def = "", advanced = false): Field => ({
   default: def,
   choices: [],
   advanced,
+});
+
+describe("the restrictions switch in the link", () => {
+  // The search link the plot is shown under, as the form sends it.
+  const link = "http://localhost:8080/search?from=Hamburg-Harburg&to=Hamburg+Hbf&at=2026-10-24T10%3A40";
+
+  test("on unless the link says off, and the link round-trips it", () => {
+    expect(restrictedIn(new URL(link).search)).toBe(true);
+    const off = withRestrictions(link, false);
+    expect(off).toBe(`${link}&restrictions=off`);
+    expect(restrictedIn(new URL(off).search)).toBe(false);
+    expect(withRestrictions(off, true)).toBe(link);
+    // Only "off" turns it off.
+    expect(restrictedIn("?restrictions=on")).toBe(true);
+  });
 });
 
 describe("decodeSpec", () => {

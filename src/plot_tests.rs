@@ -7,7 +7,7 @@ use serde_json::Value;
 use super::{Builder, Metric, Plot, heights, render};
 use crate::reach::{self, At, Limits, Network, TimeBox};
 use crate::testkit::{self, at, embedded_json};
-use crate::timetable::{CallIdx, FootpathIdx, StationIdx, Timetable, meters};
+use crate::timetable::{Access, CallIdx, FootpathIdx, StationIdx, Timetable, meters};
 use crate::usable::{RideRun, Usable, Wait, Walk};
 use crate::zone::berlin;
 
@@ -176,6 +176,28 @@ fn rides_name_the_calls_they_have_no_departure_at() {
     // Drawn through B, but the page's search must not board there: named by its first point.
     assert_eq!(piece.pts[3], pt(&tt, "08:30", "B"));
     assert_eq!(piece.setdowns, [3]);
+}
+
+// Origin: recorded — Snälltåget's night train from Stockholm (Entur's
+// ServiceJourney fae5d39f), Transitous departures at Lund C for 21 Dec 2026
+// (queried 4 Dec 2026): Lund C boarding only, Malmö C neither, København
+// syd alighting only. Times UTC, as Transitous gave them.
+#[test]
+fn rides_name_the_calls_passengers_may_not_board_or_leave_the_train_at() {
+    let mut b = testkit::Builder::new();
+    let nt =
+        b.trip("NT", &[("Lund C", "20:15", "20:15"), ("Malmö C", "20:30", "20:55"), ("København syd", "21:33", "")]);
+    b.access(nt, "Lund C", Access { board: Some(true), alight: Some(false) });
+    b.access(nt, "Malmö C", Access { board: Some(false), alight: Some(false) });
+    b.access(nt, "København syd", Access { board: Some(false), alight: Some(true) });
+    let tt = b.build("Lund C", "København syd");
+    let mut network = builder(&tt);
+    let usable = Usable { rides: vec![RideRun { trip: nt, from: CallIdx(0), to: CallIdx(2) }], ..Default::default() };
+    let pieces = super::network_pieces(&mut network, &usable).unwrap();
+    let piece = &network.pieces[pieces[0]];
+    // Lund C at 0, Malmö C at 1 and 2, København syd at 3.
+    assert_eq!(piece.pts[3], pt(&tt, "21:33", "København syd"));
+    assert_eq!((piece.no_board.as_slice(), piece.no_alight.as_slice()), ([1, 3].as_slice(), [0, 1].as_slice()));
 }
 
 #[test]

@@ -10,7 +10,7 @@ use tokio::sync::Semaphore;
 use crate::cache::DiskCache;
 use crate::db::fold;
 use crate::sketch::{self, Sketch};
-use crate::timetable::ProductClass;
+use crate::timetable::{Access, ProductClass};
 use crate::zone;
 
 /// Parallel requests against the API. Transitous is volunteer-run; keep it light.
@@ -42,6 +42,13 @@ pub struct Place {
     pub scheduled_departure: Option<Timestamp>,
     #[serde(default)]
     pub cancelled: bool,
+    /// Whether passengers may board here (GTFS pickup type); `None` where
+    /// the source says nothing (SJ).
+    #[serde(default)]
+    pub pickup_type: Option<Rule>,
+    /// Whether passengers may alight here (GTFS drop-off type).
+    #[serde(default)]
+    pub dropoff_type: Option<Rule>,
 }
 
 impl Place {
@@ -49,6 +56,27 @@ impl Place {
     pub fn station_id(&self) -> Option<&str> {
         self.parent_id.as_deref().or(self.stop_id.as_deref())
     }
+
+    /// Whether boarding and alighting are allowed here, as far as the source
+    /// says. Transitous says `NOT_ALLOWED` at 0.8% of the calls between a
+    /// train's ends, on long-distance trains mostly: an ICE southwards may not
+    /// be left at Hamburg-Harburg, Snälltåget's night train from Stockholm not
+    /// boarded at Hamburg Hbf (Transitous, 21 Dec 2026).
+    pub fn access(&self) -> Access {
+        let allowed = |rule: Option<Rule>| rule.map(|r| r != Rule::NotAllowed);
+        Access { board: allowed(self.pickup_type), alight: allowed(self.dropoff_type) }
+    }
+}
+
+/// A GTFS pickup or drop-off rule as MOTIS gives it. Arranged ones (by
+/// phone, with the driver) are allowed: a rule the program doesn't know
+/// restricts nothing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum Rule {
+    NotAllowed,
+    #[serde(other)]
+    Normal,
 }
 
 /// MOTIS transport mode of a leg. Modes this program doesn't tell apart are

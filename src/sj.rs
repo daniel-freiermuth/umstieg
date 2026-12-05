@@ -235,6 +235,9 @@ fn place(station: &SjStation, stations: &[trafikverket::Station]) -> Place {
         scheduled_arrival: None,
         scheduled_departure: None,
         cancelled: false,
+        // SJ's answers carry no boarding rules.
+        pickup_type: None,
+        dropoff_type: None,
     }
 }
 
