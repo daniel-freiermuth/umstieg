@@ -224,9 +224,13 @@ pub struct Endpoints {
     /// MOTIS API base URL.
     #[arg(long, default_value = "https://api.transitous.org")]
     pub api: String,
-    /// DB Timetables API base URL.
+    /// DB Timetables API base URL, asked for foreign stations' boards.
     #[arg(long, default_value = db::API)]
     pub db_api: String,
+    /// DB OpenBoards API base URL, asked for German stations' boards (empty:
+    /// the Timetables API for those too).
+    #[arg(long, default_value = db::OPENBOARDS_API)]
+    pub openboards_api: String,
     /// Trafikverket open API URL.
     #[arg(long, default_value = trafikverket::API)]
     pub trafikverket_api: String,
@@ -567,7 +571,9 @@ impl Feeds {
             .transpose()?
             .map(|efa| efa.sketching(sketch.clone()).refreshing(args.fresh));
         let db = match (args.no_db, keys.db) {
-            (false, Some(credentials)) => Some(db::Db::new(&endpoints.db_api, credentials, user_agent)?),
+            (false, Some(credentials)) => {
+                Some(db::Db::new(&endpoints.db_api, credentials, user_agent)?.openboards(&endpoints.openboards_api))
+            }
             (false, None) => {
                 events(Event::Warning(
                     "no DB_CLIENT_ID/DB_API_KEY (env or ~/.config/umstieg/keys.env); using Transitous only",

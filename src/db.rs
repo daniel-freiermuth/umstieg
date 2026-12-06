@@ -1,29 +1,42 @@
-//! Deutsche Bahn Timetables API (DB API Marketplace): planned station boards
-//! per hour plus live changes. The source of truth for trains at German stations.
+//! Deutsche Bahn station boards: the Timetables API (DB API Marketplace),
+//! planned boards per hour plus live changes, and for German stations the
+//! OpenBoards API (`openboards`) that replaces it. The source of truth for
+//! trains at German stations.
 
 use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result};
 use jiff::Timestamp;
 use jiff::civil::DateTime;
 use tokio::sync::Semaphore;
 // tokio's clock: tests pause and advance it instead of waiting out the quota.
 use tokio::time::Instant;
 
+use crate::openboards;
 use crate::sync::lock;
 use crate::timetable::ProductClass;
 use crate::zone;
 
 /// The DB Timetables API (`--db-api` overrides it).
 pub const API: &str = "https://apis.deutschebahn.com/db-api-marketplace/apis/timetables/v1";
-/// Free plan quota: requests per `QUOTA_WINDOW`.
+/// Timetables' free plan quota: requests per `QUOTA_WINDOW`.
 pub const REQUESTS_PER_MINUTE: usize = 60;
 /// A minute; tests don't wait that long when a mistake makes them hit the quota.
 const QUOTA_WINDOW: Duration = if cfg!(test) { Duration::from_millis(100) } else { Duration::from_secs(60) };
+/// The DB OpenBoards API (`--openboards-api` overrides it).
+pub const OPENBOARDS_API: &str = "https://apis.deutschebahn.com/db-api-marketplace/apis/open-boards/v1";
+/// OpenBoards' burst limit (`X-RateLimit-Limit: Default burst-limit,10`): requests per `BURST_WINDOW`.
+const OPENBOARDS_BURST: usize = 10;
+/// A second; tests don't wait that long.
+const BURST_WINDOW: Duration = if cfg!(test) { Duration::from_millis(10) } else { Duration::from_secs(1) };
+/// The shortest window an OpenBoards board cut short is split into.
+const MIN_OPENBOARDS_WINDOW: jiff::SignedDuration = jiff::SignedDuration::from_mins(15);
+/// What OpenBoards answers (400) for a window starting more than a week ago.
+const PAST_LIMIT: &str = "must not be more than 7 days in the past";
 const MAX_CONCURRENT_REQUESTS: usize = 4;
 /// Attempts per request on connection resets, 429 and 5xx.
 const MAX_ATTEMPTS: u32 = 3;
@@ -56,8 +69,9 @@ pub struct Event {
     pub changed: Option<Timestamp>,
     pub cancelled: bool,
     /// Hidden from travellers ("hi"): they may not board (a departure) or
-    /// alight (an arrival) here, though the train stops.
-    pub hidden: bool,
+    /// alight (an arrival) here, though the train stops. `None`: the API
+    /// doesn't say (OpenBoards), so other feeds' rules decide.
+    pub hidden: Option<bool>,
     /// Stations before (arrival) or after (departure) this one.
     pub planned_path: Vec<String>,
     pub changed_path: Option<Vec<String>>,
@@ -70,7 +84,10 @@ impl Event {
         self.cancelled |= change.cancelled;
         // As a cancellation: a change only ever says "hi" where it applies
         // (ICE 1022 leaving Hamburg Hbf, 6 Dec 2026, in the plan and the change).
-        self.hidden |= change.hidden;
+        self.hidden = match (self.hidden, change.hidden) {
+            (Some(a), Some(b)) => Some(a || b),
+            (a, b) => a.or(b),
+        };
         if self.planned_path.is_empty() {
             self.planned_path.clone_from(&change.planned_path);
         }
@@ -137,15 +154,43 @@ impl Visit {
     }
 }
 
-/// Planned visits of one station-hour.
-type Board = Arc<Vec<Visit>>;
+/// Planned visits of one station-hour, keyed by their id (`"<run>-<YYMMDDHHmm>-<seq>"`).
+type Board = Arc<Vec<(String, Visit)>>;
+
+/// How fast one API may be asked: requests at once, and per window.
+struct Limits {
+    permits: Semaphore,
+    per_window: usize,
+    window: Duration,
+    recent: tokio::sync::Mutex<VecDeque<Instant>>,
+    /// Waits count as quota waits (`waited`, `waiting`): Timetables' minute
+    /// matters to a search, OpenBoards' second doesn't.
+    reported: bool,
+}
+
+impl Limits {
+    fn new(per_window: usize, window: Duration, reported: bool) -> Self {
+        Self {
+            permits: Semaphore::new(MAX_CONCURRENT_REQUESTS),
+            per_window,
+            window,
+            recent: tokio::sync::Mutex::new(VecDeque::new()),
+            reported,
+        }
+    }
+}
 
 pub struct Db {
     http: reqwest::Client,
     base: String,
+    /// OpenBoards base URL, asked for German stations; `None`: Timetables for all.
+    openboards: Option<String>,
+    /// OpenBoards refused the credentials (401/403: the application isn't
+    /// subscribed to it); German stations go to Timetables from then on.
+    openboards_refused: AtomicBool,
     credentials: Credentials,
-    permits: Semaphore,
-    recent: tokio::sync::Mutex<VecDeque<Instant>>,
+    timetables_limits: Limits,
+    openboards_limits: Limits,
     cache_dir: Option<PathBuf>,
     stations: Mutex<HashMap<String, Option<Station>>>,
     plans: Mutex<HashMap<(String, String), Board>>,
@@ -168,9 +213,11 @@ impl Db {
         Ok(Self {
             http: crate::http::client(user_agent, REQUEST_TIMEOUT)?,
             base: base.trim_end_matches('/').to_owned(),
+            openboards: None,
+            openboards_refused: AtomicBool::new(false),
             credentials,
-            permits: Semaphore::new(MAX_CONCURRENT_REQUESTS),
-            recent: tokio::sync::Mutex::new(VecDeque::new()),
+            timetables_limits: Limits::new(REQUESTS_PER_MINUTE, QUOTA_WINDOW, true),
+            openboards_limits: Limits::new(OPENBOARDS_BURST, BURST_WINDOW, false),
             cache_dir,
             stations: Mutex::new(stations),
             plans: Mutex::new(HashMap::new()),
@@ -179,6 +226,12 @@ impl Db {
             waited: Mutex::new(Duration::ZERO),
             waiting_until: Mutex::new(None),
         })
+    }
+
+    /// Asks OpenBoards at `base` for German stations' boards (empty: Timetables for all).
+    pub fn openboards(mut self, base: &str) -> Self {
+        self.openboards = (!base.is_empty()).then(|| base.trim_end_matches('/').to_owned());
+        self
     }
 
     pub fn request_count(&self) -> usize {
@@ -196,22 +249,26 @@ impl Db {
         Some(until.saturating_duration_since(Instant::now()))
     }
 
-    /// Wait until another request fits into the per-minute quota.
-    async fn pace(&self) {
-        let mut recent = self.recent.lock().await;
+    /// Wait until another request fits into `limits`' window.
+    async fn pace(&self, limits: &Limits) {
+        let mut recent = limits.recent.lock().await;
         while let Some(&oldest) = recent.front() {
-            if oldest.elapsed() >= QUOTA_WINDOW {
+            if oldest.elapsed() >= limits.window {
                 recent.pop_front();
-            } else if recent.len() >= REQUESTS_PER_MINUTE {
-                let wait = QUOTA_WINDOW.saturating_sub(oldest.elapsed());
-                tracing::debug!("DB: {REQUESTS_PER_MINUTE} requests per minute reached; waiting {wait:?}");
-                {
-                    let mut waited = lock(&self.waited);
-                    *waited = waited.saturating_add(wait);
+            } else if recent.len() >= limits.per_window {
+                let wait = limits.window.saturating_sub(oldest.elapsed());
+                tracing::debug!("DB: {} requests per {:?} reached; waiting {wait:?}", limits.per_window, limits.window);
+                if limits.reported {
+                    {
+                        let mut waited = lock(&self.waited);
+                        *waited = waited.saturating_add(wait);
+                    }
+                    *lock(&self.waiting_until) = Instant::now().checked_add(wait);
                 }
-                *lock(&self.waiting_until) = Instant::now().checked_add(wait);
                 tokio::time::sleep(wait).await;
-                *lock(&self.waiting_until) = None;
+                if limits.reported {
+                    *lock(&self.waiting_until) = None;
+                }
             } else {
                 break;
             }
@@ -219,22 +276,44 @@ impl Db {
         recent.push_back(Instant::now());
     }
 
-    /// `Ok(None)` for 404: DB has no data for that path. Retries resets, 429 and 5xx.
+    /// Timetables `path`. `Ok(None)` for 404: DB has no data for that path.
     async fn get(&self, path: &str) -> Result<Option<String>> {
-        let _permit = self.permits.acquire().await?;
         let url = format!("{}{path}", self.base);
+        let request = || self.http.get(&url).header("Accept", "application/xml");
+        self.send(&self.timetables_limits, "GET", &url, request).await
+    }
+
+    /// OpenBoards' `board` at `base` for the JSON `body`.
+    async fn post(&self, base: &str, board: openboards::Board, body: &str) -> Result<Option<String>> {
+        let url = format!("{base}{}", board.path());
+        let request = || {
+            self.http
+                .post(&url)
+                .header("Accept", "application/json")
+                .header("Content-Type", "application/json")
+                .body(body.to_owned())
+        };
+        self.send(&self.openboards_limits, "POST", &url, request).await
+    }
+
+    /// Sends `request` with the credentials; `Ok(None)` for 404. Retries resets, 429 and 5xx.
+    async fn send(
+        &self,
+        limits: &Limits,
+        method: &str,
+        url: &str,
+        request: impl Fn() -> reqwest::RequestBuilder,
+    ) -> Result<Option<String>> {
+        let _permit = limits.permits.acquire().await?;
         let mut attempt: u32 = 0;
         loop {
             attempt = attempt.saturating_add(1);
-            self.pace().await;
+            self.pace(limits).await;
             self.requests.fetch_add(1, Ordering::Relaxed);
             let sent_at = Instant::now();
-            let sent = self
-                .http
-                .get(&url)
+            let sent = request()
                 .header("DB-Client-Id", &self.credentials.client_id)
                 .header("DB-Api-Key", &self.credentials.api_key)
-                .header("Accept", "application/xml")
                 .send()
                 .await;
             let transient = match &sent {
@@ -251,14 +330,22 @@ impl Db {
                 tokio::time::sleep(wait).await;
                 continue;
             }
-            let resp = sent.with_context(|| format!("GET {url}"))?;
+            let resp = sent.with_context(|| format!("{method} {url}"))?;
             let status = resp.status();
             if status == reqwest::StatusCode::NOT_FOUND {
                 return Ok(None);
             }
             let body = resp.text().await?;
+            // OpenBoards keeps a week of the past (live, 6 Dec 2026: 400 "'timeStart'
+            // must not be more than 7 days in the past"); Timetables answered 404.
+            if status == reqwest::StatusCode::BAD_REQUEST && body.contains(PAST_LIMIT) {
+                return Ok(None);
+            }
             if !status.is_success() {
-                bail!("GET {url} failed: {status} {}", body.chars().take(200).collect::<String>());
+                let error =
+                    anyhow::anyhow!("{method} {url} failed: {status} {}", body.chars().take(200).collect::<String>());
+                let refused = status == reqwest::StatusCode::UNAUTHORIZED || status == reqwest::StatusCode::FORBIDDEN;
+                return Err(if refused { error.context(Refused) } else { error });
             }
             return Ok(Some(body));
         }
@@ -353,7 +440,7 @@ impl Db {
             xml
         };
         let board = Arc::new(match xml {
-            Some(xml) => parse_visits(&xml)?.into_iter().map(|(_, v)| v).collect(),
+            Some(xml) => parse_visits(&xml)?,
             None => Vec::new(),
         });
         lock(&self.plans).insert(key, board.clone());
@@ -378,36 +465,57 @@ impl Db {
     /// abroad, where DB's board lists only its own trains (Odense st, Kolding
     /// st: RJ, ECE and the ICs to Germany, not DSB's ICs). `seen` gets each
     /// hour's planned trains (changes applied) as its board comes.
+    /// German stations come from OpenBoards if it is on, others from Timetables.
     pub async fn visits(
         &self,
         eva: &str,
         hours: &[Timestamp],
         seen: &(dyn Fn(Timestamp, &[Visit]) + Sync),
     ) -> Result<(Vec<Visit>, Coverage)> {
+        match &self.openboards {
+            Some(base) if eva.starts_with("80") && !self.openboards_refused.load(Ordering::Relaxed) => {
+                match self.openboards_visits(base, eva, hours, seen).await {
+                    Err(e) if e.downcast_ref::<Refused>().is_some() => {
+                        self.openboards_refused.store(true, Ordering::Relaxed);
+                        tracing::warn!("DB OpenBoards refused the credentials ({e:#}); using Timetables instead");
+                        self.timetables_visits(eva, hours, seen).await
+                    }
+                    answer => answer,
+                }
+            }
+            _ => self.timetables_visits(eva, hours, seen).await,
+        }
+    }
+
+    async fn timetables_visits(
+        &self,
+        eva: &str,
+        hours: &[Timestamp],
+        seen: &(dyn Fn(Timestamp, &[Visit]) + Sync),
+    ) -> Result<(Vec<Visit>, Coverage)> {
         let changes = self.changes(eva).await?;
-        let mut by_trip: HashMap<String, Visit> = HashMap::new();
+        let mut by_id: HashMap<String, Visit> = HashMap::new();
         let mut coverage = Coverage::default();
         for hour in hours {
             let slot = slot(*hour);
             let (mut ids, mut visits) = (Vec::new(), Vec::new());
-            for visit in self.plan(eva, &slot).await?.iter() {
+            for (id, visit) in self.plan(eva, &slot).await?.iter() {
                 if let Some(class) = visit.class.filter(|_| eva.starts_with("80")) {
                     coverage.0.push((utc_hour(*hour), class));
                 }
-                let id = visit_id(visit);
                 let mut visit = visit.clone();
-                if let Some(change) = changes.get(&id) {
+                if let Some(change) = changes.get(id) {
                     visit.merge(change);
                 }
-                ids.push(id);
+                ids.push(id.clone());
                 visits.push(visit);
             }
             seen(*hour, &visits);
-            by_trip.extend(ids.into_iter().zip(visits));
+            by_id.extend(ids.into_iter().zip(visits));
         }
         // Trains added after planning (diversions, extra trains) come with full data.
         for (id, change) in changes.iter() {
-            if change.number.is_none() || by_trip.contains_key(id) {
+            if change.number.is_none() || by_id.contains_key(id) {
                 continue;
             }
             let in_hours = [&change.arrival, &change.departure]
@@ -416,12 +524,110 @@ impl Db {
                 .filter_map(|e| e.planned)
                 .any(|t| hours.iter().any(|h| slot(*h) == slot(t)));
             if in_hours {
-                by_trip.insert(id.clone(), change.clone());
+                by_id.insert(id.clone(), change.clone());
             }
         }
         coverage.0.sort();
         coverage.0.dedup();
-        Ok((by_trip.into_values().collect(), coverage))
+        Ok((by_id.into_values().collect(), coverage))
+    }
+
+    /// OpenBoards' departures and arrivals of each hour, planned and live in
+    /// one. A class the API cut short (50 trains an hour) isn't covered.
+    /// Unlike Timetables' plan, an hour's board lists only the half planned
+    /// in it (ICE 626 at Frankfurt Hbf arrives 15:58, departs 16:08), so the
+    /// arrivals of the hour before and departures of the hour after are asked
+    /// too, for the visits at the edges.
+    async fn openboards_visits(
+        &self,
+        base: &str,
+        eva: &str,
+        hours: &[Timestamp],
+        seen: &(dyn Fn(Timestamp, &[Visit]) + Sync),
+    ) -> Result<(Vec<Visit>, Coverage)> {
+        use openboards::Board::{Arrivals, Departures};
+        let wanted: Vec<i64> = hours.iter().map(|&h| utc_hour(h)).collect();
+        let neighbour = |h: Timestamp, hours: i64| {
+            let t = h.checked_add(jiff::SignedDuration::from_hours(hours)).ok()?;
+            (!wanted.contains(&utc_hour(t))).then_some(t)
+        };
+        let mut asks: Vec<(openboards::Board, Timestamp)> = Vec::new();
+        for &hour in hours {
+            asks.extend(neighbour(hour, -1).map(|t| (Arrivals, t)));
+            asks.extend([(Departures, hour), (Arrivals, hour)]);
+            asks.extend(neighbour(hour, 1).map(|t| (Departures, t)));
+        }
+        let fetches = asks.iter().map(|&(board, hour)| async move {
+            let window = openboards::hour_window(hour)?;
+            self.openboards_board(base, eva, board, window).await.with_context(|| format!("{board:?} {eva}"))
+        });
+        let answers: Vec<Option<openboards::Answer>> = futures::future::try_join_all(fetches).await?;
+
+        let mut halves = Vec::new();
+        let mut coverage = Coverage::default();
+        let mut cut: Vec<(i64, ProductClass)> = Vec::new();
+        for (&(_, hour), answer) in asks.iter().zip(answers) {
+            let Some(answer) = answer else { continue };
+            if wanted.contains(&utc_hour(hour)) {
+                coverage.0.extend(answer.visits.iter().filter_map(|v| Some((utc_hour(hour), v.class?))));
+                cut.extend(answer.cut.iter().map(|&c| (utc_hour(hour), c)));
+            }
+            halves.extend(answer.visits);
+        }
+        coverage.0.retain(|entry| !cut.contains(entry));
+        coverage.0.sort();
+        coverage.0.dedup();
+        let hour_of = |e: &Option<Event>| e.as_ref().and_then(|e| e.planned).map(utc_hour);
+        let in_hour = |v: &Visit, h: i64| hour_of(&v.arrival) == Some(h) || hour_of(&v.departure) == Some(h);
+        let visits: Vec<Visit> =
+            openboards::pair(halves).into_iter().filter(|v| wanted.iter().any(|&h| in_hour(v, h))).collect();
+        for &hour in hours {
+            let at_hour: Vec<Visit> = visits.iter().filter(|v| in_hour(v, utc_hour(hour))).cloned().collect();
+            seen(hour, &at_hour);
+        }
+        Ok((visits, coverage))
+    }
+
+    /// `board` of `eva` for `window`; a window cut short (50 trains of a
+    /// type) is asked again in halves, down to `MIN_OPENBOARDS_WINDOW`, so
+    /// no train's other half is missing for it. `cut` holds what is still cut
+    /// then. `None`: no board (404).
+    async fn openboards_board(
+        &self,
+        base: &str,
+        eva: &str,
+        board: openboards::Board,
+        window: (Timestamp, Timestamp),
+    ) -> Result<Option<openboards::Answer>> {
+        let mut whole = openboards::Answer { visits: Vec::new(), cut: Vec::new() };
+        let mut windows = vec![window];
+        let mut asked = false;
+        while let Some((start, end)) = windows.pop() {
+            let Some(json) = self.post(base, board, &openboards::request(eva, start, end)).await? else {
+                continue;
+            };
+            asked = true;
+            let answer = openboards::parse(&json, board, (start, end))?;
+            let span = end.duration_since(start);
+            if !answer.cut.is_empty() && span > MIN_OPENBOARDS_WINDOW {
+                let middle = start.checked_add(span.checked_div(2).context("no window")?)?;
+                windows.extend([(start, middle), (middle, end)]);
+                continue;
+            }
+            whole.visits.extend(answer.visits);
+            whole.cut.extend(answer.cut);
+        }
+        Ok(asked.then_some(whole))
+    }
+}
+
+/// The API refused the credentials (401/403).
+#[derive(Debug)]
+struct Refused;
+
+impl std::fmt::Display for Refused {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("credentials refused")
     }
 }
 
@@ -464,12 +670,16 @@ fn utc_hour(t: Timestamp) -> i64 {
 }
 
 /// "YYMMDD/HH" in German local time, the API's hour slot format.
-fn slot(t: Timestamp) -> String {
+pub fn slot(t: Timestamp) -> String {
     zone::berlin().to_datetime(t).strftime("%y%m%d/%H").to_string()
 }
 
-fn visit_id(v: &Visit) -> String {
-    format!("{}-{}", v.trip, v.seq)
+/// A train run as both APIs name it: its number and the planned start of the
+/// run (`YYMMDDHHmm`, German local time). Timetables' run ids differ from
+/// OpenBoards' journey ids, so a train boarded through both (Flensburg on
+/// OpenBoards, Kolding on Timetables) is one run only by this.
+pub fn trip_key(number: u32, start: &str) -> String {
+    format!("{number}@{start}")
 }
 
 /// Candidate search patterns for the DB station search, best first.
@@ -603,7 +813,7 @@ fn parse_event(n: roxmltree::Node<'_, '_>) -> Event {
         planned: n.attribute("pt").and_then(parse_time),
         changed: n.attribute("ct").and_then(parse_time),
         cancelled: n.attribute("cs") == Some("c"),
-        hidden: n.attribute("hi") == Some("1"),
+        hidden: Some(n.attribute("hi") == Some("1")),
         planned_path: path("ppth").unwrap_or_default(),
         changed_path: path("cpth"),
     }
@@ -618,8 +828,8 @@ fn parse_visits(xml: &str) -> Result<Vec<(String, Visit)>> {
         .filter(|n| n.has_tag_name("s"))
         .filter_map(|s| {
             let id = s.attribute("id")?;
-            let (trip, seq) = id.rsplit_once('-')?;
-            let mut visit = Visit { trip: trip.to_owned(), seq: seq.parse().ok()?, ..Visit::default() };
+            let (run_start, seq) = id.rsplit_once('-')?;
+            let mut visit = Visit { seq: seq.parse().ok()?, ..Visit::default() };
             for child in s.children().filter(roxmltree::Node::is_element) {
                 match child.tag_name().name() {
                     "tl" => {
@@ -648,6 +858,12 @@ fn parse_visits(xml: &str) -> Result<Vec<(String, Visit)>> {
                     _ => {}
                 }
             }
+            // A change without train data (no number) keeps its run: it only
+            // amends the plan's visit of the same id.
+            visit.trip = match (visit.number, run_start.rsplit_once('-')) {
+                (Some(number), Some((_, start))) => trip_key(number, start),
+                _ => run_start.to_owned(),
+            };
             Some((id.to_owned(), visit))
         })
         .collect())

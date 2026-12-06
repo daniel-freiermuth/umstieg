@@ -522,6 +522,8 @@ impl StandIn {
             efa: if self.world.efa == Efa::Off { String::new() } else { self.base.clone() },
             api: self.base.clone(),
             db_api: format!("{}/db", self.base),
+            // The stand-in answers Timetables' boards: German stations ask it too.
+            openboards_api: String::new(),
             trafikverket_api: format!("{}/trafikverket", self.base),
             // Not asked: no Swedish stops here (a request would 404 and warn).
             sj: format!("{}/sj", self.base),

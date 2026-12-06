@@ -46,7 +46,7 @@ Keys are optional; each adds a source (see [Data sources](#data-sources)):
 
 ```sh
 # ~/.config/umstieg/keys.env (or $XDG_CONFIG_HOME/umstieg/keys.env), or the environment
-DB_CLIENT_ID=…        # DB Timetables API, free plan
+DB_CLIENT_ID=…        # DB OpenBoards and Timetables APIs, free plans
 DB_API_KEY=…
 TRAFIKVERKET_KEY=…    # Trafikverket open API (Sweden), free
 ```
@@ -345,7 +345,8 @@ week in hours.
 
 The server's own options: `--addr`, `--parallel`, `--contact`, and the
 services: `--api` (MOTIS, default Transitous), `--efa` (default the VRN's;
-empty: none), `--sj` (empty: none), `--db-api`, `--trafikverket-api`.
+empty: none), `--sj` (empty: none), `--db-api`, `--openboards-api` (empty:
+Timetables for German stations too), `--trafikverket-api`.
 
 ## Data sources
 
@@ -376,15 +377,19 @@ id (DHID, from Transitous's DELFI ids). Cached in `~/.cache/umstieg/efa/` for
 10 minutes. DB's own planners (bahn.de, DB Navigator) block automated
 access.
 
-**DB** [Timetables API](https://developers.deutschebahn.com) (free plan;
-subscribe your application to it; `DB_CLIENT_ID`, `DB_API_KEY`) gives
-hourly station boards with live changes. Requests stay under 60 per minute.
-Planned boards and station lookups are cached in `~/.cache/umstieg/`; live
-changes are fetched on every search. DB boards cover German stations (and a
-few abroad). A German board lists every train: a planner's train of a class
-it lists that hour but not that train doesn't call there. Abroad it lists
-DB's own trains only (Kolding st: RJ and ECE, not DSB's ICs), so there it
-rules out none.
+**DB** ([DB API Marketplace](https://developers.deutschebahn.com), free
+plans; subscribe your application to OpenBoards and Timetables;
+`DB_CLIENT_ID`, `DB_API_KEY`) gives hourly station boards with live data.
+German stations' boards come from OpenBoards: planned and live in one answer,
+months ahead, at most 10 requests a second. Foreign stations' boards
+(Kolding, Salzburg), which OpenBoards refuses, and station lookups come from
+Timetables, which knows boards only a day ahead and which DB switches off
+around mid-2027; requests to it stay under 60 per minute. Timetables' planned
+boards and station lookups are cached in `~/.cache/umstieg/`; live data is
+fetched on every search. DB boards cover German stations (and a few abroad).
+A German board lists every train: a planner's train of a class it lists that
+hour but not that train doesn't call there. Abroad it lists DB's own trains
+only (Kolding st: RJ and ECE, not DSB's ICs), so there it rules out none.
 
 **Trafikverket**'s [open API](https://www.trafiklab.se/api/trafiklab-apis/trafikverket/)
 (CC0; free key from [data.trafikverket.se](https://data.trafikverket.se),
@@ -438,7 +443,8 @@ A search goes through these steps:
    boards or leaves a train (All stops: every stop of those trains), plus
    stations where DB long-distance trains call before the next corridor
    station (this finds Frankfurt Süd). Trains are joined across boards by
-   DB's run id, live changes applied. Live times that contradict each other
+   number and the start of their run, which both DB APIs name alike, live
+   changes applied. Live times that contradict each other
    are put right: a stop without live data gets the last known delay, and a
    delay shrinks by at most a quarter of a stretch's planned time (DB has no
    forecasts abroad, so IC 5762 left Padborg 34 minutes late and was "on

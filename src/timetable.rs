@@ -1740,7 +1740,12 @@ fn db_trips(stations: &[Station], boards: &Boards) -> Vec<Fed> {
 /// A DB train from its visits on the boards, with every station name its
 /// route mentions and the stretches it doesn't run.
 fn board_trip(stations: &[Station], mut calls: Vec<(StationIdx, &Visit)>) -> Fed {
-    calls.sort_by_key(|(_, v)| v.seq);
+    // By planned time: OpenBoards gives no position for a departure whose
+    // arrival wasn't asked for, and Timetables' positions don't match its.
+    calls.sort_by_key(|(_, v)| {
+        let planned = |e: &Option<Event>| e.as_ref().and_then(|e| e.planned);
+        (planned(&v.arrival).or_else(|| planned(&v.departure)), v.seq)
+    });
     let mut route = HashSet::new();
     for &(idx, v) in &calls {
         route.extend(stations.get(idx.0).and_then(|s| s.board_name.clone()));
@@ -1771,7 +1776,7 @@ fn board_trip(stations: &[Station], mut calls: Vec<(StationIdx, &Visit)>) -> Fed
             // IRIS hides the events travellers may not use ("hi"): the ICE
             // southwards arrives at Hamburg-Harburg hidden, as Transitous'
             // drop-off rule says. A half without an event says nothing.
-            let open = |e: &Option<Event>| e.as_ref().map(|e| !e.hidden);
+            let open = |e: &Option<Event>| e.as_ref()?.hidden.map(|hidden| !hidden);
             Call {
                 station,
                 arrival: running(v.arrival.as_ref()),

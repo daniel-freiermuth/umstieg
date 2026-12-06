@@ -7,6 +7,7 @@ mod fallback;
 mod http;
 mod keys;
 mod motis;
+mod openboards;
 mod page;
 mod plot;
 mod reach;

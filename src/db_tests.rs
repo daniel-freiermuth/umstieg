@@ -13,6 +13,32 @@ use crate::testkit::{self, at};
 
 const PLAN: &str = include_str!("../testdata/db/plan_8000244_261024_08.xml");
 const CHANGES: &str = include_str!("../testdata/db/fchg_8000244.xml");
+// Recorded 6 Dec 2026: Frankfurt(Main)Hbf's boards from both APIs, and Kolding
+// st's Timetables plans for 7 Dec with Flensburg's OpenBoards boards then.
+const FRANKFURT_PLAN_16: &str = include_str!("../testdata/db/plan_8000105_261206_16.xml");
+const FRANKFURT_PLAN_17: &str = include_str!("../testdata/db/plan_8000105_261206_17.xml");
+const FRANKFURT_DEPARTURES: [&str; 3] = [
+    include_str!("../testdata/openboards/departures_8000105_261206_15.json"),
+    include_str!("../testdata/openboards/departures_8000105_261206_16.json"),
+    include_str!("../testdata/openboards/departures_8000105_261206_17.json"),
+];
+const FRANKFURT_ARRIVALS: [&str; 3] = [
+    include_str!("../testdata/openboards/arrivals_8000105_261206_15.json"),
+    include_str!("../testdata/openboards/arrivals_8000105_261206_16.json"),
+    include_str!("../testdata/openboards/arrivals_8000105_261206_17.json"),
+];
+const KOLDING_PLANS: [&str; 2] = [
+    include_str!("../testdata/db/plan_8601318_261207_08.xml"),
+    include_str!("../testdata/db/plan_8601318_261207_09.xml"),
+];
+const FLENSBURG_DEPARTURES: [&str; 2] = [
+    include_str!("../testdata/openboards/departures_8000103_261207_08.json"),
+    include_str!("../testdata/openboards/departures_8000103_261207_09.json"),
+];
+const FLENSBURG_ARRIVALS: [&str; 2] = [
+    include_str!("../testdata/openboards/arrivals_8000103_261207_08.json"),
+    include_str!("../testdata/openboards/arrivals_8000103_261207_09.json"),
+];
 
 fn utc(y: i16, mo: i8, d: i8, h: i8, mi: i8) -> Timestamp {
     TimeZone::UTC.to_timestamp(date(y, mo, d).at(h, mi, 0, 0)).unwrap()
@@ -27,13 +53,14 @@ fn stations_xml(stations: &[(&str, &str)]) -> String {
     format!("<stations>{body}</stations>")
 }
 
-/// Stand-in for the DB API: answers by request path (percent-encoded, as
+/// Stand-in for the DB APIs: answers by request path (percent-encoded, as
 /// sent), each path's answers in turn with the last one repeating; 404 for
 /// unknown paths, 401 without the test credentials.
 #[derive(Default)]
 struct Fake {
     answers: Mutex<HashMap<String, Vec<(StatusCode, String)>>>,
     log: Mutex<Vec<String>>,
+    bodies: Mutex<Vec<String>>,
 }
 
 impl Fake {
@@ -57,23 +84,70 @@ impl Fake {
 }
 
 async fn answer(State(fake): State<Arc<Fake>>, request: Request) -> (StatusCode, String) {
-    let header = |name: &str| request.headers().get(name).and_then(|v| v.to_str().ok()).map(str::to_owned);
+    let (parts, body) = request.into_parts();
+    let header = |name: &str| parts.headers.get(name).and_then(|v| v.to_str().ok()).map(str::to_owned);
     if header("DB-Client-Id").as_deref() != Some("id") || header("DB-Api-Key").as_deref() != Some("key") {
         return (StatusCode::UNAUTHORIZED, "credentials missing".to_owned());
     }
-    let path = request.uri().path().to_owned();
+    let body = String::from_utf8(axum::body::to_bytes(body, usize::MAX).await.unwrap().to_vec()).unwrap();
+    let path = parts.uri.path().to_owned();
     fake.log.lock().unwrap().push(path.clone());
+    // OpenBoards' boards by the window's start ("/ob/arrivals@15:30", else
+    // "/ob/arrivals@15" for any start in that hour, else "/ob/arrivals" for
+    // any window): windows go out at once.
+    let start = serde_json::from_str::<serde_json::Value>(&body)
+        .ok()
+        .and_then(|json| json["timeWindow"]["timeStart"].as_str().and_then(|s| s.get(11..16)).map(str::to_owned));
+    if !body.is_empty() {
+        fake.bodies.lock().unwrap().push(body);
+    }
     let mut answers = fake.answers.lock().unwrap();
-    match answers.get_mut(&path) {
+    let mut keys = Vec::new();
+    if let Some(start) = &start {
+        keys.extend([format!("{path}@{start}"), format!("{path}@{}", start.get(..2).unwrap())]);
+    }
+    keys.push(path);
+    let key = keys.iter().find(|k| answers.contains_key(*k)).cloned().unwrap_or_default();
+    match answers.get_mut(&key) {
         Some(queue) if queue.len() > 1 => queue.remove(0),
         Some(queue) => queue[0].clone(),
         None => (StatusCode::NOT_FOUND, String::new()),
     }
 }
 
+async fn serve(fake: &Arc<Fake>) -> String {
+    testkit::serve(Router::new().fallback(answer).with_state(fake.clone())).await
+}
+
+fn credentials() -> Credentials {
+    Credentials { client_id: "id".to_owned(), api_key: "key".to_owned() }
+}
+
+/// Timetables for all stations.
 async fn client(fake: &Arc<Fake>) -> Db {
-    let base = testkit::serve(Router::new().fallback(answer).with_state(fake.clone())).await;
-    Db::new(&base, Credentials { client_id: "id".to_owned(), api_key: "key".to_owned() }, "umstieg-test").unwrap()
+    Db::new(&serve(fake).await, credentials(), "umstieg-test").unwrap()
+}
+
+/// OpenBoards (under `/ob`) for German stations, Timetables for the others.
+async fn client_with_openboards(fake: &Arc<Fake>) -> Db {
+    let base = serve(fake).await;
+    Db::new(&base, credentials(), "umstieg-test").unwrap().openboards(&format!("{base}/ob"))
+}
+
+/// Answers OpenBoards' departures and arrivals of each hour from `first` on;
+/// other hours have no board (404).
+fn openboards_hours(fake: &Fake, first: u8, departures: &[&str], arrivals: &[&str]) {
+    for ((departures, arrivals), hour) in departures.iter().zip(arrivals).zip(first..) {
+        fake.on(&format!("/ob/departures@{hour:02}"), 200, departures).on(
+            &format!("/ob/arrivals@{hour:02}"),
+            200,
+            arrivals,
+        );
+    }
+}
+
+fn berlin_hour(y: i16, mo: i8, d: i8, h: i8) -> Timestamp {
+    zone::berlin().to_timestamp(date(y, mo, d).at(h, 0, 0, 0)).unwrap()
 }
 
 fn by_label(visits: &[Visit]) -> HashMap<String, &Visit> {
@@ -88,13 +162,13 @@ fn plan_board_parses_trains_times_and_paths() {
     let visits = parse_visits(PLAN).unwrap();
     assert_eq!(visits.len(), 6);
     for (id, visit) in &visits {
-        assert_eq!(*id, visit_id(visit), "the id splits into run and position");
+        assert!(id.ends_with(&format!("-{}", visit.seq)), "the id ends in the position: {id}");
     }
     let visits: Vec<Visit> = visits.into_iter().map(|(_, v)| v).collect();
     let labels = by_label(&visits);
 
     let ice = labels["ICE 591"];
-    assert_eq!(ice.trip, "4306741898969377109-2610240529");
+    assert_eq!(ice.trip, "591@2610240529", "number and start of the run, as OpenBoards names it too");
     assert_eq!(ice.seq, 5);
     assert_eq!(
         (ice.number, ice.class, ice.category.as_deref(), ice.line.as_deref()),
@@ -106,9 +180,9 @@ fn plan_board_parses_trains_times_and_paths() {
     assert_eq!(arrival.path(), ["Erfurt Hbf", "Eisenach Hbf", "Fulda", "Frankfurt(Main)Süd"]);
     assert_eq!(ice.departure.as_ref().unwrap().planned, Some(at("06:33")));
 
-    // Negative run ids keep their sign; the line comes from the events.
+    // The run's start comes from the id, negative run ids too; the line comes from the events.
     let s1 = labels["S1 (38114)"];
-    assert_eq!(s1.trip, "-5139865393715302214-2610240636");
+    assert_eq!(s1.trip, "38114@2610240636");
     assert_eq!((s1.seq, s1.class), (32, Some(ProductClass::SBahn)));
 
     // Trains ending here have no departure, trains starting here no arrival.
@@ -158,7 +232,7 @@ fn hidden_events_are_those_travellers_may_not_use() {
     let xml = r#"<timetable station='Hamburg-Harburg'><s id="-3171428142048177713-2610240511-9"><tl f="F" t="p" o="80" c="ICE" n="686"/><ar pt="2610241044" pp="1" fb="ICE 686" ppth="München Hbf|Nürnberg Hbf|Würzburg Hbf|Fulda|Kassel-Wilhelmshöhe|Göttingen|Hannover Hbf|Lüneburg"/><dp pt="2610241046" pp="1" fb="ICE 686" hi="1" ppth="Hamburg Hbf"/></s></timetable>"#;
     let ice = parse_visits(xml).unwrap().remove(0).1;
     let hidden = |e: Option<&Event>| e.unwrap().hidden;
-    assert_eq!((hidden(ice.arrival.as_ref()), hidden(ice.departure.as_ref())), (false, true));
+    assert_eq!((hidden(ice.arrival.as_ref()), hidden(ice.departure.as_ref())), (Some(false), Some(true)));
 }
 
 // Origin: feature — planned vs changed event data, aac781a; data invented
@@ -297,15 +371,23 @@ fn merging_a_change_keeps_the_plan_and_applies_live_data() {
 #[test]
 fn a_changes_hidden_event_stays_hidden_when_merged() {
     let plan = r#"<timetable station="Hamburg Hbf"><s id="2719650558248378196-2612060743-10"><tl f="F" t="p" o="80" c="ICE" n="1022"/><ar pt="2612061349" pp="11" fb="ICE 1022" ppth="Frankfurt(Main)Hbf|Essen Hbf"/><dp pt="2612061352" pp="11" fb="ICE 1022" hi="1" ppth="Hamburg-Altona"/></s></timetable>"#;
-    let change = r#"<timetable station="Hamburg Hbf" eva="8002549"><s id="2719650558248378196-2612060743-10" eva="8002549"><ar ppth="Frankfurt(Main)Hbf|Essen Hbf" pp="11" ct="2612061424" pt="2612061349" fb="ICE 1022"/><dp ppth="Hamburg-Altona" pp="11" ct="2612061428" pt="2612061352" hi="1" fb="ICE 1022"/><tl f="F" t="p" o="80" c="ICE" n="1022"/></s></timetable>"#;
+    let change_xml = r#"<timetable station="Hamburg Hbf" eva="8002549"><s id="2719650558248378196-2612060743-10" eva="8002549"><ar ppth="Frankfurt(Main)Hbf|Essen Hbf" pp="11" ct="2612061424" pt="2612061349" fb="ICE 1022"/><dp ppth="Hamburg-Altona" pp="11" ct="2612061428" pt="2612061352" hi="1" fb="ICE 1022"/><tl f="F" t="p" o="80" c="ICE" n="1022"/></s></timetable>"#;
     let one = |xml: &str| parse_visits(xml).unwrap().into_iter().next().unwrap().1;
-    let (mut planned, change) = (one(plan), one(change));
-    let hidden = |v: &Visit| (v.arrival.as_ref().map(|e| e.hidden), v.departure.as_ref().map(|e| e.hidden));
+    let (mut planned, change) = (one(plan), one(change_xml));
+    let hidden = |v: &Visit| (v.arrival.as_ref().and_then(|e| e.hidden), v.departure.as_ref().and_then(|e| e.hidden));
     let mut lacking = Visit { departure: None, ..planned.clone() };
     planned.merge(&change);
     assert_eq!(hidden(&planned), (Some(false), Some(true)));
     lacking.merge(&change);
     assert_eq!(hidden(&lacking), (Some(false), Some(true)));
+    // A change without "hi" (invented: the recorded change with "hi" left out,
+    // as IRIS sends a change of time alone) keeps the plan's hidden departure
+    // hidden: Event.hidden became an Option for OpenBoards (review of PR #162),
+    // and merging must still treat "hi" as a cancellation is.
+    let (mut planned, quiet) = (one(plan), one(&change_xml.replace(r#" hi="1""#, "")));
+    planned.merge(&quiet);
+    assert_eq!(hidden(&quiet), (Some(false), Some(false)));
+    assert_eq!(hidden(&planned), (Some(false), Some(true)));
 }
 
 // Origin: feature — label precedence, aac781a; data invented
@@ -796,17 +878,17 @@ async fn requests_keep_to_the_quota_per_minute() {
         .unwrap();
     let start = Instant::now();
     for _ in 0..REQUESTS_PER_MINUTE {
-        db.pace().await;
+        db.pace(&db.timetables_limits).await;
     }
     assert_eq!(start.elapsed(), Duration::ZERO, "a window's quota goes at once");
-    db.pace().await;
+    db.pace(&db.timetables_limits).await;
     let waited = start.elapsed();
     assert!(waited >= QUOTA_WINDOW && waited < QUOTA_WINDOW.saturating_mul(2), "{waited:?}");
     for _ in 1..REQUESTS_PER_MINUTE {
-        db.pace().await;
+        db.pace(&db.timetables_limits).await;
     }
     assert_eq!(start.elapsed(), waited, "the old requests aged out, a new window's quota is free");
-    db.pace().await;
+    db.pace(&db.timetables_limits).await;
     assert!(start.elapsed() >= waited.saturating_add(QUOTA_WINDOW));
     assert_eq!(db.waited(), start.elapsed(), "all the time went into waiting for the quota");
     assert_eq!(db.waiting(), None, "not waiting once a request went out");
@@ -910,12 +992,12 @@ async fn a_quota_wait_says_how_long_it_has_left() {
             .unwrap(),
     );
     for _ in 0..REQUESTS_PER_MINUTE {
-        db.pace().await;
+        db.pace(&db.timetables_limits).await;
     }
     assert_eq!(db.waiting(), None);
     let paced = tokio::spawn({
         let db = db.clone();
-        async move { db.pace().await }
+        async move { db.pace(&db.timetables_limits).await }
     });
     // Let it reach the wait, then let a quarter of the window pass.
     tokio::task::yield_now().await;
@@ -941,4 +1023,244 @@ async fn a_board_abroad_lists_its_trains_but_covers_none() {
     for class in ProductClass::ALL {
         assert!(!coverage.covers(utc(2026, 12, 7, 7, 30), class), "{class:?}");
     }
+}
+
+// ---- OpenBoards ----
+
+fn trips(visits: impl IntoIterator<Item = Visit>) -> std::collections::BTreeSet<String> {
+    visits.into_iter().map(|v| v.trip).collect()
+}
+
+#[test]
+fn timetables_and_openboards_name_trains_alike() {
+    // Frankfurt(Main)Hbf, 6 Dec 2026, the same hours from both APIs: the
+    // Timetables plan's trains are OpenBoards' trains. OpenBoards also has
+    // ICE 2810 at 17:xx, a train Timetables' plan lacks.
+    let hours = [(16, FRANKFURT_PLAN_16, 1, 54, Vec::new()), (17, FRANKFURT_PLAN_17, 2, 56, vec!["2810@2612061602"])];
+    for (h, plan, i, count, extra) in hours {
+        let timetables = trips(parse_visits(plan).unwrap().into_iter().map(|(_, v)| v));
+        let hour = berlin_hour(2026, 12, 6, h);
+        let mut boards = trips(
+            openboards::parse(
+                FRANKFURT_DEPARTURES[i],
+                openboards::Board::Departures,
+                openboards::hour_window(hour).unwrap(),
+            )
+            .unwrap()
+            .visits,
+        );
+        boards.extend(trips(
+            openboards::parse(
+                FRANKFURT_ARRIVALS[i],
+                openboards::Board::Arrivals,
+                openboards::hour_window(hour).unwrap(),
+            )
+            .unwrap()
+            .visits,
+        ));
+        assert_eq!(timetables.len(), count, "{h}:00");
+        assert_eq!(boards.difference(&timetables).map(String::as_str).collect::<Vec<_>>(), extra, "{h}:00");
+        assert!(timetables.is_subset(&boards), "{h}:00");
+    }
+}
+
+#[tokio::test]
+async fn german_stations_ask_openboards_foreign_ones_timetables_and_trains_join_across() {
+    // Recorded 6 Dec 2026 for 7 Dec, 08:00 to 10:00: Kolding st on Timetables
+    // (OpenBoards refuses it: "Only German EVA numbers are supported"),
+    // Flensburg on OpenBoards. IC 5752 runs Flensburg 08:05 → Kolding 09:16,
+    // IC 5755 Kolding 08:40 → Flensburg 09:53.
+    let fake = Arc::new(Fake::default());
+    fake.on("/plan/8601318/261207/08", 200, KOLDING_PLANS[0]).on("/plan/8601318/261207/09", 200, KOLDING_PLANS[1]);
+    openboards_hours(&fake, 8, &FLENSBURG_DEPARTURES, &FLENSBURG_ARRIVALS);
+    let db = client_with_openboards(&fake).await;
+    let hours = [berlin_hour(2026, 12, 7, 8), berlin_hour(2026, 12, 7, 9)];
+    let (kolding, _) = db.visits("8601318", &hours, &|_, _| {}).await.unwrap();
+    let (flensburg, coverage) = db.visits("8000103", &hours, &|_, _| {}).await.unwrap();
+    for number in [5752, 5755] {
+        let trip = |visits: &[Visit]| visits.iter().find(|v| v.number == Some(number)).map(|v| v.trip.clone());
+        assert!(trip(&kolding).is_some(), "IC {number}");
+        assert_eq!(trip(&kolding), trip(&flensburg), "IC {number}: one run");
+    }
+    let ic = by_label(&flensburg)["IC 5755"];
+    let path = ic.arrival.as_ref().unwrap().path();
+    assert!(path.iter().any(|s| s == "Kolding st"), "{path:?}");
+    assert_eq!(path.last().map(String::as_str), Some("Padborg st"));
+    assert!(coverage.covers(berlin_hour(2026, 12, 7, 9), ProductClass::LongDistance));
+    assert!(coverage.covers(berlin_hour(2026, 12, 7, 8), ProductClass::Regional));
+
+    let log = fake.log();
+    assert_eq!(
+        log.iter().filter(|p| p.starts_with("/ob/")).count(),
+        6,
+        "departures and arrivals each hour, arrivals the hour before, departures the hour after: {log:?}"
+    );
+    assert!(log.iter().all(|p| !p.contains("8000103")), "Flensburg isn't asked on Timetables: {log:?}");
+    assert_eq!(fake.count("/plan/8601318/"), 2);
+    let bodies = fake.bodies.lock().unwrap().clone();
+    let mut starts: Vec<String> = bodies
+        .iter()
+        .map(|b| serde_json::from_str::<serde_json::Value>(b).unwrap())
+        .inspect(|b| assert_eq!(b["stopPlaceOrStation"]["evaNumbers"], serde_json::json!(["8000103"])))
+        .map(|b| b["timeWindow"]["timeStart"].as_str().unwrap().to_owned())
+        .collect();
+    starts.sort_unstable();
+    starts.dedup();
+    assert_eq!(starts, ["07", "08", "09", "10"].map(|h| format!("2026-12-07T{h}:00:00+01:00")));
+}
+
+#[tokio::test]
+async fn without_openboards_german_stations_ask_timetables() {
+    let fake = Arc::new(Fake::default());
+    let base = serve(&fake).await;
+    for db in [client(&fake).await, Db::new(&base, credentials(), "t").unwrap().openboards("")] {
+        db.visits("8000103", &[berlin_hour(2026, 12, 7, 8)], &|_, _| {}).await.unwrap();
+    }
+    assert_eq!(fake.count("/plan/8000103/261207/08"), 2);
+    assert_eq!(fake.count("/ob/"), 0);
+}
+
+#[tokio::test]
+async fn windows_openboards_keeps_no_more_have_no_board() {
+    // OpenBoards' answer to a window more than 7 days back, recorded on 6 Dec
+    // 2026 (Frankfurt Hbf, timeStart 7 Nov). Review of PR #162: it failed the
+    // whole station with a warning, also when only the hour-before ask was past
+    // the limit. Here the 15:00 arrivals asked for the edge are past it
+    // (invented: on 6 Dec they weren't); the 16:00 boards are recorded.
+    let too_old = r#"{"detail":"'timeStart' must not be more than 7 days in the past","errorCode":"400","instanceId":"ribae-open-boards-v1-674bb5c776-xpr25","status":"400","title":"INVALID_REQUEST_PARAMETER"}"#;
+    let fake = Arc::new(Fake::default());
+    openboards_hours(&fake, 16, &[FRANKFURT_DEPARTURES[1]], &[FRANKFURT_ARRIVALS[1]]);
+    fake.on("/ob/arrivals@15", 400, too_old);
+    let db = client_with_openboards(&fake).await;
+    let hour = berlin_hour(2026, 12, 6, 16);
+    let (visits, coverage) = db.visits("8000105", &[hour], &|_, _| {}).await.unwrap();
+    assert!(visits.iter().any(|v| v.number == Some(7)), "the hour's own boards stay");
+    assert!(coverage.covers(hour, ProductClass::LongDistance));
+
+    // Every window past it: no board, as Timetables' 404 was.
+    let fake = Arc::new(Fake::default());
+    fake.on("/ob/departures", 400, too_old).on("/ob/arrivals", 400, too_old);
+    let db = client_with_openboards(&fake).await;
+    let (visits, coverage) = db.visits("8000105", &[hour], &|_, _| {}).await.unwrap();
+    assert!(visits.is_empty());
+    assert!(!coverage.covers(hour, ProductClass::LongDistance));
+}
+
+#[tokio::test]
+async fn credentials_openboards_refuses_fall_back_to_timetables_for_german_stations() {
+    // An application subscribed to Timetables alone (review of PR #162): DB
+    // answers 401 to products it isn't subscribed to (TrainRadar#97 saw it
+    // the other way round, Timetables refusing an OpenBoards-only key). The
+    // refusal is invented; Frankfurt(Main)Hbf's Timetables plan for 6 Dec
+    // 2026 16:00 is recorded. German stations then get Timetables' boards,
+    // and OpenBoards isn't asked again.
+    let fake = Arc::new(Fake::default());
+    for board in ["departures", "arrivals"] {
+        fake.on(&format!("/ob/{board}"), 401, r#"{"httpCode":"401","moreInformation":"not subscribed"}"#);
+    }
+    fake.on("/plan/8000105/261206/16", 200, FRANKFURT_PLAN_16);
+    let db = client_with_openboards(&fake).await;
+    let hour = berlin_hour(2026, 12, 6, 16);
+    let (visits, coverage) = db.visits("8000105", &[hour], &|_, _| {}).await.unwrap();
+    assert_eq!(visits.len(), 54);
+    assert!(coverage.covers(hour, ProductClass::LongDistance));
+    let asked = fake.count("/ob/");
+    assert!(asked > 0);
+    db.visits("8000105", &[hour], &|_, _| {}).await.unwrap();
+    assert_eq!(fake.count("/ob/"), asked, "OpenBoards isn't asked again");
+
+    // Other failures stay failures: a bad request isn't a missing subscription.
+    let fake = Arc::new(Fake::default());
+    fake.on("/ob/departures", 400, r#"{"title":"INVALID_REQUEST_PARAMETER"}"#);
+    fake.on("/plan/8000105/261206/16", 200, FRANKFURT_PLAN_16);
+    let db = client_with_openboards(&fake).await;
+    assert!(db.visits("8000105", &[hour], &|_, _| {}).await.is_err());
+    assert_eq!(fake.count("/plan/"), 0);
+}
+
+#[tokio::test]
+async fn a_visit_at_the_edge_of_the_hours_asked_gets_its_other_half_from_the_hour_beyond() {
+    // ICE 626 at Frankfurt(Main)Hbf, 6 Dec 2026: arrives 15:58, departs 16:08.
+    // Asked for 16:00 alone (review of PR #162: it came out departure-only,
+    // as if starting there, while Timetables' 16:00 plan has both halves).
+    let fake = Arc::new(Fake::default());
+    openboards_hours(&fake, 15, &FRANKFURT_DEPARTURES, &FRANKFURT_ARRIVALS);
+    let db = client_with_openboards(&fake).await;
+    let seen = Mutex::new(Vec::new());
+    let record = |hour: Timestamp, visits: &[Visit]| {
+        let ice = visits.iter().find(|v| v.number == Some(626)).map(|v| (v.arrival.is_some(), v.departure.is_some()));
+        seen.lock().unwrap().push((hour, ice));
+    };
+    let hour = berlin_hour(2026, 12, 6, 16);
+    let (visits, _) = db.visits("8000105", &[hour], &record).await.unwrap();
+    assert_eq!(seen.into_inner().unwrap(), [(hour, Some((true, true)))]);
+    let ice: Vec<&Visit> = visits.iter().filter(|v| v.number == Some(626)).collect();
+    assert_eq!(ice.len(), 1);
+    let planned = |e: &Option<Event>| e.as_ref().and_then(|e| e.planned);
+    assert_eq!(
+        (planned(&ice[0].arrival), planned(&ice[0].departure)),
+        (Some(utc(2026, 12, 6, 14, 58)), Some(utc(2026, 12, 6, 15, 8)))
+    );
+    // Trains wholly in the hours beyond aren't this board's: the S-Bahn and
+    // regional trains arriving in the 15:00 hour and leaving before 16:00.
+    let beyond = |e: &Option<Event>| planned(e).is_some_and(|t| t < hour || t >= utc(2026, 12, 6, 16, 0));
+    assert!(visits.iter().all(|v| !(beyond(&v.arrival) && (v.departure.is_none() || beyond(&v.departure)))));
+    assert!(visits.iter().all(|v| v.arrival.as_ref().and_then(|e| e.hidden).is_none()), "OpenBoards doesn't say");
+}
+
+#[tokio::test]
+async fn a_board_cut_short_is_asked_again_in_halves_and_a_class_still_cut_is_not_covered() {
+    // Frankfurt(Main)Hbf, 6 Dec 2026, 16:00. Invented: the departures' `meta`
+    // says CITY_TRAIN was cut (no recorded hour reached the API's 50 trains of
+    // a type); the rest is as recorded. The points (review of PR #162): a cut
+    // hour is asked again in halves, which aren't cut, so no train loses its
+    // departure; a window still cut at 15 minutes doesn't say a missing S-Bahn
+    // doesn't call there, while its other classes still do.
+    let cut = FRANKFURT_DEPARTURES[1].replace(
+        r#""meta":{"consideredStopPlaces":["8000105"]}"#,
+        r#""meta":{"consideredStopPlaces":["8000105"],"truncatedTransportTypes":["CITY_TRAIN"]}"#,
+    );
+    let hour = berlin_hour(2026, 12, 6, 16);
+    let whole = {
+        let fake = Arc::new(Fake::default());
+        openboards_hours(&fake, 16, &[FRANKFURT_DEPARTURES[1]], &[FRANKFURT_ARRIVALS[1]]);
+        let (visits, coverage) =
+            client_with_openboards(&fake).await.visits("8000105", &[hour], &|_, _| {}).await.unwrap();
+        assert!(coverage.covers(hour, ProductClass::SBahn));
+        trips(visits)
+    };
+
+    // Cut for the hour only: its halves complete it.
+    let fake = Arc::new(Fake::default());
+    openboards_hours(&fake, 16, &[FRANKFURT_DEPARTURES[1]], &[FRANKFURT_ARRIVALS[1]]);
+    fake.on("/ob/departures@16:00", 200, &cut).on("/ob/departures@16:00", 200, FRANKFURT_DEPARTURES[1]);
+    let (visits, coverage) = client_with_openboards(&fake).await.visits("8000105", &[hour], &|_, _| {}).await.unwrap();
+    assert_eq!(trips(visits), whole);
+    assert!(coverage.covers(hour, ProductClass::SBahn));
+    assert_eq!(fake.count("/ob/departures"), 4, "the hour, its halves, and the hour after");
+
+    // Cut however short: asked down to quarters, then not covered.
+    let fake = Arc::new(Fake::default());
+    openboards_hours(&fake, 16, &[cut.as_str()], &[FRANKFURT_ARRIVALS[1]]);
+    let (visits, coverage) = client_with_openboards(&fake).await.visits("8000105", &[hour], &|_, _| {}).await.unwrap();
+    assert_eq!(trips(visits), whole);
+    assert!(!coverage.covers(hour, ProductClass::SBahn));
+    assert!(coverage.covers(hour, ProductClass::Regional) && coverage.covers(hour, ProductClass::LongDistance));
+    assert_eq!(fake.count("/ob/departures"), 1 + 2 + 4 + 1, "hour, halves, quarters, and the hour after");
+}
+
+#[tokio::test(start_paused = true)]
+async fn openboards_requests_keep_to_its_burst_limit_without_counting_as_quota_waits() {
+    let db = Db::new("http://unused.test", credentials(), "t").unwrap();
+    let start = Instant::now();
+    for _ in 0..OPENBOARDS_BURST {
+        db.pace(&db.openboards_limits).await;
+    }
+    assert_eq!(start.elapsed(), Duration::ZERO, "a burst goes at once");
+    db.pace(&db.openboards_limits).await;
+    let waited = start.elapsed();
+    assert!(waited >= BURST_WINDOW && waited < QUOTA_WINDOW, "{waited:?}");
+    assert_eq!(db.waited(), Duration::ZERO, "Timetables' quota wasn't waited for");
+    db.pace(&db.timetables_limits).await;
+    assert_eq!(start.elapsed(), waited, "each API has its own limit");
 }
