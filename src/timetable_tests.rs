@@ -49,10 +49,15 @@ fn db_stations(names: &[&str]) -> Vec<Station> {
     names.iter().map(|&n| station(n, Some(n))).collect()
 }
 
-/// A DB event from a testkit time ("09:02+5"); "" is none.
+/// A Timetables event from a testkit time ("09:02+5"); "" is none. Shown to travellers.
 fn event(s: &str) -> Option<Event> {
     let t = time(s)?;
-    Some(Event { planned: Some(t.planned), changed: (t.actual != t.planned).then_some(t.actual), ..Event::default() })
+    Some(Event {
+        planned: Some(t.planned),
+        changed: (t.actual != t.planned).then_some(t.actual),
+        hidden: Some(false),
+        ..Event::default()
+    })
 }
 
 /// One DB visit; `label` is "CATEGORY NUMBER" or a bare number.
@@ -2534,6 +2539,43 @@ fn without_route_knowledge_motis_stops_are_kept() {
 
 // Origin: feature — unmerged MOTIS trains lose calls their board rules out, aac781a (direct commit, no PR); data invented
 #[test]
+fn a_board_trains_calls_go_in_time_order() {
+    // ICE 7 on OpenBoards, 6 Dec 2026: Frankfurt(Main)Hbf 16:14/16:20 from its
+    // 16:00 boards, Mannheim Hbf 16:57/17:00 from its 17:00 boards only (as a
+    // search asks each station for its own hours). Mannheim's visit is a
+    // departure alone, with no position in the run; Frankfurt's arrival says
+    // six stops came before.
+    use crate::openboards::{Board, hour_window, pair, parse};
+    let board = |departures: &str, arrivals: &str, hour: &str| {
+        let hour: Timestamp = hour.parse().unwrap();
+        let mut halves = parse(departures, Board::Departures, hour_window(hour).unwrap()).unwrap().visits;
+        halves.extend(parse(arrivals, Board::Arrivals, hour_window(hour).unwrap()).unwrap().visits);
+        pair(halves).into_iter().filter(|v| v.label() == "ICE 7").collect::<Vec<_>>()
+    };
+    let frankfurt = board(
+        include_str!("../testdata/openboards/departures_8000105_261206_16.json"),
+        include_str!("../testdata/openboards/arrivals_8000105_261206_16.json"),
+        "2026-12-06T16:00:00+01:00",
+    );
+    let mannheim = board(
+        include_str!("../testdata/openboards/departures_8000244_261206_17.json"),
+        include_str!("../testdata/openboards/arrivals_8000244_261206_17.json"),
+        "2026-12-06T17:00:00+01:00",
+    );
+    assert_eq!((frankfurt.len(), mannheim.len()), (1, 1));
+    assert!(frankfurt[0].seq > mannheim[0].seq, "positions alone would put Mannheim first");
+    let stations = db_stations(&["Frankfurt(Main)Hbf", "Mannheim Hbf"]);
+    let visits = frankfurt.into_iter().map(|v| (0, v)).chain(mannheim.into_iter().map(|v| (1, v)));
+    let trips = merge(&stations, &boards(visits), HashMap::new(), Vec::new(), false);
+    assert_eq!(labels(&trips), ["ICE 7"]);
+    assert_eq!(calls_of(&trips[0]), [(0, true), (1, true)]);
+    // OpenBoards doesn't say whether travellers may board or alight (review of
+    // PR #162: it claimed they may, overriding Transitous' rules in merge).
+    let unknown = Access { board: None, alight: None };
+    assert!(trips[0].calls.iter().all(|c| c.access == unknown), "{:?}", trips[0].calls);
+}
+
+#[test]
 fn unmerged_motis_trains_lose_calls_their_board_rules_out() {
     let stations = db_stations(&["A", "B", "C"]);
     let mut b = Boards::new();
@@ -2850,7 +2892,7 @@ fn db_trains_are_boarded_and_left_only_where_iris_shows_the_event() {
         Some(LongDistance),
         &[(0, "10:44", "10:46"), (1, "10:57", "")],
     );
-    visits[0].1.departure.as_mut().unwrap().hidden = true;
+    visits[0].1.departure.as_mut().unwrap().hidden = Some(true);
     let (trip, ..) = board_trip(&stations, visits.iter().map(|(s, v)| (StationIdx(*s), v)).collect());
     let access: Vec<Access> = trip.calls.iter().map(|c| c.access).collect();
     // The arrival's rule at Hamburg Hbf; it has no departure there to say one for.
@@ -2872,7 +2914,7 @@ fn coupled_db_runs_are_boarded_and_left_where_either_lets_passengers() {
     let event = |t: &str, hidden: bool| {
         Some(Event {
             planned: Some(format!("2026-{t}:00+02:00").parse::<Timestamp>().unwrap()),
-            hidden,
+            hidden: Some(hidden),
             ..Event::default()
         })
     };
@@ -3117,7 +3159,7 @@ async fn each_hour_of_a_db_board_is_drawn_at_its_station_if_it_has_a_position() 
     let hour = |h: &str| Item::Asked {
         place: Place { name: "Westend".to_owned(), at: (50.11905, 8.65351) },
         span: Some((at(h).as_second(), at(h).as_second() + 3600)),
-        seen: vec![Seen("db:1001-2610241000".to_owned(), None, Some(at("08:00").as_second()))],
+        seen: vec![Seen("db:1@2610241000".to_owned(), None, Some(at("08:00").as_second()))],
     };
     assert_eq!(drawn, [hour("07:00"), hour("08:00")]);
 }

@@ -254,6 +254,7 @@ fn app(api: &str) -> Arc<App> {
         efa: String::new(),
         api: api.to_owned(),
         db_api: "http://127.0.0.1:9".to_owned(),
+        openboards_api: "http://127.0.0.1:9".to_owned(),
         trafikverket_api: "http://127.0.0.1:9".to_owned(),
         sj: String::new(),
         contact: "test".to_owned(),

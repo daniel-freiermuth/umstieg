@@ -4,3 +4,5 @@ allow-expect-in-tests = true
 allow-panic-in-tests = true
 allow-indexing-slicing-in-tests = true
 allow-print-in-tests = true
+# The DB API's name, not an item: no backticks in docs.
+doc-valid-idents = ["OpenBoards", ".."]
