@@ -12,6 +12,7 @@ use jiff::{RoundMode, SignedDuration, Timestamp, TimestampRound, Unit};
 use crate::checked;
 use crate::db::{self, Coverage, Db, Event, Visit};
 use crate::motis::{Itinerary, Leg, Motis, Place, Stop};
+use crate::rejseplanen::{self, Rejseplanen};
 use crate::sketch::{self, Sketch};
 use crate::trafikverket::{self, Trafikverket};
 
@@ -593,13 +594,14 @@ pub fn meters(a: (f64, f64), b: (f64, f64)) -> f64 {
 /// Schleswig to catch the RJ there), roughly three times the DB requests.
 pub async fn build(
     motis: &Motis,
-    db: Option<&Db>,
+    boarders: Boarders<'_>,
     tv: Option<&Trafikverket>,
     itineraries: &[Itinerary],
     origin: &Stop,
     destination: &Stop,
     all_stops: bool,
 ) -> Build {
+    let Boarders { db, rejseplanen } = boarders;
     let mut warnings = Vec::new();
 
     let mut resolved: HashMap<String, db::Station> = HashMap::new();
@@ -624,9 +626,10 @@ pub async fn build(
     let mut rough = from_motis(itineraries, &resolved, &mut stations, (origin_idx, destination_idx), all_stops);
 
     let mut discovered = Vec::new();
-    let mut boards = match db {
-        Some(db) => fetch_boards(motis, db, &mut stations, &rough.corridor, &mut discovered, &mut warnings).await,
-        None => Boards::new(),
+    let mut boards = if db.is_some() || rejseplanen.is_some() {
+        fetch_boards(motis, boarders, &mut stations, &rough.corridor, &mut discovered, &mut warnings).await
+    } else {
+        Boards::new()
     };
     let mut sweden_from_transitous = false;
     let swedish = match tv {
@@ -655,7 +658,10 @@ pub async fn build(
     // of them sharing times at stations are as often different runs (a split
     // train's halves, a trunk's lines, a line's runs passing) as copies: they
     // are matched by train number only, and merged only where nothing is lost.
-    let trips = merge(&stations.list, &boards, rough.trips, swedish, db.is_none() && tv.is_none());
+    // Rejseplanen, asked without a key, doesn't change that for trains it
+    // has no board of (`merge`).
+    let planners_only = db.is_none() && tv.is_none();
+    let trips = merge(&stations.list, &boards, rough.trips, swedish, planners_only);
 
     Build {
         timetable: Timetable {
@@ -1044,30 +1050,94 @@ fn hours(lo: Timestamp, hi: Timestamp) -> Vec<Timestamp> {
     out
 }
 
-/// The boards of `wanted` (station index, eva, hours); each hour is drawn as
-/// its board comes, at the station in `stations`.
+/// The board services asked, each `None` when off.
+#[derive(Clone, Copy, Default)]
+pub struct Boarders<'a> {
+    pub db: Option<&'a Db>,
+    pub rejseplanen: Option<&'a Rejseplanen>,
+}
+
+/// Where a station's board comes from.
+enum Source {
+    /// DB, by EVA number.
+    Db(String),
+    /// Rejseplanen, by its station number: Danish stations, all of whose
+    /// trains it has, where DB has only its own.
+    Rejseplanen(String),
+}
+
+impl Boarders<'_> {
+    /// Where `station`'s board comes from: Rejseplanen for a Danish station,
+    /// by the number in its Transitous id or, under another feed's id
+    /// (DELFI's "de-DELFI_000008601318", DB's number for Kolding st), found
+    /// by name near it; else DB, by EVA number. Also a warning if the lookup
+    /// failed: DB's board then, if any.
+    async fn source(self, station: &Station) -> (Option<Source>, Option<String>) {
+        let db = || self.db.and_then(|_| station.eva.clone()).map(Source::Db);
+        let Some(rp) = self.rejseplanen else { return (db(), None) };
+        let stop_id = station.motis_id.as_deref();
+        if let Some(id) = stop_id.and_then(rejseplanen::station_id) {
+            return (Some(Source::Rejseplanen(id)), None);
+        }
+        if !rejseplanen::danish(station.eva.as_deref(), stop_id) {
+            return (db(), None);
+        }
+        match rp.station(&station.name, station.position).await {
+            Ok(Some(id)) => (Some(Source::Rejseplanen(id)), None),
+            Ok(None) => (db(), Some(format!("Rejseplanen has no rail station {} there", station.name))),
+            Err(e) => (db(), Some(format!("Rejseplanen station lookup for {}: {e:#}", station.name))),
+        }
+    }
+}
+
+/// The boards of `wanted` (station index, source, hours); each hour is drawn
+/// as its board comes, at the station in `stations`.
 async fn load_boards(
-    db: &Db,
+    boarders: Boarders<'_>,
     stations: &[Station],
-    wanted: Vec<(StationIdx, String, Vec<Timestamp>)>,
+    wanted: Vec<(StationIdx, Source, Vec<Timestamp>)>,
     sketch: &Sketch,
     warnings: &mut Vec<String>,
 ) -> Boards {
-    let fetches = wanted.into_iter().map(|(idx, eva, hours)| async move {
+    let fetches = wanted.into_iter().map(|(idx, source, hours)| async move {
         let seen = |hour: Timestamp, visits: &[Visit]| {
             if let Some(station) = stations.get(idx.0) {
                 sketch.draw_all(|| sketch::board_hour(station, hour, visits));
             }
         };
-        (idx, eva.clone(), db.visits(&eva, &hours, &seen).await)
+        let mut said = Vec::new();
+        let db_board = async |eva: &str| {
+            let db = boarders.db.ok_or_else(|| "no service for this board".to_owned())?;
+            db.visits(eva, &hours, &seen).await.map_err(|e| format!("DB board {eva}: {e:#}"))
+        };
+        let result = match (&source, boarders.rejseplanen) {
+            (Source::Db(eva), _) => db_board(eva).await,
+            (Source::Rejseplanen(id), Some(rp)) => match rp.visits(id, &hours, &seen).await {
+                Ok(board) => Ok(board),
+                // DB's board then, if DB knows the station: its own trains at least.
+                Err(e) => {
+                    let failed = format!("Rejseplanen board {id}: {e:#}");
+                    match stations.get(idx.0).and_then(|s| s.eva.as_deref()).filter(|_| boarders.db.is_some()) {
+                        Some(eva) => {
+                            said.push(failed);
+                            db_board(eva).await
+                        }
+                        None => Err(failed),
+                    }
+                }
+            },
+            (Source::Rejseplanen(_), None) => Err("no service for this board".to_owned()),
+        };
+        (idx, result, said)
     });
     let mut boards = Boards::new();
-    for (idx, eva, result) in join_all(fetches).await {
+    for (idx, result, said) in join_all(fetches).await {
+        warnings.extend(said);
         match result {
             Ok(board) => {
                 boards.insert(idx, board);
             }
-            Err(e) => warnings.push(format!("DB board {eva}: {e:#}")),
+            Err(warning) => warnings.push(warning),
         }
     }
     boards
@@ -1078,22 +1148,39 @@ async fn load_boards(
 /// MOTIS routes the train via Frankfurt Hbf).
 async fn fetch_boards(
     motis: &Motis,
-    db: &Db,
+    boarders: Boarders<'_>,
     stations: &mut Stations,
     corridor: &HashMap<StationIdx, (Timestamp, Timestamp)>,
     discovered: &mut Vec<String>,
     warnings: &mut Vec<String>,
 ) -> Boards {
-    let wanted: Vec<_> = corridor
-        .iter()
-        .filter_map(|(&idx, &(lo, hi))| Some((idx, stations.list.get(idx.0)?.eva.clone()?, hours(lo, hi))))
-        .collect();
-    let mut boards = load_boards(db, &stations.list, wanted, motis.sketch(), warnings).await;
+    let lookups = corridor.iter().filter_map(|(&idx, &(lo, hi))| {
+        let station = stations.list.get(idx.0)?;
+        Some(async move { (idx, boarders.source(station).await, hours(lo, hi)) })
+    });
+    let mut wanted = Vec::new();
+    for (idx, (source, warning), hours) in join_all(lookups).await {
+        warnings.extend(warning);
+        wanted.extend(source.map(|source| (idx, source, hours)));
+    }
+    // Stations along DB's routes are found by DB's names for them; along
+    // Rejseplanen's by its names, which DB may not know ("Rødekro St."):
+    // those are no stations to warn about.
+    let from_db: HashSet<StationIdx> =
+        wanted.iter().filter(|(_, source, _)| matches!(source, Source::Db(_))).map(|(idx, _, _)| *idx).collect();
+    let mut boards = load_boards(boarders, &stations.list, wanted, motis.sketch(), warnings).await;
+    let Some(db) = boarders.db else { return boards };
 
-    let by_db_name: HashMap<String, StationIdx> =
-        boards.keys().filter_map(|&idx| Some((stations.list.get(idx.0)?.board_name.clone()?, idx))).collect();
-    let mut between: HashMap<String, (usize, Timestamp, Timestamp)> = HashMap::new();
-    for (visits, _) in boards.values() {
+    // A corridor station under DB's name or, on Rejseplanen's routes, its own
+    // (Transitous names Danish stations as Rejseplanen does).
+    let by_db_name: HashMap<String, StationIdx> = boards
+        .keys()
+        .filter_map(|&idx| stations.list.get(idx.0).map(|s| (s, idx)))
+        .flat_map(|(s, idx)| s.board_name.iter().chain([&s.name]).map(move |n| (n.clone(), idx)))
+        .collect();
+    let mut between: HashMap<String, (usize, Timestamp, Timestamp, bool)> = HashMap::new();
+    for (idx, (visits, _)) in &boards {
+        let db_named = from_db.contains(idx);
         for visit in visits.iter().filter(|v| v.class == Some(ProductClass::LongDistance)) {
             let Some(departure) = &visit.departure else { continue };
             let Some(t_from) = departure.planned else { continue };
@@ -1110,8 +1197,8 @@ async fn fetch_boards(
                 // Only a range to fetch boards for; past representable time it is open-ended.
                 .unwrap_or_else(|| checked::later_or_max(t_from, SignedDuration::from_hours(1)));
             for name in path.iter().take(next) {
-                let entry = between.entry(name.clone()).or_insert((0, t_from, t_to));
-                *entry = (entry.0.saturating_add(1), entry.1.min(t_from), entry.2.max(t_to));
+                let entry = between.entry(name.clone()).or_insert((0, t_from, t_to, false));
+                *entry = (entry.0.saturating_add(1), entry.1.min(t_from), entry.2.max(t_to), entry.3 || db_named);
             }
         }
     }
@@ -1128,7 +1215,7 @@ async fn fetch_boards(
         (station, stop)
     });
     let mut wanted = Vec::new();
-    for ((name, (_, lo, hi)), (result, stop)) in between.iter().zip(join_all(lookups).await) {
+    for ((name, (_, lo, hi, db_named)), (result, stop)) in between.iter().zip(join_all(lookups).await) {
         let stop = stop.unwrap_or_else(|e| {
             warnings.push(format!("MOTIS stop lookup for {name}: {e:#}"));
             None
@@ -1144,16 +1231,22 @@ async fn fetch_boards(
                     motis_id: stop.as_ref().map(|s| s.id.as_str()),
                     bus: false,
                 });
-                if !boards.contains_key(&idx) {
+                let (source, warning) = match stations.list.get(idx.0) {
+                    Some(s) => boarders.source(s).await,
+                    None => (None, None),
+                };
+                warnings.extend(warning);
+                if let Some(source) = source.filter(|_| !boards.contains_key(&idx)) {
                     discovered.push(station.name.clone());
-                    wanted.push((idx, station.eva, hours(*lo, *hi)));
+                    wanted.push((idx, source, hours(*lo, *hi)));
                 }
             }
+            Ok(None) if !db_named => {}
             Ok(None) => warnings.push(format!("DB has no station named {name}")),
             Err(e) => warnings.push(format!("DB station lookup for {name}: {e:#}")),
         }
     }
-    boards.extend(load_boards(db, &stations.list, wanted, motis.sketch(), warnings).await);
+    boards.extend(load_boards(boarders, &stations.list, wanted, motis.sketch(), warnings).await);
     boards
 }
 
@@ -1941,12 +2034,13 @@ fn join_coupled(trips: impl IntoIterator<Item = Fed>) -> Joined {
 /// DB trains from the boards and `fed` trains (Trafikverket's), MOTIS trains
 /// merged into them by number. The boards win where they have data: a MOTIS
 /// stop is dropped if the board train's route omits the station, or the
-/// station's board lists other trains of that class for the hour. Without
-/// boards, copies of one train from several sources become one, EFA's times
-/// winning: by number, and unless `planners_only` also by the same times at
-/// two stations; two trips of one source never do. With `planners_only` (no
-/// DB or Trafikverket asked) a copy is merged only if none of its stops, nor
-/// either half of one, is lost.
+/// station's board lists other trains of that class for the hour. Copies no
+/// board or fed train takes become one, EFA's times winning: by number, and
+/// unless `planners_only` also by the same times at two stations; two trips
+/// of one source never do. With `planners_only` (no DB or Trafikverket
+/// asked) such a copy is merged only if none of its stops, nor either half
+/// of one, is lost; a copy a board train (Rejseplanen's) takes still goes in
+/// by the board rules.
 #[expect(clippy::too_many_lines, reason = "the merge rules read best in one place, in order")]
 fn merge(
     stations: &[Station],
@@ -1981,14 +2075,6 @@ fn merge(
         index(&mut at_station, i, &t.calls);
     }
 
-    // Trains DB doesn't know (past days, abroad) can come from several feeds
-    // with differing times (ICE 273: Transitous 22 minutes off at Mannheim).
-    // EFA's go first, so that their times win and the others only add stops.
-    let mut raw: Vec<(String, Trip)> = raw.into_iter().collect();
-    raw.sort_by(|a, b| {
-        let not_efa = |id: &str| !id.starts_with(crate::efa::TRIP_PREFIX);
-        not_efa(&a.0).cmp(&not_efa(&b.0)).then_with(|| a.0.cmp(&b.0))
-    });
     // The trip a copy names by its number, run at its time at a shared stop.
     let numbered = |trips: &[Trip], motis: &Trip| {
         motis.numbers.iter().find_map(|n| {
@@ -2002,6 +2088,18 @@ fn merge(
             })
         })
     };
+    // Trains DB doesn't know (past days, abroad) can come from several feeds
+    // with differing times (ICE 273: Transitous 22 minutes off at Mannheim).
+    // EFA's go first, so that their times win and the others only add stops.
+    // Without DB or Trafikverket, the copies a board train (Rejseplanen's)
+    // takes go before those: Rejseplanen's IC 5762 Flensburg → Kolding goes
+    // into Kolding's board train first, so DELFI's Flensburg → Padborg meets
+    // it there by number instead of staying a second train (hunter on #165).
+    let mut raw: Vec<(String, Trip)> = raw.into_iter().collect();
+    raw.sort_by_cached_key(|(id, motis)| {
+        let unboarded = planners_only && numbered(&trips, motis).is_none();
+        (unboarded, !id.starts_with(crate::efa::TRIP_PREFIX), id.clone())
+    });
     // Stops some copy names a trip at: an unnamed copy fitting another trip
     // as well is that one's there. A copy stopping short claims no further.
     let claimed: HashSet<(usize, StationIdx)> = raw
@@ -2031,54 +2129,9 @@ fn merge(
             its_source.is_some_and(|(source, run)| copies.iter().any(|&(s, r)| s == source && r != run))
         };
         let by_number = numbered(&trips, &motis);
-        // Without DB or Trafikverket, a planner's train without a number of
-        // its own can still name it (`planner_number`). With them, `merge`
-        // matches as it always did: such copies join by shared times.
-        let named = planners_only.then(|| planner_number(id, &motis)).flatten();
-        // Without DB or Trafikverket nothing says which copy is right, and
-        // EFA's rides end or start at hubs the other copy passes through:
-        // the copy goes into the first train of its number, or a tram's or
-        // bus's of its line, that takes it whole (`absorbs`). There are no
-        // board or fed trains then, so `by_number` finds nothing and the
-        // shared-times rule is off. With them, a copy goes in as one run
-        // (`one_run`): SL's pendeltåg and GB's split portions share a number;
-        // `anchored` drops the stops it adds where the copies disagree.
-        let same_run = || {
-            let fits = |&i: &usize| {
-                let Some(base) = trips.get(i).filter(|_| !same_source(&sources, i)) else { return false };
-                let met = motis.calls.iter().any(|c| {
-                    base.call_at(c.station).is_some_and(|d| {
-                        close(c.arrival.map(|t| t.planned), d.arrival.map(|t| t.planned))
-                            || close(c.departure.map(|t| t.planned), d.departure.map(|t| t.planned))
-                    })
-                });
-                // A U-Bahn's, tram's or bus's number may be its line's, shared
-                // by runs a minute or two apart: its copy goes in only
-                // `in_step`. A train's names its run, but only copies that
-                // are both trains skip it: a tram numbered by its line must
-                // not take another run's train copy. No feed was seen calling
-                // a tram-train a tram in one and a train in another
-                // (Karlsruhe's, Heilbronn's, Kassel's and Chemnitz's are
-                // trains in both, Saarbrücken's a tram in both).
-                let rail = base.class.is_some() && motis.class.is_some();
-                met && if planners_only {
-                    absorbs(base, &motis) && (rail || in_step(base, &motis))
-                } else {
-                    one_run(base, &motis)
-                }
-            };
-            let of_line = || motis.class.is_none().then(|| feed_by_line.get(line(&motis.label))).flatten();
-            motis
-                .numbers
-                .iter()
-                .chain(&named)
-                .find_map(|n| feed_by_number.get(n)?.iter().copied().find(fits))
-                .or_else(|| of_line()?.iter().copied().find(fits))
-        };
-        let twin = by_number.or_else(same_run).or_else(|| {
-            if planners_only {
-                return None;
-            }
+        // Trips sharing the copy's times at two stations (`board_only`: board
+        // or fed trains only), the one sharing most.
+        let shared_twin = |board_only: bool| {
             let mut shared: HashMap<usize, usize> = HashMap::new();
             for c in &motis.calls {
                 let (arr, dep) = (c.arrival.map(|t| t.planned), c.departure.map(|t| t.planned));
@@ -2093,12 +2146,10 @@ fn merge(
                     // A planner's trams and buses carry no train number and
                     // follow each other a minute or two apart: their copies
                     // differ by rounding at most.
-                    let local = i >= planned
-                        && trips.get(i).is_some_and(|t| motis.class.is_none() || t.class.is_none());
+                    let local =
+                        i >= planned && trips.get(i).is_some_and(|t| motis.class.is_none() || t.class.is_none());
                     let tolerance = if local { SignedDuration::from_mins(1) } else { SAME_TIME };
-                    let same = |a: Option<Timestamp>, b: Option<Timestamp>| {
-                        matches!((a, b), (Some(a), Some(b)) if a.duration_since(b).abs() <= tolerance)
-                    };
+                    let same = |a: Option<Timestamp>, b: Option<Timestamp>| matches!((a, b), (Some(a), Some(b)) if a.duration_since(b).abs() <= tolerance);
                     if same_class && (same(arr, other_arr) || same(dep, other_dep)) {
                         let count = shared.entry(i).or_default();
                         *count = count.saturating_add(1);
@@ -2128,11 +2179,60 @@ fn merge(
             shared
                 .into_iter()
                 .filter(|&(i, n)| {
-                    n >= 2 && (i < planned || (!same_source(&sources, i) && trips.get(i).is_some_and(copy)))
+                    n >= 2
+                        && (i < planned || (!board_only && !same_source(&sources, i) && trips.get(i).is_some_and(copy)))
                 })
                 .max_by_key(|&(i, n)| (n, Reverse(i)))
                 .map(|(i, _)| i)
-        });
+        };
+        // No board or fed train takes the copy: only the planners know it,
+        // wherever else boards were fetched (a keyless search touching one
+        // Danish station, hunter on #165).
+        let alone = planners_only && by_number.is_none() && shared_twin(true).is_none();
+        // The planners' alone, a train without a number of its own can still
+        // name it (`planner_number`). Else `merge` matches as it always did:
+        // such copies join by shared times.
+        let named = alone.then(|| planner_number(id, &motis)).flatten();
+        // The planners' alone, nothing says which copy is right, and EFA's
+        // rides end or start at hubs the other copy passes through: the copy
+        // goes into the first train of its number, or a tram's or bus's of
+        // its line, that takes it whole (`absorbs`), and the shared-times rule
+        // is off. With a board or fed train, a copy goes in as one run
+        // (`one_run`): SL's pendeltåg and GB's split portions share a number;
+        // `anchored` drops the stops it adds where the copies disagree.
+        let same_run = || {
+            let fits = |&i: &usize| {
+                let Some(base) = trips.get(i).filter(|_| !same_source(&sources, i)) else { return false };
+                let met = motis.calls.iter().any(|c| {
+                    base.call_at(c.station).is_some_and(|d| {
+                        close(c.arrival.map(|t| t.planned), d.arrival.map(|t| t.planned))
+                            || close(c.departure.map(|t| t.planned), d.departure.map(|t| t.planned))
+                    })
+                });
+                // A U-Bahn's, tram's or bus's number may be its line's, shared
+                // by runs a minute or two apart: its copy goes in only
+                // `in_step`. A train's names its run, but only copies that
+                // are both trains skip it: a tram numbered by its line must
+                // not take another run's train copy. No feed was seen calling
+                // a tram-train a tram in one and a train in another
+                // (Karlsruhe's, Heilbronn's, Kassel's and Chemnitz's are
+                // trains in both, Saarbrücken's a tram in both).
+                let rail = base.class.is_some() && motis.class.is_some();
+                met && if alone {
+                    absorbs(base, &motis) && (rail || in_step(base, &motis))
+                } else {
+                    one_run(base, &motis)
+                }
+            };
+            let of_line = || motis.class.is_none().then(|| feed_by_line.get(line(&motis.label))).flatten();
+            motis
+                .numbers
+                .iter()
+                .chain(&named)
+                .find_map(|n| feed_by_number.get(n)?.iter().copied().find(fits))
+                .or_else(|| of_line()?.iter().copied().find(fits))
+        };
+        let twin = by_number.or_else(same_run).or_else(|| if alone { None } else { shared_twin(false) });
         if let Some(twin) = twin {
             // A coupled train's portions kept apart each take the copy. Past
             // their boards they may part, each to its own end: there only a
@@ -2150,7 +2250,7 @@ fn merge(
                 stations.get(at.0).is_some_and(|s| {
                     s.board_name.as_ref().map_or_else(
                         || route.iter().any(|n| db::station_key(n) == db::station_key(&s.name)),
-                        |n| route.contains(n),
+                        |n| named_on(route, n),
                     )
                 })
             };
@@ -2209,9 +2309,12 @@ fn merge(
                 for call in &motis.calls {
                     let name = stations.get(call.station.0).and_then(|s| s.board_name.as_ref());
                     let off_route =
-                        known_at(call.planned()) && name.is_some_and(|n| !route.is_empty() && !route.contains(n));
+                        known_at(call.planned()) && name.is_some_and(|n| !route.is_empty() && !named_on(route, n));
                     let inside = within(span, call);
-                    let unknown_inside = name.is_none() && !route.is_empty() && inside;
+                    // Unless its own name is on the route: Rejseplanen's
+                    // routes name Danish stations as Transitous does.
+                    let unknown_inside =
+                        name.is_none() && !route.is_empty() && inside && !on_route(route, call.station);
                     let parted = !whole
                         && !inside
                         && (owned || !takes(i, reach, call.station) || !on_route(route, call.station));
@@ -2227,7 +2330,7 @@ fn merge(
                         base.access.alight = base.access.alight.or(call.access.alight);
                         // Where the base's ride ends or starts, the copy passing
                         // through gives the half it lacks (`absorbs` checked they agree).
-                        if planners_only {
+                        if alone {
                             base.arrival = base.arrival.or(call.arrival);
                             base.departure = base.departure.or(call.departure);
                         }
@@ -2253,15 +2356,15 @@ fn merge(
             let class = motis.class;
             let calls: Vec<Call> = motis.calls.into_iter().filter(|c| !covered(c, class)).collect();
             // Only trains: buses and trams carry line numbers, shared by many
-            // runs. Without DB or Trafikverket, `same_run` takes a copy of one
-            // only where it `absorbs` it and runs `in_step` with it.
-            if class.is_some() || planners_only {
+            // runs. The planners' alone, `same_run` takes a copy of one only
+            // where it `absorbs` it and runs `in_step` with it.
+            if class.is_some() || alone {
                 for &n in motis.numbers.iter().chain(&named) {
                     feed_by_number.entry(n).or_default().push(trips.len());
                 }
             }
             let of_line = line(&motis.label);
-            if planners_only && class.is_none() && !of_line.is_empty() {
+            if alone && class.is_none() && !of_line.is_empty() {
                 feed_by_line.entry(of_line.to_owned()).or_default().push(trips.len());
             }
             index(&mut at_station, trips.len(), &calls);
@@ -2331,11 +2434,13 @@ fn last_call_on(
     path: &[String],
     start: Timestamp,
 ) -> Timestamp {
+    // By key, as `named_on`: Rejseplanen's changed route names "Bramming
+    // St.", DB's board "Bramming st".
     let keys: Vec<String> = path.iter().map(|n| db::station_key(n)).collect();
     let on_path = |c: &&Call| {
-        stations.get(c.station.0).is_some_and(|s| {
-            s.board_name.as_ref().map_or_else(|| keys.contains(&db::station_key(&s.name)), |n| path.contains(n))
-        })
+        stations
+            .get(c.station.0)
+            .is_some_and(|s| keys.contains(&db::station_key(s.board_name.as_ref().unwrap_or(&s.name))))
     };
     calls
         .iter()
@@ -2435,6 +2540,12 @@ fn same_times(base: &Trip, other: &Trip) -> bool {
         .calls
         .iter()
         .all(|c| base.call_at(c.station).is_none_or(|b| same(c.arrival, b.arrival) && same(c.departure, b.departure)))
+}
+
+/// Whether a route names the station `name`, as feeds name one station
+/// (`station_key`): DB's "Kolding st" is Rejseplanen's "Kolding St.".
+fn named_on(route: &HashSet<String>, name: &str) -> bool {
+    route.contains(name) || route.iter().any(|r| db::station_key(r) == db::station_key(name))
 }
 
 /// Whether two planners' copies are named as one service: by the line, or

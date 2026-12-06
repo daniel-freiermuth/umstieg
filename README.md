@@ -345,8 +345,9 @@ week in hours.
 
 The server's own options: `--addr`, `--parallel`, `--contact`, and the
 services: `--api` (MOTIS, default Transitous), `--efa` (default the VRN's;
-empty: none), `--sj` (empty: none), `--db-api`, `--openboards-api` (empty:
-Timetables for German stations too), `--trafikverket-api`.
+empty: none), `--sj` (empty: none), `--rejseplanen` (empty: none), `--db-api`,
+`--openboards-api` (empty: Timetables for German stations too),
+`--trafikverket-api`.
 
 ## Data sources
 
@@ -409,11 +410,26 @@ long-distance buses, and combinations no other planner offers (SJ Regional
 sj.se's own, with sj.se's key: when it fails or refuses, the search goes on
 without it, with a warning.
 
+**Rejseplanen**, Denmark's journey planner, gives Danish stations' boards
+(Kolding St., Padborg St., København H; a station other feeds name, as DELFI
+names Kolding st, is looked up by name near it): every Danish operator's
+trains, IC, IC Lyn, regional and international (not the S-tog), with live
+times, each from its whole run, so they join their German part from
+OpenBoards by number and start. DB's Timetables board there lists only DB's
+own trains. Trains running on into Sweden (Øresundstog, Snälltåget) are left
+to Trafikverket and Transitous, as before. It is not an open API but the
+backend of rejseplan.dk, with its web app's client id (Rejseplanen's API 2.0
+needs a key): requests go four at a time, a refusal is asked again twice,
+answers are cached in `~/.cache/umstieg/rejseplanen/` for 10 minutes, and
+when it fails the search goes on without it, with a warning.
+`--rejseplanen ''` disables it. Its timetable reaches about two to three
+months ahead.
+
 **Limits.** Connections through stations outside the corridor are not
 found: it follows the rough routes, which vary with live data, so a change
 point like Schleswig is only covered if a rough route uses it or with
 All stops. Minimum transfer times per station are not available from
-these APIs. Outside Germany and Sweden, times come from Transitous.
+these APIs. Outside Germany, Sweden and Denmark, times come from Transitous.
 
 ## How it works
 

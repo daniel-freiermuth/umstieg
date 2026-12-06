@@ -527,6 +527,8 @@ impl StandIn {
             trafikverket_api: format!("{}/trafikverket", self.base),
             // Not asked: no Swedish stops here (a request would 404 and warn).
             sj: format!("{}/sj", self.base),
+            // Not asked: the stand-in has no Danish stations.
+            rejseplanen: String::new(),
             contact: "e2e@example.org".to_owned(),
         }
     }

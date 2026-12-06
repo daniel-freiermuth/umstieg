@@ -99,6 +99,7 @@ fn the_user_agent_names_umstieg_its_version_and_the_contact() {
         openboards_api: String::new(),
         trafikverket_api: String::new(),
         sj: String::new(),
+        rejseplanen: String::new(),
         contact: "mailto:me@example.org".to_owned(),
     };
     assert_eq!(endpoints.user_agent(), format!("umstieg/{} (mailto:me@example.org)", env!("CARGO_PKG_VERSION")));
@@ -553,10 +554,10 @@ fn progress_counts_the_requests_per_service_asked() {
     let db = crate::db::Db::new("http://unused.test", credentials, "t").unwrap();
     let tv = crate::trafikverket::Trafikverket::new("http://unused.test", "key", "t").unwrap();
     let sj = crate::sj::Sj::new("http://unused.test", "t").unwrap();
-    let none = super::Feeds { efa: None, db: None, tv: None, sj: None };
+    let none = super::Feeds { efa: None, db: None, tv: None, sj: None, rejseplanen: None };
     assert_eq!(none.so_far(&motis), "0 requests to Transitous");
     assert_eq!(none.summary(&motis), "0 Transitous requests");
-    let all = super::Feeds { efa: Some(efa), db: Some(db), tv: Some(tv), sj: Some(sj) };
+    let all = super::Feeds { efa: Some(efa), db: Some(db), tv: Some(tv), sj: Some(sj), rejseplanen: None };
     assert_eq!(all.so_far(&motis), "0 requests to Transitous, 0 to EFA, 0 to DB, 0 to Trafikverket, 0 to SJ");
     assert_eq!(
         all.summary(&motis),
@@ -576,8 +577,13 @@ async fn sj_adds_rough_routes_only_through_sweden_and_its_failures_are_warnings(
     let working = testkit::serve(router).await;
     let refusing =
         testkit::serve(axum::Router::new().fallback(|| async { (axum::http::StatusCode::FORBIDDEN, "no") })).await;
-    let feeds =
-        |url: &str| super::Feeds { efa: None, db: None, tv: None, sj: Some(crate::sj::Sj::new(url, "t").unwrap()) };
+    let feeds = |url: &str| super::Feeds {
+        efa: None,
+        db: None,
+        tv: None,
+        sj: Some(crate::sj::Sj::new(url, "t").unwrap()),
+        rejseplanen: None,
+    };
     let stop = |id: &str| crate::motis::Stop { id: id.to_owned(), name: id.to_owned(), position: None };
     let query = |from: &str, to: &str| crate::rough::Query {
         origin: stop(from),
@@ -607,7 +613,7 @@ async fn sj_adds_rough_routes_only_through_sweden_and_its_failures_are_warnings(
     assert!(rough.itineraries.is_empty());
     assert!(rough.warnings.len() == 1 && rough.warnings[0].starts_with("SJ: "), "{:?}", rough.warnings);
 
-    let off = super::Feeds { efa: None, db: None, tv: None, sj: None };
+    let off = super::Feeds { efa: None, db: None, tv: None, sj: None, rejseplanen: None };
     assert!(!super::with_sj(&off, &sweden, &mut empty(), &events, asked).await);
 }
 
