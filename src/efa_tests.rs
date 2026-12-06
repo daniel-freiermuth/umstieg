@@ -135,7 +135,8 @@ async fn efa_s_line_from_kvv_and_db_data_is_one_trip() {
     let motis = crate::motis::Motis::new("http://127.0.0.1:9", "umstieg-test").unwrap();
     let end = |id: &str, name: &str| crate::motis::Stop { id: id.to_owned(), name: name.to_owned(), position: None };
     let (from, to) = (end("de:08212:1001", "KA Durlacher Tor/KIT-Campus Süd (U)"), end("de:08231:11", "Pforzheim Hbf"));
-    let built = crate::timetable::build(&motis, None, None, &all, &from, &to, false).await;
+    let built =
+        crate::timetable::build(&motis, crate::timetable::Boarders::default(), None, &all, &from, &to, false).await;
     let labels: Vec<&str> = built.timetable.trips.iter().map(|t| t.label.as_str()).collect();
     assert_eq!(labels.iter().filter(|l| l.starts_with("S5")).count(), 1, "{labels:?}");
 }
@@ -384,7 +385,18 @@ async fn timetables(
     let db = crate::db::Db::new(&base, credentials, "umstieg-test").unwrap();
     let mut built = Vec::new();
     for db in [None, Some(&db)] {
-        let trips = crate::timetable::build(&motis, db, None, &all, &from, &to, false).await.timetable.trips;
+        let trips = crate::timetable::build(
+            &motis,
+            crate::timetable::Boarders { db, rejseplanen: None },
+            None,
+            &all,
+            &from,
+            &to,
+            false,
+        )
+        .await
+        .timetable
+        .trips;
         built.push((db.is_some(), trips));
     }
     built

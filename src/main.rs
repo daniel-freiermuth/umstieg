@@ -11,6 +11,7 @@ mod openboards;
 mod page;
 mod plot;
 mod reach;
+mod rejseplanen;
 mod rough;
 mod search;
 mod serve;

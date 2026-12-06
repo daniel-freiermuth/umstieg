@@ -690,7 +690,7 @@ impl Coverage {
 }
 
 /// Hours since the epoch, the UTC hour `t` falls in.
-fn utc_hour(t: Timestamp) -> i64 {
+pub fn utc_hour(t: Timestamp) -> i64 {
     t.as_second().div_euclid(3600)
 }
 

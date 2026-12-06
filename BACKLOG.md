@@ -29,9 +29,7 @@ the single hub. Both trains are in Transitous.
 
 - **Denmark: Rejseplanen API 2.0** (key requested). `departureBoard` and
   `journeyDetail` with live times for all Danish trains; 50,000 calls a month.
-- **Denmark without a key**: live times of cross-border trains at Danish stops
-  from their DELFI copy in Transitous, which carries realtime there (IC 5764 at
-  Kolding), where DB's board has none.
+  Until then the web app's backend stands in (`rejseplanen.rs`).
 
 ## Times
 

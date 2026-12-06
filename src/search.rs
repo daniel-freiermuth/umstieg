@@ -13,6 +13,7 @@ use tokio::sync::mpsc::UnboundedSender;
 use crate::keys::Keys;
 use crate::motis::{Motis, Stop};
 use crate::reach::{self, At, Limits, Network, TimeBox};
+use crate::rejseplanen::{self, Rejseplanen};
 use crate::sj::{self, Sj};
 use crate::sketch::{self, Sketch};
 use crate::text::{clock, clock_from, duration, moment};
@@ -237,6 +238,9 @@ pub struct Endpoints {
     /// SJ's booking API, asked for connections through Sweden (empty: not asked).
     #[arg(long, default_value = sj::API)]
     pub sj: String,
+    /// Rejseplanen's backend, asked for Danish stations' boards (empty: not asked).
+    #[arg(long, default_value = rejseplanen::API)]
+    pub rejseplanen: String,
     /// Contact sent in the User-Agent, as the Transitous usage policy requires.
     #[arg(long, env = "UMSTIEG_CONTACT", default_value = "https://github.com/daniel-freiermuth")]
     pub contact: String,
@@ -296,6 +300,7 @@ pub async fn run(
     let motis = Motis::new(&endpoints.api, &user_agent)?.sketching(sketch.clone()).refreshing(args.fresh);
     let feeds = Feeds::new(args, endpoints, keys, &user_agent, &sketch, events)?;
     let (efa, db, tv) = (feeds.efa.as_ref(), feeds.db.as_ref(), feeds.tv.as_ref());
+    let rejseplanen = feeds.rejseplanen.as_ref();
 
     let zone = match &args.time_zone {
         Some(zone) => zone.clone(),
@@ -320,9 +325,16 @@ pub async fn run(
     let query = rough::Query { origin, destination, time: from, span, vias, auto_hubs: args.hubs };
     let mut rough = ticking(rough::collect(&motis, efa, &query, first_slice), events, asked).await?;
     let with_sj = with_sj(&feeds, &query, &mut rough, events, asked).await;
-    events(Event::Stage("Building the timetable from station boards (DB, Trafikverket)"));
-    let boards =
-        timetable::build(&motis, db, tv, &rough.itineraries, &query.origin, &query.destination, args.all_stops);
+    events(Event::Stage("Building the timetable from station boards (DB, Trafikverket, Rejseplanen)"));
+    let boards = timetable::build(
+        &motis,
+        timetable::Boarders { db, rejseplanen },
+        tv,
+        &rough.itineraries,
+        &query.origin,
+        &query.destination,
+        args.all_stops,
+    );
     let mut built = ticking(boards, events, asked).await;
     if args.planned {
         built.timetable.ignore_delays();
@@ -346,6 +358,7 @@ pub async fn run(
         db = db.map(db::Db::request_count),
         trafikverket = tv.map(Trafikverket::request_count),
         sj = feeds.sj.as_ref().map(Sj::request_count),
+        rejseplanen = rejseplanen.map(Rejseplanen::request_count),
         db_quota_wait = ?db.map(db::Db::waited),
         "requests sent"
     );
@@ -553,6 +566,7 @@ struct Feeds {
     db: Option<db::Db>,
     tv: Option<Trafikverket>,
     sj: Option<Sj>,
+    rejseplanen: Option<Rejseplanen>,
 }
 
 impl Feeds {
@@ -590,7 +604,11 @@ impl Feeds {
             .then(|| Sj::new(&endpoints.sj, user_agent))
             .transpose()?
             .map(|sj| sj.refreshing(args.fresh));
-        Ok(Self { efa, db, tv, sj })
+        let rejseplanen = (!endpoints.rejseplanen.is_empty())
+            .then(|| Rejseplanen::new(&endpoints.rejseplanen, user_agent))
+            .transpose()?
+            .map(|rp| rp.refreshing(args.fresh));
+        Ok(Self { efa, db, tv, sj, rejseplanen })
     }
 
     /// "38 requests to Transitous, 6 to EFA, 80 to DB · waiting 40 s more for DB's limit of 60 requests per minute".
@@ -612,19 +630,22 @@ impl Feeds {
             .unwrap_or_default();
         let tv = self.tv.as_ref().map(|tv| format!(", {} to Trafikverket", tv.request_count())).unwrap_or_default();
         let sj = self.sj.as_ref().map(|sj| format!(", {} to SJ", sj.request_count())).unwrap_or_default();
-        format!("{} requests to Transitous{efa}{db}{tv}{sj}", motis.request_count())
+        let rp =
+            self.rejseplanen.as_ref().map(|rp| format!(", {} to Rejseplanen", rp.request_count())).unwrap_or_default();
+        format!("{} requests to Transitous{efa}{db}{tv}{sj}{rp}", motis.request_count())
     }
 
     /// "12 Transitous requests, 3 EFA requests, …", for the report.
     fn summary(&self, motis: &Motis) -> String {
         let count = |n: Option<usize>, name: &str| n.map(|n| format!(", {n} {name} requests")).unwrap_or_default();
         format!(
-            "{} Transitous requests{}{}{}{}",
+            "{} Transitous requests{}{}{}{}{}",
             motis.request_count(),
             count(self.efa.as_ref().map(efa::Efa::request_count), "EFA"),
             count(self.db.as_ref().map(db::Db::request_count), "DB"),
             count(self.tv.as_ref().map(Trafikverket::request_count), "Trafikverket"),
             count(self.sj.as_ref().map(Sj::request_count), "SJ"),
+            count(self.rejseplanen.as_ref().map(Rejseplanen::request_count), "Rejseplanen"),
         )
     }
 }
