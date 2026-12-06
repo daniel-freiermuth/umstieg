@@ -3207,17 +3207,19 @@ async fn sweden_comes_from_trafikverket_runs_and_junction_boards() {
     // Emmaboda, a junction; the runs' ends: Nybro, Alvesta, Karlskrona.
     assert_eq!(discovered, ["Alvesta", "Emmaboda", "Karlskrona C", "Nybro"]);
     let mut log = world.log();
-    log[1..3].sort();
-    log[4..8].sort();
-    assert_eq!(log[..3], ["stations", "board G", "board Kh"]);
-    assert_eq!(log[4..8], ["board Av", "board Cr", "board Em", "board Ny"]);
+    log[2..4].sort();
+    log[6..10].sort();
+    // The days are published: the boards are Trafikverket's, each round's.
+    assert_eq!(log[..4], ["stations", "published 2026-10-24", "board G", "board Kh"]);
+    assert_eq!(log[5], "published 2026-10-24");
+    assert_eq!(log[6..10], ["board Av", "board Cr", "board Em", "board Ny"]);
     // All runs of the first boards; then the new ones, but not Emmaboda's
     // and Nybro's commuter train.
     assert!(
-        log[3].starts_with("runs ") && log[3].contains("319") && log[3].contains("7100") && log[3].contains("1060")
+        log[4].starts_with("runs ") && log[4].contains("319") && log[4].contains("7100") && log[4].contains("1060")
     );
-    assert_eq!(log[8], "runs 7200");
-    assert_eq!(log.len(), 9);
+    assert_eq!(log[10], "runs 7200");
+    assert_eq!(log.len(), 11);
 
     let tv_of = |i: StationIdx| stations.list[i.0].tv.clone();
     assert_eq!((tv_of(origin), tv_of(destination)), (Some("G".to_owned()), Some("Kh".to_owned())));
@@ -3275,6 +3277,68 @@ async fn sweden_comes_from_trafikverket_runs_and_junction_boards() {
     let sj = trips.iter().find(|t| t.label == "SJ Regional 319").unwrap();
     let names: Vec<&str> = sj.calls.iter().map(|c| stations.list[c.station.0].name.as_str()).collect();
     assert_eq!(names, ["Göteborg Centralstation", "Lessebo", "Emmaboda", "Nybro", "Kalmar C"]);
+}
+
+// Origin: review — the second round's horizon fallback was untested (hunter on PR #160, the commit of the publication check); data invented: no recorded search has the change points' boards alone reach past Trafikverket's horizon, so this pins the intended behaviour. Invented, to make that point: `tv_world`'s 319 and 7100 moved to the evening (19:04 and 19:40 UTC, 21:04 and 21:40 Swedish), so the corridor's boards end on 24 Oct and Emmaboda's, Nybro's and Alvesta's reach past Swedish midnight; Trafikverket's horizon put at 24 Oct. Point: a change point's board past the horizon makes all of Sweden Transitous's, as a corridor board's does, and none of the first round's runs or coverage is kept.
+#[tokio::test]
+async fn change_point_boards_past_the_horizon_make_all_of_sweden_transitous() {
+    use crate::testkit::{TvRun, TvWorld};
+    let run = |ident, product, stops| TvRun { ident, product, traffic: "Tåg", stops };
+    let world = TvWorld::published_until(
+        vec![
+            ("G", "Göteborg C", "SE", GOTEBORG.0, GOTEBORG.1),
+            ("Av", "Alvesta", "SE", 56.899, 14.556),
+            ("Lse", "Lessebo", "SE", 56.751, 15.270),
+            ("Em", "Emmaboda", "SE", 56.630, 15.535),
+            ("Ny", "Nybro", "SE", 56.744, 15.906),
+            ("Cr", "Karlskrona C", "SE", 56.166, 15.590),
+            ("Kh", "Karlshamn", "SE", KARLSHAMN.0, KARLSHAMN.1),
+        ],
+        vec![
+            run(
+                "319",
+                "SJ Regional",
+                vec![("G", "", "19:04"), ("Lse", "21:50", "21:51"), ("Em", "22:27", "22:30"), ("Ny", "22:44", "")],
+            ),
+            run(
+                "7100",
+                "Krösatågen",
+                vec![("Kh", "", "19:40"), ("Cr", "20:20", "20:22"), ("Em", "21:10", "21:11"), ("Av", "22:10", "")],
+            ),
+        ],
+        Some("2026-10-24"),
+    );
+    let tv =
+        crate::trafikverket::Trafikverket::new(&crate::testkit::serve_trafikverket(&world).await, "key", "t").unwrap();
+    let none = || async { axum::Json(serde_json::json!({ "stopTimes": [] })) };
+    let motis =
+        crate::motis::Motis::new(&crate::testkit::serve(axum::Router::new().fallback(none)).await, "t").unwrap();
+    let mut stations = Stations::default();
+    let origin = stations.intern(Sighting { name: "Göteborg C", position: Some(GOTEBORG), ..Sighting::default() });
+    let destination = stations.intern(Sighting { name: "Karlshamn", position: Some(KARLSHAMN), ..Sighting::default() });
+    let corridor = HashMap::from([(origin, (at("19:00"), at("19:30"))), (destination, (at("19:30"), at("20:00")))]);
+    let (mut discovered, mut warnings) = (Vec::new(), Vec::new());
+    let found =
+        swedish(&tv, &motis, &mut stations, &corridor, (origin, destination), &mut discovered, &mut warnings).await;
+
+    let mut log = world.log();
+    log[2..4].sort();
+    // The corridor's boards end on 24 Oct, published; the change points'
+    // reach 25 Oct, not published: none of their boards is asked.
+    assert_eq!(
+        log,
+        [
+            "stations",
+            "published 2026-10-24",
+            "board G",
+            "board Kh",
+            "runs 319,7100",
+            "published 2026-10-24",
+            "published 2026-10-25"
+        ]
+    );
+    assert!(found.from_transitous, "{warnings:?}");
+    assert!(found.trips.is_empty() && found.coverage.is_empty());
 }
 
 // Origin: feature — the progress sketch draws Trafikverket boards and runs as they come, d6caa8b (PR #115); data invented
@@ -4128,6 +4192,38 @@ async fn past_trafikverkets_horizon_sweden_comes_from_transitous_departures() {
     assert_eq!((nybro.get("stopId"), nybro["radius"].as_str()), (None, "200"));
 }
 
+// Origin: recorded — Göteborg C → Bad Dürkheim, 21 Dec 2026 06:00 (searched 6 Dec 2026): Öresundståg 1043 drawn without Helsingborg C, Lund C and Malmö C, 1047 without Lund C and Malmö C. Trafikverket (queried 6 Dec) had published runs up to 20 Dec only; on 21 Dec its boards listed nothing but 20 Dec's trains past midnight (3905 at Hb 08:00, Lu 09:00, Mc 09:20), whose hours then dropped every other feed's stops. Recorded: those runs (whole) at the 1043's Swedish stations, Trafikverket's stations of West Sweden and Skåne (5 Dec), Transitous's plan Göteborg C → Malmö C at 06:00 (geometry left out).
+#[tokio::test]
+async fn a_day_trafikverket_has_not_published_comes_from_transitous_though_its_boards_list_the_night_before() {
+    let tv = crate::testkit::serve_recorded_trafikverket(
+        include_str!("../testdata/trafikverket/stations_west_sweden.json"),
+        include_str!("../testdata/trafikverket/runs_20261220_at_west_coast_line.json"),
+    )
+    .await;
+    let tv = crate::trafikverket::Trafikverket::new(&tv, "key", "umstieg-test").unwrap();
+    // Transitous's departures at the boards add no train here.
+    let none = || async { axum::Json(serde_json::json!({ "stopTimes": [] })) };
+    let motis =
+        crate::motis::Motis::new(&crate::testkit::serve(axum::Router::new().fallback(none)).await, "t").unwrap();
+    let plan: serde_json::Value =
+        serde_json::from_str(include_str!("../testdata/motis/plan_goteborg_malmo_20261221.json")).unwrap();
+    let itineraries: Vec<Itinerary> = serde_json::from_value(plan["itineraries"].clone()).unwrap();
+    let end = |p: &serde_json::Value| Stop {
+        id: p["stopId"].as_str().unwrap().to_owned(),
+        name: p["name"].as_str().unwrap().to_owned(),
+        position: p["lat"].as_f64().zip(p["lon"].as_f64()),
+    };
+    let (from, to) = (end(&plan["from"]), end(&plan["to"]));
+    let built = super::build(&motis, None, Some(&tv), &itineraries, &from, &to, false).await;
+
+    let tt = &built.timetable;
+    let train = tt.trips.iter().find(|t| t.numbers.contains(&1047)).unwrap();
+    let names: Vec<&str> = train.calls.iter().map(|c| tt.stations[c.station.0].name.as_str()).collect();
+    // Malmö C by the search's name for it: its destination.
+    assert_eq!(names[names.len() - 3..], ["Landskrona", "Lund C", "Malmö Centralstation"], "{names:?}");
+    assert!(built.sweden_from_transitous && !built.trafikverket, "{:?}", built.warnings);
+}
+
 // Origin: bug — Transitous trains in Sweden were dropped when Trafikverket runs failed, b85691d (PR #31, Flourish finding 6250); data invented
 #[tokio::test]
 async fn when_trafikverket_runs_fail_the_transitous_trains_in_sweden_stay() {
@@ -4167,6 +4263,44 @@ async fn when_trafikverket_runs_fail_the_transitous_trains_in_sweden_stay() {
     let built = super::build(&motis, None, Some(&tv), &[swedish], &from, &to, false).await;
     assert!(built.warnings.iter().any(|w| w.starts_with("Trafikverket runs:")), "{:?}", built.warnings);
     assert_eq!(built.timetable.trips.len(), 1, "the Transitous train, Karlshamn and all");
+}
+
+// Origin: review — a failed publication question in the change points' round threw away the first round's Trafikverket data (hunter on PR #160, the commit of the publication check); data invented: `tv_world` as in `sweden_comes_from_trafikverket_runs_and_junction_boards`, with Trafikverket made to refuse only the second publication question. Point: that failure loses only its own round, as a failure of its runs does.
+#[tokio::test]
+async fn a_failed_publication_question_for_the_change_points_keeps_the_first_round() {
+    let upstream = crate::testkit::serve_trafikverket(&tv_world()).await;
+    let asked = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let forward = move |body: String| {
+        let (upstream, asked) = (upstream.clone(), asked.clone());
+        async move {
+            let question = body.contains("limit=\"1\"");
+            if question && asked.fetch_add(1, std::sync::atomic::Ordering::Relaxed) == 1 {
+                return (axum::http::StatusCode::BAD_REQUEST, "flaky".to_owned());
+            }
+            let answer = reqwest::Client::new().post(&upstream).body(body).send().await.unwrap();
+            (axum::http::StatusCode::OK, answer.text().await.unwrap())
+        }
+    };
+    let url = crate::testkit::serve(axum::Router::new().fallback(forward)).await;
+    let tv = crate::trafikverket::Trafikverket::new(&url, "key", "umstieg-test").unwrap();
+    let mut stations = Stations::default();
+    let origin = stations.intern(Sighting { name: "Göteborg C", position: Some(GOTEBORG), ..Sighting::default() });
+    let destination = stations.intern(Sighting { name: "Karlshamn", position: Some(KARLSHAMN), ..Sighting::default() });
+    let corridor = HashMap::from([(origin, (at("06:00"), at("07:00"))), (destination, (at("06:30"), at("11:00")))]);
+    let (mut discovered, mut warnings) = (Vec::new(), Vec::new());
+    let found =
+        swedish(&tv, &unused_motis(), &mut stations, &corridor, (origin, destination), &mut discovered, &mut warnings)
+            .await;
+
+    let mut labels: Vec<&str> = found.trips.iter().map(|(t, ..)| t.label.as_str()).collect();
+    labels.sort_unstable();
+    // The corridor's boards' runs, without Emmaboda's own (7200).
+    assert_eq!(labels, ["Krösatågen 7100", "SJ Regional 319", "Öresundståg 1060"]);
+    let mut covered: Vec<&str> = found.coverage.iter().map(|(i, _)| stations.list[i.0].name.as_str()).collect();
+    covered.sort_unstable();
+    assert_eq!(covered, ["Göteborg C", "Karlshamn"]);
+    assert!(!found.from_transitous);
+    assert!(warnings.iter().any(|w| w.starts_with("Trafikverket's horizon:")), "{warnings:?}");
 }
 
 // Origin: bug — without DB credentials EFA and Transitous copies of one train stayed two trips, 699f662 (PR #24, Flourish finding 6006); data invented

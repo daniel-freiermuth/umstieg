@@ -441,16 +441,27 @@ pub struct TvRun {
 pub const TV_DATE: &str = "2026-10-24T00:00:00.000+02:00";
 
 /// What the Trafikverket stand-in knows, and the requests it answered
-/// ("stations", "board G", "runs 319,1036").
+/// ("stations", "published 2026-10-24", "board G", "runs 319,1036").
 pub struct TvWorld {
     pub stations: Vec<TvStation>,
     pub runs: Vec<TvRun>,
+    /// The last day published ("2026-10-24"); `None`: every day, if any run.
+    pub last_published: Option<&'static str>,
     pub log: std::sync::Mutex<Vec<String>>,
 }
 
 impl TvWorld {
     pub fn new(stations: Vec<TvStation>, runs: Vec<TvRun>) -> std::sync::Arc<Self> {
-        std::sync::Arc::new(Self { stations, runs, log: std::sync::Mutex::new(Vec::new()) })
+        Self::published_until(stations, runs, None)
+    }
+
+    /// A world whose runs are published up to `last` ("2026-10-24") only.
+    pub fn published_until(
+        stations: Vec<TvStation>,
+        runs: Vec<TvRun>,
+        last: Option<&'static str>,
+    ) -> std::sync::Arc<Self> {
+        std::sync::Arc::new(Self { stations, runs, last_published: last, log: std::sync::Mutex::new(Vec::new()) })
     }
 
     pub fn log(&self) -> Vec<String> {
@@ -508,7 +519,12 @@ async fn tv_answer(axum::extract::State(world): axum::extract::State<std::sync::
     let span = tv_values(&body, "AdvertisedTimeAtLocation");
     let parse = |k: usize| span.get(k).and_then(|t| t.parse::<Timestamp>().ok());
     let (from, until) = (parse(0), parse(1));
-    if idents.is_empty() {
+    // Whether a day is published (runs starting on it, none asked by
+    // number): a world with runs has published every day up to its last.
+    let published = tv_values(&body, "ScheduledDepartureDateTime").into_iter().next().filter(|_| idents.is_empty());
+    if let Some(day) = &published {
+        note(format!("published {}", day.get(..10).unwrap_or_default()));
+    } else if idents.is_empty() {
         note(format!("board {}", signature.clone().unwrap_or_default()));
     } else {
         note(format!("runs {}", idents.join(",")));
@@ -516,14 +532,14 @@ async fn tv_answer(axum::extract::State(world): axum::extract::State<std::sync::
     let announcements: Vec<serde_json::Value> = world
         .announcements()
         .into_iter()
-        .filter(|(run, sig, _, t)| {
-            if idents.is_empty() {
+        .filter(|(run, sig, _, t)| match &published {
+            Some(day) => world.last_published.is_none_or(|last| day.get(..10).is_some_and(|d| d <= last)),
+            None if idents.is_empty() => {
                 signature.as_deref() == Some(*sig)
                     && from.is_none_or(|f| t.planned >= f)
                     && until.is_none_or(|u| t.planned < u)
-            } else {
-                idents.iter().any(|i| i == run.ident)
             }
+            None => idents.iter().any(|i| i == run.ident),
         })
         .map(|(run, sig, activity, t)| {
             let mut a = serde_json::json!({
@@ -548,4 +564,51 @@ async fn tv_answer(axum::extract::State(world): axum::extract::State<std::sync::
 /// Serves `world` as Trafikverket's API; returns its URL. The key is "key".
 pub async fn serve_trafikverket(world: &std::sync::Arc<TvWorld>) -> String {
     serve(axum::Router::new().fallback(tv_answer).with_state(world.clone())).await
+}
+
+/// Serves recorded answers of Trafikverket's API: the station list as it
+/// came, and `announcements` (an answer's) for every board, run and
+/// publication query, filtered as the API would. Returns its URL.
+pub async fn serve_recorded_trafikverket(stations: &'static str, announcements: &str) -> String {
+    let answer: serde_json::Value = serde_json::from_str(announcements).unwrap_or_else(|e| panic!("recording: {e}"));
+    let all = answer["RESPONSE"]["RESULT"][0]["TrainAnnouncement"].as_array().cloned().unwrap_or_default();
+    let all = std::sync::Arc::new(all);
+    let respond = move |body: String| {
+        let all = all.clone();
+        async move {
+            if body.contains("objecttype=\"TrainStation\"") {
+                return stations.to_owned();
+            }
+            let field = |a: &serde_json::Value, name: &str| a[name].as_str().unwrap_or_default().to_owned();
+            let instant = |s: &str| s.parse::<Timestamp>().ok();
+            let idents = tv_values(&body, "AdvertisedTrainIdent");
+            let dates = tv_values(&body, "ScheduledDepartureDateTime");
+            let signature = tv_values(&body, "LocationSignature").into_iter().next();
+            let span: Vec<Option<Timestamp>> =
+                tv_values(&body, "AdvertisedTimeAtLocation").iter().map(|t| instant(t)).collect();
+            let (from, until) = (span.first().copied().flatten(), span.get(1).copied().flatten());
+            let mut found: Vec<serde_json::Value> = all
+                .iter()
+                .filter(|a| {
+                    let at = instant(&field(a, "AdvertisedTimeAtLocation"));
+                    if !idents.is_empty() {
+                        let run = (field(a, "AdvertisedTrainIdent"), field(a, "ScheduledDepartureDateTime"));
+                        idents.iter().zip(&dates).any(|(i, d)| (i, d) == (&run.0, &run.1))
+                    } else if let Some(sig) = &signature {
+                        field(a, "LocationSignature") == *sig
+                            && from.is_none_or(|f| at.is_some_and(|t| t >= f))
+                            && until.is_none_or(|u| at.is_some_and(|t| t < u))
+                    } else {
+                        dates.iter().any(|d| field(a, "ScheduledDepartureDateTime").get(..10) == d.get(..10))
+                    }
+                })
+                .cloned()
+                .collect();
+            if body.contains("limit=\"1\"") {
+                found.truncate(1);
+            }
+            serde_json::json!({ "RESPONSE": { "RESULT": [{ "TrainAnnouncement": found }] } }).to_string()
+        }
+    };
+    serve(axum::Router::new().fallback(respond)).await
 }
