@@ -118,7 +118,9 @@ stations, the requests sent, and where the data comes from.
 The mouse wheel zooms around the pointer (`Shift`: time only, `Alt`: height
 only), dragging pans, two fingers on a touch screen zoom (spread sideways:
 time, up and down: height), double-click or "Reset zoom" shows everything
-again.
+again. While zooming or panning, the drawing is only moved (station names
+hidden while the heights scale, nothing hovered); it is drawn anew, names
+placed again, once the wheel has been still for 150 ms or the drag ends.
 
 On a wide screen (from 900 px) the panel with the list stands left of the
 plot, at 30 % of the width. Drag the divider between them to resize (or
