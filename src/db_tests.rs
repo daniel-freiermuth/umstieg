@@ -924,3 +924,21 @@ async fn a_quota_wait_says_how_long_it_has_left() {
     paced.await.unwrap();
     assert_eq!(db.waiting(), None);
 }
+
+#[tokio::test]
+async fn a_board_abroad_lists_its_trains_but_covers_none() {
+    // Kolding st's plan for 7 Dec 2026, 08:00, recorded 6 Dec: RJ 383 and IC
+    // 5755, DB's own trains only. DSB's ICs calling there that hour aren't
+    // on it, so it mustn't say which long-distance trains call.
+    let fake = Arc::new(Fake::default());
+    fake.on("/plan/8601318/261207/08", 200, include_str!("../testdata/db/plan_8601318_261207_08.xml"));
+    let db = client(&fake).await;
+    let hour = utc(2026, 12, 7, 7, 0);
+    let (visits, coverage) = db.visits("8601318", &[hour], &|_, _| {}).await.unwrap();
+    let mut labels: Vec<String> = visits.iter().map(Visit::label).collect();
+    labels.sort_unstable();
+    assert_eq!(labels, ["IC 5755", "RJ 383"]);
+    for class in ProductClass::ALL {
+        assert!(!coverage.covers(utc(2026, 12, 7, 7, 30), class), "{class:?}");
+    }
+}
