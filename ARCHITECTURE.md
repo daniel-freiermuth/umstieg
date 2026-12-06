@@ -712,6 +712,30 @@ On load the page asks for `bestConnections` with no needs (`plot.ts`,
 `listed`). On a click the picks narrow it as above; `Esc` or a click on the
 background clears picks and selection.
 
+The link holds the picks, the selection and the metric
+(`web/permalink.ts`): one `pick` per pick in their order, a JSON array of
+its kind, station, time (UTC, to the millisecond on a wait), then train
+and where and when it is left (a stretch differs between metrics where a
+stop has no height in one), or walk's end (a station's row has no time); a station is its name, or
+where another station shares it, [name, n], which of them (1 for the first
+in the plot's order), in picks and selection alike; `select`
+the selected connection's trains and walks, each with where and when it
+starts and ends; `metric` the heights' id unless the plot's own. A station
+without a height in a metric has no row there and no stops on its lines,
+and switching the metric keeps such picks (`atHeights`), so on load each
+pick is looked up at the link's metric, then at the others in turn, and
+all are shown at the link's. Named by names and times, not by the plot data's
+indices, which a search run again (the server keeps the last 20) may
+number differently. `plot.ts` rewrites the link (`replaceState`, as the
+switch does) whenever the picks, the selection or the metric change
+(`pin`, `choose`, the metric's select).
+On load each pick is looked up among the drawn lines by its station and
+time and kept if its key is the same (`linkedPick`); the selection waits
+(`linked`) for the list it belongs to, the picks' (`withBest`) or without
+picks the best overall (`askList`), and is selected if listed there. What
+isn't found is dropped, and the link with it. The server's job key
+ignores `pick`, `select` and `metric` (`serve.rs::PAGE_ONLY`).
+
 ### The worker (`web/search.worker.ts`)
 
 The searches run in a Web Worker, so the page stays responsive however

@@ -19,6 +19,7 @@
     "layout.ts",
     "links.ts",
     "model.ts",
+    "permalink.ts",
     "picks.ts",
     "raptor.ts",
     "reach.ts",
