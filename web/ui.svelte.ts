@@ -2,6 +2,8 @@
 // (plot.ts): Svelte state, so the components follow every change. The
 // components call back into the script through `PanelActions`.
 
+import type { Card, Entry } from "./cards";
+
 /** The ⓘ card's content: the zone, the chosen height's meaning, what the search did. */
 export interface Legend {
   tz: string;
@@ -15,9 +17,11 @@ export interface PanelPick {
   id: string;
   info: string;
 }
-/** A listed connection: `i` is its index in the page's connections. */
+/** A listed connection, as a card: `i` is its index in the page's connections. */
 export interface ListRow {
   i: number;
+  card: Card;
+  /** The connection as text ("09:21 CET → 12:41 CET  3h20  1×  min 14m" and its route), for screen readers. */
   header: string;
   route: string;
   /** Found through the picks, not among the best overall. */
@@ -25,19 +29,25 @@ export interface ListRow {
   /** A change is missed (by up to the limit): it works only if a train waits. */
   missed: boolean;
 }
-/** The selected connection with its fallbacks per change. */
+/** A fallback of a change: the line ("18:35 CET FlixBus N161 → 20:25 CET Würzburg Hbf") and when it lands. */
+export interface FallbackLine {
+  line: string;
+  arrive: string;
+}
+/** The selected connection: its card, its timeline, and its fallbacks per change. */
 export interface Selected {
-  header: string;
-  /** One line per ride, the buffers on their own lines. */
-  route: string;
+  /** Its index in the page's connections (its trains hovered are emphasised in the plot). */
+  i: number;
+  card: Card;
+  timeline: Entry[];
   /** How many the list has, to go back to; none shown below two. */
   all: number;
   /**
-   * Per change, where and what to do if missed ("• line · arrive …"), those
-   * missing a change under their label; null while they are being found, or
-   * if that failed.
+   * Per change, in order, what to do if it is missed: those making every
+   * change, then those missing one (under `Panel.missedLabel`); null while
+   * they are being found, or if that failed.
    */
-  changes: { at: string; fallbacks: { text: string; label: boolean }[] }[] | null;
+  changes: { fallbacks: FallbackLine[]; missed: FallbackLine[] }[] | null;
   /** Why finding the fallbacks failed, if it did: selecting the connection again asks again. */
   failed: string | null;
 }
@@ -48,7 +58,7 @@ export interface Panel {
   busy: boolean;
   picks: PanelPick[];
   rows: ListRow[];
-  /** Above the first connection missing a change. */
+  /** Above the connections missing a change (the divider's accessible name) and a change's fallbacks missing one. */
   missedLabel: string;
   /** Listed connections beyond the rows shown. */
   more: number;
@@ -59,7 +69,10 @@ export interface Panel {
 /** What the panel's clicks and hovers do. */
 export interface PanelActions {
   unpick: (id: string) => void;
-  preview: (i: number | null) => void;
+  /** Hovering a connection previews it in the plot; hovering one of its trains (`trip`) emphasises that train too. */
+  preview: (i: number | null, trip?: number) => void;
+  /** Hovering a train of the selected connection emphasises it, without previewing anything (null: none). */
+  selectedTrip: (trip: number | null) => void;
   select: (i: number) => void;
   back: () => void;
   /** The switch flipped: the list, the picks' and the fallbacks found again as it says. */

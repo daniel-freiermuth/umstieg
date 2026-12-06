@@ -148,9 +148,11 @@ async function load(): Promise<void> {
   await import("./plot");
 }
 const title = (): string => screen.getByRole("heading", { level: 2 }).textContent;
-const rows = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>(".candidate")];
+const rows = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>("button.connection")];
 const busy = (): string | null => document.querySelector(".panel")?.getAttribute("aria-busy") ?? null;
-const fallbacks = (): string[] => [...document.querySelectorAll(".change")].map((c) => c.textContent.trim());
+/** Where the selection's fallbacks go: the search's state, else each change's fallbacks. */
+const fallbacks = (): string[] =>
+  [...document.querySelectorAll(".status, .change .fallbacks")].map((c) => c.textContent.trim());
 const asked = (kind: string): number => worker.asked.filter((k) => k === kind).length;
 const named = (): string[] => [...document.querySelectorAll("#plot > svg .station-name")].map((t) => t.textContent);
 /** The rows without a name: their areas in the band at the axis (a named row's is `.named`). */
@@ -215,15 +217,15 @@ test("loaded with the panel over the whole width, the panel lists, selects and s
   expect(busy()).toBe("false");
   const [first] = rows();
   if (!first) throw new Error("nothing listed");
-  expect(first.textContent).toMatch(/^09:18 CET → 10:37 CET {2}1h19 {2}1× {2}min 33m/);
+  expect(first.querySelector(".top")?.textContent.replace(/\s+/g, " ").trim()).toBe(
+    "09:18 → 10:37 CET 1h19 1 change min 33m",
+  );
   await fireEvent.click(first);
   expect(title()).toBe("Selected connection");
   await waitFor(() => {
     expect(fallbacks()).not.toEqual(["Finding the fallbacks…"]);
   });
-  expect(fallbacks()).toEqual([
-    expect.stringMatching(/^If the change at Mannheim, Hauptbahnhof is missed:\s+• 10:48 CET S1 \(38117\)/),
-  ]);
+  expect(fallbacks()).toEqual([expect.stringMatching(/^If missed:\s*10:48 CET S1 \(38117\)/)]);
   // Not drawn (the ⓘ card's line samples are the plot element's too).
   expect(document.querySelector("#plot > svg")).toBeNull();
 
@@ -235,6 +237,96 @@ test("loaded with the panel over the whole width, the panel lists, selects and s
     expect(document.querySelectorAll("#plot > svg .overlay .strong").length).toBeGreaterThan(0);
   });
   expect(document.querySelectorAll("#plot > svg .fallback polyline").length).toBeGreaterThan(0);
+});
+
+// Origin: recorded — Worms Hbf → Heidelberg Hbf, Sat 5 Dec 2026 09:00, Transitous + EFA + DB, searched 5 Dec 2026 (testdata/web/plot-worms-heidelberg.json); feature — the best connections as cards (this commit, PR #159)
+test("a card hovered previews its connection in the plot; one of its trains hovered is emphasised there too", async () => {
+  room = { width: 800, height: 500 };
+  await load();
+  await waitFor(() => {
+    expect(title()).toBe("58 best connections");
+  });
+  const [first] = rows();
+  const block = first?.querySelector(".block");
+  if (!first || !block) throw new Error("nothing listed");
+  const emphasised = (): number => document.querySelectorAll("#plot > svg .hover-piece").length;
+  await fireEvent.pointerEnter(first, { pointerType: "mouse" });
+  expect(document.querySelectorAll("#plot > svg .overlay .strong").length).toBeGreaterThan(0);
+  expect(emphasised()).toBe(0);
+  // The first card's first train: one stretch of the connection.
+  await fireEvent.pointerEnter(block, { pointerType: "mouse" });
+  expect(emphasised()).toBe(1);
+  await fireEvent.pointerLeave(block, { pointerType: "mouse" });
+  expect(emphasised()).toBe(0);
+  await fireEvent.pointerLeave(first, { pointerType: "mouse" });
+  expect(document.querySelectorAll("#plot > svg .overlay .strong").length).toBe(0);
+});
+
+// Origin: review — of PR #159, fixed in this commit, on the recorded Worms Hbf → Heidelberg Hbf plot (testdata/web/plot-worms-heidelberg.json): hovering a train of the selected connection set
+// the preview to the selection and left it there, so after "back" the former
+// selection stayed drawn strongly as if hovered.
+test("a train of the selection hovered is emphasised; once left and back to the list, nothing stays previewed", async () => {
+  room = { width: 800, height: 500 };
+  await load();
+  await waitFor(() => {
+    expect(title()).toBe("58 best connections");
+  });
+  const [first] = rows();
+  if (!first) throw new Error("nothing listed");
+  await fireEvent.click(first);
+  expect(title()).toBe("Selected connection");
+  const leg = document.querySelector(".timeline .leg");
+  if (!leg) throw new Error("no timeline");
+  const emphasised = (): number => document.querySelectorAll("#plot > svg .hover-piece").length;
+  await fireEvent.pointerEnter(leg, { pointerType: "mouse" });
+  expect(emphasised()).toBe(1);
+  await fireEvent.pointerLeave(leg, { pointerType: "mouse" });
+  expect(emphasised()).toBe(0);
+  await fireEvent.click(screen.getByRole("button", { name: "← all 58 connections" }));
+  expect(title()).toBe("58 best connections");
+  expect(document.querySelectorAll("#plot > svg .overlay .strong").length).toBe(0);
+});
+
+// Origin: review — of PR #159, fixed in this commit, on the recorded Worms Hbf → Heidelberg Hbf plot: a train hovered in the selection's timeline
+// stayed emphasised when the picks' answer selected another connection
+// (pinAfter): the timeline's rows are reused for the new connection's legs,
+// without a pointerleave, so the old train was drawn in the new selection,
+// the wrong one or nothing for the leg under the pointer.
+test("a train of the selection hovered while the picks are searched goes when their answer selects another connection", async () => {
+  room = { width: 800, height: 500 };
+  await load();
+  await waitFor(() => {
+    expect(title()).toBe("58 best connections");
+  });
+  const station = (name: string): Element => {
+    const found = [...document.querySelectorAll("#plot > svg .station-name")].find((t) => t.textContent === name);
+    if (!found) throw new Error(`${name} not drawn`);
+    return found;
+  };
+  await fireEvent.click(station("Hofheim, Bahnhof"));
+  await fireEvent.click(station("Frankenthal, Hauptbahnhof"));
+  await waitFor(() => {
+    expect(title()).toBe("3 best connections pass all 2");
+  });
+  // 09:20 → 13:16: RB63, S5, S6 to Mannheim Hbf, S3 to Heidelberg.
+  const s3 = rows().find((r) => r.textContent.includes("→ 13:16 CET"));
+  if (!s3) throw new Error("09:20 → 13:16 not listed");
+  await fireEvent.click(s3);
+  // Neuostheim picked; while its search runs, the first train (RB63) hovered.
+  worker.holding.add("picks");
+  await fireEvent.click(station("Neuostheim"));
+  const legs = (): string[] => [...document.querySelectorAll(".timeline .leg")].map((l) => l.textContent);
+  const [leg] = document.querySelectorAll(".timeline .leg");
+  if (!leg) throw new Error("no timeline");
+  await fireEvent.pointerEnter(leg, { pointerType: "mouse" });
+  expect(hovered()).toBe(1);
+  // The one left: RB63, S5, S6, then the RNV 5 from Mannheim Hbf.
+  release("picks");
+  await waitFor(() => {
+    expect(legs()[3]).toMatch(/^12:18 Mannheim, Hauptbahnhof RNV 5/);
+  });
+  expect(title()).toBe("Selected connection");
+  expect(hovered()).toBe(0);
 });
 
 // Origin: recorded — Worms Hbf → Heidelberg Hbf, Sat 5 Dec 2026 09:00, Transitous + EFA + DB, searched 5 Dec 2026 (testdata/web/plot-worms-heidelberg.json); feature 88c72cd (PR #155)
@@ -312,9 +404,7 @@ test("the fallbacks' search failing says so where they would be; back to the lis
   if (!again) throw new Error("nothing listed");
   await fireEvent.click(again);
   await waitFor(() => {
-    expect(fallbacks()).toEqual([
-      expect.stringMatching(/^If the change at Mannheim, Hauptbahnhof is missed:\s+• 10:48 CET S1 \(38117\)/),
-    ]);
+    expect(fallbacks()).toEqual([expect.stringMatching(/^If missed:\s*10:48 CET S1 \(38117\)/)]);
   });
   expect(asked("fallbacks")).toBe(2);
   expect(busy()).toBe("false");
@@ -409,9 +499,7 @@ test("a connection selected, its fallbacks found while the picks' search runs sh
 
   release("detail");
   await waitFor(() => {
-    expect(fallbacks()).toEqual([
-      expect.stringMatching(/^If the change at Mannheim, Hauptbahnhof is missed:\s+• 10:48 CET S1 \(38117\)/),
-    ]);
+    expect(fallbacks()).toEqual([expect.stringMatching(/^If missed:\s*10:48 CET S1 \(38117\)/)]);
   });
   // The picks' search still runs.
   expect(busy()).toBe("true");
@@ -455,7 +543,7 @@ test("picks leaving one connection, its fallbacks failing: picking again asks ag
   await waitFor(() => {
     expect(fallbacks()).toHaveLength(3);
   });
-  for (const change of fallbacks()) expect(change).toMatch(/^If the change at .* is missed:/);
+  for (const change of fallbacks()) expect(change).toMatch(/^If missed:/);
   expect(title()).toBe("Selected connection");
   expect(asked("fallbacks")).toBe(2);
 });
@@ -1093,7 +1181,9 @@ const restrictions = (): HTMLInputElement =>
   screen.getByRole<HTMLInputElement>("checkbox", { name: "Respect boarding/alighting restrictions" });
 
 // Review of PR #157 (comment 4810759307): the panel kept the fallbacks found
-// before a flip, one of them a train passengers may not use there.
+// before a flip, one of them a train passengers may not use there. Test added
+// 1b4f4cc; its fallbacks read from the selection's timeline (one change, its
+// fallbacks "If missed:" under it, without bullets) by the cards (this commit, PR #159).
 test("a connection selected, flipping the switch shows its fallbacks found anew, both ways", async () => {
   await loadAltona(searchLink);
   await waitFor(() => {
@@ -1108,13 +1198,13 @@ test("a connection selected, flipping the switch shows its fallbacks found anew,
     expect(fallbacks()).not.toEqual(["Finding the fallbacks…"]);
   });
   const kept = fallbacks();
-  expect(kept).toEqual([expect.stringMatching(/^If the change at Hamburg Hbf is missed:/)]);
+  expect(kept).toEqual([expect.stringMatching(/^If missed:/)]);
   expect(kept.join()).not.toMatch(/ICE/);
 
   // Off: the ICE 683 from Hamburg Hbf, left at Harburg, is one; the list is the 49.
   await fireEvent.click(restrictions());
   await waitFor(() => {
-    expect(fallbacks().join()).toMatch(/• 17:01 CET ICE 683 → 17:11 CET Hamburg Bf\. Harburg/);
+    expect(fallbacks().join()).toMatch(/17:01 CET ICE 683 → 17:11 CET Hamburg Bf\. Harburg/);
   });
   expect(title()).toBe("Selected connection");
   await waitFor(() => {

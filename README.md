@@ -151,22 +151,37 @@ away from the goal goes up (e.g. København → Malmö on the way to Göteborg).
 
 ### The list
 
-The panel lists the best connections, feasible ones first, each by
-departure; hovering one previews it, clicking selects it. A connection reads,
-e.g.:
+The panel lists the best connections as cards, feasible ones first, each by
+departure; hovering a card previews the connection in the plot, hovering one
+of its trains emphasises that train too, clicking selects it. A card shows
+departure → arrival, the duration, the number of changes ("direct" without
+one) and the worst buffer ("min 14m"; amber with ⚠ below Min transfer, red
+"missed 2m ✗" for a change the times, planned or live, miss by that much).
+Under that, a bar of the journey from departure to arrival: each train a
+block coloured by its type of service (long-distance, regional, S-Bahn and
+U-Bahn, tram and bus; from the train's name) and labelled with its name or
+category if that fits, its own colour from the plot as a line under it;
+each change a thin line with its buffer under it, the tightest coloured like
+the worst buffer; walks dotted. Hovering a block names the train and its
+times. Last, the change stations ("via …"). Screen readers get each
+connection as text:
 
 ```
 09:21 CET → 12:41 CET  3h20  1×  min 14m
 09:21 CET ICE 1067 → 11:03 CET Stuttgart Hbf ‖14m‖ 11:17 CET ICE 593 → 12:41 CET Augsburg Hbf
 ```
 
-`‖14m‖` is the buffer at a change, `⚠` marks buffers below Min transfer,
-`‖missed 2m✗‖` a change the times (planned or live) miss by that much:
-Missed by lists those too, since a train may still wait or delays shift.
-They come after all feasible ones, under "Only if a train waits", and their
-fallbacks show what still works. Of connections alike in departure, arrival,
-changes and worst buffer (the same trains, changing at another station) the
-list shows one; a pick of the other finds that.
+Missed by lists connections with missed changes too, since a train may still
+wait or delays shift. They come after all feasible ones, below a thin divider
+("Only if a train waits" for screen readers), and their fallbacks show what
+still works. Of connections alike in departure, arrival, changes and worst
+buffer (the same trains, changing at another station) the list shows one; a
+pick of the other finds that. A selected connection keeps its card and adds
+a timeline: each train with its departure and station, its name and where it
+goes, its arrival and station; between two trains the change with its buffer
+and, under it, its fallbacks, those missing a change last under "Only if a
+train waits". A time in another zone than the arrival's (a night train across
+a clock change) carries its zone, as the card's departure does.
 
 Some trains may not be boarded or left at some stops: an ICE leaving Hamburg
 southwards takes no passengers from Hamburg Hbf to Hamburg-Harburg, and

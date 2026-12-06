@@ -4,6 +4,19 @@ What changed and why, newest first. How things work now is in
 [ARCHITECTURE.md](ARCHITECTURE.md); this file keeps what they replaced and
 what that cost. Numbers are as measured at the time.
 
+## Unreleased: the best connections as cards
+
+The panel listed each connection as two lines of text (header, then route
+with `‖14m‖` buffers), the missed ones under an "Only if a train waits"
+heading, a selection as the same text a ride per line. Now each is a card
+(times, duration, change and worst-buffer chips, a bar of its trains
+coloured by type of service on its own time scale, the trains' plot colours
+under it, the changes' buffers, the change stations), the missed ones below
+a divider, a selection a timeline with each change's fallbacks under it (a
+time in another zone than the arrival's with its zone, as on the card);
+hovering a train on a card emphasises it in the plot. The texts stay for
+screen readers.
+
 ## Unreleased: boarding and alighting restrictions
 
 December 2026.
