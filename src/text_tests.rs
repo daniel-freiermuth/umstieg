@@ -12,6 +12,7 @@ fn zone(name: &str) -> TimeZone {
     TimeZone::get(name).unwrap()
 }
 
+// Origin: feature — times shown in the user's zone with abbreviation, 46dc9e0 (PR #1); data invented
 #[test]
 fn clock_is_in_the_zone_with_its_abbreviation_and_dst() {
     let utc = |m, d, h, mi| UTC.to_timestamp(date(2026, m, d).at(h, mi, 0, 0)).unwrap();
@@ -31,6 +32,7 @@ fn clock_is_in_the_zone_with_its_abbreviation_and_dst() {
     }
 }
 
+// Origin: feature — moments carry their date in the zone, 027e6bb (PR #148); data invented
 #[test]
 fn a_moment_has_its_date_in_the_zone_and_a_clock_from_a_day_only_when_it_differs() {
     let utc = |m, d, h, mi| UTC.to_timestamp(date(2026, m, d).at(h, mi, 0, 0)).unwrap();
@@ -57,6 +59,7 @@ fn a_moment_has_its_date_in_the_zone_and_a_clock_from_a_day_only_when_it_differs
     }
 }
 
+// Origin: feature — duration formatting, aac781a (exhaustive tests commit, no PR); data invented
 #[test]
 fn duration_switches_to_hours_at_sixty_minutes_and_keeps_the_sign() {
     let cases = [
@@ -78,6 +81,7 @@ fn duration_switches_to_hours_at_sixty_minutes_and_keeps_the_sign() {
     assert_eq!(duration(SignedDuration::from_secs(-59)), "0m");
 }
 
+// Origin: feature — actual time with delay sign, aac781a (exhaustive tests commit, no PR); data invented
 #[test]
 fn timed_shows_the_actual_time_and_the_delay_sign() {
     let cases = [("", "--:--"), ("09:02", "09:02 UTC"), ("09:02+5", "09:07 UTC (+5)"), ("09:02-2", "09:00 UTC (-2)")];

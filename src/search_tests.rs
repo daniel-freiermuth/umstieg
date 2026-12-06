@@ -19,6 +19,7 @@ fn utc(y: i16, mo: i8, d: i8, h: i8, mi: i8) -> Timestamp {
     UTC.to_timestamp(date(y, mo, d).at(h, mi, 0, 0)).unwrap()
 }
 
+// Origin: feature — date/time formats read in the given zone, aac781a (exhaustive tests, no PR); data invented
 #[test]
 fn formats_are_read_in_the_given_zone() {
     // 2026-10-24 10:00 UTC is 12:00 in Berlin (CEST, +2).
@@ -36,6 +37,7 @@ fn formats_are_read_in_the_given_zone() {
     }
 }
 
+// Origin: feature — today's date taken in the zone, aac781a (exhaustive tests, no PR); data invented
 #[test]
 fn today_is_the_date_in_the_zone_not_in_utc() {
     // 23:30 UTC on the 24th is already the 25th in Berlin.
@@ -44,6 +46,7 @@ fn today_is_the_date_in_the_zone_not_in_utc() {
     assert_eq!(parse_time_in(Some("09:00"), UTC, now).unwrap(), utc(2026, 10, 24, 9, 0));
 }
 
+// Origin: feature — missing or empty time means now, aac781a (exhaustive tests, no PR); data invented
 #[test]
 fn missing_or_empty_is_now() {
     let now = utc(2026, 10, 24, 10, 7);
@@ -51,6 +54,7 @@ fn missing_or_empty_is_now() {
     assert_eq!(parse_time_in(Some(""), &berlin(), now).unwrap(), now);
 }
 
+// Origin: feature — DST gap rejected, repeated hour takes the first, aac781a (exhaustive tests, no PR); data invented
 #[test]
 fn dst_gap_is_an_error_and_the_repeated_hour_takes_the_first() {
     let now = utc(2026, 10, 24, 10, 0);
@@ -61,6 +65,7 @@ fn dst_gap_is_an_error_and_the_repeated_hour_takes_the_first() {
     assert_eq!(parse_time_in(Some("2026-10-25 02:30"), &berlin(), now).unwrap(), utc(2026, 10, 25, 0, 30));
 }
 
+// Origin: bug — "now" in the repeated autumn hour dated an hour off, 96c9197 (PR #45, Flourish finding 6313); data invented
 #[test]
 fn now_in_the_repeated_hour_is_dated_as_that_moment() {
     let args = search_args(&["A", "C", "--time-zone", "Europe/Berlin"]);
@@ -73,6 +78,7 @@ fn now_in_the_repeated_hour_is_dated_as_that_moment() {
 }
 
 /// The error names the field as the form shows it ("Time"): the page has no `--at`.
+// Origin: bug — form error named `--at` instead of the field, 13e5952 (PR #145); data invented
 #[test]
 fn invalid_input_is_an_error_naming_the_field_and_the_formats() {
     let now = utc(2026, 10, 24, 10, 0);
@@ -83,6 +89,7 @@ fn invalid_input_is_an_error_naming_the_field_and_the_formats() {
     }
 }
 
+// Origin: mutant — kills surviving mutants of `Endpoints::user_agent` (afbfda2, no PR); data invented
 #[test]
 fn the_user_agent_names_umstieg_its_version_and_the_contact() {
     let endpoints = Endpoints {
@@ -96,6 +103,7 @@ fn the_user_agent_names_umstieg_its_version_and_the_contact() {
     assert_eq!(endpoints.user_agent(), format!("umstieg/{} (mailto:me@example.org)", env!("CARGO_PKG_VERSION")));
 }
 
+// Origin: mutant — kills surviving mutants of `extra_time` (afbfda2, no PR); data invented
 #[test]
 fn extra_hours_become_whole_seconds_none_if_negative() {
     assert_eq!(extra_time(1.5).unwrap(), SignedDuration::from_mins(90));
@@ -104,6 +112,7 @@ fn extra_hours_become_whole_seconds_none_if_negative() {
     assert_eq!(extra_time(277_777_777.0).unwrap(), SignedDuration::from_secs(999_999_997_200));
 }
 
+// Origin: mutant — kills surviving mutants of `extra_time`'s range check (afbfda2, no PR); data invented
 #[test]
 fn extra_hours_out_of_range_are_an_error() {
     let at_the_limit: f64 = 1e12 / 3600.0;
@@ -128,6 +137,7 @@ fn search_args(argv: &[&str]) -> SearchArgs {
     parsed(argv).unwrap()
 }
 
+// Origin: feature — out-of-range options rejected by clap ranges instead of overflowing, e51b80d (no-panic refactor, no PR); data invented
 #[test]
 fn out_of_range_options_are_rejected_instead_of_overflowing() {
     let cases = [
@@ -151,6 +161,7 @@ fn out_of_range_options_are_rejected_instead_of_overflowing() {
     assert_eq!((search.min_transfer, search.extra_hours, search.missed_by), (10080, 168.0, 0));
 }
 
+// Origin: feature — --time-zone takes IANA zone names only, 46dc9e0 (PR #1); data real (tzdb names)
 #[test]
 fn the_time_zone_is_a_zone_name() {
     let zone = search_args(&["A", "C", "--time-zone", "Asia/Kolkata"]).time_zone.unwrap();
@@ -164,6 +175,7 @@ fn the_time_zone_is_a_zone_name() {
     }
 }
 
+// Origin: bug — legacy zone names (Asia/Calcutta) missing from Debian/Ubuntu tzdb, ec9e379 (PR #116, Flourish finding 8400); data real (tzdb)
 #[test]
 fn names_the_system_tzdb_lacks_come_from_the_bundled_one() {
     if testkit::in_child() {
@@ -182,6 +194,7 @@ fn names_the_system_tzdb_lacks_come_from_the_bundled_one() {
     testkit::rerun_with_env(test, &[("TZDIR", tzdir.path().as_os_str())]);
 }
 
+// Origin: feature — machine zone from TZ, else the system's, 46dc9e0 (PR #1); data real (tzdb)
 #[test]
 fn the_machine_zone_is_tz_else_the_system_s() {
     const EXPECT: &str = "UMSTIEG_TEST_EXPECT";
@@ -209,6 +222,7 @@ fn the_machine_zone_is_tz_else_the_system_s() {
     }
 }
 
+// Origin: bug — TZ naming a zone the system tzdb lacks failed every search, 6a605bc (PR #132, Flourish finding 9012); data real (tzdb)
 #[test]
 fn a_tz_name_the_system_tzdb_lacks_comes_from_the_bundled_one() {
     const EXPECT: &str = "UMSTIEG_TEST_EXPECT";
@@ -232,6 +246,7 @@ fn a_tz_name_the_system_tzdb_lacks_comes_from_the_bundled_one() {
     }
 }
 
+// Origin: bug — /etc/localtime link to a zone the system tzdb lacks failed every search, 6a605bc (PR #132, Flourish finding 9012); data real (tzdb)
 #[test]
 fn a_localtime_link_to_a_name_the_system_tzdb_lacks_comes_from_the_bundled_one() {
     const EXPECT: &str = "UMSTIEG_TEST_EXPECT";
@@ -259,6 +274,7 @@ fn a_localtime_link_to_a_name_the_system_tzdb_lacks_comes_from_the_bundled_one()
     with(Some("Europe/Kiev"), "Europe/Kiev");
 }
 
+// Origin: bug — /etc/localtime a copy, not a link, left the zone unnamed, 43aa454 (PR #134, Flourish finding 9043); data real (tzdb, testdata/localtime)
 #[test]
 fn with_tz_unset_etc_timezone_names_the_zone_of_the_localtime_copy() {
     const EXPECT: &str = "UMSTIEG_TEST_EXPECT";
@@ -434,6 +450,7 @@ fn drawn_rides(outcome: &Outcome) -> Vec<String> {
 /// one visited, so it counts, and the box ends an hour after it. IC 4, the
 /// earliest arrival never passing a station twice, is later than that and
 /// isn't drawn.
+// Origin: feature — time box built on the earliest arrival, 027e6bb (PR #148); data invented
 #[test]
 fn the_earliest_arrival_may_come_back_to_a_stop_it_passed_cancelled() {
     let mut b = Builder::new();
@@ -455,6 +472,7 @@ fn the_earliest_arrival_may_come_back_to_a_stop_it_passed_cancelled() {
 /// tolerance: the box itself the page finds its connections in. The earliest
 /// arrival and the latest departure miss no change where one such connection
 /// exists (RE 3, not RE 2 missed by a minute).
+// Origin: feature — subtitle names time, box basis and tolerance, 027e6bb (PR #148); data invented
 #[test]
 fn the_subtitle_names_the_time_what_the_box_is_built_on_and_the_tolerance() {
     let tt = || {
@@ -474,6 +492,7 @@ fn the_subtitle_names_the_time_what_the_box_is_built_on_and_the_tolerance() {
     );
 }
 
+// Origin: feature — no-connection report says when the planner's first leaves, 7e041db (no PR); data invented
 #[test]
 fn without_a_connection_the_report_says_when_the_planners_first_leaves() {
     // The bus arrives after the time given: nothing gets there by then.
@@ -491,6 +510,7 @@ fn without_a_connection_the_report_says_when_the_planners_first_leaves() {
     assert!(matches!(added[..], [line] if line.contains("18:26") && line.contains("19:09")), "{told}");
 }
 
+// Origin: feature — picked via ids pair up with via names, 8c732f6 (no PR); data invented
 #[test]
 fn via_ids_pair_up_with_the_vias_if_given() {
     let check = |argv: &[&str]| check_via_ids(&search_args(argv)).map_err(|e| e.to_string());
@@ -504,6 +524,7 @@ fn via_ids_pair_up_with_the_vias_if_given() {
     assert_eq!(check(&["A", "B", "--via-id", "c"]), Err("--via-id: one per --via (1 for 0)".to_owned()));
 }
 
+// Origin: feature — progress at least every few seconds, 15283f3 (no PR); data invented
 #[tokio::test(start_paused = true)]
 async fn slow_work_reports_progress_while_it_runs() {
     let said = std::sync::Mutex::new(Vec::new());
@@ -522,6 +543,7 @@ async fn slow_work_reports_progress_while_it_runs() {
     assert_eq!(super::ticking(async { 7 }, &events, || panic!("asked")).await, 7);
 }
 
+// Origin: feature — progress counts requests per service, 15283f3 (no PR); data invented
 #[test]
 fn progress_counts_the_requests_per_service_asked() {
     let motis = crate::motis::Motis::new("http://unused.test", "t").unwrap();
@@ -541,6 +563,7 @@ fn progress_counts_the_requests_per_service_asked() {
     );
 }
 
+// Origin: recorded — Göteborg C/Karlshamn departures, SJ, 2026-10-30 (testdata/sj/departures.json); added with SJ source 776d177
 #[tokio::test]
 async fn sj_adds_rough_routes_only_through_sweden_and_its_failures_are_warnings() {
     use axum::routing::{get, post};
@@ -591,6 +614,7 @@ async fn sj_adds_rough_routes_only_through_sweden_and_its_failures_are_warnings(
 /// known from DB boards at A and C only, gets its stop at B (09:00), and
 /// changing there to RB 3 (09:10) is drawn, as the page offers it: the network
 /// is found on the completed timetable.
+// Origin: bug — change at a stop filled in from Transitous after the search not drawn, 30421c0 (PR #144); data invented
 #[tokio::test]
 async fn changes_at_stops_filled_in_after_the_search_count() {
     let mut b = Builder::new();
@@ -635,6 +659,7 @@ async fn changes_at_stops_filled_in_after_the_search_count() {
 }
 
 /// The network drawn holds the connections and their changes' fallbacks.
+// Origin: feature — drawn network holds the changes' fallbacks, 71076a5 (no PR); data invented
 #[test]
 fn the_drawn_network_holds_the_fallbacks_too() {
     let mut b = Builder::new();

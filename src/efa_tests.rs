@@ -23,6 +23,7 @@ fn names(places: &[Place]) -> Vec<&str> {
     places.iter().map(|p| p.name.as_str()).collect()
 }
 
+// Origin: feature — DHIDs from DELFI stop ids, aac781a; data real (stop ids from the recorded Transitous answers)
 #[test]
 fn dhids_from_delfi_stop_ids() {
     let cases = [
@@ -40,6 +41,7 @@ fn dhids_from_delfi_stop_ids() {
     }
 }
 
+// Origin: feature — EFA product classes map to MOTIS modes, aac781a; data invented
 #[test]
 fn product_classes_map_to_motis_modes() {
     let cases = [
@@ -68,6 +70,7 @@ fn product_classes_map_to_motis_modes() {
     }
 }
 
+// Origin: recorded — Bad Dürkheim → Mannheim Hbf, VRN EFA trip request, 2026-10-24 (testdata/efa/trips_bad_duerkheim.json, aac781a)
 #[test]
 fn journeys_become_itineraries() {
     let all = itineraries(TRIPS);
@@ -119,7 +122,7 @@ fn journeys_become_itineraries() {
 /// of it, both at the same minutes at the five stops before.
 #[tokio::test]
 async fn efa_s_line_from_kvv_and_db_data_is_one_trip() {
-    // Origin: recorded — Karlsruhe Durlacher Tor → Pforzheim Hbf, 3 Dec 2026 from 07:00 and from 07:20, EFA (vrn.de), queried 2 Dec 2026.
+    // Origin: recorded — Karlsruhe Durlacher Tor → Pforzheim Hbf, 3 Dec 2026 from 07:00 and from 07:20, EFA (vrn.de), queried 2 Dec 2026; test added cce845d (PR #150).
     let mut all = itineraries(include_str!("../testdata/efa/trips_durlacher_tor_0700.json"));
     all.extend(itineraries(include_str!("../testdata/efa/trips_durlacher_tor_0720.json")));
     let ids: Vec<_> = all.iter().filter_map(|i| i.legs[0].trip_id.as_deref()).collect();
@@ -150,7 +153,7 @@ async fn efa_s_line_from_kvv_and_db_data_is_one_trip() {
 /// RNV 7 are both at Ludwigshafen Wittelsbachplatz at 07:56.
 #[tokio::test]
 async fn trams_from_efa_and_transitous_are_one_trip_each() {
-    // Origin: recorded — Bad Dürkheim Bahnhof → Mannheim Paradeplatz, 3 Dec 2026 from 07:00, EFA (vrn.de) and Transitous, queried 2 Dec 2026.
+    // Origin: recorded — Bad Dürkheim Bahnhof → Mannheim Paradeplatz, 3 Dec 2026 from 07:00, EFA (vrn.de) and Transitous, queried 2 Dec 2026; test added 1dd916f (PR #150).
     let built = timetables(
         include_str!("../testdata/efa/trips_bad_duerkheim_mannheim.json"),
         include_str!("../testdata/motis/plan_bad_duerkheim_mannheim.json"),
@@ -182,7 +185,7 @@ async fn trams_from_efa_and_transitous_are_one_trip_each() {
 /// Bus `vrn:08007:b:H:j26`; Transitous: TRAM and BUS).
 #[tokio::test]
 async fn line_7s_tram_and_night_bus_stay_apart() {
-    // Origin: recorded — Mannheim Paradeplatz → Vogelstang, 3 Dec 2026 from 23:25, EFA (vrn.de) and Transitous, queried 2 Dec 2026.
+    // Origin: recorded — Mannheim Paradeplatz → Vogelstang, 3 Dec 2026 from 23:25, EFA (vrn.de) and Transitous, queried 2 Dec 2026; test added 1dd916f (PR #150).
     let built = timetables(
         include_str!("../testdata/efa/trips_paradeplatz_vogelstang.json"),
         include_str!("../testdata/motis/plan_paradeplatz_vogelstang.json"),
@@ -224,7 +227,7 @@ async fn line_7s_tram_and_night_bus_stay_apart() {
 /// Hauptbahnhof after the RNV 3 (two itineraries recorded, one trip id).
 #[tokio::test]
 async fn a_tram_boarded_at_the_second_stop_of_a_station_is_one_trip() {
-    // Origin: recorded — Mannheim Wasserturm → Oggersheim Comeniusstr., 7 Dec 2026 from 17:00, EFA (vrn.de) and Transitous, queried 5 Dec 2026.
+    // Origin: recorded — Mannheim Wasserturm → Oggersheim Comeniusstr., 7 Dec 2026 from 17:00, EFA (vrn.de) and Transitous, queried 5 Dec 2026; test added 1dd916f (PR #150).
     let built = timetables(
         include_str!("../testdata/efa/trips_wasserturm_oggersheim.json"),
         include_str!("../testdata/motis/plan_wasserturm_oggersheim.json"),
@@ -251,7 +254,7 @@ async fn a_tram_boarded_at_the_second_stop_of_a_station_is_one_trip() {
 /// board it at Schloss instead of Universität.
 #[tokio::test]
 async fn a_tram_boarded_at_the_second_stop_of_a_station_its_copy_passes_is_one_trip() {
-    // Origin: review — a copy boarding at the second stop of one station, hunter review on PR #150; data invented: the recording of 2 Dec 2026 with Transitous's RNV 7 (1800026) boarding at Schloss.
+    // Origin: review — a copy boarding at the second stop of one station, 1dd916f (hunter review on PR #150); data invented: the recording of 2 Dec 2026 with Transitous's RNV 7 (1800026) boarding at Schloss.
     let mut plan: serde_json::Value =
         serde_json::from_str(include_str!("../testdata/motis/plan_bad_duerkheim_mannheim.json")).unwrap();
     let rnv7 = &mut plan["itineraries"][1]["legs"][2];
@@ -283,7 +286,7 @@ async fn a_tram_boarded_at_the_second_stop_of_a_station_its_copy_passes_is_one_t
 /// 3100031).
 #[tokio::test]
 async fn trams_half_a_minute_apart_in_efa_and_transitous_are_one_trip_each() {
-    // Origin: recorded — Chemnitz Roter Turm → Theaterplatz, 5 Dec 2026 from 15:00, EFA (vrn.de) and Transitous, queried 5 Dec 2026.
+    // Origin: recorded — Chemnitz Roter Turm → Theaterplatz, 5 Dec 2026 from 15:00, EFA (vrn.de) and Transitous, queried 5 Dec 2026; test added 1dd916f (PR #150).
     let built = timetables(
         include_str!("../testdata/efa/trips_roter_turm_theaterplatz.json"),
         include_str!("../testdata/motis/plan_roter_turm_theaterplatz.json"),
@@ -320,7 +323,7 @@ async fn trams_half_a_minute_apart_in_efa_and_transitous_are_one_trip_each() {
 /// board (AVG, `f="D"`: no product class, numbered).
 #[tokio::test]
 async fn s5_runs_a_minute_apart_are_one_trip_each() {
-    // Origin: recorded — Karlsruhe-Durlach → Karlsruhe Marktplatz, 3 Dec 2026 from 07:12, EFA (vrn.de), Transitous and DB Timetables, queried 2 Dec 2026.
+    // Origin: recorded — Karlsruhe-Durlach → Karlsruhe Marktplatz, 3 Dec 2026 from 07:12, EFA (vrn.de), Transitous and DB Timetables, queried 2 Dec 2026; test added 3e9c1ab (PR #150).
     let built = timetables(
         include_str!("../testdata/efa/trips_durlach_marktplatz.json"),
         include_str!("../testdata/motis/plan_durlach_marktplatz.json"),
@@ -408,6 +411,7 @@ fn journey(legs: &[(i64, Option<&str>, Option<&str>, serde_json::Value)]) -> Str
     json!({ "journeys": [{ "legs": legs }] }).to_string()
 }
 
+// Origin: feature — walks without times follow the previous leg, aac781a; data invented
 #[test]
 fn walks_without_times_follow_the_previous_leg() {
     let text = journey(&[
@@ -423,6 +427,7 @@ fn walks_without_times_follow_the_previous_leg() {
     assert!(legs[1].trip_id.is_none() && legs[3].trip_id.is_none());
 }
 
+// Origin: feature — journeys without usable transit are dropped, aac781a; data invented
 #[test]
 fn journeys_without_usable_transit_are_dropped() {
     let cases = [
@@ -436,6 +441,7 @@ fn journeys_without_usable_transit_are_dropped() {
     }
 }
 
+// Origin: feature — no panic paths: overlong walks drop the journey, e51b80d; data invented
 #[test]
 fn walks_too_long_for_any_date_drop_the_journey() {
     for duration in [i64::MAX, 1_000_000_000_000_000] {
@@ -447,6 +453,7 @@ fn walks_too_long_for_any_date_drop_the_journey() {
     }
 }
 
+// Origin: feature — runs told apart by their scheduled day in Germany, aac781a; data invented
 #[test]
 fn runs_are_told_apart_by_scheduled_day_in_germany() {
     let at_time = |planned: &str, estimated: &str| {
@@ -464,6 +471,7 @@ fn runs_are_told_apart_by_scheduled_day_in_germany() {
     assert_eq!(at_time("2026-10-24T22:05:00Z", "2026-10-24T22:05:00Z"), "efa:line:7:20261025");
 }
 
+// Origin: bug — VRN files ICE 273 under class "Zug" with a bare number, 08a75d8; data invented (ICE 273 observed in VRN EFA, the other cases hand-made)
 #[test]
 fn trains_are_labelled_with_the_category_in_their_name() {
     // (product class, name, number) → (label, DB class).
@@ -490,6 +498,7 @@ fn trains_are_labelled_with_the_category_in_their_name() {
     }
 }
 
+// Origin: feature — unusable coordinates are dropped, aac781a (platforms dropped e5a0505, PR #140); data invented
 #[test]
 fn places_drop_unusable_coordinates() {
     let text = journey(&[(
@@ -530,6 +539,7 @@ async fn client(answers: &[(u16, &str)]) -> (Efa, Arc<Fake>) {
     (Efa::new(&format!("{base}/vrn/"), "umstieg-test").unwrap(), fake)
 }
 
+// Origin: feature — trips asked in German local time and cached, aac781a; data real (testdata/efa/trips_bad_duerkheim.json)
 #[tokio::test]
 async fn trips_are_asked_in_german_local_time_and_cached() {
     let (efa, fake) = client(&[(200, TRIPS)]).await;
@@ -556,6 +566,7 @@ async fn trips_are_asked_in_german_local_time_and_cached() {
     assert_eq!(efa.request_count(), 2);
 }
 
+// Origin: feature — failures are retried then reported, aac781a; data invented
 #[tokio::test]
 async fn failures_are_retried_then_reported() {
     let (efa, fake) = client(&[(500, "busy"), (503, "busy"), (200, r#"{"version":"10","systemMessages":[]}"#)]).await;
@@ -572,6 +583,7 @@ async fn failures_are_retried_then_reported() {
     assert!(format!("{error:#}").contains("decoding"), "{error:#}");
 }
 
+// Origin: feature — progress sketch draws EFA trains, d6caa8b (PR #115); data real (testdata/efa/trips_bad_duerkheim.json)
 #[tokio::test]
 async fn trips_draw_their_trains() {
     let (efa, _) = client(&[(200, TRIPS)]).await;

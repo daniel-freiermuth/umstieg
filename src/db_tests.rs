@@ -82,6 +82,7 @@ fn by_label(visits: &[Visit]) -> HashMap<String, &Visit> {
 
 // ---- parsing ----
 
+// Origin: recorded — Mannheim Hbf plan board 24 Oct 2026 08:00, DB Timetables (testdata/db/plan_8000244_261024_08.xml); test added aac781a
 #[test]
 fn plan_board_parses_trains_times_and_paths() {
     let visits = parse_visits(PLAN).unwrap();
@@ -121,6 +122,7 @@ fn plan_board_parses_trains_times_and_paths() {
     assert_eq!((ece.class, ece.number), (Some(ProductClass::LongDistance), Some(151)));
 }
 
+// Origin: bug — FlixTrain labelled "FLX 1236" and classed long distance, 220a4c6 (straight to main, no PR; Flourish finding 6141, its bug fixed in PR #9); data invented
 #[test]
 fn trains_without_class_or_with_a_bare_line_number_get_category_labels() {
     let board = |tl: &str, line: &str| {
@@ -148,6 +150,7 @@ fn trains_without_class_or_with_a_bare_line_number_get_category_labels() {
     assert_eq!(unknown.class, None);
 }
 
+// Origin: feature — planned vs changed event data, aac781a; data invented
 #[test]
 fn events_distinguish_planned_and_changed_data() {
     let doc = roxmltree::Document::parse(
@@ -177,6 +180,7 @@ fn events_distinguish_planned_and_changed_data() {
     assert_eq!(bare.path(), Vec::<String>::new());
 }
 
+// Origin: feature — Berlin local times across DST, aac781a; data invented
 #[test]
 fn times_are_berlin_local_across_daylight_saving_changes() {
     let cases = [
@@ -198,6 +202,7 @@ fn times_are_berlin_local_across_daylight_saving_changes() {
     }
 }
 
+// Origin: feature — Berlin local hour slots, aac781a; data invented
 #[test]
 fn hour_slots_are_berlin_local_hours() {
     let cases = [
@@ -215,6 +220,7 @@ fn hour_slots_are_berlin_local_hours() {
     }
 }
 
+// Origin: feature — merging plan and changes, aac781a; data invented
 #[test]
 fn merging_a_change_keeps_the_plan_and_applies_live_data() {
     let mut plan = Visit {
@@ -267,6 +273,7 @@ fn merging_a_change_keeps_the_plan_and_applies_live_data() {
     assert_eq!(event.path(), ["Kassel"]);
 }
 
+// Origin: feature — label precedence, aac781a; data invented
 #[test]
 fn labels_prefer_line_then_category() {
     let visit = |line: Option<&str>, category: Option<&str>, number: Option<u32>| Visit {
@@ -287,6 +294,7 @@ fn labels_prefer_line_then_category() {
 
 // ---- station names ----
 
+// Origin: feature — station search pattern order, aac781a; data invented
 #[test]
 fn station_patterns_try_db_spellings_first() {
     let cases: [(&str, Option<&str>, &[&str]); 11] = [
@@ -320,6 +328,7 @@ fn station_patterns_try_db_spellings_first() {
     }
 }
 
+// Origin: feature — spelling folding, aac781a; data invented
 #[test]
 fn fold_makes_spellings_comparable() {
     let cases = [
@@ -340,6 +349,7 @@ fn fold_makes_spellings_comparable() {
     }
 }
 
+// Origin: bug — one station, one name (Landskrona St./Landskrona station two rows; coach stop naming Malmö C), 1dbb6e3; data real (station names from Rejseplanen/Entur/SJ)
 #[test]
 fn station_keys_match_the_names_feeds_give_one_station() {
     let same = [
@@ -372,6 +382,7 @@ fn station_keys_match_the_names_feeds_give_one_station() {
     }
 }
 
+// Origin: feature — same-place rule, aac781a; data invented
 #[test]
 fn same_place_needs_the_first_word() {
     let cases = [
@@ -394,6 +405,7 @@ fn same_place_needs_the_first_word() {
     }
 }
 
+// Origin: feature — EVA numbers in stop ids, aac781a; data invented
 #[test]
 fn eva_numbers_in_stop_ids() {
     let cases = [
@@ -415,6 +427,7 @@ fn eva_numbers_in_stop_ids() {
     }
 }
 
+// Origin: feature — rail EVA shape, aac781a; data invented
 #[test]
 fn rail_evas_have_seven_digits_starting_with_8() {
     let cases = [
@@ -431,6 +444,7 @@ fn rail_evas_have_seven_digits_starting_with_8() {
     }
 }
 
+// Origin: feature — URL encoding, aac781a; data invented
 #[test]
 fn urlencode_keeps_names_in_one_path_segment() {
     let cases = [
@@ -445,6 +459,7 @@ fn urlencode_keeps_names_in_one_path_segment() {
     }
 }
 
+// Origin: feature — rail-only station search answers, aac781a; data invented
 #[test]
 fn station_search_answers_keep_rail_stations_only() {
     let xml = stations_xml(&[("Altona Bahnhof (McDonald), Hamburg", "210303"), ("Hamburg-Altona", "8002553")]);
@@ -454,6 +469,7 @@ fn station_search_answers_keep_rail_stations_only() {
     assert!(parse_stations("<stations><station").is_err());
 }
 
+// Origin: feature — station cache line format, aac781a; data invented
 #[test]
 fn station_cache_lines() {
     let text = "Jungfernstieg\t\t\n\
@@ -474,6 +490,7 @@ fn station_cache_lines() {
 
 // ---- client ----
 
+// Origin: feature — exact-name resolve, aac781a; data invented
 #[tokio::test]
 async fn resolve_prefers_the_exact_name() {
     let fake = Arc::new(Fake::default());
@@ -484,6 +501,7 @@ async fn resolve_prefers_the_exact_name() {
     assert_eq!(fake.log(), ["/station/Fulda"]);
 }
 
+// Origin: feature — same-place resolve fallback, aac781a; data invented
 #[tokio::test]
 async fn resolve_falls_back_to_the_same_place_skipping_bus_stops_and_other_places() {
     let fake = Arc::new(Fake::default());
@@ -497,6 +515,7 @@ async fn resolve_falls_back_to_the_same_place_skipping_bus_stops_and_other_place
     assert_eq!(station.eva, "8000998");
 }
 
+// Origin: bug — stations got replacement bus stops' EVA numbers (Padborg/Kolding; RJ 385 9 min late at Hamburg-Altona), c3817dc (PR #126); data real (Nykøbing F names/EVAs from DB station search)
 #[tokio::test]
 async fn resolve_takes_the_station_the_stop_ids_eva_names_whatever_its_name() {
     let fake = Arc::new(Fake::default());
@@ -511,6 +530,7 @@ async fn resolve_takes_the_station_the_stop_ids_eva_names_whatever_its_name() {
     assert_eq!(fake.log(), ["/station/8600551"]);
 }
 
+// Origin: bug — Padborg St. resolved to its replacement bus stop, c3817dc (PR #126); data real (DB station search for Padborg)
 #[tokio::test]
 async fn resolve_prefers_the_station_under_another_spelling_to_a_bus_stop_named_like_it() {
     let fake = Arc::new(Fake::default());
@@ -526,6 +546,7 @@ async fn resolve_prefers_the_station_under_another_spelling_to_a_bus_stop_named_
     assert_eq!((station.eva.as_str(), station.name.as_str()), ("8601899", "Padborg st"));
 }
 
+// Origin: bug — Padborg St. resolve with a failing later pattern, c3817dc (PR #126); data invented (real names, simulated failure)
 #[tokio::test]
 async fn a_later_pattern_failing_keeps_the_station_of_the_same_place_found_before_uncached() {
     let fake = Arc::new(Fake::default());
@@ -546,6 +567,7 @@ async fn a_later_pattern_failing_keeps_the_station_of_the_same_place_found_befor
     assert_eq!(again.eva, "8601899");
 }
 
+// Origin: feature — resolve pattern order, aac781a; data invented
 #[tokio::test]
 async fn resolve_tries_patterns_in_order_starting_with_the_embedded_eva() {
     let fake = Arc::new(Fake::default());
@@ -565,6 +587,7 @@ async fn resolve_tries_patterns_in_order_starting_with_the_embedded_eva() {
     assert_eq!(log.last().map(String::as_str), Some("/station/8600626"), "the EVA alone is enough");
 }
 
+// Origin: feature — disk cache of lookups, aac781a; data invented
 #[tokio::test]
 async fn resolve_caches_hits_and_misses_on_disk() {
     let fake = Arc::new(Fake::default());
@@ -587,6 +610,7 @@ async fn resolve_caches_hits_and_misses_on_disk() {
     assert_eq!(again.request_count(), 0);
 }
 
+// Origin: feature — failed lookups uncached, aac781a; data invented
 #[tokio::test]
 async fn failed_lookups_are_not_cached() {
     let fake = Arc::new(Fake::default());
@@ -601,6 +625,7 @@ async fn failed_lookups_are_not_cached() {
     assert_eq!(db.resolve("Pannenstadt", None).await.unwrap().map(|s| s.eva), Some("8000902".to_owned()));
 }
 
+// Origin: feature — 429 retry, aac781a; data invented
 #[tokio::test]
 async fn too_many_requests_is_retried() {
     let fake = Arc::new(Fake::default());
@@ -611,6 +636,7 @@ async fn too_many_requests_is_retried() {
     assert_eq!(db.request_count(), 2);
 }
 
+// Origin: feature — client errors and 404, aac781a; data invented
 #[tokio::test]
 async fn client_errors_fail_at_once_and_404_means_no_data() {
     let fake = Arc::new(Fake::default());
@@ -631,6 +657,7 @@ async fn client_errors_fail_at_once_and_404_means_no_data() {
     assert!(wrong.get("/plan/8000905/261024/08").await.is_err());
 }
 
+// Origin: feature — transport error retry, aac781a; data invented
 #[tokio::test]
 async fn transport_errors_are_retried() {
     let (base, accepted) = testkit::serve_dropping(1, "200 OK", "<timetable/>").await;
@@ -644,6 +671,7 @@ async fn transport_errors_are_retried() {
     assert_eq!(db.request_count(), MAX_ATTEMPTS as usize);
 }
 
+// Origin: recorded — Mannheim Hbf board 24 Oct 2026 08:00, DB Timetables (testdata/db/plan_8000244_261024_08.xml, fchg_8000244.xml); test added aac781a
 #[tokio::test]
 async fn visits_apply_live_changes_to_the_planned_board() {
     let fake = Arc::new(Fake::default());
@@ -689,6 +717,7 @@ async fn visits_apply_live_changes_to_the_planned_board() {
     }
 }
 
+// Origin: feature — each hour's board reported as it comes for the progress sketch, d6caa8b (PR #115); data real (recorded Mannheim Hbf board, testdata/db)
 #[tokio::test]
 async fn each_hours_board_is_seen_as_it_comes_with_live_changes() {
     let fake = Arc::new(Fake::default());
@@ -710,6 +739,7 @@ async fn each_hours_board_is_seen_as_it_comes_with_live_changes() {
     );
 }
 
+// Origin: mutant — kills surviving mutant in Db::visits' dropping of number-less changes for unknown trains (afbfda2); data invented
 #[tokio::test]
 async fn changes_without_train_data_for_unknown_trains_are_dropped_even_within_the_hours() {
     let fake = Arc::new(Fake::default());
@@ -724,6 +754,7 @@ async fn changes_without_train_data_for_unknown_trains_are_dropped_even_within_t
     assert_eq!(labels, ["ICE 9998"], "no number: not a train to ride");
 }
 
+// Origin: mutant — kills surviving mutant in Db::pace quota per minute (afbfda2); data invented
 #[tokio::test(start_paused = true)]
 async fn requests_keep_to_the_quota_per_minute() {
     let db = Db::new("http://unused.test", Credentials { client_id: "id".to_owned(), api_key: "key".to_owned() }, "t")
@@ -746,6 +777,7 @@ async fn requests_keep_to_the_quota_per_minute() {
     assert_eq!(db.waiting(), None, "not waiting once a request went out");
 }
 
+// Origin: feature — added trains only within asked hours, aac781a; data real (recorded fchg_8000244.xml)
 #[tokio::test]
 async fn added_trains_only_within_the_asked_hours() {
     let fake = Arc::new(Fake::default());
@@ -763,6 +795,7 @@ async fn added_trains_only_within_the_asked_hours() {
     assert!(visits.is_empty());
 }
 
+// Origin: feature — plan disk cache, changes once per client, aac781a; data real (recorded Mannheim Hbf board)
 #[tokio::test]
 async fn plans_are_cached_on_disk_changes_fetched_once_per_client() {
     let fake = Arc::new(Fake::default());
@@ -785,6 +818,7 @@ async fn plans_are_cached_on_disk_changes_fetched_once_per_client() {
     assert_eq!(by_label(&visits)["ICE 591"].arrival.as_ref().unwrap().changed, Some(at("06:42")));
 }
 
+// Origin: bug — unwritable disk cache failed the request, test added 873a66a (no PR), fix e84229e (PR #3, Flourish finding 6007); data real (recorded Mannheim Hbf board)
 #[tokio::test]
 async fn an_unwritable_cache_still_answers() {
     // A file where the cache directory should be: storing answers fails.
@@ -805,6 +839,7 @@ async fn an_unwritable_cache_still_answers() {
     assert_eq!(fake.count("/plan/8000913/261024/08"), 1, "the board is still kept in memory");
 }
 
+// Origin: feature — concurrent cache writes, aac781a; data invented
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn concurrent_lookups_leave_one_intact_cache_line_each() {
     let fake = Arc::new(Fake::default());
@@ -832,6 +867,7 @@ async fn concurrent_lookups_leave_one_intact_cache_line_each() {
     }
 }
 
+// Origin: feature — quota wait reported in progress, 15283f3; data invented
 #[tokio::test(start_paused = true)]
 async fn a_quota_wait_says_how_long_it_has_left() {
     let db = Arc::new(

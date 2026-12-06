@@ -10,6 +10,7 @@ const TEMPLATE: Page = Page {
     script: "const marker = '/*__DATA__*/';",
 };
 
+// Origin: feature — page template placeholders, aac781a (exhaustive tests commit, no PR); data invented
 #[test]
 fn data_fills_the_first_data_placeholder_and_the_script_the_first_script_placeholder() {
     let page = TEMPLATE.render(&json!({"a": 1})).unwrap();
@@ -20,6 +21,7 @@ fn data_fills_the_first_data_placeholder_and_the_script_the_first_script_placeho
     );
 }
 
+// Origin: feature — embedded data cannot break out of its script, aac781a (exhaustive tests commit, no PR); data invented
 #[test]
 fn data_text_survives_verbatim_and_cannot_break_out_of_its_script() {
     let page = Page {
@@ -46,6 +48,7 @@ fn data_text_survives_verbatim_and_cannot_break_out_of_its_script() {
     }
 }
 
+// Origin: feature — real templates embed data before their script, aac781a (exhaustive tests commit, no PR); data invented
 #[test]
 fn real_templates_embed_data_before_their_script() {
     for (page, id) in [(PLOT, "data"), (FORM, "spec")] {
@@ -59,6 +62,7 @@ fn real_templates_embed_data_before_their_script() {
     }
 }
 
+// Origin: feature — one shared look for every page, f9dca0f (no PR); data invented
 #[test]
 fn every_page_gets_the_shared_look_once_and_data_cannot_ask_for_it() {
     let data = json!({ "name": "<!--__HEAD__--> <!--__BRAND__-->" });

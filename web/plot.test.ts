@@ -9,7 +9,7 @@
 // running the same searches (search.ts, lanes.ts' Desk) in the page's
 // thread; a search the test says fails throws, which a browser reports as
 // the worker's "error" event unless the worker catches it.
-// Origin: review of PR #155 (the shell in Svelte), findings 1 (the panel
+// Origin: review — the shell in Svelte, 88c72cd (PR #155), findings 1 (the panel
 // stayed at "Finding connections…" when the page was loaded with the plot
 // closed) and 2 (a failed search stuck for the whole visit).
 /// <reference types="vite/client" />
@@ -144,6 +144,7 @@ const busy = (): string | null => document.querySelector(".panel")?.getAttribute
 const fallbacks = (): string[] => [...document.querySelectorAll(".change")].map((c) => c.textContent.trim());
 const asked = (kind: string): number => worker.asked.filter((k) => k === kind).length;
 
+// Origin: recorded — Worms Hbf → Heidelberg Hbf, Sat 5 Dec 2026 09:00, Transitous + EFA + DB, searched 5 Dec 2026 (testdata/web/plot-worms-heidelberg.json); feature 88c72cd (PR #155)
 test("loaded with the panel over the whole width, the panel lists, selects and shows fallbacks; opened, the plot draws the selection", async () => {
   // As the panel's › button, End on the divider or a drag past 92 % store it.
   localStorage.setItem("umstieg.split", "1 0.3");
@@ -176,6 +177,7 @@ test("loaded with the panel over the whole width, the panel lists, selects and s
   expect(document.querySelectorAll("#plot > svg .fallback polyline").length).toBeGreaterThan(0);
 });
 
+// Origin: recorded — Worms Hbf → Heidelberg Hbf, Sat 5 Dec 2026 09:00, Transitous + EFA + DB, searched 5 Dec 2026 (testdata/web/plot-worms-heidelberg.json); feature 88c72cd (PR #155)
 test("the list's search failing says so where the list would be, not busy", async () => {
   worker.failing.add("best");
   await load();
@@ -186,7 +188,7 @@ test("the list's search failing says so where the list would be, not busy", asyn
   expect(rows()).toEqual([]);
 });
 
-// Origin: review of PR #155 (hunter): a worker that cannot start gets a
+// Origin: review — 88c72cd (PR #155, hunter): a worker that cannot start gets a
 // plain Event (the HTML standard's "error" for a script that fails to load),
 // which has no message, so the panel read "The search failed: undefined".
 test("the worker failing to start says so where the list would be, not busy", async () => {
@@ -200,7 +202,7 @@ test("the worker failing to start says so where the list would be, not busy", as
   expect(rows()).toEqual([]);
 });
 
-// Origin: review of PR #155 (hunter): with the worker failed to start, a
+// Origin: review — 88c72cd (PR #155, hunter): with the worker failed to start, a
 // pick afterwards asked the dead worker, and the panel said "Finding
 // connections…" (busy) for good.
 test("the worker failed to start, a pick afterwards says the search failed, not busy", async () => {
@@ -227,6 +229,7 @@ test("the worker failed to start, a pick afterwards says the search failed, not 
   expect(rows()).toEqual([]);
 });
 
+// Origin: recorded — Worms Hbf → Heidelberg Hbf, Sat 5 Dec 2026 09:00, Transitous + EFA + DB, searched 5 Dec 2026 (testdata/web/plot-worms-heidelberg.json); feature 88c72cd (PR #155)
 test("the fallbacks' search failing says so where they would be; back to the list, it is there, and selecting again asks again", async () => {
   worker.failing.add("fallbacks");
   await load();
@@ -257,6 +260,7 @@ test("the fallbacks' search failing says so where they would be; back to the lis
   expect(busy()).toBe("false");
 });
 
+// Origin: recorded — Worms Hbf → Heidelberg Hbf, Sat 5 Dec 2026 09:00, Transitous + EFA + DB, searched 5 Dec 2026 (testdata/web/plot-worms-heidelberg.json); feature 88c72cd (PR #155)
 test("the picks' search failing says so where their list would be; picking again asks again", async () => {
   room = { width: 800, height: 500 };
   await load();
@@ -289,7 +293,7 @@ test("the picks' search failing says so where their list would be; picking again
   expect(asked("best")).toBe(3);
 });
 
-// Origin: review of PR #155, round 3: with a connection selected, the picks'
+// Origin: review — 88c72cd (PR #155, round 3): with a connection selected, the picks'
 // failed search kept the selection (kept while the search ran), so the
 // failure never reached the panel.
 test("a connection selected, the picks' search failing says so where their list would be", async () => {
@@ -317,7 +321,7 @@ test("a connection selected, the picks' search failing says so where their list 
   expect(asked("best")).toBe(2);
 });
 
-// Origin: review of PR #155 (hunter): with a connection selected and
+// Origin: review — 88c72cd (PR #155, hunter): with a connection selected and
 // a pick's search still running, the fallbacks that came meanwhile were drawn
 // (37 fallback lines) but the panel stayed at "Finding the fallbacks…".
 test("a connection selected, its fallbacks found while the picks' search runs show at once", async () => {
@@ -360,7 +364,7 @@ test("a connection selected, its fallbacks found while the picks' search runs sh
   expect(fallbacks()).toHaveLength(1);
 });
 
-// Origin: review of PR #155, round 2: a connection selected because the picks
+// Origin: review — 88c72cd (PR #155, round 2): a connection selected because the picks
 // left only it never passed the panel's select, so its failed fallbacks stuck.
 test("picks leaving one connection, its fallbacks failing: picking again asks again", async () => {
   room = { width: 800, height: 500 };
@@ -396,7 +400,7 @@ test("picks leaving one connection, its fallbacks failing: picking again asks ag
   expect(asked("fallbacks")).toBe(2);
 });
 
-// Origin: review of PR #155 (hunter): on touch a tapped station's tooltip and
+// Origin: review — 88c72cd (PR #155, hunter): on touch a tapped station's tooltip and
 // highlight stayed after the tap that picked it and after a selection in the
 // panel ("Selected connection" with the Frankenthal tooltip still up); only a
 // tap on the background ended them, and that cleared the picks and the
@@ -469,6 +473,7 @@ test("on touch, a tap's tooltip and highlight end with the tap that picks, a sel
 
 // The same review: what a tap shows ends with the pick; a mouse's hover stays,
 // as it follows the mouse (the tooltip now says how to remove the pick).
+// Origin: recorded — Worms Hbf → Heidelberg Hbf, Sat 5 Dec 2026 09:00, Transitous + EFA + DB, searched 5 Dec 2026 (testdata/web/plot-worms-heidelberg.json); feature 88c72cd (PR #155)
 test("with a mouse, the hover stays after the click that picks", async () => {
   room = { width: 800, height: 500 };
   await load();

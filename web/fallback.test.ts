@@ -208,7 +208,7 @@ describe("fallbacks", () => {
   test("making every change first, each part the earliest back on plan first, then by landing, changes and buffer", () => {
     // Origin: bug — fallbacks missing a change were ranked in among those that work, and S 3
     // came before RE 7, so the top suggestion could depend on a train waiting; hunter review
-    // round 848 on PR #146; data invented. As the list: those missing a change after, under
+    // round 848 on PR #146, 2910f79; data invented. As the list: those missing a change after, under
     // "Only if a train waits".
     const w = hamburg();
     // RE 13 from Altona as RJ 384 leaves there, for S 3 to miss.
@@ -235,6 +235,7 @@ describe("fallbacks", () => {
     ]);
   });
 
+  // Origin: feature — back on plan, 71076a5 (page fallbacks through picks, no PR); data invented
   test("catching the plan's train counts only before the plan leaves it", () => {
     const w = hamburg();
     const plan = w.plan([
@@ -254,6 +255,7 @@ describe("fallbacks", () => {
     ]);
   });
 
+  // Origin: feature — back on plan, 71076a5 (page fallbacks through picks, no PR); data invented
   test("a plan train caught after the plan left it lands on its own", () => {
     const w = new World("D");
     w.trip("RE 1", [
@@ -290,6 +292,7 @@ describe("fallbacks", () => {
     ]);
   });
 
+  // Origin: feature — no fallback, 71076a5 (page fallbacks through picks, no PR), reworded in 027e6bb (PR #148); data invented
   test("no other connection from there: none", () => {
     const w = new World("D");
     w.trip("RE 1", [
@@ -308,6 +311,7 @@ describe("fallbacks", () => {
     expect(() => w.fallbacks().forChange(plan, 1)).toThrow();
   });
 
+  // Origin: feature — fallbacks within a time box, not a window, 027e6bb (PR #148); data invented
   test("no window: one leaving hours after the missed train is listed when it lands within the tolerance of the earliest from there", () => {
     // From B after 09:00: RE 3 at 09:10 lands first, at 12:00; RE 4 leaves at 11:30, two and a
     // half hours after the missed train, and lands at 12:30, within the hour after; RE 5
@@ -323,6 +327,7 @@ describe("fallbacks", () => {
     ]);
   });
 
+  // Origin: bug — page fallbacks after a walked change, 7ba3377 (PR #52, Flourish finding 6448); data invented
   test("after a change with a walk, fallbacks also leave from where the walk led", () => {
     const w = new World("Ziel");
     w.trip("STR 4", [
@@ -363,6 +368,7 @@ describe("fallbacks", () => {
     ]);
   });
 
+  // Origin: bug — missed walked change lost fallbacks from the arrival station, 8bdde2b (PR #58, Flourish finding 6460); data invented
   test("a missed change with a walk: fallbacks leave where the train arrived from the arrival, where the walk leads after it", () => {
     const w = new World("Ziel");
     w.trip("STR 4", [
@@ -410,6 +416,7 @@ describe("fallbacks", () => {
     ]);
   });
 
+  // Origin: bug — page fallbacks after a walked change, 7ba3377 (PR #52, Flourish finding 6448); data invented
   test("after a change with a walk, fallbacks walk only from where the train arrived", () => {
     // Shown from Zentrum: one walking from Hbf to ZOB or back to Zentrum would be shown as a walk
     // from Zentrum. STR 9 is boarded right at Zentrum, where the train arrived.
@@ -446,6 +453,7 @@ describe("fallbacks", () => {
     ]);
   });
 
+  // Origin: bug — McRAPTOR fallbacks dropped a train boarded right at the departure station, 2910f79 (PR #146); data invented
   test("after a change with a walk, a train boarded right there stays when only a walk from there beats it", () => {
     // From Hbf, walking to W for BUS 5 (09:02 → 10:00) beats RB 6 (09:02 → 10:05), but walks from
     // Hbf aren't shown, and from Zentrum both are out of reach: RB 6 must not go with it.
@@ -469,6 +477,7 @@ describe("fallbacks", () => {
     expect(lines(w, plan)).toEqual([["09:02 Hbf RB 6 → 10:05 Ziel", "10:05"]]);
   });
 
+  // Origin: bug — page fallbacks after a walked change, 7ba3377 (PR #52, Flourish finding 6448); data invented
   test("after a change with a walk, a train calling at both stations is boarded where it calls first", () => {
     const { w, plan } = walkedChange(
       [],
@@ -519,7 +528,7 @@ describe("fallbacks", () => {
 
   test("after a change with a walk, a train only setting down at Zentrum is not there, getting off there is", () => {
     // Origin: bug — a set-down-only stop at the arrival station counted as being there, found in
-    // discussion of the ride-back rule; data invented.
+    // discussion of the ride-back rule, 027e6bb; data invented.
     const setsDown = (...trains: [string, [string, string, string][]][]): [string, string][] => {
       const { w, plan } = walkedChange(
         [["Zentrum", "W", 3]],
@@ -566,7 +575,7 @@ describe("fallbacks", () => {
     ]);
   });
 
-  // Origin: bug — a walked-to copy exempted the first train riding through the arrival station, hunter review round 880 on PR #146; data invented
+  // Origin: bug — a walked-to copy exempted the first train riding through the arrival station, hunter review round 880 on PR #146, 2910f79; data invented
   test("after a change with a walk, a train riding through the arrival is beaten by itself walked to further on", () => {
     const { w, plan } = walkedChange(
       [["Zentrum", "W", 5]],
@@ -583,6 +592,7 @@ describe("fallbacks", () => {
     expect(lines(w, plan).map(([l]) => l)).toEqual(["walk 5m to W 09:40 STR 9 → 10:40 Ziel"]);
   });
 
+  // Origin: bug — page fallbacks after a walked change, 7ba3377 (PR #52, Flourish finding 6448), reworded in 2910f79 (PR #146); data invented
   test("after a change with a walk, a train walked to elsewhere is also boarded at Hbf: two travellers, neither beats the other", () => {
     const bus = (atW: string, atHbf: string, atZiel: string): [string, string][] => {
       const { w, plan } = walkedChange(
@@ -610,6 +620,7 @@ describe("fallbacks", () => {
     ]);
   });
 
+  // Origin: bug — page fallbacks after a walked change, 7ba3377 (PR #52, Flourish finding 6448); data invented
   test("after a change with a walk, riding or walking back for a fallback from Zentrum is no second one", () => {
     const zentrum: [string, [string, string, string][]][] = [
       [
@@ -686,6 +697,7 @@ describe("fallbacks", () => {
     expect(lines(walkedBack.w, walkedBack.plan)).toEqual(expected);
   });
 
+  // Origin: bug — page fallbacks after a walked change, 7ba3377 (PR #52, Flourish finding 6448); data invented
   test("after a change with a walk, riding back to walk on from Zentrum is no second fallback", () => {
     const { w, plan } = walkedChange(
       [["Zentrum", "W", 3]],
@@ -709,7 +721,7 @@ describe("fallbacks", () => {
 
   test("after a change with a walk, riding back to go on as a connection the best from Zentrum beat is no fallback", () => {
     // Origin: bug — a ride back to the arrival station was listed for a continuation the arrival
-    // station's fallbacks beat, hunter review round 864 on PR #146; data invented.
+    // station's fallbacks beat, hunter review round 864 on PR #146, 2910f79; data invented.
     // From Zentrum Y1 + F beats Z1 + F (leaves later, lands with it): R back to Zentrum for Z1 + F
     // goes on as a connection beaten there.
     const { w, plan } = walkedChange(
@@ -749,7 +761,7 @@ describe("fallbacks", () => {
 
   test("after a change with a walk, a fallback from Hbf is not beaten by one from Zentrum where it is elsewhere", () => {
     // Origin: bug — a fallback was compared with the arrival station's fallbacks where it wasn't at
-    // that station, hunter review round 868 on PR #146; data invented.
+    // that station, hunter review round 868 on PR #146, 2910f79; data invented.
     // RE 3 leaves Zentrum later than IC 7 leaves X and lands with it, but who is at Hbf at 09:01 is
     // at Zentrum at 09:09 at the earliest, after RE 3 has left: BUS 5 + IC 7 is theirs.
     const { w, plan } = walkedChange(
@@ -840,7 +852,7 @@ describe("fallbacks", () => {
 
   test("after a change with a walk, riding through Zentrum to go on as a connection beaten there is no fallback", () => {
     // Origin: bug — a fallback was compared with the arrival station's fallbacks where it wasn't at
-    // that station, hunter review round 868 on PR #146; data invented.
+    // that station, hunter review round 868 on PR #146, 2910f79; data invented.
     // From Zentrum BUS 1 beats STR 9 (leaves later, lands with it): RB 8 + STR 9 through Zentrum
     // goes on there as a connection beaten there, and who is at Hbf could ride to Zentrum for BUS 1.
     const { w, plan } = walkedChange(
@@ -874,7 +886,7 @@ describe("fallbacks", () => {
 
   test("after a change with a walk, a train only passing Zentrum doesn't go on from there", () => {
     // Origin: bug — a fallback was dropped for one from a stop its train only passes, hunter
-    // review round 877 on PR #146; data invented.
+    // review round 877 on PR #146, 2910f79; data invented.
     // STR 9 passes Zentrum without stopping (cancelled there): who rides RB 8 + STR 9 can't get
     // off there for BUS 1, and BUS 1 is out of reach from Hbf (the only walk is Zentrum → Hbf).
     const { w, plan } = walkedChange(
@@ -912,7 +924,7 @@ describe("fallbacks", () => {
 
   test("after a change with a walk, the first train riding through Zentrum to go on as a connection beaten there is no fallback", () => {
     // Origin: bug — riding through on the first train was never compared, hunter review round
-    // 877 on PR #146; data invented.
+    // 877 on PR #146, 2910f79; data invented.
     // From Zentrum BUS 1 beats STR 9 (leaves later, lands with it): STR 9 boarded at Hbf goes on
     // there as a connection beaten there, and who is at Hbf could ride to Zentrum for BUS 1.
     const { w, plan } = walkedChange(
@@ -936,6 +948,7 @@ describe("fallbacks", () => {
     expect(lines(w, plan)).toEqual([["09:25 BUS 1 → 10:40 Ziel", "10:40"]]);
   });
 
+  // Origin: bug — page fallbacks after a walked change, 7ba3377 (PR #52, Flourish finding 6448); data invented
   test("after a change with a walk, walking on elsewhere to a train walked to from Zentrum is a fallback of its own", () => {
     const { w, plan } = walkedChange(
       [
@@ -963,6 +976,7 @@ describe("fallbacks", () => {
     ]);
   });
 
+  // Origin: feature — the time box bounds the fallbacks, 027e6bb (PR #148); data invented
   test("after a change with a walk, what leaves Hbf is bounded by the earliest arrival from there, walking first too", () => {
     // From Hbf the earliest walks to W for BUS F (09:40): RE S (11:00) is only walked to from Zentrum.
     const { w, plan } = walkedChange(
@@ -985,6 +999,7 @@ describe("fallbacks", () => {
     expect(lines(w, plan)).toEqual([["walk 8m to Hbf 09:20 RE S → 11:00 Ziel", "11:00"]]);
   });
 
+  // Origin: feature — the time box bounds the fallbacks, 027e6bb (PR #148); data invented
   test("a train boarded where it starts or walked to further on, landing with it: the later departure", () => {
     // From B walking to C for BUS 1 leaves at 10:30; boarding it at B leaves at 09:05 and lands
     // with it.
@@ -1000,6 +1015,7 @@ describe("fallbacks", () => {
     expect(lines(w, plan)).toEqual([["walk 10m to C 10:40 BUS 1 → 10:50 D", "10:50"]]);
   });
 
+  // Origin: feature — the time box bounds the fallbacks, 027e6bb (PR #148); data invented
   test("any number of changes, bounded by the earliest arrival with any number, as the server's", () => {
     // From B the earliest changes four times (09:40) and is listed: fallbacks have no change
     // limit, the criteria prefer fewer. RB 6 (10:20) lands within the hour after it, BUS 1 (10:50)
@@ -1045,7 +1061,7 @@ describe("fallbacks", () => {
 
   test("after a change with a walk, the missed train is no fallback where the plan boards it", () => {
     // Origin: bug — a fallback boarded the missed train itself after a walk change, hunter
-    // review round 858 on PR #146; data invented. STR 9 rides to Hbf, where ICE 1 left at
+    // review round 858 on PR #146, 2910f79; data invented. STR 9 rides to Hbf, where ICE 1 left at
     // 09:00, within missed-by: catching the missed train, not a fallback. Without a walk the
     // way out and back never comes back to the origin; the same rule either way.
     const { w, plan } = walkedChange(
@@ -1070,7 +1086,7 @@ describe("fallbacks", () => {
 
   test("after a change with a walk, the missed train overtaken and boarded further on is a fallback", () => {
     // Origin: bug — a fallback boarded the missed train itself after a walk change, hunter
-    // review round 858 on PR #146; data invented. IC 7 overtakes ICE 1 to Mitte: boarding it
+    // review round 858 on PR #146, 2910f79; data invented. IC 7 overtakes ICE 1 to Mitte: boarding it
     // there is getting back on the plan; STR 9 to it at Hbf, where the plan boards it, isn't.
     const w = new World("Ziel");
     w.trip("STR 4", [
@@ -1102,7 +1118,7 @@ describe("fallbacks", () => {
   test("the missed train caught further on after it left there is no fallback", () => {
     // Origin: bug — S 9 reached C 3 minutes after the missed ICE 1 left there, within missed-by,
     // and boarded it: catching the missed train, listed as a fallback; hunter review round 861 on
-    // PR #146; data invented. Boarded further on only by its departure there: having overtaken it.
+    // PR #146, 2910f79; data invented. Boarded further on only by its departure there: having overtaken it.
     const w = new World("D");
     w.trip("RE 1", [
       ["A", "", "08:00"],
@@ -1122,6 +1138,7 @@ describe("fallbacks", () => {
     expect(lines(w, plan)).toEqual([["09:30 RE 5 → 11:30 D", "11:30"]]);
   });
 
+  // Origin: bug — page fallbacks after a walked change, 7ba3377 (PR #52, Flourish finding 6448), reworded in 2910f79 (PR #146); data invented
   test("after a change with a walk, the same trains changed elsewhere: the one with more time stays", () => {
     // X to S, then Y: boarded at S with 2 minutes, or at T after a walk with 7: as soon there, it beats.
     const { w, plan } = walkedChange(
@@ -1145,6 +1162,7 @@ describe("fallbacks", () => {
     expect(lines(w, plan).map(([l]) => l)).toEqual(["09:10 X → 09:30 S ‖7m walk 3m‖ 09:40 T Y → 10:30 Ziel"]);
   });
 
+  // Origin: feature — fallbacks of a change missed already, 71076a5 (page fallbacks through picks, no PR); data invented
   test("a change missed already (missed-by): fallbacks leave once one is there", () => {
     const w = new World("København");
     w.trip("ICE 2", [
@@ -1171,6 +1189,7 @@ describe("fallbacks", () => {
     expect(lines(w, plan)).toEqual([["12:05 S 1 → 13:20 Schleswig ‖12m‖ 13:32 RJ 384 (back on plan)", "17:00"]]);
   });
 
+  // Origin: feature — fallback candidates shared per station, 71076a5 (page fallbacks through picks, no PR); data invented
   test("the same candidates serve every plan changing there", () => {
     const w = hamburg();
     const shared = w.fallbacks();
@@ -1186,6 +1205,7 @@ describe("fallbacks", () => {
     for (const p of [a, b, a]) expect(shared.forChange(p, 0).map((f) => f.line)).toEqual(lines(w, p).map(([l]) => l));
   });
 
+  // Origin: feature — fallback candidates per station and time, 71076a5 (page fallbacks through picks, no PR); data invented
   test("candidates per station and time: each plan its own", () => {
     const w = hamburg();
     const shared = w.fallbacks();
@@ -1203,6 +1223,7 @@ describe("fallbacks", () => {
     expect(shared.forChange(atAltona, 0).map((f) => f.line)).not.toEqual(first);
   });
 
+  // Origin: bug — fallback search filtered McRAPTOR's front instead of boarding right there, 2910f79 (PR #146); data invented
   test("candidates boarding right there and all of them, from the same station and time: each its own", () => {
     // Hbf from 09:01: where the walked change's next train leaves (RB 6 only) and where RE 8 arrives (all).
     const { w, plan: walked } = walkedChange(
@@ -1239,6 +1260,7 @@ describe("fallbacks", () => {
     expect(lines(w, atHbf)).toEqual([["walk 3m to W 09:05 BUS 5 → 10:00 Ziel", "10:00"]]);
   });
 
+  // Origin: feature — a train is taken where first caught, 71076a5 (page fallbacks through picks, no PR), reworded in 2910f79 (PR #146); data invented
   test("a train is taken where it is first caught: changing to it further on leaves earlier and changes more", () => {
     // T calls at B at 09:30 too: S to C for it is beaten.
     const { w, plan } = missedAtB(
@@ -1261,6 +1283,7 @@ describe("fallbacks", () => {
     expect(lines(w, plan)).toEqual([["09:30 T → 10:30 D", "10:30"]]);
   });
 
+  // Origin: feature — fallback tolerance, 71076a5 (page fallbacks through picks, no PR), reworded in 027e6bb (PR #148); data invented
   test("at most the tolerance later than the earliest arrival from there", () => {
     // X lands first, at 09:40: Y at 10:40 is an hour later, Z at 10:41 a minute past it.
     const { w, plan } = missedAtB(
@@ -1292,6 +1315,7 @@ describe("fallbacks", () => {
     ]);
   });
 
+  // Origin: feature — fallback ranking, 71076a5 (page fallbacks through picks, no PR); data invented
   test("same landing: fewer changes, then the bigger buffer, then the line", () => {
     const { w, plan } = missedAtB(
       [
@@ -1350,8 +1374,9 @@ describe("fallbacks", () => {
     ]);
   });
 
+  // Origin: feature — back on plan, 71076a5 (page fallbacks through picks, no PR); data invented
   test("back on plan on the first train; not where the plan leaves the train as it leaves", () => {
-    // Origin: feature — back on plan as a fallback criterion, decided with the user; data invented.
+    // Origin: feature — back on plan as a fallback criterion, decided with the user, 2910f79; data invented.
     // Plan: RE 1 A→B, RE 2 B→C (missed), T C→X (left at X at 10:00, where it
     // leaves at 10:00), R 4 X→D. T also calls at B at 09:20.
     const w = new World("D");
@@ -1449,7 +1474,7 @@ describe("fallbacks", () => {
   test("back on plan, a route as fast with as many changes doesn't hide it", () => {
     // Origin: bug — the search counted a rejoin's changes and buffer to the destination, the
     // ranking only until it is back on plan, so X 1–3 hid S 4 to ICE 3; hunter review round 792
-    // on PR #146; data invented. Now both count to the destination (two changes, 11:00 each) and
+    // on PR #146, 2910f79; data invented. Now both count to the destination (two changes, 11:00 each) and
     // S 4 to ICE 3 stays by being back on plan (since 09:50), X 1–3 never.
     const w = new World("D");
     for (const [label, stops] of [
@@ -1477,7 +1502,7 @@ describe("fallbacks", () => {
 
   test("back on plan, the plan's trains after the rejoin count toward no change limit", () => {
     // Origin: bug — the fallback limits counted the plan's rest after the rejoin, hunter review
-    // round 837 on PR #146; data invented. S 4 to P 3 rides on with the plan's four trains
+    // round 837 on PR #146, 2910f79; data invented. S 4 to P 3 rides on with the plan's four trains
     // after the missed change: four changes to D, one more than a fallback makes of its own.
     const w = new World("D");
     for (const [label, stops] of [
@@ -1503,7 +1528,7 @@ describe("fallbacks", () => {
 
   test("back on plan, the plan's own missed change after the rejoin is taken as planned", () => {
     // Origin: bug — the fallback limits counted the plan's rest after the rejoin, hunter review
-    // round 837 on PR #146; data invented. The plan misses its change at E by 2 minutes (P 3
+    // round 837 on PR #146, 2910f79; data invented. The plan misses its change at E by 2 minutes (P 3
     // arrives 10:30, P 4 leaves 10:28), within missed-by as every change of a fallback may be:
     // S 4 to P 3 goes on as the plan does.
     const w = new World("D");
@@ -1526,7 +1551,7 @@ describe("fallbacks", () => {
 
   test("back on plan by the plan's final walk only if at its start when the plan sets off on it", () => {
     // Origin: bug — a plan's final walk counted as back on plan at any time, hunter review
-    // round 851 on PR #146; data invented. The plan: RE 3 to S (10:30), the walk to D (5m).
+    // round 851 on PR #146, 2910f79; data invented. The plan: RE 3 to S (10:30), the walk to D (5m).
     // Z gets to S at 11:00, after the plan walked on: as any connection walking to D, beaten
     // by Y (later, landing earlier, as many changes).
     const timetable = (...more: [string, [string, string, string][]][]): World => {
@@ -1571,7 +1596,7 @@ describe("fallbacks", () => {
   });
 
   test("a connection from the change station landing earlier only with a missed change doesn't tighten the box", () => {
-    // Origin: feature — fallbacks may miss changes like the list, decided with the user; data invented.
+    // Origin: feature — fallbacks may miss changes like the list, decided with the user, 2910f79; data invented.
     // From B, X to C and Z on, missing it by a minute, lands at 09:20; Y, every change made, at
     // 10:50. The box is built on the earliest arrival with every change made (Y), as the list's:
     // on X–Z's it would drop Y, the one fallback that surely works, listed first.
@@ -1588,7 +1613,7 @@ describe("fallbacks", () => {
 
   test("a change with no time to spare is made: listed with those that work", () => {
     // Origin: mutant — kills `slack < 0 → slack <= 0` in Fallbacks.forChange (the order by
-    // missed changes, hunter review round 848 on PR #146); data invented. X reaches C as Z
+    // missed changes, hunter review round 848 on PR #146), 2910f79; data invented. X reaches C as Z
     // leaves (0m): made, as the list counts it, so X–Z lands first and comes first; Y lands
     // within the hour after it.
     const { w, plan } = missedAtB(
@@ -1608,7 +1633,7 @@ describe("fallbacks", () => {
   });
 
   test("only missed changes go on from the change station: the box is built on the earliest of them", () => {
-    // Origin: feature — fallbacks may miss changes like the list, decided with the user; data invented.
+    // Origin: feature — fallbacks may miss changes like the list, decided with the user, 2910f79; data invented.
     // From B nothing gets to D with every change made: X–Z lands first (09:20), W from C (10:25)
     // is past the hour after it. V to K and U on (10:50) too, which leaves later, so X–Z doesn't
     // beat it.
@@ -1627,7 +1652,7 @@ describe("fallbacks", () => {
   test("the box is built on the earliest never catching the missed train", () => {
     // Origin: bug — with no change made, the hour counted from STR 9 back to Hbf catching the
     // missed ICE 1 (missed by 3m, landing 10:00), which is never listed, so X–Y (11:20) was cut
-    // and the panel said nothing within 2 h; hunter review round 861 on PR #146; data invented.
+    // and the panel said nothing within 2 h; hunter review round 861 on PR #146, 2910f79; data invented.
     const { w, plan } = walkedChange(
       [],
       hop("STR 9", "Zentrum", "09:01", "Hbf", "09:03"),
@@ -1638,7 +1663,7 @@ describe("fallbacks", () => {
   });
 
   test("a fallback missing a change is listed and drawn as the list does", () => {
-    // Origin: feature — fallbacks may miss changes like the list, decided with the user; data invented.
+    // Origin: feature — fallbacks may miss changes like the list, decided with the user, 2910f79; data invented.
     // S 3 reaches Altona 12:26, a minute after RE 13 left: within the search's missed-by (5m).
     const w = hamburg();
     w.trip("RE 13", [
@@ -1662,6 +1687,7 @@ describe("fallbacks", () => {
     ]);
   });
 
+  // Origin: feature — fallback drawing, 71076a5 (page fallbacks through picks, no PR); data invented
   test("drawn: the wait after the missed train, changes as usual, up to the plan's train", () => {
     const w = hamburg();
     const plan = w.plan([
@@ -1684,7 +1710,7 @@ describe("fallbacks", () => {
   });
 
   test("standing: changes and buffer to the destination, landing at the arrival; written up to where it is back", () => {
-    // Origin: feature — back on plan as a fallback criterion, decided with the user; data invented.
+    // Origin: feature — back on plan as a fallback criterion, decided with the user, 2910f79; data invented.
     const w = hamburg();
     // S 1 to Altona (10 min), RJ 384 to Schleswig, RE 99 (1 min), back on plan (as the search
     // says) from the second train: every change counts.
@@ -1712,12 +1738,14 @@ describe("fallbacks", () => {
     expect(standing(direct)).toEqual({ back: null, changes: 0, slack: Infinity, lands: ms("19:00") });
   });
 
+  // Origin: feature — fallback text, 71076a5 (page fallbacks through picks, no PR); data invented
   test("text order: before, after, the same", () => {
     expect([byText("RE 7", "RE 8"), byText("RE 8", "RE 7"), byText("RE 8", "RE 8"), byText("Z", "a")]).toEqual([
       -1, 1, 0, -1,
     ]);
   });
 
+  // Origin: feature — fallback text, 71076a5 (page fallbacks through picks, no PR); data invented
   test("arrive: when it lands and how much later than planned", () => {
     expect([arrive(ms("17:30"), ms("17:00"), clock), arrive(ms("16:50"), ms("17:00"), clock)]).toEqual([
       "17:30 (+30m)",
@@ -1726,7 +1754,7 @@ describe("fallbacks", () => {
   });
 });
 
-// Origin: bug — transfers() put a change at its own arrival, not the latest time reached, hunter review round 788 on PR #142; data invented
+// Origin: bug — transfers() put a change at its own arrival, not the latest time reached, hunter review round 788 on PR #142, 091fc77; data invented
 test("a change after a walk ending later than the next train's arrival is there from the walk's end", () => {
   // 10:00 → 10:30 at 1, walk 10m to 2 (10:40), 10:38 → 10:39 at 4, 10:35 → 10:50: at 4 from 10:40.
   const ride = (trip: number, from: number, dep: string, to: number, arr: string): Step => ({
@@ -1773,11 +1801,13 @@ const hop = (
 ];
 
 describe("fallbacks: every one no other beats on departure, arrival, changes and buffer, by landing", () => {
+  // Origin: feature — fallbacks are McRAPTOR's front from the change, 2910f79 (PR #146); data invented
   test("a later departure with the same arrival, changes and worst buffer replaces an earlier one", () => {
     const { w, plan } = missedAtB(hop("X", "B", "09:05", "D", "10:00"), hop("Y", "B", "09:20", "D", "10:00"));
     expect(lines(w, plan)).toEqual([["09:20 Y → 10:00 D", "10:00"]]);
   });
 
+  // Origin: feature — fallbacks are McRAPTOR's front from the change, 2910f79 (PR #146); data invented
   test("an earlier departure whose worst buffer is bigger stays next to a later one", () => {
     // To RB 3 at C (09:45): S 1 leaves B at 09:05 (30 minutes at C), S 2 at 09:20 (5 minutes).
     // S 0 and S 9 leave before S 1 with less time at C: beaten by it, whatever they'd rank.
@@ -1794,6 +1824,7 @@ describe("fallbacks: every one no other beats on departure, arrival, changes and
     ]);
   });
 
+  // Origin: feature — fallbacks are McRAPTOR's front from the change, 2910f79 (PR #146); data invented
   test("the next direct train is listed next to an earlier landing with a change", () => {
     // S 1 to C, then RB 3 lands first; RB 4 to RB 6 land later with less time at C: beaten.
     const { w, plan } = missedAtB(
@@ -1810,6 +1841,7 @@ describe("fallbacks: every one no other beats on departure, arrival, changes and
     ]);
   });
 
+  // Origin: feature — fallbacks are McRAPTOR's front from the change, 2910f79 (PR #146); data invented
   test("all of them, however many", () => {
     const { w, plan } = missedAtB(
       hop("X 1", "B", "09:10", "D", "09:40"),
@@ -1825,6 +1857,7 @@ describe("fallbacks: every one no other beats on departure, arrival, changes and
     ]);
   });
 
+  // Origin: feature — fallbacks are McRAPTOR's front from the change, 2910f79 (PR #146); data invented
   test("the earliest landing first, though it leaves first and changes most", () => {
     const { w, plan } = missedAtB(
       hop("S 1", "B", "09:05", "C", "09:10"),
@@ -1841,7 +1874,7 @@ describe("fallbacks: every one no other beats on departure, arrival, changes and
   });
 });
 
-// Origin: bug — a wait several changes share listed the second change's working fallbacks under the first's "only if a train waits", hunter review round 855 on PR #146; data invented
+// Origin: bug — a wait several changes share listed the second change's working fallbacks under the first's "only if a train waits", hunter review round 855 on PR #146, 2910f79; data invented
 test("fallbacks of several changes come working first, then the missed ones under one label", () => {
   const f = (line: string, missed: boolean): { line: string; arrive: string; missed: boolean } => ({
     line,

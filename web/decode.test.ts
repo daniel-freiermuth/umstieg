@@ -38,6 +38,7 @@ function failure(decode: () => void): string {
 }
 
 describe("parseJson", () => {
+  // Origin: feature — written with the exhaustive Rust and web tests, aac781a (no PR); data invented
   test("keeps nested values as parsed", () => {
     expect(parseJson('{"a": [1, "b", null, true, {"c": -2.5}], "d": {}}')).toEqual({
       a: [1, "b", null, true, { c: -2.5 }],
@@ -45,11 +46,13 @@ describe("parseJson", () => {
     });
   });
 
+  // Origin: feature — written with the exhaustive Rust and web tests, aac781a (no PR); data invented
   test("rejects text that is not JSON", () => {
     for (const text of ["", "undefined", "NaN", "{a: 1}", "[1,]", "'x'"])
       expect(() => parseJson(text)).toThrow(SyntaxError);
   });
 
+  // Origin: feature — written with the exhaustive Rust and web tests, aac781a (no PR); data invented
   test("keeps a __proto__ key as data, not as the object's prototype", () => {
     // JSON.parse makes "__proto__" an own key; copying it by assignment would
     // set the prototype instead, and fields would be read through it.
@@ -66,6 +69,7 @@ describe("primitive decoders", () => {
     ["boolean", boolean, ["boolean"], "a boolean"],
   ];
   for (const [name, decode, accepted, expected] of cases)
+    // Origin: feature — written with the exhaustive Rust and web tests, aac781a (no PR); data invented
     test(`${name} accepts only its own kind`, () => {
       for (const [kind, value] of Object.entries(samples)) {
         if (accepted.includes(kind)) expect<Json>(decode(value, "$")).toBe(value);
@@ -73,18 +77,21 @@ describe("primitive decoders", () => {
       }
     });
 
+  // Origin: feature — written with the exhaustive Rust and web tests, aac781a (no PR); data invented
   test("number does not parse numeric strings", () => {
     expect(failure(() => number("1", "$"))).toBe("$: expected a number");
   });
 });
 
 describe("combinators", () => {
+  // Origin: feature — written with the exhaustive Rust and web tests, aac781a (no PR); data invented
   test("nullable passes null and decodes anything else", () => {
     expect(nullable(number)(null, "$")).toBeNull();
     expect(nullable(number)(3, "$")).toBe(3);
     expect(failure(() => nullable(number)("3", "$.n"))).toBe("$.n: expected a number");
   });
 
+  // Origin: feature — written with the exhaustive Rust and web tests, aac781a (no PR); data invented
   test("array decodes every element and names the failing index", () => {
     expect(array(number)([1, 2, 3], "$")).toEqual([1, 2, 3]);
     expect(array(number)([], "$")).toEqual([]);
@@ -92,6 +99,7 @@ describe("combinators", () => {
     expect(failure(() => array(number)({ 0: 1 }, "$.xs"))).toBe("$.xs: expected an array");
   });
 
+  // Origin: feature — written with the exhaustive Rust and web tests, aac781a (no PR); data invented
   test("pair takes exactly two elements", () => {
     const p = pair(number, string);
     expect(p([1, "a"], "$")).toEqual([1, "a"]);
@@ -101,6 +109,7 @@ describe("combinators", () => {
     expect(failure(() => p([1, 1], "$.p"))).toBe("$.p[1]: expected a string");
   });
 
+  // Origin: feature — written with the exhaustive Rust and web tests, aac781a (no PR); data invented
   test("oneOf accepts only the listed strings", () => {
     const kind = oneOf("ride", "wait");
     expect(kind("wait", "$")).toBe("wait");
@@ -108,11 +117,13 @@ describe("combinators", () => {
       expect(failure(() => kind(v, "$.kind"))).toBe("$.kind: expected one of ride, wait");
   });
 
+  // Origin: feature — written with the exhaustive Rust and web tests, aac781a (no PR); data invented
   test("object rejects arrays and null", () => {
     expect(object({ a: 1 }, "$")).toEqual({ a: 1 });
     for (const v of [[], null, "{}"]) expect(failure(() => object(v, "$.o"))).toBe("$.o: expected an object");
   });
 
+  // Origin: feature — written with the exhaustive Rust and web tests, aac781a (no PR); data invented
   test("field fails on missing fields, by path", () => {
     const o = object(parseJson('{"a": 1, "b": null}'), "$");
     expect(field(o, "a", number, "$")).toBe(1);
@@ -123,6 +134,7 @@ describe("combinators", () => {
       expect(failure(() => field(o, name, string, "$"))).toBe(`$.${name}: expected a value`);
   });
 
+  // Origin: feature — written with the exhaustive Rust and web tests, aac781a (no PR); data invented
   test("record decodes every value, keyed by path", () => {
     expect(record(string)({ from: "Mannheim", to: "Berlin" }, "$")).toEqual({ from: "Mannheim", to: "Berlin" });
     expect(failure(() => record(string)({ from: "Mannheim", at: 8 }, "$.values"))).toBe(
@@ -131,12 +143,14 @@ describe("combinators", () => {
     expect(failure(() => record(string)(["a"], "$.values"))).toBe("$.values: expected an object");
   });
 
+  // Origin: feature — written with the exhaustive Rust and web tests, aac781a (no PR); data invented
   test("record keeps __proto__ as an own key", () => {
     const values = record(string)(parseJson('{"__proto__": "x", "a": "b"}'), "$");
     expect(Object.keys(values)).toEqual(["__proto__", "a"]);
     expect(Object.getPrototypeOf(values)).toBe(Object.prototype);
   });
 
+  // Origin: feature — written with the exhaustive Rust and web tests, aac781a (no PR); data invented
   test("nested decoders report the full path", () => {
     const decode = (v: Json, path: string): number[][] => {
       const o = object(v, path);

@@ -28,6 +28,7 @@ fn leg(fields: &Value) -> Leg {
     serde_json::from_value(leg).unwrap()
 }
 
+// Origin: feature — leg labels from MOTIS name fields, aac781a; data invented (field combinations hand-made, names modelled on the Neustadt → Göteborg answer)
 #[test]
 fn labels_name_line_operator_and_train_number() {
     let cases = [
@@ -59,6 +60,7 @@ fn labels_name_line_operator_and_train_number() {
     }
 }
 
+// Origin: feature — train numbers from trip names, aac781a; data invented
 #[test]
 fn train_numbers_are_the_trailing_digits() {
     let cases = [
@@ -79,6 +81,7 @@ fn train_numbers_are_the_trailing_digits() {
     }
 }
 
+// Origin: recorded — Trafiklab's Öresundståg 1036 (route "1036", no trip name), Transitous, 2026-10-29 (8148ecc, first case; the others invented)
 #[test]
 fn a_train_without_trip_name_has_its_route_names_number() {
     // Trafiklab's Öresundståg 1036: route "1036", no trip name, mode LONG_DISTANCE.
@@ -95,6 +98,7 @@ fn a_train_without_trip_name_has_its_route_names_number() {
     }
 }
 
+// Origin: feature — MOTIS modes map to DB product classes, aac781a; data invented
 #[test]
 fn classes_follow_db_product_classes() {
     let cases = [
@@ -115,6 +119,7 @@ fn classes_follow_db_product_classes() {
     }
 }
 
+// Origin: feature — Mode enum round-trips the MOTIS API names, eca5cbd (PR #23, Flourish finding 6062); data real (API mode names)
 #[test]
 fn mode_names_are_the_api_names() {
     use Mode::*;
@@ -144,6 +149,7 @@ fn mode_names_are_the_api_names() {
     }
 }
 
+// Origin: recorded — Neustadt (Weinstr) → Göteborg C, Transitous plan, 2026-10-24 (testdata/motis/plan_neustadt_goeteborg.json, aac781a)
 #[test]
 fn legs_and_places_from_a_real_answer() {
     let plan: PlanResponse = serde_json::from_str(PLAN).unwrap();
@@ -241,6 +247,7 @@ fn with_modes(name: &str, id: &str, modes: &[&str]) -> Value {
     s
 }
 
+// Origin: feature — stop resolution retries station-word spellings, aac781a; data invented (Bad Dürkheim names, hand-made answer)
 #[tokio::test]
 async fn stop_retries_spellings_until_the_place_words_match() {
     let fake = Arc::new(Fake::default());
@@ -259,6 +266,7 @@ async fn stop_retries_spellings_until_the_place_words_match() {
     assert_eq!(fake.texts(), ["Bad Dürkheim Hbf", "Bad Dürkheim Bahnhof"], "original spelling, station words swapped");
 }
 
+// Origin: feature — geocoder order wins among matching stations, aac781a; data invented
 #[tokio::test]
 async fn stop_prefers_stations_in_geocoder_order() {
     let fake = Arc::new(Fake::default());
@@ -285,6 +293,7 @@ async fn stop_prefers_stations_in_geocoder_order() {
     }
 }
 
+// Origin: bug — "Koln Hbf" found no "Köln Hbf", c723cdc (PR #6, Flourish finding 6005); data invented
 #[tokio::test]
 async fn stop_matches_place_words_typed_without_accents() {
     let fake = Arc::new(Fake::default());
@@ -299,6 +308,7 @@ async fn stop_matches_place_words_typed_without_accents() {
     }
 }
 
+// Origin: bug — every accent dropped, ß still folded, b870e28 (PR #6, Flourish finding 6005); data invented (real station names, no recorded answer)
 #[test]
 fn unaccented_drops_accents_and_folds_the_rest() {
     let cases = [
@@ -321,6 +331,7 @@ fn unaccented_drops_accents_and_folds_the_rest() {
     }
 }
 
+// Origin: feature — the geocoder prefers stops with trains over a coach stop named "train station", 221767b; data invented
 #[tokio::test]
 async fn stop_prefers_where_trains_call_over_a_coach_stop_named_train_station() {
     let fake = Arc::new(Fake::default());
@@ -344,6 +355,7 @@ async fn stop_prefers_where_trains_call_over_a_coach_stop_named_train_station() 
     assert_eq!(motis.stop("Hamburg Hbf").await.unwrap().id, "s", "any trains count, in the geocoder's order");
 }
 
+// Origin: recorded — Frankfurt am Main / an der Oder, Transitous geocoder, 2026-10-30 (abridged; 83c0b20, PR #30, Flourish finding 6246)
 #[tokio::test]
 async fn stop_ignores_connecting_words_missing_from_stop_names() {
     // Transitous' answers of 2026-10-30, abridged: the geocoder ranks queries with "am", "an der" badly.
@@ -385,6 +397,7 @@ async fn stop_ignores_connecting_words_missing_from_stop_names() {
     assert_eq!(motis.stop("Frankfurt an der Oder Hbf").await.unwrap().id, "oder");
 }
 
+// Origin: recorded — Mülheim an der Ruhr, Frankfurt am Main West, Immenstadt, Freiburg, Transitous geocoder, 2026-10-31 (abridged; 83c0b20, PR #30, Flourish finding 6246)
 #[tokio::test]
 async fn only_a_station_may_leave_out_the_connecting_words() {
     // Transitous' answers of 2026-10-31, abridged: without "an der", "am", "im" the
@@ -410,6 +423,7 @@ async fn only_a_station_may_leave_out_the_connecting_words() {
     assert_eq!(motis.stop("Freiburg im Breisgau Faigle").await.unwrap().id, "faigle", "named with \"im\"");
 }
 
+// Origin: recorded — Prien am Chiemsee, Hanau am Main, Transitous geocoder, 2026-10-31 (abridged; 83c0b20, PR #30, Flourish finding 6246)
 #[tokio::test]
 async fn a_station_without_the_connecting_words_names_only_the_place() {
     // Transitous' answers of 2026-10-31, abridged: other stations name the qualifier too.
@@ -433,6 +447,7 @@ async fn a_station_without_the_connecting_words_names_only_the_place() {
     assert_eq!((prien, hanau), (Some("prien".to_owned()), None), "Hanau's own station doesn't name \"Main\"");
 }
 
+// Origin: recorded — Rottenburg, Biberach, Lauffen, Esslingen, Transitous geocoder, 2026-10-31 (abridged; 83c0b20, PR #30, Flourish finding 6246)
 #[tokio::test]
 async fn a_stop_the_typed_name_finds_is_kept() {
     // Transitous' answers of 2026-10-31, abridged: without the connecting words the
@@ -493,6 +508,7 @@ async fn a_stop_the_typed_name_finds_is_kept() {
     assert_eq!(found, expected);
 }
 
+// Origin: recorded — Königstein im Taunus, Transitous geocoder, 2026-10-31 (abridged; 83c0b20, PR #30, Flourish finding 6246)
 #[tokio::test]
 async fn a_station_found_on_asking_again_may_be_typed_without_accents() {
     // Transitous' answer of 2026-10-31, abridged: "Konigstein im Taunus" finds no stop naming "im".
@@ -504,6 +520,7 @@ async fn a_station_found_on_asking_again_may_be_typed_without_accents() {
     assert_eq!(motis.stop("Konigstein im Taunus").await.unwrap().id, "koenigstein");
 }
 
+// Origin: bug — text without connecting words is asked once, 83c0b20 (PR #30, Flourish finding 6246); data invented
 #[tokio::test]
 async fn text_without_connecting_words_is_asked_once() {
     let fake = Arc::new(Fake::default());
@@ -512,6 +529,7 @@ async fn text_without_connecting_words_is_asked_once() {
     assert_eq!(fake.texts().len(), 4, "{error}");
 }
 
+// Origin: feature — the bare place is asked last and errors list every query, aac781a; data invented
 #[tokio::test]
 async fn stop_tries_bare_place_last_and_reports_all_queries() {
     let fake = Arc::new(Fake::default());
@@ -525,6 +543,7 @@ async fn stop_tries_bare_place_last_and_reports_all_queries() {
     assert!(error.contains("Atlantis Hbf") && error.contains("Atlantis Hauptbahnhof"), "{error}");
 }
 
+// Origin: feature — suggestions: unique names, at most eight, stops with trains first, 8c732f6; data invented
 #[tokio::test]
 async fn suggestions_are_unique_stop_names_at_most_eight_stops_with_trains_first() {
     let fake = Arc::new(Fake::default());
@@ -550,6 +569,7 @@ async fn suggestions_are_unique_stop_names_at_most_eight_stops_with_trains_first
     assert_eq!(motis.suggest("nothing").await.unwrap(), Vec::<Suggestion>::new());
 }
 
+// Origin: feature — suggestions carry the area marked for display (Markaryd bus stop in Ödeshögs kommun, observed), 7e041db; data invented (hand-built answer)
 #[tokio::test]
 async fn suggestions_say_where_a_stop_lies() {
     let fake = Arc::new(Fake::default());
@@ -573,6 +593,7 @@ async fn suggestions_say_where_a_stop_lies() {
     assert_eq!(found, expected.map(|(id, area)| (id.to_owned(), area.map(str::to_owned))));
 }
 
+// Origin: feature — a picked stop is found by its id, 8c732f6; data invented
 #[tokio::test]
 async fn a_picked_stop_is_found_by_its_id_among_those_of_its_name() {
     let fake = Arc::new(Fake::default());
@@ -586,6 +607,7 @@ async fn a_picked_stop_is_found_by_its_id_among_those_of_its_name() {
     assert!(error.contains("no longer knows the station \"Hamburg Hbf\" (gone)"), "{error}");
 }
 
+// Origin: feature — plans cached on disk, aac781a (in-memory cache dropped 024818d, PR #96, Flourish finding 7509); data real (testdata/motis/plan_neustadt_goeteborg.json)
 #[tokio::test]
 async fn plans_are_asked_once_then_cached_on_disk() {
     let fake = Arc::new(Fake::default());
@@ -632,6 +654,7 @@ async fn plans_are_asked_once_then_cached_on_disk() {
     assert_eq!(other.requests(), 1);
 }
 
+// Origin: feature — 429s retried honouring Retry-After, aac781a; data invented
 #[tokio::test]
 async fn too_many_requests_are_retried_honouring_retry_after() {
     let fake = Arc::new(Fake::default());
@@ -659,6 +682,7 @@ async fn too_many_requests_are_retried_honouring_retry_after() {
     assert_eq!(fake.requests(), MAX_ATTEMPTS as usize);
 }
 
+// Origin: feature — server errors aren't retried or cached, aac781a; the 500 invented, the answer after it recorded (Neustadt → Göteborg plan, Transitous, testdata/motis/plan_neustadt_goeteborg.json)
 #[tokio::test]
 async fn server_errors_are_not_retried() {
     let fake = Arc::new(Fake::default());
@@ -671,6 +695,7 @@ async fn server_errors_are_not_retried() {
     assert_eq!(motis.plan("a", "b", at("06:00"), SignedDuration::from_hours(1)).await.unwrap().len(), 6);
 }
 
+// Origin: feature — transport errors are retried, aac781a; data invented
 #[tokio::test]
 async fn transport_errors_are_retried() {
     let (base, accepted) = testkit::serve_dropping(2, "200 OK", r#"[{"type":"STOP","name":"Fulda","id":"f"}]"#).await;
@@ -685,6 +710,7 @@ async fn transport_errors_are_retried() {
     assert_eq!(motis.request_count(), MAX_ATTEMPTS as usize);
 }
 
+// Origin: mutant — kills a surviving mutant in the retry of truncated bodies in Motis' requests (afbfda2); data invented
 #[tokio::test]
 async fn bodies_cut_short_are_retried() {
     let body = r#"[{"type":"STOP","name":"Fulda","id":"f"}]"#;
@@ -702,6 +728,7 @@ async fn bodies_cut_short_are_retried() {
 
 // ---- sketch ----
 
+// Origin: feature — progress sketch draws plan trains, also cached ones, d6caa8b (PR #115); data real (testdata/motis/plan_neustadt_goeteborg.json)
 #[tokio::test]
 async fn plans_draw_their_trains_also_from_the_cache() {
     let fake = Arc::new(Fake::default());
@@ -733,6 +760,7 @@ fn stop_time(trip: &str, name: &str, at_: (f64, f64), departure: &str, next: &[(
     })
 }
 
+// Origin: feature — progress sketch draws the asked station and departing trains, d6caa8b (PR #115); data invented (Alvesta times hand-made)
 #[tokio::test]
 async fn onward_draws_the_station_asked_and_the_trains_leaving() {
     let answer = json!({ "stopTimes": [
@@ -752,6 +780,7 @@ async fn onward_draws_the_station_asked_and_the_trains_leaving() {
     assert_eq!(testkit::taken(&drawn), expected);
 }
 
+// Origin: feature — progress sketch draws an asked trip, d6caa8b (PR #115); data invented
 #[tokio::test]
 async fn a_trip_asked_for_draws_its_train() {
     let leg = json!({

@@ -232,6 +232,7 @@ fn index_of(stations: &Stations, name: &str) -> StationIdx {
 
 // ---------------------------------------------------------------- times
 
+// Origin: feature — Time::new prefers planned and falls back to the other, aac781a (direct commit, no PR); data invented
 #[test]
 fn time_new_prefers_planned_and_falls_back_to_the_other() {
     let (p, a) = (at("08:00"), at("08:07"));
@@ -246,6 +247,7 @@ fn time_new_prefers_planned_and_falls_back_to_the_other() {
     }
 }
 
+// Origin: feature — call times use live times, departure stands in for arrival, aac781a (direct commit, no PR); data invented
 #[test]
 fn call_times_use_actual_and_fall_back_to_departure_for_arrival() {
     // (arrival, departure) → (arrival_time, departure_time, planned)
@@ -263,6 +265,7 @@ fn call_times_use_actual_and_fall_back_to_departure_for_arrival() {
     }
 }
 
+// Origin: feature — ignoring delays keeps cancellations, aac781a (direct commit, no PR); data invented
 #[test]
 fn ignore_delays_restores_planned_times_but_keeps_cancellations() {
     let mut b = Builder::new();
@@ -281,6 +284,7 @@ fn ignore_delays_restores_planned_times_but_keeps_cancellations() {
     assert_eq!(calls[1].departure_time(), Some(at("09:02")));
 }
 
+// Origin: feature — whole_seconds rounding and clamping, aac781a (direct commit, no PR); data invented
 #[test]
 fn whole_seconds_rounds_half_away_and_clamps() {
     let cases = [
@@ -298,6 +302,7 @@ fn whole_seconds_rounds_half_away_and_clamps() {
     }
 }
 
+// Origin: feature — great-circle distances against known values, aac781a (direct commit, no PR); data invented
 #[test]
 fn meters_matches_known_great_circle_distances() {
     // (a, b, metres, tolerance)
@@ -318,6 +323,7 @@ fn meters_matches_known_great_circle_distances() {
 
 // ---------------------------------------------------------------- delays
 
+// Origin: feature — delays carried forward over stops without live data, aac781a (direct commit, no PR); data invented
 #[test]
 fn propagate_delays_carries_the_last_known_delay_forward() {
     let cases: [DelayCase<'_>; 7] = [
@@ -366,6 +372,7 @@ fn propagate_delays_carries_the_last_known_delay_forward() {
     }
 }
 
+// Origin: bug — panic paths removed, absurd delays must not panic, e51b80d (direct commit, no PR); data invented
 #[test]
 fn absurd_delays_make_later_stops_unreachable_instead_of_panicking() {
     let (min, max) = (Timestamp::MIN, Timestamp::MAX);
@@ -384,6 +391,7 @@ fn absurd_delays_make_later_stops_unreachable_instead_of_panicking() {
     assert_eq!(calls[1].arrival.map(|t| t.actual), Some(max));
 }
 
+// Origin: bug — panic paths removed, board hours at the ends of time stay in range, e51b80d (direct commit, no PR); data invented
 #[test]
 fn board_hours_near_the_ends_of_time_stay_in_range() {
     // First the plain case: it fails fast where the open-ended ones below would loop for ages.
@@ -405,6 +413,7 @@ proptest! {
     /// Live times (DB's, or MOTIS's with a delay) keep their value unless an
     /// earlier time is later; other times get the last live delay if positive;
     /// the result never goes back in time and planned times stay.
+    // Origin: feature — property test: propagate_delays keeps live times, never goes back in time, against the stated rules, aac781a
     #[test]
     fn propagate_delays_rules(stops in prop::collection::vec(
         (any::<bool>(), any::<bool>(), any::<bool>(), 0..30i64, 0..5i64,
@@ -468,6 +477,7 @@ proptest! {
     }
 }
 
+// Origin: bug — stops with a single time broke bounds, aac781a (direct commit, no PR); data invented
 #[test]
 fn finish_drops_single_calls_and_orders_calls_by_planned_time() {
     let merged = Trip {
@@ -495,6 +505,7 @@ fn finish_drops_single_calls_and_orders_calls_by_planned_time() {
 
 // ---------------------------------------------------------------- stations
 
+// Origin: feature — stations unify by folded name, aac781a (direct commit, no PR); data invented
 #[test]
 fn stations_unify_by_folded_name() {
     let cases = [
@@ -511,6 +522,7 @@ fn stations_unify_by_folded_name() {
     }
 }
 
+// Origin: bug — coach stop near Malmö C named the station ('Malmö central train station FlixBus stop'), seen in a search, 1dbb6e3 (direct commit, no PR); data real
 #[test]
 fn a_station_named_after_a_bus_stop_takes_the_first_train_stops_name() {
     let mut stations = Stations::default();
@@ -539,6 +551,7 @@ fn a_station_named_after_a_bus_stop_takes_the_first_train_stops_name() {
     assert_eq!(stations.list.len(), 1);
 }
 
+// Origin: bug — coach stop near Malmö C named the station, seen in a search, 1dbb6e3 (direct commit, no PR); data real
 #[test]
 fn a_coach_stop_names_a_station_only_until_a_train_stops_there() {
     let malmo = (55.609, 13.000);
@@ -567,6 +580,7 @@ fn a_coach_stop_names_a_station_only_until_a_train_stops_there() {
     assert_eq!(names, ["Origin", "Destination", "Malmö Centralstation", "Karlshamn", "Göteborg Nils Ericson"]);
 }
 
+// Origin: bug — Heidelberg Hbf's coach stop out front (290 m / 311 m from two platforms) stayed a station of its own, seen in a search, 24552e5 (PR #126); data real
 #[test]
 fn a_coach_stop_near_a_stations_platforms_joins_it_whichever_answer_names_it_first() {
     // Heidelberg Hbf: the coach stop out front 311 m from one platform, 290 m
@@ -604,6 +618,7 @@ fn a_coach_stop_near_a_stations_platforms_joins_it_whichever_answer_names_it_fir
     assert_eq!(names, ["Origin", "Destination", "Heidelberg, Hauptbahnhof", "Bruchsal", "Freiburg ZOB"]);
 }
 
+// Origin: bug — a far stop joining by name/EVA must not widen the station (follows the Heidelberg Hbf coach-stop fix), 24552e5 (PR #126); data invented
 #[test]
 fn a_stop_joining_far_from_the_station_does_not_widen_it() {
     // A bus stop named like the station 1 km away (or a feed placing it
@@ -635,6 +650,7 @@ fn a_stop_joining_far_from_the_station_does_not_widen_it() {
     }
 }
 
+// Origin: bug — IC 2069 from Karlsruhe arrived at "Hauptbahnhof" (a local feed's name for Stuttgart Hbf), seen in a search, 5b81e0c (direct commit, no PR); data real
 #[test]
 fn stations_named_without_their_place_go_by_dbs_name() {
     let mut stations = Stations::default();
@@ -658,6 +674,7 @@ fn stations_named_without_their_place_go_by_dbs_name() {
     assert_eq!(stations.intern(Sighting { name: "Stuttgart Hbf", ..Sighting::default() }), stuttgart);
 }
 
+// Origin: bug — Landskrona St. (Rejseplanen, 2 km off) and Lund C / Lund Centralstation were two stations, seen in a search, 1dbb6e3 (direct commit, no PR); data real
 #[test]
 fn train_stations_go_by_trafikverkets_names_but_not_the_ends_or_bus_stops() {
     let tv = |sig: &str, name: &str, position: (f64, f64)| crate::trafikverket::Station {
@@ -703,6 +720,7 @@ fn train_stations_go_by_trafikverkets_names_but_not_the_ends_or_bus_stops() {
     assert_eq!(stations.intern(Sighting { name: "Landskrona", ..Sighting::default() }), landskrona_idx);
 }
 
+// Origin: feature — stations unify by EVA number across names, aac781a (direct commit, no PR); data invented
 #[test]
 fn stations_unify_by_eva_across_names() {
     let mut stations = Stations::default();
@@ -724,6 +742,7 @@ fn stations_unify_by_eva_across_names() {
     assert_eq!(stations.list[0].board_name.as_deref(), Some("Frankfurt(M) Flughafen Fernbf"));
 }
 
+// Origin: feature — stations unify by proximity unless their EVA numbers differ, aac781a (direct commit, no PR); data invented
 #[test]
 fn stations_unify_by_proximity_unless_both_have_different_evas() {
     let altona = (53.551_853, 9.934_554);
@@ -755,6 +774,7 @@ fn stations_unify_by_proximity_unless_both_have_different_evas() {
     assert_ne!(a, b);
 }
 
+// Origin: bug — Heidelberg Hbf's coach stop out front (290 m / 311 m from two platforms) stayed a station of its own, seen in a search, 24552e5 (PR #126); data real
 #[test]
 fn a_stop_near_any_platform_of_a_station_is_that_station() {
     // Heidelberg Hbf's platforms lie up to 150 m apart, the coach stop out
@@ -779,6 +799,7 @@ fn a_stop_near_any_platform_of_a_station_is_that_station() {
     }
 }
 
+// Origin: bug — a stop joining by distance must not widen the station (follows the Heidelberg Hbf coach-stop fix), 24552e5 (PR #126); data invented
 #[test]
 fn a_stop_joining_by_proximity_does_not_widen_the_station() {
     // Stops of a line 280 m apart, each seen by every train passing: only the
@@ -806,6 +827,7 @@ fn a_stop_joining_by_proximity_does_not_widen_the_station() {
     }
 }
 
+// Origin: bug — Heidelberg Hbf's coach stop out front, platforms kept on the finished station, 24552e5 (PR #126); data real
 #[test]
 fn a_finished_timetable_still_knows_every_platform_of_a_station() {
     let platform = (49.403_57, 8.675_442);
@@ -828,6 +850,7 @@ fn a_finished_timetable_still_knows_every_platform_of_a_station() {
     assert_eq!(coach, hbf);
 }
 
+// Origin: feature — later sightings fill unknown station fields, first wins, aac781a (direct commit, no PR); data invented
 #[test]
 fn stations_fill_unknown_fields_from_later_sightings_first_wins() {
     let mut stations = Stations::default();
@@ -861,6 +884,7 @@ fn stations_fill_unknown_fields_from_later_sightings_first_wins() {
     );
 }
 
+// Origin: feature — nearby stations kept apart get minimum walks both ways, aac781a (direct commit, no PR); data invented
 #[test]
 fn nearby_stations_kept_apart_get_minimum_walks_both_ways() {
     let hbf = (53.552_734, 10.006_909);
@@ -904,6 +928,7 @@ fn nearby_stations_kept_apart_get_minimum_walks_both_ways() {
 
 // ---------------------------------------------------------------- MOTIS legs
 
+// Origin: feature — DB places are rail stops in Germany plus the ends, aac781a (direct commit, no PR); data invented
 #[test]
 fn db_places_are_rail_stops_in_germany_plus_the_ends() {
     let mut copenhagen = stop("København H", "15:38", "");
@@ -937,6 +962,7 @@ fn db_places_are_rail_stops_in_germany_plus_the_ends() {
     assert_eq!(places, expected);
 }
 
+// Origin: recorded — the fixture itinerary Bad Dürkheim → Hamburg-Altona (RB45, S4, ICE 774, S1), Transitous, 24 Oct 2026 (testdata/timetable/motis-itinerary.json); test added aac781a
 #[test]
 fn motis_itinerary_becomes_trips_keyed_by_trip_id() {
     let (stations, rough) = rough(&[fixture_itinerary()], false);
@@ -983,6 +1009,7 @@ fn motis_itinerary_becomes_trips_keyed_by_trip_id() {
     assert_eq!(stations.list.iter().filter(|s| s.name == "Neustadt, Böbig").count(), 1);
 }
 
+// Origin: recorded — the fixture itinerary Bad Dürkheim → Hamburg-Altona (RB45, S4, ICE 774, S1), Transitous, 24 Oct 2026 (testdata/timetable/motis-itinerary.json); test added aac781a
 #[test]
 fn corridor_is_ride_ends_or_all_non_s_bahn_stops() {
     let itinerary = fixture_itinerary();
@@ -1017,6 +1044,7 @@ fn corridor_is_ride_ends_or_all_non_s_bahn_stops() {
     );
 }
 
+// Origin: recorded — the fixture itinerary Bad Dürkheim → Hamburg-Altona (RB45, S4, ICE 774, S1), Transitous, 24 Oct 2026 (testdata/timetable/motis-itinerary.json), one stop's times removed; test added aac781a
 #[test]
 fn stops_without_times_are_skipped() {
     let mut itinerary = fixture_itinerary();
@@ -1031,6 +1059,7 @@ fn stops_without_times_are_skipped() {
     assert!(ice.call_at(sued).is_none());
     assert!(!rough.corridor.contains_key(&sued));
 }
+// Origin: mutant — kills a surviving cargo-mutants mutant in from_motis (mutation not recorded), afbfda2 (direct commit, no PR); data invented
 #[test]
 fn rides_have_no_arrival_where_boarded_and_no_departure_where_left() {
     // MOTIS gives every stop its times, also arriving where we board.
@@ -1041,6 +1070,7 @@ fn rides_have_no_arrival_where_boarded_and_no_departure_where_left() {
     assert_eq!(times, [(None, time("08:00")), (time("08:30"), time("08:32")), (time("09:00"), None)]);
 }
 
+// Origin: mutant — kills a surviving cargo-mutants mutant in from_motis (mutation not recorded), afbfda2 (direct commit, no PR); data invented
 #[test]
 fn boarding_after_a_stop_without_times_needs_no_walk() {
     let places = vec![stop("X", "", ""), stop("A", "", "08:00"), stop("B", "08:30", "")];
@@ -1051,6 +1081,7 @@ fn boarding_after_a_stop_without_times_needs_no_walk() {
     assert_eq!(rough.footpaths, HashMap::new(), "no walk from X: the itinerary starts with the ride");
 }
 
+// Origin: feature — MOTIS walks become footpaths, aac781a (direct commit, no PR); data invented
 #[test]
 fn walks_become_footpaths_between_their_stations() {
     let itineraries = [
@@ -1104,6 +1135,7 @@ fn walks_become_footpaths_between_their_stations() {
     assert_eq!(rough.corridor[&s("C")], (at("09:40"), at("09:40")));
 }
 
+// Origin: bug — a MOTIS trip split across itineraries lost its departure at the split, aac781a (direct commit, no PR); data invented
 #[test]
 fn legs_of_one_trip_from_different_itineraries_unite() {
     // The RJ ridden to a hub in one itinerary and on from there in another.
@@ -1122,6 +1154,7 @@ fn legs_of_one_trip_from_different_itineraries_unite() {
 
 // ---------------------------------------------------------------- merge: DB runs
 
+// Origin: feature — a DB run joins its visits across boards in sequence order, aac781a (direct commit, no PR); data invented
 #[test]
 fn db_run_joins_visits_across_boards_in_sequence_order() {
     let stations = db_stations(&["Mannheim Hbf", "Frankfurt(M) Süd", "Fulda", "Kassel-Wilhelmshöhe", "Hamburg Hbf"]);
@@ -1155,6 +1188,7 @@ fn db_run_joins_visits_across_boards_in_sequence_order() {
     assert_eq!(ice.calls.iter().map(|c| c.cancelled).collect::<Vec<_>>(), [false, false, false, true]);
 }
 
+// Origin: bug — a DB train turned short couldn't be left at its new end or boarded at its new start (call marked fully cancelled), 6607911 (PR #42, Flourish finding 6347); data invented
 #[test]
 fn a_db_train_turned_short_can_be_left_at_its_new_end_and_boarded_at_its_new_start() {
     let stations = db_stations(&["A", "B", "C", "D"]);
@@ -1194,6 +1228,7 @@ fn a_db_train_turned_short_can_be_left_at_its_new_end_and_boarded_at_its_new_sta
     );
 }
 
+// Origin: bug — a DB train turned short couldn't be left at its new end or boarded at its new start (call marked fully cancelled), 6607911 (PR #42, Flourish finding 6347); data invented
 #[test]
 fn a_db_train_turned_short_isnt_ridden_across_the_stretch_it_doesnt_run() {
     let mut b = Builder::new();
@@ -1223,6 +1258,7 @@ fn a_db_train_turned_short_isnt_ridden_across_the_stretch_it_doesnt_run() {
     assert_eq!(ridden(4), ["Bus 1 B-C", "RE 70 A-B", "RE 70 C-D"], "nor D, past the stretch it doesn't run");
 }
 
+// Origin: bug — a DB train turned short couldn't be left at its new end or boarded at its new start (call marked fully cancelled), 6607911 (PR #42, Flourish finding 6347); data invented
 #[test]
 fn motis_stops_of_a_db_train_turned_short_go_where_it_runs() {
     let mut stations = db_stations(&["A", "B", "C", "D", "E", "G"]);
@@ -1266,6 +1302,7 @@ fn motis_stops_of_a_db_train_turned_short_go_where_it_runs() {
     );
 }
 
+// Origin: bug — a DB train turned short couldn't be left at its new end or boarded at its new start (call marked fully cancelled), 6607911 (PR #42, Flourish finding 6347); data invented
 #[test]
 fn a_db_train_turned_short_where_no_board_says_so_runs_up_to_its_new_start() {
     // Boards only at A, C and D (leg ends): no DB call says where the train ends.
@@ -1293,6 +1330,7 @@ fn a_db_train_turned_short_where_no_board_says_so_runs_up_to_its_new_start() {
     );
 }
 
+// Origin: bug — no board marks where a DB train turned short ends, so it was ridden past its changed route's end, c9a9f31 (PR #60, Flourish finding 6455); data invented
 #[test]
 fn a_db_train_turned_short_where_no_board_says_so_ends_where_its_changed_route_does() {
     // Boards only at A, C and D; A's changed route ends at B, so the train
@@ -1323,6 +1361,7 @@ fn a_db_train_turned_short_where_no_board_says_so_ends_where_its_changed_route_d
     );
 }
 
+// Origin: bug — a DB train turned short with no boarded new start was ridden past its new end, 959d9bd (PR #56, Flourish finding 6453); data invented
 #[test]
 fn a_db_train_turned_short_without_a_boarded_new_start_isnt_ridden_past_its_new_end() {
     // Boards at A, B and D only: B says the train ends there; no board says
@@ -1351,6 +1390,7 @@ fn a_db_train_turned_short_without_a_boarded_new_start_isnt_ridden_past_its_new_
     );
 }
 
+// Origin: bug — a DB train turned short with no boarded new start was ridden past its new end, 959d9bd (PR #56, Flourish finding 6453); data invented
 #[test]
 fn a_db_train_turned_short_without_a_boarded_new_start_runs_again_from_its_next_running_call() {
     // Boards at A, B, C and D: B says the train ends there; C runs, so the
@@ -1384,6 +1424,7 @@ fn a_db_train_turned_short_without_a_boarded_new_start_runs_again_from_its_next_
     );
 }
 
+// Origin: bug — a DB train turned short with no boarded new start was ridden past its new end, 959d9bd (PR #56, Flourish finding 6453); data invented
 #[test]
 fn a_db_train_only_cut_short_ends_at_its_new_end() {
     // Boards at A and B only: B says the train ends there; it doesn't start again.
@@ -1401,6 +1442,7 @@ fn a_db_train_only_cut_short_ends_at_its_new_end() {
     assert_eq!(calls, [vec![(0, None, time("08:00")), (1, time("08:10"), None)]], "nothing runs after B");
 }
 
+// Origin: bug — a DB train only cut short with no board at its new end got no gap, d38390f (PR #68, Flourish finding 6475); data invented
 #[test]
 fn a_db_train_only_cut_short_without_a_board_at_its_new_end_ends_where_its_changed_route_does() {
     // Boards at A and D only: A's changed route ends at B; D isn't called at.
@@ -1421,6 +1463,7 @@ fn a_db_train_only_cut_short_without_a_board_at_its_new_end_ends_where_its_chang
     assert_eq!(calls, [vec![(0, None, time("08:00")), (1, time("08:10"), time("08:11"))]], "nothing runs after B");
 }
 
+// Origin: bug — a changed route (IRIS cpth) ending at no call trimmed nothing, f434160 (PR #73, Flourish finding 6531); data invented
 #[test]
 fn a_db_train_only_cut_short_where_its_changed_route_ends_at_none_of_the_stations_isnt_ridden_past_it() {
     // Boards at A and D only: A's changed route ends at B, which isn't one of
@@ -1443,6 +1486,7 @@ fn a_db_train_only_cut_short_where_its_changed_route_ends_at_none_of_the_station
     );
 }
 
+// Origin: bug — a DB train skipping its last boarded stop and running on abroad vanished; cut short, it was ridden on abroad, 41977d4 (PR #89, Flourish finding 7519); data invented
 #[test]
 fn a_db_train_only_cut_short_where_its_changed_route_runs_on_to_stations_db_doesnt_know_runs_to_them() {
     // Boards at A and D only: D is skipped, A's changed route runs on to L
@@ -1469,6 +1513,7 @@ fn a_db_train_only_cut_short_where_its_changed_route_runs_on_to_stations_db_does
     assert_eq!(calls, [vec![(0, false), (1, true), (2, false), (3, false)]], "A to L and X still runs");
 }
 
+// Origin: bug — a DB train skipping its last boarded stop and running on abroad vanished; cut short, it was ridden on abroad, 41977d4 (PR #89, Flourish finding 7519); data invented
 #[test]
 fn a_db_train_only_cut_short_where_its_changed_route_ends_at_a_station_isnt_ridden_on_to_stations_db_doesnt_know() {
     // Boards at A and D only: D is skipped, A's changed route ends at B; X
@@ -1495,6 +1540,7 @@ fn a_db_train_only_cut_short_where_its_changed_route_ends_at_a_station_isnt_ridd
     assert_eq!(calls, [vec![(0, false), (1, false)]], "A to B runs, nothing past B");
 }
 
+// Origin: bug — a DB train skipping its last boarded stop and running on abroad vanished; cut short, it was ridden on abroad, 41977d4 (PR #89, Flourish finding 7519); data invented
 #[test]
 fn a_db_train_only_cut_short_before_every_station_isnt_ridden_on_to_ones_db_doesnt_know() {
     // Boards at A and D only: D is skipped, A's changed route ends at B, which
@@ -1527,6 +1573,7 @@ fn a_db_train_only_cut_short_before_every_station_isnt_ridden_on_to_ones_db_does
     );
 }
 
+// Origin: bug — a DB train skipping its last boarded stop and running on abroad vanished; cut short, it was ridden on abroad, 41977d4 (PR #89, Flourish finding 7519); data invented
 #[test]
 fn a_db_train_only_cut_short_at_a_station_db_doesnt_know_isnt_ridden_past_it() {
     // Boards at A and D only: D is skipped, A's changed route ends at U,
@@ -1553,6 +1600,7 @@ fn a_db_train_only_cut_short_at_a_station_db_doesnt_know_isnt_ridden_past_it() {
     assert_eq!(calls, [vec![(0, false), (1, true), (2, false)]], "A to U runs, nothing past U");
 }
 
+// Origin: bug — a DB train skipping its last boarded stop and running on abroad vanished; cut short, it was ridden on abroad, 41977d4 (PR #89, Flourish finding 7519); data invented
 #[test]
 fn a_db_train_only_cut_short_before_its_skipped_boards_isnt_ridden_on_to_stations_db_doesnt_know() {
     // Boards at A, G, C and D: A's changed route ends at B, which isn't one of
@@ -1578,6 +1626,7 @@ fn a_db_train_only_cut_short_before_its_skipped_boards_isnt_ridden_on_to_station
     );
 }
 
+// Origin: bug — a changed route ending back where it started (IRIS cpth), 23f5ffa (PR #73, Flourish finding 6531); data invented
 #[test]
 fn a_db_train_only_cut_short_where_its_changed_route_ends_back_where_it_started_runs_to_its_last_departure() {
     // Boards at B, A and D only: from A the train goes back to B, its changed
@@ -1600,6 +1649,7 @@ fn a_db_train_only_cut_short_where_its_changed_route_ends_back_where_it_started_
     );
 }
 
+// Origin: bug — a DB train turned short couldn't be left at its new end or boarded at its new start (call marked fully cancelled), 6607911 (PR #42, Flourish finding 6347); data invented
 #[test]
 fn a_db_train_starting_late_doesnt_run_before_its_new_start() {
     // The train doesn't leave A; it starts at C. B: no board, from MOTIS.
@@ -1625,6 +1675,7 @@ fn a_db_train_starting_late_doesnt_run_before_its_new_start() {
     );
 }
 
+// Origin: bug — a DB train turned short couldn't be left at its new end or boarded at its new start (call marked fully cancelled), 6607911 (PR #42, Flourish finding 6347); data invented
 #[test]
 fn a_db_train_whose_origin_has_no_board_may_run_before_its_new_start() {
     // A and B: no board, from MOTIS; the train may run A to B, turned short at B.
@@ -1658,6 +1709,7 @@ fn a_db_train_whose_origin_has_no_board_may_run_before_its_new_start() {
     assert_eq!(stations_of(visits), [vec![0, 1, 4], vec![2, 3]], "nor does a cancelled X before C say it ran nowhere");
 }
 
+// Origin: feature — a DB run's label is its majority label, aac781a (direct commit, no PR); data invented
 #[test]
 fn db_run_label_is_the_majority_label() {
     // (labels in sequence, expected label, expected numbers)
@@ -1680,6 +1732,7 @@ fn db_run_label_is_the_majority_label() {
     }
 }
 
+// Origin: feature — coupled DB runs with identical calls become one train, aac781a (direct commit, no PR); data invented
 #[test]
 fn coupled_db_runs_with_identical_calls_become_one_train() {
     let stations = db_stations(&["A", "B", "C"]);
@@ -1703,6 +1756,7 @@ fn coupled_db_runs_with_identical_calls_become_one_train() {
     }
 }
 
+// Origin: feature — coupled runs share routes and numbers, aac781a (direct commit, no PR); data invented
 #[test]
 fn coupled_runs_share_their_routes_and_numbers() {
     // MOTIS knows only ICE 2808 and its stop at D, which only that run's path lists.
@@ -1735,6 +1789,7 @@ fn calls_numbered(trips: &[Trip], number: u32) -> Vec<Vec<(usize, bool)>> {
         .collect()
 }
 
+// Origin: bug — join_coupled joined coupled DB runs by planned times only, ignoring cancellations and gaps, 28033d2 (PR #71, Flourish finding 6568); data invented
 #[test]
 fn a_coupled_db_run_cancelled_throughout_doesnt_cancel_the_portion_that_runs() {
     // Boards at A, B and C; G and H: no board, from MOTIS if it knows the
@@ -1785,6 +1840,7 @@ fn a_coupled_db_run_cancelled_throughout_doesnt_cancel_the_portion_that_runs() {
     }
 }
 
+// Origin: bug — a DB train cancelled at every board call kept its MOTIS copy's stops uncancelled, 6e43cc3 (PR #93, Flourish finding 6934); data invented
 #[test]
 fn a_db_train_cancelled_at_every_board_call_isnt_ridden_between_its_boards() {
     // Boards at A and B only; O, X, G, H, C and D: no board, from MOTIS,
@@ -1826,6 +1882,7 @@ fn a_db_train_cancelled_at_every_board_call_isnt_ridden_between_its_boards() {
     );
 }
 
+// Origin: bug — a DB train cancelled at every board call was still ridden from before its first board to past its last, 3572e30 (PR #118, Flourish finding 8409); data invented
 #[test]
 fn a_db_train_cancelled_at_every_board_call_isnt_ridden_across_its_boards() {
     // As above, with boards at A and B: the train runs neither into its first
@@ -1864,6 +1921,7 @@ fn a_db_train_cancelled_at_every_board_call_isnt_ridden_across_its_boards() {
     }
 }
 
+// Origin: bug — the running coupled portion got none of the MOTIS copy's stops past the boards, d3c0cfc (PR #97, Flourish finding 7520); data invented
 #[test]
 fn a_coupled_db_run_cancelled_throughout_doesnt_keep_the_portion_that_runs_from_its_stops_abroad() {
     // Boards at A and B; both portions' routes go on to X, unknown to DB
@@ -1895,6 +1953,7 @@ fn a_coupled_db_run_cancelled_throughout_doesnt_keep_the_portion_that_runs_from_
     }
 }
 
+// Origin: bug — join_coupled joined coupled DB runs by planned times only, ignoring cancellations and gaps, 28033d2 (PR #71, Flourish finding 6568); data invented
 #[test]
 fn a_coupled_db_run_cut_short_doesnt_cut_short_the_portion_that_runs() {
     // Boards at A and D only: ICE 774's changed route at A ends at B, it
@@ -1942,6 +2001,7 @@ fn a_coupled_db_run_cut_short_doesnt_cut_short_the_portion_that_runs() {
     }
 }
 
+// Origin: bug — join_coupled joined coupled DB runs by planned times only, ignoring cancellations and gaps, 28033d2 (PR #71, Flourish finding 6568); data invented
 #[test]
 fn a_coupled_db_run_cut_short_at_its_partners_end_isnt_ridden_past_it() {
     // ICE 774 ends at C. ICE 2808 would go on to E and F, but its departure
@@ -1991,6 +2051,7 @@ fn a_coupled_db_run_cut_short_at_its_partners_end_isnt_ridden_past_it() {
     }
 }
 
+// Origin: bug — join_coupled joined coupled DB runs by planned times only, ignoring cancellations and gaps, 28033d2 (PR #71, Flourish finding 6568); data invented
 #[test]
 fn coupled_db_runs_splitting_past_the_boards_dont_take_each_others_copies() {
     // Boards at A and B, where ICE 774 and ICE 2808 run coupled. Then 774
@@ -2040,6 +2101,7 @@ fn coupled_db_runs_splitting_past_the_boards_dont_take_each_others_copies() {
     }
 }
 
+// Origin: bug — coupled DB runs parting past the boards took both portions' MOTIS copies, 11cfff6 (PR #84, Flourish finding 6933); data invented
 #[test]
 fn coupled_db_runs_parting_past_the_boards_dont_take_each_others_copies() {
     // Boards at A and B, where ICE 774 and ICE 2808 run coupled with the
@@ -2082,6 +2144,7 @@ fn coupled_db_runs_parting_past_the_boards_dont_take_each_others_copies() {
     }
 }
 
+// Origin: bug — a coupled portion took its partner's arrival at a shared end past the boards, 45344ab (PR #128, Flourish finding 9011); data invented
 #[test]
 fn coupled_db_runs_parting_to_one_end_each_keep_their_own_time_there() {
     // Boards at A and B, where ICE 774 and ICE 2808 run coupled with the
@@ -2130,6 +2193,7 @@ fn coupled_db_runs_parting_to_one_end_each_keep_their_own_time_there() {
     }
 }
 
+// Origin: bug — an unnamed MOTIS copy fitting both coupled portions' routes gave one the other's end time, bc229ac (PR #139, Flourish finding 9046); data invented
 #[test]
 fn coupled_db_runs_parting_to_one_end_each_keep_their_own_time_there_where_a_copy_fits_both() {
     // As above, but 2808's copy carries a number neither portion has and goes
@@ -2172,6 +2236,7 @@ fn coupled_db_runs_parting_to_one_end_each_keep_their_own_time_there_where_a_cop
     }
 }
 
+// Origin: bug — an unnamed MOTIS copy fitting both coupled portions' routes gave one the other's end time, bc229ac (PR #139, Flourish finding 9046); data invented
 #[test]
 fn coupled_db_runs_parting_to_one_end_each_keep_their_own_time_there_where_both_are_named_and_a_copy_fits_both() {
     // As above, but 2808 has a copy naming it too: a copy fitting both at Z
@@ -2215,6 +2280,7 @@ fn coupled_db_runs_parting_to_one_end_each_keep_their_own_time_there_where_both_
     }
 }
 
+// Origin: bug — an unnamed MOTIS copy fitting both coupled portions' routes gave one the other's end time, bc229ac (PR #139, Flourish finding 9046); data invented
 #[test]
 fn coupled_db_portion_named_by_a_copy_stopping_short_keeps_its_end_from_an_unnamed_copy() {
     // As above, but the copy naming 774 (EFA's) ends at B, and 774's run on
@@ -2261,6 +2327,7 @@ fn merge_by_number(label: &str, offset: i64) -> Vec<Trip> {
     merge(&stations, &boards(visits), raw(vec![("m", motis)]), Vec::new(), false)
 }
 
+// Origin: feature — MOTIS trains merge into DB trains by number within an hour, aac781a (direct commit, no PR); data invented
 #[test]
 fn motis_merges_by_train_number_within_an_hour() {
     // (MOTIS label, offset in minutes, merged)
@@ -2285,6 +2352,7 @@ fn motis_merges_by_train_number_within_an_hour() {
     }
 }
 
+// Origin: feature — MOTIS trains merge by identical times at two stations of one class, aac781a (direct commit, no PR); data invented
 #[test]
 fn motis_merges_by_identical_times_at_two_stations_of_the_same_class() {
     // DB's ICE 76: A 08:00, B 09:00/09:05, C 10:00. MOTIS calls it ICE 2558
@@ -2321,6 +2389,7 @@ fn motis_merges_by_identical_times_at_two_stations_of_the_same_class() {
     }
 }
 
+// Origin: feature — a MOTIS train merges into the train sharing most stations, aac781a (direct commit, no PR); data invented
 #[test]
 fn motis_merges_into_the_train_sharing_most_stations() {
     let mut stations = db_stations(&["A", "B", "C", "D"]);
@@ -2339,6 +2408,7 @@ fn motis_merges_into_the_train_sharing_most_stations() {
     assert_eq!(calls_of(&trips[1]), [(0, true), (1, true), (2, true), (4, false)]);
 }
 
+// Origin: feature — merge picks the first of equally matching twins (coverage), 223ea1b (PR #5, Flourish finding 6048); data invented
 #[test]
 fn motis_merges_into_the_first_of_equally_matching_trains() {
     // IC 1 and IC 2 share A and B at the same times, so MOTIS matches both at
@@ -2358,6 +2428,7 @@ fn motis_merges_into_the_first_of_equally_matching_trains() {
     }
 }
 
+// Origin: feature — MOTIS stops join a DB train only where DB lacks them, aac781a (direct commit, no PR); data invented
 #[test]
 fn motis_stops_merged_into_a_db_train_only_where_db_lacks_them() {
     const MANNHEIM: usize = 0;
@@ -2444,6 +2515,7 @@ fn motis_stops_merged_into_a_db_train_only_where_db_lacks_them() {
     }
 }
 
+// Origin: feature — without route knowledge MOTIS stops are kept, aac781a (direct commit, no PR); data invented
 #[test]
 fn without_route_knowledge_motis_stops_are_kept() {
     // A DB train whose stations DB names nothing for (no names, no paths).
@@ -2455,6 +2527,7 @@ fn without_route_knowledge_motis_stops_are_kept() {
     assert_eq!(calls_of(&trips[0]), [(0, true), (2, true), (1, false)]);
 }
 
+// Origin: feature — unmerged MOTIS trains lose calls their board rules out, aac781a (direct commit, no PR); data invented
 #[test]
 fn unmerged_motis_trains_lose_calls_their_board_rules_out() {
     let stations = db_stations(&["A", "B", "C"]);
@@ -2469,6 +2542,7 @@ fn unmerged_motis_trains_lose_calls_their_board_rules_out() {
     assert_eq!(calls_of(&trips[1]), [(1, false), (2, false)]);
 }
 
+// Origin: bug — without DB data, Transitous and EFA copies of a train stayed apart (Transitous had ICE 273 22 min off at Mannheim), d637623 (direct commit, no PR); data invented
 #[test]
 fn copies_of_a_train_from_two_feeds_become_one_with_efa_times() {
     // ICE 273 without DB data, EFA's times are right: Transitous has it 10
@@ -2522,6 +2596,7 @@ fn copies_of_a_train_from_two_feeds_become_one_with_efa_times() {
     }
 }
 
+// Origin: bug — one train from several feeds without DB data, d637623 (direct commit, no PR); data invented
 #[test]
 fn feed_trains_sharing_a_number_but_no_time_stay_apart() {
     // An hour apart: two runs whose feeds give the line's number ("RE7" → 7).
@@ -2542,6 +2617,7 @@ fn feed_trains_sharing_a_number_but_no_time_stay_apart() {
     assert_eq!(trips.len(), 2);
 }
 
+// Origin: bug — without DB credentials EFA and Transitous copies of one train stayed two trips, 699f662 (PR #24, Flourish finding 6006); data invented
 #[test]
 fn feed_copies_without_a_shared_number_merge_by_the_same_times_at_two_stations() {
     // Where DB has no data (past days, abroad), its board-less trains still
@@ -2620,7 +2696,7 @@ fn feed_copies_without_a_shared_number_merge_by_the_same_times_at_two_stations()
 
 #[test]
 fn coupled_portions_of_one_feed_stay_separate_trains() {
-    // Origin: recorded — Göteborg C → Bad Dürkheim, 21 Dec 2026 18:30, Transitous departures at Hässleholm/Eslöv/Lund and itineraries (queried 4 Dec 2026); the phantom "IC → Malmö C" of PR #147.
+    // Origin: recorded — Göteborg C → Bad Dürkheim, 21 Dec 2026 18:30, Transitous departures at Hässleholm/Eslöv/Lund and itineraries (queried 4 Dec 2026); the phantom "IC → Malmö C" of PR #147; test added 20743f0.
     // Past Trafikverket's horizon the boards are Transitous's. Entur lists
     // the Snälltåget from Stockholm as three trips, numbered none: the IC to
     // Malmö C (92b4) and the NT to Berlin (fae5) at the very same times up
@@ -2669,7 +2745,7 @@ fn northbound_portions_and_the_day_train_they_meet_stay_three_trains() {
     // Origin: recorded — Snälltåget northbound, Berlin Hbf → Malmö C / Stockholm C
     // and 3940 Malmö C → Stockholm C, Transitous (Entur, Trafiklab), night
     // 21/22 Dec 2026 (queried 3 Dec); the case of review finding 4776980356 on
-    // PR #147. Entur's two NTs, neither numbered, part after København syd:
+    // PR #147, test added 20743f0. Entur's two NTs, neither numbered, part after København syd:
     // one ends at Malmö C, the other passes it by for Lund and Stockholm.
     // Trafiklab's 3940 starts at Malmö C and has the Stockholm NT's very times
     // from Lund. Each has stops of its own on the same side of the stations it
@@ -2734,6 +2810,7 @@ fn northbound_portions_and_the_day_train_they_meet_stay_three_trains() {
     }
 }
 
+// Origin: guard — two trips of one feed ending together stay two trains (the guard of the first merge rule), 20743f0 (PR #147); data invented
 #[test]
 fn coupled_portions_of_one_feed_ending_together_stay_two_trains() {
     // Invented shape, not observed: the guard of PR #147's first rule, which
@@ -2827,6 +2904,7 @@ async fn discover_between_westend_and_osthafen(
 /// Where Westend lies.
 const WESTEND: (f64, f64) = (50.119_051, 8.653_513);
 
+// Origin: mutant — kills a surviving cargo-mutants mutant in discover/fetch_boards (mutation not recorded), afbfda2 (direct commit, no PR); data invented
 #[tokio::test]
 async fn stations_on_db_train_paths_get_boards_until_the_train_arrives() {
     // MOTIS knows no Mittelfeld: no position, but nothing to warn about.
@@ -2848,6 +2926,7 @@ async fn stations_on_db_train_paths_get_boards_until_the_train_arrives() {
     assert_eq!(asked, ["09", "10", "11", "12", "13", "14"]);
 }
 
+// Origin: bug — a failed MOTIS stop lookup was discarded with .ok() unlogged, a42fea9 (PR #17, Flourish finding 6067); data invented
 #[tokio::test]
 async fn a_failed_motis_stop_lookup_for_a_discovered_station_is_a_warning() {
     let (discovered, warnings, stations, boards, _, _) = discover_between_westend_and_osthafen(
@@ -2867,6 +2946,7 @@ async fn a_failed_motis_stop_lookup_for_a_discovered_station_is_a_warning() {
     assert_eq!(stations.list[mittelberg.0].position, None);
 }
 
+// Origin: feature — the progress sketch draws each DB board hour at its station, d6caa8b (PR #115); data invented
 #[tokio::test]
 async fn each_hour_of_a_db_board_is_drawn_at_its_station_if_it_has_a_position() {
     use crate::sketch::{Item, Place, Seen};
@@ -2941,6 +3021,7 @@ fn tv_world() -> std::sync::Arc<crate::testkit::TvWorld> {
     )
 }
 
+// Origin: feature — Sweden comes from Trafikverket runs and junction boards, 8148ecc (direct commit, no PR); data invented
 #[tokio::test]
 async fn sweden_comes_from_trafikverket_runs_and_junction_boards() {
     let world = tv_world();
@@ -3040,6 +3121,7 @@ async fn sweden_comes_from_trafikverket_runs_and_junction_boards() {
     assert_eq!(names, ["Göteborg Centralstation", "Lessebo", "Emmaboda", "Nybro", "Kalmar C"]);
 }
 
+// Origin: feature — the progress sketch draws Trafikverket boards and runs as they come, d6caa8b (PR #115); data invented
 #[tokio::test]
 async fn trafikverket_boards_and_runs_are_drawn_as_they_come() {
     use crate::sketch::{Item, Place, Seen, Stop};
@@ -3102,6 +3184,7 @@ async fn trafikverket_boards_and_runs_are_drawn_as_they_come() {
     assert!(drawn.contains(&sj), "live times where known: {drawn:?}");
 }
 
+// Origin: bug — boards still covered their hours when Trafikverket's runs failed, b85691d (PR #31, Flourish finding 6250); data invented
 #[tokio::test]
 async fn junction_boards_cover_nothing_when_their_runs_fail() {
     // Trafikverket refuses only the junction boards' runs (Krösatågen 7200).
@@ -3154,6 +3237,7 @@ async fn junction_boards_cover_nothing_when_their_runs_fail() {
     assert_eq!(calls_of(kt).len(), 2);
 }
 
+// Origin: bug — junction boards covered hours of never-fetched Pendeltåg runs, 46fb17a (PR #100, Flourish finding 8012); data invented
 #[tokio::test]
 async fn junction_boards_cover_no_hour_of_their_unfetched_commuter_runs() {
     let world = tv_world();
@@ -3189,6 +3273,7 @@ async fn junction_boards_cover_no_hour_of_their_unfetched_commuter_runs() {
     }
 }
 
+// Origin: bug — Trafikverket boards fetched for a minute-precise span covered whole hours, 1f44dd4 (PR #121, Flourish finding 8917); data invented
 #[tokio::test]
 async fn boards_are_asked_about_whole_hours() {
     use crate::testkit::{TvRun, TvWorld};
@@ -3237,6 +3322,7 @@ async fn boards_are_asked_about_whole_hours() {
     assert_eq!(calls, [2]);
 }
 
+// Origin: bug — coverage keyed by Berlin-local slot spanned two UTC hours on the DST fall-back night, 9e67512 (PR #125, Flourish finding 8933); data invented
 #[tokio::test]
 async fn boards_cover_utc_hours_on_the_night_clocks_go_back() {
     use crate::testkit::{TvRun, TvWorld};
@@ -3286,6 +3372,7 @@ async fn boards_cover_utc_hours_on_the_night_clocks_go_back() {
     assert_eq!(calls, [2]);
 }
 
+// Origin: feature — Trafikverket is asked only with Swedish stations, 8148ecc (direct commit, no PR); data invented
 #[tokio::test]
 async fn trafikverket_is_not_asked_without_swedish_stations() {
     let world = tv_world();
@@ -3316,6 +3403,7 @@ async fn trafikverket_is_not_asked_without_swedish_stations() {
     assert_eq!(world.log(), ["stations"], "no corridor, no request");
 }
 
+// Origin: feature — Trafikverket failures are warnings, 8148ecc (direct commit, no PR); data invented
 #[tokio::test]
 async fn trafikverket_failures_are_warnings() {
     let world = tv_world();
@@ -3331,6 +3419,7 @@ async fn trafikverket_failures_are_warnings() {
     assert!(warnings[0].contains("Invalid authentication"), "{warnings:?}");
 }
 
+// Origin: feature — Trafikverket stations match by position, then name, in Sweden only, 8148ecc (direct commit, no PR); data invented
 #[test]
 fn trafikverket_stations_match_by_position_then_name_in_sweden_only() {
     let st = |sig: &str, name: &str, country: &str, position| crate::trafikverket::Station {
@@ -3353,6 +3442,7 @@ fn trafikverket_stations_match_by_position_then_name_in_sweden_only() {
     assert_eq!(sig(Some((55.672, 12.565)), "Köpenhamn H"), None, "Danish stations list only Swedish trains");
 }
 
+// Origin: feature — different Trafikverket signatures stay apart, 8148ecc (direct commit, no PR); data invented
 #[test]
 fn stations_with_different_trafikverket_signatures_stay_apart() {
     let mut stations = Stations::default();
@@ -3414,6 +3504,7 @@ fn tv_stations(list: &[(&str, (f64, f64))]) -> Vec<crate::trafikverket::Station>
         .collect()
 }
 
+// Origin: feature — junctions are stations runs reach from three directions, 8148ecc (direct commit, no PR); data invented
 #[test]
 fn junctions_are_stations_runs_reach_from_three_directions() {
     // A star around J: north N, east E, south S, west W; T a through station
@@ -3461,6 +3552,7 @@ fn junctions_are_stations_runs_reach_from_three_directions() {
     assert_eq!(spans["J"], (at("08:10"), at("10:20")));
 }
 
+// Origin: bug — a Trafikverket stop cancelled only one way was a cancelled stop, 39ac4dd (PR #32, Flourish finding 6251); data invented
 #[test]
 fn a_train_turned_short_can_be_left_at_its_new_end_and_boarded_at_its_new_start() {
     let stations = tv_stations(&[("A", (57.0, 15.0)), ("B", (56.8, 15.0)), ("C", (56.6, 15.0)), ("D", (56.4, 15.0))]);
@@ -3515,6 +3607,7 @@ fn tv_journeys(run: &crate::trafikverket::Run) -> [Vec<String>; 3] {
     })
 }
 
+// Origin: bug — a Trafikverket run cancelled over a middle section stayed one trip, 389e104 (PR #48, Flourish finding 6348); data invented
 #[test]
 fn a_train_turned_short_isnt_ridden_across_the_stretch_it_doesnt_run() {
     type Moment = Option<crate::trafikverket::Moment>;
@@ -3554,6 +3647,7 @@ fn a_train_turned_short_isnt_ridden_across_the_stretch_it_doesnt_run() {
     }
 }
 
+// Origin: bug — a Trafikverket train only cut short got no gap, 6c36b4c (PR #67, Flourish finding 6468); data invented
 #[test]
 fn a_train_only_cut_short_runs_nowhere_past_its_new_end() {
     let stations = tv_stations(&[("A", (57.0, 15.0)), ("B", (56.8, 15.0)), ("C", (56.6, 15.0))]);
@@ -3573,6 +3667,7 @@ fn a_train_only_cut_short_runs_nowhere_past_its_new_end() {
     assert_eq!(gaps, [(Some(at("08:10")), at("08:20"), None)], "not B to C");
 }
 
+// Origin: bug — a Trafikverket train skipping a stop must still be ridden through it (companion to the turned-short fix), d123739 (PR #48, Flourish finding 6348); data invented
 #[test]
 fn a_train_skipping_a_stop_is_ridden_through_it() {
     // X cancelled both ways, B's departure and C's arrival not: the train
@@ -3597,6 +3692,7 @@ fn a_train_skipping_a_stop_is_ridden_through_it() {
     }
 }
 
+// Origin: feature — termini of Trafikverket runs get boards after the junctions (from SJ's 06:04 Göteborg → Karlshamn via Emmaboda/Krösatåg, seen in a search), 8b6c23f (direct commit, no PR); data invented
 #[test]
 fn termini_nearest_the_destination_come_after_the_junctions() {
     // From O in the north to D in the south; runs end at stations along the way.
@@ -3632,6 +3728,7 @@ fn termini_nearest_the_destination_come_after_the_junctions() {
     assert_eq!(found, ["J", "JE", "JW", "T4", "T5", "T6", "T7"]);
 }
 
+// Origin: feature — bearings and angles, 8148ecc (direct commit, no PR); data invented
 #[test]
 fn bearings_and_angles() {
     let o = (56.0, 15.0);
@@ -3650,6 +3747,7 @@ fn bearings_and_angles() {
     assert_eq!(angle_between(45.0, 45.0), 0.0);
 }
 
+// Origin: feature — Transitous copies merge into Trafikverket runs whatever their class, 8148ecc (direct commit, no PR); data invented
 #[test]
 fn transitous_copies_merge_into_trafikverket_runs_whatever_their_class() {
     // Trafikverket's Öresundståg 1036 (regional) Lund–Karlshamn; Transitous
@@ -3683,6 +3781,7 @@ fn transitous_copies_merge_into_trafikverket_runs_whatever_their_class() {
     assert!(trips[0].transitous);
 }
 
+// Origin: feature — the build reports whether Trafikverket trains are in it, 8148ecc (direct commit, no PR); data invented
 #[tokio::test]
 async fn the_build_says_whether_trafikverket_trains_are_in_it() {
     let world = tv_world();
@@ -3814,6 +3913,7 @@ async fn horizon_transitous() -> (crate::motis::Motis, Asked) {
     (motis, asked)
 }
 
+// Origin: feature — past Trafikverket's horizon Sweden comes from Transitous departures (Göteborg → Karlshamn on 29 Nov had 12 trains, seen in a search), 2ef255f (direct commit, no PR); data invented
 #[tokio::test]
 async fn past_trafikverkets_horizon_sweden_comes_from_transitous_departures() {
     // Trafikverket knows the stations, but no trains (past its horizon).
@@ -3872,6 +3972,7 @@ async fn past_trafikverkets_horizon_sweden_comes_from_transitous_departures() {
     assert_eq!((nybro.get("stopId"), nybro["radius"].as_str()), (None, "200"));
 }
 
+// Origin: bug — Transitous trains in Sweden were dropped when Trafikverket runs failed, b85691d (PR #31, Flourish finding 6250); data invented
 #[tokio::test]
 async fn when_trafikverket_runs_fail_the_transitous_trains_in_sweden_stay() {
     // Trafikverket answers the boards but refuses every query for runs.
@@ -3912,6 +4013,7 @@ async fn when_trafikverket_runs_fail_the_transitous_trains_in_sweden_stay() {
     assert_eq!(built.timetable.trips.len(), 1, "the Transitous train, Karlshamn and all");
 }
 
+// Origin: bug — without DB credentials EFA and Transitous copies of one train stayed two trips, 699f662 (PR #24, Flourish finding 6006); data invented
 #[tokio::test]
 async fn without_db_or_trafikverket_copies_of_a_train_from_two_feeds_become_one() {
     // Without boards, copies are matched by train number: the same number at
@@ -3967,6 +4069,7 @@ async fn without_db_or_trafikverket_copies_of_a_train_from_two_feeds_become_one(
     assert!(apart.is_empty(), "{apart:#?}");
 }
 
+// Origin: bug — without DB/Trafikverket, EFA and Transitous copies of an U-Bahn run stayed two trips, ea0de2d (PR #53, Flourish finding 6449); data invented
 #[tokio::test]
 async fn without_db_or_trafikverket_copies_of_an_u_bahn_run_from_two_feeds_become_one_and_its_next_run_stays_apart() {
     // EFA and Transitous both give an U-Bahn's run its line's number (U4:
@@ -4004,6 +4107,7 @@ async fn without_db_or_trafikverket_copies_of_an_u_bahn_run_from_two_feeds_becom
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
+// Origin: bug — without DB credentials EFA and Transitous copies of one train stayed two trips, 699f662 (PR #24, Flourish finding 6006); data invented
 #[tokio::test]
 async fn without_db_or_trafikverket_copies_merge_without_losing_a_stop_or_half_of_one() {
     // EFA is asked from the origin to a hub and on from there, so its rides
@@ -4065,6 +4169,7 @@ async fn without_db_or_trafikverket_copies_merge_without_losing_a_stop_or_half_o
     assert!(lost.is_empty(), "{lost:#?}");
 }
 
+// Origin: mutant — kills cargo-mutants misses in one_run (ties, reversed pair, touching and joining copies), ad45b65 (PR #24); data invented
 #[test]
 fn copies_are_of_one_run_where_they_pass_two_stations_in_one_order_and_part_on_one_side_at_most() {
     type Stops = &'static [(usize, &'static str, &'static str)];
@@ -4128,6 +4233,7 @@ fn copies_are_of_one_run_where_they_pass_two_stations_in_one_order_and_part_on_o
     }
 }
 
+// Origin: mutant — kills cargo-mutants misses in planner_number, ad45b65 (PR #24); data invented
 #[test]
 fn a_planners_numberless_rail_train_is_numbered_by_its_name_or_flixtrain_id_but_never_0() {
     let efa = "efa:ddb:98X82:A:R:j26:110:20261024";
@@ -4157,6 +4263,7 @@ fn a_planners_numberless_rail_train_is_numbered_by_its_name_or_flixtrain_id_but_
     }
 }
 
+// Origin: bug — without DB credentials EFA and Transitous copies of one train stayed two trips, 699f662 (PR #24, Flourish finding 6006); data invented
 #[tokio::test]
 async fn a_trip_id_names_a_train_number_only_in_the_feeds_part_of_a_trains_id() {
     // Ids are full of digits that are no train numbers: EFA's line id, year
@@ -4240,6 +4347,7 @@ async fn a_trip_id_names_a_train_number_only_in_the_feeds_part_of_a_trains_id() 
     assert!(merged.is_empty(), "{merged:#?}");
 }
 
+// Origin: bug — without DB credentials EFA and Transitous copies of one train stayed two trips, 699f662 (PR #24, Flourish finding 6006); data invented
 #[tokio::test]
 async fn polish_trains_sharing_a_digit_of_their_numbers_stay_apart() {
     // pl-Polish-Trains numbers its trains in pairs ("RL 97114/5"), and
@@ -4338,6 +4446,7 @@ fn runs_sharing_a_number() -> [(&'static str, Leg, Leg); 3] {
     ]
 }
 
+// Origin: bug — without DB credentials EFA and Transitous copies of one train stayed two trips, 699f662 (PR #24, Flourish finding 6006); data invented
 #[tokio::test]
 async fn without_db_or_trafikverket_runs_sharing_a_number_stay_apart() {
     let motis = unused_motis();
@@ -4353,6 +4462,7 @@ async fn without_db_or_trafikverket_runs_sharing_a_number_stay_apart() {
     assert!(merged.is_empty(), "{merged:#?}");
 }
 
+// Origin: bug — with credentials, same_run fused runs sharing a number (SL line 40, GB split portions), 4f745d0 (PR #66, Flourish finding 6463); data invented
 #[test]
 fn with_db_or_trafikverket_runs_sharing_a_number_stay_apart() {
     // DB or Trafikverket asked, but no board train: the planners' trips alone.
@@ -4386,6 +4496,7 @@ async fn efa_ice_273() -> Vec<Itinerary> {
     efa.trips("O", "H", at("08:00")).await.unwrap()
 }
 
+// Origin: bug — without DB credentials EFA and Transitous copies of one train stayed two trips, 699f662 (PR #24, Flourish finding 6006); data invented
 #[tokio::test]
 async fn efa_trains_named_by_category_match_by_that_number_only_without_db_or_trafikverket() {
     let motis = unused_motis();
@@ -4425,6 +4536,7 @@ async fn efa_trains_named_by_category_match_by_that_number_only_without_db_or_tr
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
+// Origin: bug — without DB credentials EFA and Transitous copies of one train stayed two trips, 699f662 (PR #24, Flourish finding 6006); data invented
 #[tokio::test]
 async fn without_db_or_trafikverket_a_copy_merges_into_the_first_train_of_its_number_that_takes_it() {
     // EFA's ride ends at H, 10 minutes off Transitous' copies there, so it
@@ -4523,7 +4635,7 @@ fn services_sharing_times() -> [(&'static str, Service, Service); 19] {
         ),
         ("a short-turning tram behind another", line(Mode::Tram, "Tram 4", &to_s), line(Mode::Tram, "Tram 4", &short)),
         ("a line's runs 2 minutes apart", line(Mode::Subway, "U4", &early), line(Mode::Subway, "U4", &to_s)),
-        // Origin: guard — a tram numbered by its line must not take a train copy of another run; no feed sends a tram-train as a tram (Transitous/EFA/DB checked 2 and 5 Dec 2026); data invented.
+        // Origin: guard — a tram numbered by its line must not take a train copy of another run; no feed sends a tram-train as a tram (Transitous/EFA/DB checked 2 and 5 Dec 2026), 1dd916f; data invented.
         (
             "a tram-train's runs 2 minutes apart, a tram in one feed",
             line(Mode::Tram, "S5", &early),
@@ -4554,6 +4666,7 @@ const SERVICE_IDS: [(&str, &str); 3] = [
     ("20261024_10:00_de-VRN_1", "20261024_10:02_de-DELFI_2"),
 ];
 
+// Origin: bug — without DB credentials EFA and Transitous copies of one train stayed two trips, 699f662 (PR #24, Flourish finding 6006); data invented
 #[tokio::test]
 async fn without_db_or_trafikverket_services_sharing_times_at_stations_stay_apart() {
     let motis = unused_motis();
@@ -4586,7 +4699,7 @@ async fn without_db_or_trafikverket_services_sharing_times_at_stations_stay_apar
 /// minutes: nothing says they are one run.
 #[tokio::test]
 async fn without_db_or_trafikverket_runs_sharing_only_stations_of_several_stops_stay_apart() {
-    // Origin: guard — copies sharing only stations of several stops must not merge runs minutes apart; data invented.
+    // Origin: guard — copies sharing only stations of several stops must not merge runs minutes apart, 1dd916f; data invented.
     let positions = HashMap::from([
         ("Mannheim, Wasserturm", (49.484, 8.4757)),
         ("Mannheim, Universität", (49.482_918, 8.465_571)),
@@ -4624,6 +4737,7 @@ async fn without_db_or_trafikverket_runs_sharing_only_stations_of_several_stops_
     assert!(merged.is_empty(), "{merged:#?}");
 }
 
+// Origin: bug — with credentials, the shared-times twin rule fused different services (tram lines on a trunk, a split ICE), 48a3a05 (PR #54, Flourish finding 6450); data invented
 #[test]
 fn with_db_or_trafikverket_services_sharing_times_at_stations_stay_apart() {
     // DB or Trafikverket asked, but no board train: the planners' trips alone.
@@ -4647,6 +4761,7 @@ fn with_db_or_trafikverket_services_sharing_times_at_stations_stay_apart() {
     assert!(merged.is_empty(), "{merged:#?}");
 }
 
+// Origin: bug — with credentials, the shared-times twin rule fused different services (tram lines on a trunk, a split ICE), 48a3a05 (PR #54, Flourish finding 6450); data invented
 #[test]
 fn with_db_or_trafikverket_rail_rides_on_another_lines_run_stay_apart() {
     // No board train: planners' rides on the common part of two trains.

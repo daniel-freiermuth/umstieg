@@ -47,6 +47,7 @@ fn network() -> Timetable {
     b.build("A", "C")
 }
 
+// Origin: feature — remaining-time heights with and without waits, aac781a (exhaustive tests, no PR); data invented
 #[test]
 fn time_heights_are_remaining_minutes_with_and_without_waits() {
     let tt = network();
@@ -65,6 +66,7 @@ fn time_heights_are_remaining_minutes_with_and_without_waits() {
     assert_eq!(real[d], None);
 }
 
+// Origin: feature — geographic heights follow their geometry, aac781a (exhaustive tests, no PR); data invented
 #[test]
 fn geographic_heights_follow_their_geometry() {
     let mut b = testkit::Builder::new();
@@ -101,6 +103,7 @@ fn geographic_heights_follow_their_geometry() {
     assert_eq!((hyperbolic[nowhere], axis[nowhere], ratio[nowhere]), (None, None, None));
 }
 
+// Origin: feature — geographic heights need both ends located, aac781a (exhaustive tests, no PR); data invented
 #[test]
 fn geographic_heights_need_both_ends_located() {
     let mut tt = network();
@@ -113,6 +116,7 @@ fn geographic_heights_need_both_ends_located() {
     assert!(heights(&net, Metric::RemainingTime).is_ok_and(|h| h.into_iter().count() == tt.stations.len()));
 }
 
+// Origin: feature — a ride has a point per arrival and departure, aac781a (exhaustive tests, no PR); data invented
 #[test]
 fn a_ride_has_a_point_per_arrival_and_departure_between_its_ends() {
     let mut b = testkit::Builder::new();
@@ -135,6 +139,7 @@ fn a_ride_has_a_point_per_arrival_and_departure_between_its_ends() {
     assert_eq!(plot.used, used);
 }
 
+// Origin: bug — chain rides didn't name cancelled calls they only pass, 023e005 (PR #44, Flourish finding 6398); data invented
 #[test]
 fn rides_name_the_cancelled_calls_they_only_pass() {
     let mut b = testkit::Builder::new();
@@ -159,6 +164,7 @@ fn rides_name_the_cancelled_calls_they_only_pass() {
     assert_eq!(piece.skips, [3]);
 }
 
+// Origin: bug — page's search boarded trains at calls without a departure, 60e3b33 (PR #74, Flourish finding 6616); data invented
 #[test]
 fn rides_name_the_calls_they_have_no_departure_at() {
     // ICE 1 only sets down at B; A's arrival and departure are equal, as a stop's
@@ -178,6 +184,7 @@ fn rides_name_the_calls_they_have_no_departure_at() {
     assert_eq!(piece.setdowns, [3]);
 }
 
+// Origin: bug — page's detour rule miscounted where the network splits a train, b8ab8cd (PR #51, Flourish finding 6401); data invented
 #[test]
 fn rides_name_their_first_and_last_call_where_runs_of_the_train_meet() {
     // ICE 1 calls at A twice; the network splits it at the first and lacks B → A.
@@ -266,6 +273,7 @@ fn idx(v: &Value) -> usize {
 /// The page never counts what the server didn't: a box starting within a
 /// minute starts at the next whole one, a box ending within one ends at the
 /// whole one before.
+// Origin: feature — time box sent in whole minutes inside it, 027e6bb (PR #148); data invented
 #[test]
 fn the_box_is_sent_in_whole_minutes_inside_it() {
     let tt = located();
@@ -286,6 +294,7 @@ fn indexes(v: &Value) -> Vec<usize> {
     v.as_array().unwrap().iter().map(idx).collect()
 }
 
+// Origin: feature — rendered plot data is consistent, aac781a (exhaustive tests, no PR); data invented
 #[test]
 fn rendered_data_is_consistent() {
     let tt = located();
@@ -341,6 +350,7 @@ fn rendered_data_is_consistent() {
     }
 }
 
+// Origin: feature — only the requested metric must be computable, aac781a (exhaustive tests, no PR); data invented
 #[test]
 fn only_the_requested_metric_must_be_computable() {
     let mut tt = located();
@@ -353,6 +363,7 @@ fn only_the_requested_metric_must_be_computable() {
     assert_eq!(data["metric"], 1);
 }
 
+// Origin: feature — time heights rounded to hundredths, aac781a (exhaustive tests, no PR); data invented
 #[test]
 fn time_heights_are_rounded_to_hundredths() {
     let mut b = testkit::Builder::new();
@@ -375,6 +386,7 @@ proptest::proptest! {
     /// 45°), whatever delays, cancelled stops, missing times or walks: in the
     /// network the page draws. Every drawn
     /// station has a height.
+    // Origin: feature — property test: no rendered piece rises or falls faster than the clock (45°) against random timetables, c314c72
     #[test]
     fn remaining_time_never_rises_or_falls_faster_than_the_clock(spec in testkit::spec(true, true)) {
         let tt = testkit::timetable(&spec);
@@ -393,6 +405,7 @@ proptest::proptest! {
     }
 }
 
+// Origin: feature — network drawn from what the connections use, 1923916 (no PR); data invented
 #[test]
 fn the_network_is_drawn_from_what_the_connections_use() {
     // ICE 1 A–X–B ridden through X; RE 2 B–C; a wait at B; a walk B → B2, S 3 B2–C.

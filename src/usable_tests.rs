@@ -8,6 +8,7 @@ fn ride(pieces: &mut Pieces, trip: TripIdx, board: usize, alight: usize) {
     pieces.through.extend((board.saturating_add(1)..alight).map(|k| (trip, CallIdx(k))));
 }
 
+// Origin: feature — usable rides join into runs, 30421c0 (PR #144); data invented
 #[test]
 fn rides_join_into_runs_where_ridden_through() {
     let (ice, re) = (TripIdx(0), TripIdx(1));
@@ -31,6 +32,7 @@ fn rides_join_into_runs_where_ridden_through() {
     );
 }
 
+// Origin: feature — waits merge per station, walks come once, 30421c0 (PR #144); data invented
 #[test]
 fn waits_merge_per_station_and_walks_come_once() {
     let (b, c) = (StationIdx(1), StationIdx(2));

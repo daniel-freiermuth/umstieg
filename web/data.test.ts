@@ -37,6 +37,7 @@ function without(key: string, from: (string | number)[]): Json {
 }
 
 describe("decodeData", () => {
+  // Origin: recorded — Mannheim Hbf → Frankfurt (Main) Hauptbahnhof, Transitous, 25 Oct 2026 (testdata/web/plot.json); test added aac781a (no PR)
   test("decodes the real sample", () => {
     const d = fresh();
     expect(d.title).toBe("Mannheim Hbf → Frankfurt (Main) Hauptbahnhof");
@@ -59,6 +60,7 @@ describe("decodeData", () => {
     });
   });
 
+  // Origin: recorded — Mannheim Hbf → Frankfurt (Main) Hauptbahnhof, Transitous, 25 Oct 2026 (testdata/web/plot.json); single values replaced to make it malformed; asserted by feature aac781a (no PR)
   test("rejects malformed data, naming where", () => {
     const cases: [Json, string][] = [
       [patched(["pieces", 3, "kind"], "bus"), "data.pieces[3].kind: expected one of ride, wait, walk"],
@@ -76,6 +78,7 @@ describe("decodeData", () => {
     for (const [value, message] of cases) expect(() => decodeData(value, "data")).toThrow(message);
   });
 
+  // Origin: recorded — Mannheim Hbf → Frankfurt (Main) Hauptbahnhof, Transitous, 25 Oct 2026 (testdata/web/plot.json); single values replaced by null; asserted by feature aac781a (no PR)
   test("nullable fields take null", () => {
     expect(decodeData(patched(["back"], null), "data").back).toBeNull();
     expect(decodeData(patched(["metrics", 0, "heights", 3], null), "data").metrics[0]?.heights[3]).toBeNull();
@@ -83,6 +86,7 @@ describe("decodeData", () => {
 });
 
 describe("load", () => {
+  // Origin: recorded — Mannheim Hbf → Frankfurt (Main) Hauptbahnhof, Transitous, 25 Oct 2026 (testdata/web/plot.json); asserted by feature aac781a (no PR)
   test("minutes become milliseconds", () => {
     const plot = load(fresh());
     expect(plot.pieces[0]?.raw).toEqual([
@@ -91,6 +95,7 @@ describe("load", () => {
     ]);
   });
 
+  // Origin: recorded — Mannheim Hbf → Frankfurt (Main) Hauptbahnhof, Transitous, 25 Oct 2026 (testdata/web/plot.json); limits asserted by feature 027e6bb (PR #148, time box)
   test("the search's limits come in milliseconds: the time box and its tolerance", () => {
     expect(load(fresh()).limits).toEqual({
       origin: 0,
@@ -105,6 +110,7 @@ describe("load", () => {
 });
 
 describe("applyHeights", () => {
+  // Origin: recorded — Mannheim Hbf → Frankfurt (Main) Hauptbahnhof, Transitous, 25 Oct 2026 (testdata/web/plot.json); test added aac781a (no PR)
   test("points get the metric's heights; rows highest first", () => {
     const plot = load(fresh());
     const rows = applyHeights(plot, 0);
@@ -121,6 +127,7 @@ describe("applyHeights", () => {
     expect(plot.pieces[0]?.pts.map((p) => p[1])).toEqual([100, 2.62]);
   });
 
+  // Origin: recorded — Mannheim Hbf → Frankfurt (Main) Hauptbahnhof, Transitous, 25 Oct 2026 (testdata/web/plot.json); asserted by feature aac781a (no PR)
   test("equal heights are ordered by name", () => {
     const plot = load(fresh());
     // remaining-time 2: Ostendstraße (4), Hauptwache (6), Willy-Brandt-Platz (9).
@@ -132,6 +139,7 @@ describe("applyHeights", () => {
     ]);
   });
 
+  // Origin: recorded — Mannheim Hbf → Frankfurt (Main) Hauptbahnhof, Transitous, 25 Oct 2026 (testdata/web/plot.json); Südbahnhof's height replaced by null; asserted by feature aac781a (no PR)
   test("stations without a height are left out of rows and lines", () => {
     // No height for Südbahnhof (2), where the connection changes.
     const plot = load(decodeData(patched(["metrics", 0, "heights", 2], null), "data"));
@@ -143,6 +151,7 @@ describe("applyHeights", () => {
   });
 });
 
+// Origin: recorded — Mannheim Hbf → Frankfurt (Main) Hauptbahnhof, Transitous, 25 Oct 2026 (testdata/web/plot.json); asserted by feature 1923916 (no PR)
 test("extent: the network's times padded by 10 minutes, heights from 0, fallbacks ignored", () => {
   const plot = load(fresh());
   applyHeights(plot, 0);
@@ -150,6 +159,7 @@ test("extent: the network's times padded by 10 minutes, heights from 0, fallback
   expect(extent(plot)).toEqual({ t0: (29881949 - 10) * MIN, t1: (29881995 + 10) * MIN, y0: 0, y1: 36 });
 });
 
+// Origin: recorded — Mannheim Hbf → Frankfurt (Main) Hauptbahnhof, Transitous, 25 Oct 2026 (testdata/web/plot.json); test added aac781a (no PR)
 test("reach on the sample: on the ICE, the rest of the connection lies ahead", () => {
   const plot = load(fresh());
   applyHeights(plot, 0);
