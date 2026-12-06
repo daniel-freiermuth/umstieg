@@ -117,6 +117,10 @@ beforeEach(() => {
       observe(target: Element): void {
         if (target.id === "plot") watchingPlot.push(this.seen);
       }
+      // Svelte's bind:clientWidth (the fallbacks' bars) stops watching an element as it goes.
+      unobserve(): void {
+        // Nothing watched but the plot.
+      }
       disconnect(): void {
         // Nothing watched.
       }
@@ -150,9 +154,15 @@ async function load(): Promise<void> {
 const title = (): string => screen.getByRole("heading", { level: 2 }).textContent;
 const rows = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>("button.connection")];
 const busy = (): string | null => document.querySelector(".panel")?.getAttribute("aria-busy") ?? null;
-/** Where the selection's fallbacks go: the search's state, else each change's fallbacks. */
-const fallbacks = (): string[] =>
-  [...document.querySelectorAll(".status, .change .fallbacks")].map((c) => c.textContent.trim());
+/**
+ * Where the selection's fallbacks go: the search's state, else each change's fallbacks, opened
+ * (they come collapsed behind their change).
+ */
+async function fallbacks(): Promise<string[]> {
+  for (const head of document.querySelectorAll<HTMLButtonElement>(".change .head[aria-expanded='false']"))
+    await fireEvent.click(head);
+  return [...document.querySelectorAll(".status, .change .fallbacks")].map((c) => c.textContent.trim());
+}
 const asked = (kind: string): number => worker.asked.filter((k) => k === kind).length;
 const named = (): string[] => [...document.querySelectorAll("#plot > svg .station-name")].map((t) => t.textContent);
 /** The rows without a name: their areas in the band at the axis (a named row's is `.named`). */
@@ -222,10 +232,10 @@ test("loaded with the panel over the whole width, the panel lists, selects and s
   );
   await fireEvent.click(first);
   expect(title()).toBe("Selected connection");
-  await waitFor(() => {
-    expect(fallbacks()).not.toEqual(["Finding the fallbacks…"]);
+  await waitFor(async () => {
+    expect(await fallbacks()).not.toEqual(["Finding the fallbacks…"]);
   });
-  expect(fallbacks()).toEqual([expect.stringMatching(/^If missed:\s*10:48 CET S1 \(38117\)/)]);
+  expect(await fallbacks()).toEqual([expect.stringMatching(/^If missed:\s*10:48 CET S1 \(38117\)/)]);
   // Not drawn (the ⓘ card's line samples are the plot element's too).
   expect(document.querySelector("#plot > svg")).toBeNull();
 
@@ -285,6 +295,42 @@ test("a train of the selection hovered is emphasised; once left and back to the 
   await fireEvent.click(screen.getByRole("button", { name: "← all 58 connections" }));
   expect(title()).toBe("58 best connections");
   expect(document.querySelectorAll("#plot > svg .overlay .strong").length).toBe(0);
+});
+
+// Origin: feature — the fallbacks as small bars, collapsed behind their change (the user's request of 6 Dec 2026), this commit (PR #159); recorded — Worms Hbf → Heidelberg Hbf, Sat 5 Dec 2026 09:00, Transitous + EFA + DB, searched 5 Dec 2026 (testdata/web/plot-worms-heidelberg.json)
+test("a fallback of the selection hovered in its timeline is emphasised in the plot, its pieces as drawn; left or back to the list, not", async () => {
+  room = { width: 800, height: 500 };
+  await load();
+  await waitFor(() => {
+    expect(title()).toBe("58 best connections");
+  });
+  const [first] = rows();
+  if (!first) throw new Error("nothing listed");
+  await fireEvent.click(first);
+  await waitFor(() => {
+    expect(document.querySelector("button.head")).not.toBeNull();
+  });
+  // Collapsed behind the change, which says what is there; the plot draws them all the same.
+  const head = document.querySelector<HTMLButtonElement>("button.head");
+  if (!head) throw new Error("no change");
+  expect([head.getAttribute("aria-expanded"), head.textContent.replace(/\s+/g, " ").trim()]).toEqual([
+    "false",
+    "33m change · 12 fallbacks · best 11:04 +27m›",
+  ]);
+  expect(document.querySelector(".change .row")).toBeNull();
+  expect(document.querySelectorAll("#plot > svg .fallback polyline").length).toBeGreaterThan(0);
+  await fireEvent.click(head);
+  const fallback = document.querySelector(".change .row");
+  if (!fallback) throw new Error("no fallback");
+  // The S1 (38117) at 10:48: the wait for it after the missed train, then the S1 itself.
+  await fireEvent.pointerEnter(fallback, { pointerType: "mouse" });
+  expect(hovered()).toBe(2);
+  await fireEvent.pointerLeave(fallback, { pointerType: "mouse" });
+  expect(hovered()).toBe(0);
+  await fireEvent.pointerEnter(fallback, { pointerType: "mouse" });
+  // Back to the list without leaving it (its row goes with the selection).
+  await fireEvent.click(screen.getByRole("button", { name: "← all 58 connections" }));
+  expect(hovered()).toBe(0);
 });
 
 // Origin: review — of PR #159, fixed in this commit, on the recorded Worms Hbf → Heidelberg Hbf plot: a train hovered in the selection's timeline
@@ -391,8 +437,8 @@ test("the fallbacks' search failing says so where they would be; back to the lis
   const [first] = rows();
   if (!first) throw new Error("nothing listed");
   await fireEvent.click(first);
-  await waitFor(() => {
-    expect(fallbacks()).toEqual([expect.stringMatching(/^The search failed: .*out of memory$/)]);
+  await waitFor(async () => {
+    expect(await fallbacks()).toEqual([expect.stringMatching(/^The search failed: .*out of memory$/)]);
   });
   expect(busy()).toBe("false");
 
@@ -403,8 +449,8 @@ test("the fallbacks' search failing says so where they would be; back to the lis
   const [again] = rows();
   if (!again) throw new Error("nothing listed");
   await fireEvent.click(again);
-  await waitFor(() => {
-    expect(fallbacks()).toEqual([expect.stringMatching(/^If missed:\s*10:48 CET S1 \(38117\)/)]);
+  await waitFor(async () => {
+    expect(await fallbacks()).toEqual([expect.stringMatching(/^If missed:\s*10:48 CET S1 \(38117\)/)]);
   });
   expect(asked("fallbacks")).toBe(2);
   expect(busy()).toBe("false");
@@ -455,8 +501,8 @@ test("a connection selected, the picks' search failing says so where their list 
   const [first] = rows();
   if (!first) throw new Error("nothing listed");
   await fireEvent.click(first);
-  await waitFor(() => {
-    expect(fallbacks()).not.toEqual(["Finding the fallbacks…"]);
+  await waitFor(async () => {
+    expect(await fallbacks()).not.toEqual(["Finding the fallbacks…"]);
   });
   const station = [...document.querySelectorAll("#plot > svg .station-name")].find(
     (t) => t.textContent === "Mannheim, Hauptbahnhof",
@@ -495,11 +541,11 @@ test("a connection selected, its fallbacks found while the picks' search runs sh
     expect(worker.held.map((h) => h.lane).sort()).toEqual(["detail", "picks"]);
   });
   expect(title()).toBe("Selected connection");
-  expect(fallbacks()).toEqual(["Finding the fallbacks…"]);
+  expect(await fallbacks()).toEqual(["Finding the fallbacks…"]);
 
   release("detail");
-  await waitFor(() => {
-    expect(fallbacks()).toEqual([expect.stringMatching(/^If missed:\s*10:48 CET S1 \(38117\)/)]);
+  await waitFor(async () => {
+    expect(await fallbacks()).toEqual([expect.stringMatching(/^If missed:\s*10:48 CET S1 \(38117\)/)]);
   });
   // The picks' search still runs.
   expect(busy()).toBe("true");
@@ -509,7 +555,7 @@ test("a connection selected, its fallbacks found while the picks' search runs sh
     expect(busy()).toBe("false");
   });
   expect(title()).toBe("Selected connection");
-  expect(fallbacks()).toHaveLength(1);
+  expect(await fallbacks()).toHaveLength(1);
 });
 
 // Origin: review — 88c72cd (PR #155, round 2): a connection selected because the picks
@@ -532,18 +578,18 @@ test("picks leaving one connection, its fallbacks failing: picking again asks ag
   });
   worker.failing.add("fallbacks");
   await fireEvent.click(station("Neuostheim"));
-  await waitFor(() => {
-    expect(fallbacks()).toEqual([expect.stringMatching(/^The search failed: .*out of memory$/)]);
+  await waitFor(async () => {
+    expect(await fallbacks()).toEqual([expect.stringMatching(/^The search failed: .*out of memory$/)]);
   });
   expect(title()).toBe("Selected connection");
 
   // Unpicked and picked again: the same one left (3 changes), its fallbacks asked again.
   await fireEvent.click(station("Neuostheim"));
   await fireEvent.click(station("Neuostheim"));
-  await waitFor(() => {
-    expect(fallbacks()).toHaveLength(3);
+  await waitFor(async () => {
+    expect(await fallbacks()).toHaveLength(3);
   });
-  for (const change of fallbacks()) expect(change).toMatch(/^If missed:/);
+  for (const change of await fallbacks()) expect(change).toMatch(/^If missed:/);
   expect(title()).toBe("Selected connection");
   expect(asked("fallbacks")).toBe(2);
 });
@@ -1194,17 +1240,17 @@ test("a connection selected, flipping the switch shows its fallbacks found anew,
   const row = rows().find((r) => r.textContent.startsWith("16:41 CET → 17:06 CET"));
   if (!row) throw new Error("16:41 not listed");
   await fireEvent.click(row);
-  await waitFor(() => {
-    expect(fallbacks()).not.toEqual(["Finding the fallbacks…"]);
+  await waitFor(async () => {
+    expect(await fallbacks()).not.toEqual(["Finding the fallbacks…"]);
   });
-  const kept = fallbacks();
+  const kept = await fallbacks();
   expect(kept).toEqual([expect.stringMatching(/^If missed:/)]);
   expect(kept.join()).not.toMatch(/ICE/);
 
   // Off: the ICE 683 from Hamburg Hbf, left at Harburg, is one; the list is the 49.
   await fireEvent.click(restrictions());
-  await waitFor(() => {
-    expect(fallbacks().join()).toMatch(/17:01 CET ICE 683 → 17:11 CET Hamburg Bf\. Harburg/);
+  await waitFor(async () => {
+    expect((await fallbacks()).join()).toMatch(/17:01 CET ICE 683 → 17:11 CET Hamburg Bf\. Harburg/);
   });
   expect(title()).toBe("Selected connection");
   await waitFor(() => {
@@ -1213,8 +1259,8 @@ test("a connection selected, flipping the switch shows its fallbacks found anew,
 
   // On again: as at first.
   await fireEvent.click(restrictions());
-  await waitFor(() => {
-    expect(fallbacks()).toEqual(kept);
+  await waitFor(async () => {
+    expect(await fallbacks()).toEqual(kept);
   });
   expect(screen.getByRole("button", { name: "← all 28 connections" })).toBeTruthy();
 });

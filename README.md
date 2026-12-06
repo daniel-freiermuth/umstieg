@@ -179,9 +179,18 @@ buffer (the same trains, changing at another station) the list shows one; a
 pick of the other finds that. A selected connection keeps its card and adds
 a timeline: each train with its departure and station, its name and where it
 goes, its arrival and station; between two trains the change with its buffer
-and, under it, its fallbacks, those missing a change last under "Only if a
-train waits". A time in another zone than the arrival's (a night train across
-a clock change) carries its zone, as the card's departure does.
+and, behind it, its fallbacks, those missing a change last under "Only if a
+train waits". They are collapsed at first: the change says how many there
+are and when the first of them lands ("17m change · 7 fallbacks · best 20:25
++48m"), and clicking it opens or closes them, kept while the connection
+stays selected. Each fallback is a thin bar of its trains on one time for all
+of that change's (one leaving later starts further right), faded from where
+it is back on the plan, with its arrival and how much later than planned
+(green on time, amber under an hour, red from an hour) and its change
+stations under it; clicking it shows its route as text, hovering it
+emphasises it in the plot. A time in another zone than the arrival's (a
+night train across a clock change) carries its zone, as the card's
+departure does.
 
 Some trains may not be boarded or left at some stops: an ICE leaving Hamburg
 southwards takes no passengers from Hamburg Hbf to Hamburg-Harburg, and

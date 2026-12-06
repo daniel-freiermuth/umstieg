@@ -2,12 +2,15 @@
   The side panel: the picks (each removed by clicking it), the title, and the
   best connections as cards (hovering one previews it, hovering one of its
   trains emphasises that train, clicking selects it) or the selected one:
-  its card and its timeline, with the fallbacks under each change. Written by
-  plot.ts (`panel`).
+  its card and its timeline, with the fallbacks behind each change as small
+  bars (FallbackBar.svelte; hovering one emphasises it in the plot),
+  collapsed until the change is clicked. Written by plot.ts (`panel`).
 -->
 <script lang="ts">
   import ConnectionCard from "./ConnectionCard.svelte";
+  import FallbackBar from "./FallbackBar.svelte";
   import { trainColor } from "./color";
+  import { SvelteSet } from "svelte/reactivity";
   import type { Panel, PanelActions } from "./ui.svelte";
 
   const { panel, actions }: { panel: Panel; actions: PanelActions } = $props();
@@ -16,6 +19,18 @@
   const CARD_INSET = 14 + 1;
   let listWidth = $state(0);
   const barWidth = $derived(Math.max(0, listWidth - 2 * CARD_INSET));
+
+  const uid = $props.id();
+  const selected = $derived(panel.selection?.i ?? null);
+  /**
+   * The changes whose fallbacks are open, by their place: none at first, again
+   * for another connection selected; kept while the same one stays (its
+   * fallbacks found anew after a flip of the switch too).
+   */
+  const expanded = $derived({ of: selected, open: new SvelteSet<number>() });
+  const toggle = (k: number): void => {
+    if (!expanded.open.delete(k)) expanded.open.add(k);
+  };
 </script>
 
 <div class="panel" aria-busy={panel.busy}>
@@ -101,30 +116,63 @@
             {:else if e.kind === "walk"}
               <li class="walking">{e.text}</li>
             {:else}
+              {@const ch = s.changes?.[e.k] ?? null}
+              {@const any = ch !== null && ch.fallbacks.length + ch.missed.length > 0}
+              {@const open = any && expanded.open.has(e.k)}
+              {@const change = e.walk ? `change, ${e.walk}` : "change"}
+              {@const hover = (k: number) => (hovered: boolean) => {
+                actions.selectedFallback(hovered ? { change: e.k, k } : null);
+              }}
               <li class="change" class:tightest={e.tightest}>
-                <div class="head">
+                <!-- The change, and once its fallbacks are found what is behind it: how many, the first to land. -->
+                {#snippet head()}
                   <span class="chip {e.level}">{e.chip}</span>
-                  <span>change{e.walk ? `, ${e.walk}` : ""}</span>
-                </div>
-                {#if s.changes}
-                  {@const { fallbacks, missed } = s.changes[e.k] ?? { fallbacks: [], missed: [] }}
-                  <div class="fallbacks">
-                    <div class="if">If missed:</div>
-                    {#each fallbacks as f, k (k)}
-                      <div class="fallback"><span>{f.line}</span> <span class="arrive">arrive {f.arrive}</span></div>
-                    {:else}
-                      {#if missed.length === 0}<div class="fallback none">no other connection from there</div>{/if}
-                    {/each}
-                    <!-- Those missing a change come last, under their label, as the missed connections in the list. -->
-                    {#if missed.length > 0}
-                      <div class="waits">{panel.missedLabel}</div>
-                      {#each missed as f, k (k)}
-                        <div class="fallback missed">
-                          <span>{f.line}</span> <span class="arrive">arrive {f.arrive}</span>
-                        </div>
+                  <span>{change}</span>
+                  {#if ch}
+                    <span class="summary">
+                      {#if !any}
+                        · no other connection from there
+                      {:else}
+                        · {ch.count} ·
+                        {#if ch.best}
+                          best <b>{ch.best.arrival}</b>
+                          <span class="delay {ch.best.delay.level}">{ch.best.delay.text}</span>
+                        {:else}
+                          <span class="only">only if a train waits</span>
+                        {/if}
+                      {/if}
+                    </span>
+                  {/if}
+                {/snippet}
+                {#if ch && any}
+                  <button
+                    type="button"
+                    class="head"
+                    aria-expanded={open}
+                    aria-controls="{uid}-{e.k}"
+                    onclick={() => {
+                      toggle(e.k);
+                    }}
+                  >
+                    {@render head()}<span class="chevron" aria-hidden="true">›</span>
+                  </button>
+                  <div class="fallbacks" id="{uid}-{e.k}" hidden={!open}>
+                    {#if open}
+                      <div class="if">If missed:</div>
+                      {#each ch.fallbacks as f (f.text)}
+                        <FallbackBar row={f} onhover={hover(f.k)} />
                       {/each}
+                      <!-- Those missing a change come last, under their label, as the missed connections in the list. -->
+                      {#if ch.missed.length > 0}
+                        <div class="waits">{panel.missedLabel}</div>
+                        {#each ch.missed as f (f.text)}
+                          <FallbackBar row={f} onhover={hover(f.k)} />
+                        {/each}
+                      {/if}
                     {/if}
                   </div>
+                {:else}
+                  <div class="head">{@render head()}</div>
                 {/if}
               </li>
             {/if}
@@ -398,14 +446,48 @@
     margin: 8px 0 8px 16px;
     padding: 8px 10px;
     border-radius: 8px;
-    background: color-mix(in srgb, var(--grid) 45%, transparent);
+    /* Opaque, so the fallbacks' blocks can part in it (FallbackBar.svelte). */
+    --change-bg: color-mix(in srgb, var(--grid) 45%, var(--bg));
+    background: var(--change-bg);
   }
   .head {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 4px 8px;
+    width: 100%;
     color: var(--muted);
+  }
+  /* A change with fallbacks opens and closes them: a chevron on the right, turned down while open. */
+  button.head:hover .summary,
+  button.head:focus-visible .summary {
+    color: var(--fg);
+  }
+  .chevron {
+    margin-left: auto;
+    font-size: 14px;
+    line-height: 1;
+    transition: transform 0.15s;
+  }
+  button.head[aria-expanded="true"] .chevron {
+    transform: rotate(90deg);
+  }
+  .summary b {
+    color: var(--fg);
+    font-variant-numeric: tabular-nums;
+  }
+  /* The first to land's delay, as its row says it: green on time, amber, red from an hour. */
+  .delay.ok {
+    color: var(--ok);
+  }
+  .delay.late {
+    color: var(--accent);
+  }
+  .delay.very {
+    color: var(--warn);
+  }
+  .only {
+    color: var(--warn);
   }
   .chip {
     font-size: 11px;
@@ -438,24 +520,16 @@
     font-weight: 600;
     margin-bottom: 2px;
   }
-  .fallback {
-    padding: 2px 0 2px 8px;
-    border-left: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
-    margin-top: 2px;
-  }
-  /* Those missing a change: under their label, a warning's colour where the others have the accent. */
+  /* Those missing a change: under a dashed line and their label, in a warning's colour. */
   .waits {
     color: var(--warn);
-    margin: 6px 0 2px;
+    margin: 8px 0 2px;
+    padding-top: 6px;
+    border-top: 1px dashed color-mix(in srgb, var(--warn) 60%, transparent);
   }
-  .fallback.missed {
-    border-left-color: color-mix(in srgb, var(--warn) 45%, transparent);
-  }
-  .arrive {
-    color: var(--muted);
-    white-space: nowrap;
-  }
-  .none {
-    color: var(--muted);
+  @media (prefers-reduced-motion: reduce) {
+    .chevron {
+      transition: none;
+    }
   }
 </style>

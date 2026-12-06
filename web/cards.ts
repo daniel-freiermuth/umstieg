@@ -5,7 +5,9 @@
 // rides as blocks coloured by type of service, changes as thin lines with
 // their buffers under them, walks dotted; then the change stations. A
 // selected one adds its timeline: every leg with its times and stations,
-// every change with its buffer (where its fallbacks go).
+// every change with its buffer and, under it, its fallbacks: each a thin bar
+// of the same pieces on one time scale for all of the change's, its arrival
+// and how late that is, its change stations under it.
 
 import { type Change, type Clock, type Level, buffer, changesOf, duration, levelOf, trainName } from "./connections";
 import { type Connection, alightAt, boardAt } from "./model";
@@ -69,6 +71,9 @@ export function serviceOf(name: string): Service {
   return "regional";
 }
 
+/** A train's name as a label: DSB's trains as EFA names them go by "DSB" ("DSB 27 (385)"). */
+const shortName = (name: string): string => (name.startsWith(DSB) ? `DSB${name.slice(DSB.length)}` : name);
+
 /**
  * What a ride's block may be labelled, longest first: its name, without a
  * coupled train ("ICE 1557 + ICE 2502"), the number in brackets ("RE60
@@ -77,7 +82,7 @@ export function serviceOf(name: string): Service {
  * their full name: "DSB 27 (385)".
  */
 export function labelsOf(name: string): string[] {
-  const short = name.startsWith(DSB) ? `DSB${name.slice(DSB.length)}` : name;
+  const short = shortName(name);
   const coupled = short.split(" + ")[0] ?? short;
   const bracketless = coupled.replace(/ \(.*\)/, "");
   const numberless = bracketless.replace(/ \d+$/, "");
@@ -112,12 +117,17 @@ export function tightest(changes: readonly Change[]): number {
   return k;
 }
 
-/** A piece of the bar, its start and width as shares of the card's time (departure to arrival). */
+/**
+ * A piece of the bar, its start and width as shares of the bar's time (a
+ * card's: departure to arrival). `plan`: a fallback's piece from where it is
+ * back on the plan on, going as the plan does (drawn faded).
+ */
 export type Segment =
   | {
       kind: "ride";
       left: number;
       width: number;
+      plan: boolean;
       trip: number;
       service: Service;
       /** The block's possible labels, longest first. */
@@ -125,12 +135,13 @@ export type Segment =
       /** Its tooltip: the train and where it goes, then the stretch. */
       title: string;
     }
-  | { kind: "walk"; left: number; width: number; title: string }
+  | { kind: "walk"; left: number; width: number; plan: boolean; title: string }
   | {
       /** A change: the wait for the next train, its buffer under it ("3m⚠", "missed 2m✗"). */
       kind: "wait";
       left: number;
       width: number;
+      plan: boolean;
       text: string;
       level: Level;
       /** The connection's tightest change. */
@@ -138,11 +149,13 @@ export type Segment =
     };
 
 /**
- * The bar: each step where it lies between the connection's departure and
- * arrival, and a wait at every change, also one with no time to wait (or
- * missed: the next train then starts where the last one ended). Walks
- * start where a train arrives and end where one leaves, so the only waits
- * are at changes.
+ * The bar: each step where it lies on the bar's time (`axis`, the
+ * connection's departure to arrival unless shared with others), and a wait
+ * at every change, also one with no time to wait (or missed: the next train
+ * then starts where the last one ended). Walks start where a train arrives
+ * and end where one leaves, so the only waits are at changes. A fallback's
+ * steps from where it is back on the plan are the plan's; the change onto
+ * that train is still its own.
  */
 export function barOf(
   c: Connection,
@@ -150,20 +163,23 @@ export function barOf(
   trips: readonly string[],
   minTransfer: number,
   clock: Clock,
+  axis: readonly [from: number, to: number] = [c.departure, c.arrival],
 ): Segment[] {
-  const at = (t: number): number => (t - c.departure) / (c.arrival - c.departure);
+  const [from0, to0] = axis;
+  const at = (t: number): number => (t - from0) / (to0 - from0);
+  const back = c.back?.step ?? Infinity;
   const changes = changesOf(c);
   const worst = tightest(changes);
   const name = (s: number): string => item(names, s);
   const out: Segment[] = [];
   let cursor = c.departure;
   let rides = 0;
-  for (const s of c.steps) {
+  for (const [i, s] of c.steps.entries()) {
     const [start, end] = s.kind === "walk" ? [s.start, s.end] : [boardAt(s), alightAt(s)];
     // Not before where the connection got to: a missed train starts where the last one ended.
     const from = Math.max(start, cursor);
     // A train taken back after a loop can end before that: no width then.
-    const block = { left: at(from), width: at(Math.max(end, from)) - at(from) };
+    const block = { left: at(from), width: at(Math.max(end, from)) - at(from), plan: i >= back };
     if (s.kind === "walk") {
       out.push({
         kind: "walk",
@@ -177,6 +193,7 @@ export function barOf(
           kind: "wait",
           left: at(cursor),
           width: at(from) - at(cursor),
+          plan: i > back,
           text: buffer(change.buffer, minTransfer),
           level: levelOf(change.buffer, minTransfer),
           tightest: rides - 1 === worst,
@@ -239,6 +256,17 @@ export interface Card {
   via: string[];
 }
 
+/** The change stations, in order: where a train arrives, and where the next leaves if elsewhere. */
+function viaOf(c: Connection, names: readonly string[]): string[] {
+  const via: string[] = [];
+  for (const ch of changesOf(c))
+    for (const s of [ch.arrived, ch.leaves]) {
+      const n = item(names, s);
+      if (via[via.length - 1] !== n) via.push(n);
+    }
+  return via;
+}
+
 export function cardOf(
   c: Connection,
   names: readonly string[],
@@ -246,12 +274,6 @@ export function cardOf(
   minTransfer: number,
   clock: Clock,
 ): Card {
-  const via: string[] = [];
-  for (const ch of changesOf(c))
-    for (const s of [ch.arrived, ch.leaves]) {
-      const n = item(names, s);
-      if (via[via.length - 1] !== n) via.push(n);
-    }
   let worst: Card["worst"] = null;
   if (c.slack !== null) {
     const level = levelOf(c.slack, minTransfer);
@@ -265,7 +287,7 @@ export function cardOf(
     changes: c.changes === 0 ? "direct" : `${String(c.changes)} change${c.changes === 1 ? "" : "s"}`,
     worst,
     bar: barOf(c, names, trips, minTransfer, clock),
-    via,
+    via: viaOf(c, names),
   };
 }
 
@@ -358,4 +380,118 @@ export function timelineOf(
     rides++;
   }
   return out;
+}
+
+/**
+ * How late a fallback lands, against the plan's arrival: not at all (back on
+ * the plan, or as early), later, or `VERY_LATE` or more.
+ */
+export type Lateness = "ok" | "late" | "very";
+/** From an hour later than planned, a fallback's delay is red; amber below. */
+export const VERY_LATE = 60 * 60e3;
+
+/** A fallback of a change as plot.ts keeps it: the connection from the change, and its text. */
+export interface Found {
+  connection: Connection;
+  /** "18:35 CET FlixBus N161 → 20:25 CET Würzburg Hbf" (fallback.ts's `Alternative`). */
+  line: string;
+  /** "20:25 CET (+48m)": when it lands, and how much later than planned. */
+  arrive: string;
+  /** A change of it is missed: it works only if a train waits. */
+  missed: boolean;
+}
+
+/** A fallback in the timeline: a thin bar, its arrival and delay on the right, a line under it. */
+export interface FallbackRow {
+  /** Its place among the change's fallbacks (plot.ts's order: those missing a change last). */
+  k: number;
+  /** Its pieces on the time shared by the change's fallbacks, to its arrival. */
+  bar: Segment[];
+  /** When it lands ("22:47"; its text carries the zone). */
+  arrival: string;
+  /** Later than planned: "+0", "+30m", "+2h49". */
+  delay: { text: string; level: Lateness };
+  /** Back on the plan: from there it goes as planned. */
+  back: boolean;
+  /**
+   * Under the bar: back on the plan, its trains up to the plan's it catches
+   * ("Öresundståg 1045 · DSB 27 (385)"); else its change stations ("via
+   * Koebenhavn H · Hamburg Hbf"), or, without a change, its train.
+   */
+  foot: string;
+  /** The whole fallback as text, its line and arrival: its tooltip, for screen readers, and shown when opened. */
+  text: string;
+}
+
+/**
+ * A change's fallbacks: those making every change, then those missing one
+ * (only if a train waits); and what its change says of them while they are
+ * collapsed behind it: how many ("7 fallbacks"), and the one making every
+ * change that lands first (the first of equals), null if none does.
+ */
+export interface ChangeFallbacks {
+  fallbacks: FallbackRow[];
+  missed: FallbackRow[];
+  count: string;
+  best: FallbackRow | null;
+}
+
+/**
+ * A change's fallbacks as rows, on one time for all of them, from the
+ * earliest departure to the latest arrival: one leaving later starts further
+ * right, one landing later ends further right. Each is drawn to its arrival,
+ * from where it is back on the plan as the plan's (`Segment.plan`).
+ */
+export function fallbackRowsOf(
+  found: readonly Found[],
+  plan: Connection,
+  names: readonly string[],
+  trips: readonly string[],
+  minTransfer: number,
+  clock: Clock,
+): ChangeFallbacks {
+  const axis = [
+    Math.min(...found.map((f) => f.connection.departure)),
+    Math.max(...found.map((f) => f.connection.arrival)),
+  ] as const;
+  const rows = found.map((f, k): FallbackRow => {
+    const c = f.connection;
+    const late = c.arrival - plan.arrival;
+    const back = c.back?.step ?? null;
+    const via = viaOf(c, names);
+    // The trains of its first `to` steps (all without `to`), walks left out.
+    const trains = (to?: number): string =>
+      c.steps
+        .slice(0, to)
+        .flatMap((s) => (s.kind === "ride" ? [shortName(trainName(item(trips, s.trip)))] : []))
+        .join(" · ");
+    return {
+      k,
+      bar: barOf(c, names, trips, minTransfer, clock, axis),
+      arrival: clockParts(clock(c.arrival)).time,
+      // None landing before the plan does is later.
+      delay:
+        late <= 0
+          ? { text: "+0", level: "ok" }
+          : { text: `+${duration(late)}`, level: late < VERY_LATE ? "late" : "very" },
+      back: back !== null,
+      // Back on the plan: its trains up to the plan's; else where it changes; without a change, its train.
+      foot: back !== null ? trains(back + 1) : via.length > 0 ? `via ${via.join(" · ")}` : trains(),
+      text: `${f.line} · arrive ${f.arrive}`,
+    };
+  });
+  const missed = (k: number): boolean => item(found, k).missed;
+  const made = rows.filter((r) => !missed(r.k));
+  let best: FallbackRow | null = null;
+  let lands = Infinity;
+  for (const r of made) {
+    const t = item(found, r.k).connection.arrival;
+    if (t < lands) [best, lands] = [r, t];
+  }
+  return {
+    fallbacks: made,
+    missed: rows.filter((r) => missed(r.k)),
+    count: `${String(rows.length)} fallback${rows.length === 1 ? "" : "s"}`,
+    best,
+  };
 }

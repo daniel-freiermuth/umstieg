@@ -46,6 +46,8 @@ export function transfers(c: { readonly steps: readonly Step[] }): Transfer[] {
 export interface Alternative {
   /** Where the change is missed. */
   station: number;
+  /** The fallback itself, to the destination (the timeline's bar draws it). */
+  connection: Connection;
   line: string;
   pieces: Drawn[];
   /** Arrival at the destination. */
@@ -173,6 +175,7 @@ export class Fallbacks {
       const since = Math.max(t.departure, there);
       return {
         station: t.station,
+        connection: r.c,
         line: r.line,
         lands: r.lands,
         missed: r.missed,

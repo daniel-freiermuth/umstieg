@@ -14,8 +14,14 @@ coloured by type of service on its own time scale, the trains' plot colours
 under it, the changes' buffers, the change stations), the missed ones below
 a divider, a selection a timeline with each change's fallbacks under it (a
 time in another zone than the arrival's with its zone, as on the card);
-hovering a train on a card emphasises it in the plot. The texts stay for
-screen readers.
+hovering a train on a card emphasises it in the plot. The fallbacks were
+lines of text ("09:35 CET Öresundståg 1045 → 10:13 CET Koebenhavn H ‖0m⚠‖
+… arrive 22:47 CET (+30m)"), hard to compare at a glance; now each is a
+small bar on one time for all of its change's, with its arrival, its delay
+(green, amber, red from an hour) and its change stations, its text a click
+away; collapsed behind their change, which says how many there are and the
+first to land, so a long timeline stays short. The texts stay for screen
+readers.
 
 ## Unreleased: boarding and alighting restrictions
 

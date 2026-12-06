@@ -1,6 +1,6 @@
 // The plot's data as serialized by src/plot.rs, decoded and linked up.
 
-import type { Limits } from "./model";
+import type { Connection, Limits } from "./model";
 import { type Decoder, array, boolean, field, nullable, number, object, oneOf, pair, string } from "./decode";
 import type { Domain, Pt } from "./geometry";
 import { item } from "./util";
@@ -134,6 +134,8 @@ export interface Piece {
 }
 export interface Fallback {
   at: string;
+  /** The fallback from the change to the destination (the timeline draws it as a bar). */
+  connection: Connection;
   line: string;
   pieces: Piece[];
   arrive: string;
