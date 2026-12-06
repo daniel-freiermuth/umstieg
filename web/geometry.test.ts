@@ -8,6 +8,7 @@ import {
   distanceToLine,
   pan,
   pinch,
+  reframe,
   spreadLabels,
   tickStep,
   zoom,
@@ -271,6 +272,41 @@ describe("pinch", () => {
       t0: 0,
       t1: 400 * MIN,
     });
+  });
+});
+
+describe("reframe", () => {
+  // Plot area 400 × 200 px from (40, 20), as above.
+  const geom: Geom = { W: 450, H: 260, m: { l: 40, r: 10, t: 20, b: 40 } };
+  const drawn: Domain = { t0: 100 * MIN, t1: 300 * MIN, y0: 200, y1: 600 };
+
+  // Origin: feature — the user's request of 6 Dec 2026: on the Göteborg → Bad Dürkheim plot (451 rides) every wheel
+  // step drew the plot anew, ~100 ms; now the drawing is moved, this commit (PR #163); data invented
+  test("zoomed in by half on both axes: twice as large, the new corner where it was", () => {
+    // 150 min at 140 px drawn, at 40 px (the left edge) now; height 500 at 70 px drawn, at 20 px (the top) now.
+    expect(reframe(drawn, { t0: 150 * MIN, t1: 250 * MIN, y0: 300, y1: 500 }, geom)).toEqual({
+      sx: 2,
+      sy: 2,
+      tx: -240,
+      ty: -120,
+    });
+  });
+
+  // Origin: feature — as above, this commit (PR #163); data invented
+  test("panned: moved as far as the mouse", () => {
+    expect(reframe(drawn, pan(drawn, { t0: 0, t1: 600 * MIN, y0: 0, y1: 1000 }, 100, 100, geom), geom)).toEqual({
+      sx: 1,
+      sy: 1,
+      tx: 100,
+      ty: 100,
+    });
+  });
+
+  // Origin: feature — as above, this commit (PR #163); data invented: every row at one height (the plot draws
+  // them as if a height unit tall), which no recorded plot has
+  test("rows all at one height stay where they are", () => {
+    const flat: Domain = { ...drawn, y0: 5, y1: 5 };
+    expect(reframe(flat, flat, geom)).toEqual({ sx: 1, sy: 1, tx: 0, ty: 0 });
   });
 });
 

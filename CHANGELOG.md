@@ -4,6 +4,29 @@ What changed and why, newest first. How things work now is in
 [ARCHITECTURE.md](ARCHITECTURE.md); this file keeps what they replaced and
 what that cost. Numbers are as measured at the time.
 
+## Unreleased: zooming and panning move the drawing
+
+December 2026.
+
+### Before
+
+- Every wheel step, every pointer move of a drag and of a pinch drew the
+  whole plot anew. On Göteborg Centralstation → Bad Dürkheim (21 Dec 2026,
+  451 rides, ~12 300 SVG elements; headless Chromium) a wheel step cost
+  52–65 ms script, 24–28 ms style and 9–10 ms layout; with the pointer
+  resting on a line, its hover highlight was drawn anew each step too.
+
+### Now
+
+- While the wheel turns, a drag pans or a pinch goes on, the drawing is
+  moved (scaled and shifted to the new domain, lines keeping their widths,
+  the time axis written anew; station names and change labels hidden while
+  scaled) and drawn anew once: 150 ms after the wheel's last step, when the
+  drag or pinch ends, or at once on "Reset zoom" or a double-click. A step
+  costs 0.4–1.1 ms script, 0.3–1.1 ms style, 11–18 ms layout.
+- No hover while moving; a mouse's hover and tooltip end as the move
+  starts and come back when the mouse moves after it.
+
 ## Unreleased: the best connections as cards
 
 The panel listed each connection as two lines of text (header, then route

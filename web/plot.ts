@@ -25,6 +25,7 @@ import {
   distanceToLine,
   pan,
   pinch,
+  reframe,
   spreadLabels,
   tickStep,
   zoom,
@@ -96,9 +97,19 @@ interface Model {
 }
 interface View {
   svg: SVGSVGElement;
+  /** The domain drawn: while the wheel turns or the plot is dragged, the drawing is moved from it to `dom` (follow). */
+  dom: Domain;
   x: (t: number) => number;
   y: (v: number) => number;
   pts: (p: { pts: readonly XY[] }) => string;
+  /** What moves with the plot area: the bands, the lines, the highlights, the fallbacks, the hit lines. */
+  area: SVGGElement[];
+  /** The plot area's clip, moved against `area`, so it stays in place. */
+  clip: SVGRectElement;
+  /** The rows' dashed lines, moving with the heights only; their clip, moved against them. */
+  rowLines: SVGGElement;
+  rowClip: SVGRectElement;
+  axis: SVGGElement;
   overlay: SVGGElement;
   hoverLayer: SVGGElement;
   fbLayer: SVGGElement;
@@ -572,6 +583,17 @@ function buildModel(): void {
   };
 }
 
+/** The time ticks for domain `d`: the coarsest step that still gives about ten labels. */
+function drawAxis(axis: SVGGElement, { W, H, m }: Geom, d: Domain): void {
+  axis.replaceChildren();
+  const x = (t: number): number => m.l + ((t - d.t0) / (d.t1 - d.t0)) * (W - m.l - m.r);
+  const step = tickStep(d.t1 - d.t0, W - m.l - m.r);
+  for (let t = Math.ceil(d.t0 / step) * step; t <= d.t1; t += step) {
+    el("line", { x1: x(t), x2: x(t), y1: m.t, y2: H - m.b }, axis);
+    el("text", { x: x(t), y: H - 10, "text-anchor": "middle" }, axis).textContent = tickFmt.format(t);
+  }
+}
+
 function render(): void {
   const md = model;
   if (!md) return;
@@ -591,12 +613,23 @@ function render(): void {
   });
   const g: Geom = { W, H, m };
   geom = g;
-  const x = (t: number): number => m.l + ((t - dom.t0) / (dom.t1 - dom.t0)) * (W - m.l - m.r);
-  const y = (v: number): number => m.t + ((dom.y1 - v) / (dom.y1 - dom.y0 || 1)) * (H - m.t - m.b);
+  // Drawn for the domain now; the highlights drawn later over this drawing too, also while it is moved (follow).
+  const drawn = { ...dom };
+  const x = (t: number): number => m.l + ((t - drawn.t0) / (drawn.t1 - drawn.t0)) * (W - m.l - m.r);
+  const y = (v: number): number => m.t + ((drawn.y1 - v) / (drawn.y1 - drawn.y0 || 1)) * (H - m.t - m.b);
   const svg = el("svg", { width: W, height: H });
   plotEl.insertBefore(svg, tipEl);
-  const clip = el("clipPath", { id: "area" }, el("defs", {}, svg));
-  el("rect", { x: m.l, y: m.t - 6, width: W - m.l - m.r, height: H - m.b - m.t + 6 }, clip);
+  const defs = el("defs", {}, svg);
+  const clip = el(
+    "rect",
+    { x: m.l, y: m.t - 6, width: W - m.l - m.r, height: H - m.b - m.t + 6 },
+    el("clipPath", { id: "area" }, defs),
+  );
+  const rowClip = el(
+    "rect",
+    { x: m.l, y: m.t - 1, width: W - m.l - m.r, height: H - m.b - m.t + 2 },
+    el("clipPath", { id: "rows" }, defs),
+  );
 
   // Station bands, alternating hue, so neighbouring stations are told apart.
   const st = rows.map((s) => ({ ...s, py: y(s.y) })).filter((s) => s.py >= m.t - 1 && s.py <= H - m.b + 1);
@@ -622,17 +655,12 @@ function render(): void {
 
   // A dashed line per row; the names go over them (placeNames), to the most
   // important stations that fit, placed again as what is looked at changes.
-  const stations = el("g", { class: "station" }, svg);
-  for (const s of st) el("line", { x1: m.l, x2: W - m.r, y1: s.py, y2: s.py }, stations);
-  const nameLayer = el("g", {}, stations);
+  const rowLines = el("g", { class: "station", "clip-path": "url(#rows)" }, svg);
+  for (const s of st) el("line", { x1: m.l, x2: W - m.r, y1: s.py, y2: s.py }, rowLines);
+  const nameLayer = el("g", { class: "station names" }, svg);
 
-  // Time ticks: the coarsest step that still gives about ten labels.
   const axis = el("g", { class: "axis" }, svg);
-  const step = tickStep(dom.t1 - dom.t0, W - m.l - m.r);
-  for (let t = Math.ceil(dom.t0 / step) * step; t <= dom.t1; t += step) {
-    el("line", { x1: x(t), x2: x(t), y1: m.t, y2: H - m.b }, axis);
-    el("text", { x: x(t), y: H - 10, "text-anchor": "middle" }, axis).textContent = tickFmt.format(t);
-  }
+  drawAxis(axis, g, drawn);
 
   const pts = (p: { pts: readonly XY[] }): string =>
     p.pts.map(([t, v]) => `${x(t).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
@@ -649,11 +677,13 @@ function render(): void {
   // Hit lines are 9 px wide, so lines of nearby stations (Ludwigshafen Mitte
   // 2 min above Mannheim Hbf) overlap: the line nearest to the mouse wins, not
   // the one drawn last.
-  // The hit lines with `key` under the mouse, nearest first.
+  // The hit lines with `key` under the mouse, nearest first. The mouse taken
+  // back to where the drawing was drawn, if it has been moved since (follow).
   const byDistance = (e: MouseEvent, key: string): number[] => {
     const r = svg.getBoundingClientRect(),
-      px = e.clientX - r.left,
-      py = e.clientY - r.top;
+      a = reframe(drawn, dom, g),
+      px = (e.clientX - r.left - a.tx) / a.sx,
+      py = (e.clientY - r.top - a.ty) / a.sy;
     const found: [number, number][] = [];
     for (const h of document.elementsFromPoint(e.clientX, e.clientY)) {
       if (!(h instanceof SVGPolylineElement)) continue;
@@ -674,13 +704,13 @@ function render(): void {
     return null;
   };
   hits.addEventListener("pointermove", (e) => {
-    if (drag || e.pointerType === "touch") return;
+    if (drag || moving || e.pointerType === "touch") return;
     hoverTarget = targetAt(e);
     refresh();
     moveTip(e);
   });
   hits.addEventListener("pointerout", (e) => {
-    if (e.pointerType === "touch") return;
+    if (moving || e.pointerType === "touch") return;
     hoverTarget = null;
     refresh();
   });
@@ -698,13 +728,13 @@ function render(): void {
     return i === null ? null : (view?.fbTargets[i]?.at(timeAt(e)) ?? null);
   };
   fbLayer.addEventListener("pointermove", (e) => {
-    if (drag || e.pointerType === "touch") return;
+    if (drag || moving || e.pointerType === "touch") return;
     hoverTarget = fbTargetAt(e);
     refresh();
     moveTip(e);
   });
   fbLayer.addEventListener("pointerout", (e) => {
-    if (e.pointerType === "touch") return;
+    if (moving || e.pointerType === "touch") return;
     hoverTarget = null;
     refresh();
   });
@@ -734,9 +764,15 @@ function render(): void {
 
   view = {
     svg,
+    dom: drawn,
     x,
     y,
     pts,
+    area: [bands, base, overlay, hits, hoverLayer, fbLayer],
+    clip,
+    rowLines,
+    rowClip,
+    axis,
     overlay,
     hoverLayer,
     fbLayer,
@@ -894,7 +930,7 @@ function placeNames(view: View): boolean {
  */
 function hoverable(e: SVGElement, s: number, md: Model): void {
   e.addEventListener("pointermove", (ev) => {
-    if (drag || ev.pointerType === "touch") return;
+    if (drag || moving || ev.pointerType === "touch") return;
     onNames = true;
     // Outside the picks' highlight a station is as dead as a grey line; a
     // row without a name still shows it, greyed.
@@ -913,6 +949,8 @@ function hoverable(e: SVGElement, s: number, md: Model): void {
   e.addEventListener("pointerleave", (ev) => {
     if (ev.pointerType === "touch") return;
     onNames = false;
+    // Its hover ended with the move (startMove).
+    if (moving) return;
     hoverTarget = null;
     peeked = null;
     refresh();
@@ -970,12 +1008,80 @@ function peekAt(view: View): void {
 // Zoom and pan: wheel zooms around the mouse (Shift: time only, Alt: height
 // only), dragging pans, two fingers pinch (sideways: time, up and down:
 // height), double-click or the button resets.
+//
+// Drawing the plot anew takes ~100 ms on a long trip (451 rides on Göteborg →
+// Bad Dürkheim, ~12 300 SVG elements), too slow for every wheel step. While the
+// wheel turns, a drag pans or fingers pinch (`moving`), the drawing is moved
+// instead (follow): what was drawn for `view.dom` scaled and shifted to `dom`,
+// the axis's times written anew. It is drawn anew once the wheel has been still
+// for `SETTLE_MS`, the drag or pinch ends, or everything is shown again.
 let frame: number | null = null;
 function scheduleRender(): void {
   frame ??= requestAnimationFrame(() => {
     frame = null;
     render();
   });
+}
+const SETTLE_MS = 150;
+let moving = false;
+let settle: number | undefined;
+let following: number | null = null;
+/**
+ * A zoom or pan begins: no hover until it ends. A mouse's hover ends (the
+ * line under it won't be after the move; it hovers again when it moves); a
+ * tap's stays, moved with the plot, its tooltip hidden as the fingers move.
+ */
+function startMove(byMouse: boolean): void {
+  tip.shown = false;
+  if (moving) return;
+  moving = true;
+  if (byMouse && (hoverTarget !== null || peeked !== null)) {
+    hoverTarget = null;
+    peeked = null;
+    refresh();
+  }
+}
+/** The drawing moved to `dom` in the next frame. */
+function scheduleFollow(): void {
+  following ??= requestAnimationFrame(() => {
+    following = null;
+    if (moving && view) follow(view);
+  });
+}
+/** The zoom or pan ends: drawn anew for where it ended, the names placed again. */
+function endMove(): void {
+  clearTimeout(settle);
+  if (!moving) return;
+  moving = false;
+  render();
+}
+/**
+ * What was drawn for `v.dom`, moved to `dom` without drawing it anew: the
+ * plot area's layers scaled and shifted (their lines keep their widths:
+ * `vector-effect` in plot.html), their clip moved back to stay in place; the
+ * rows' lines with the heights only. Text isn't scaled: the change labels
+ * and station names follow a pan (the names only of the heights) and are
+ * hidden while scaled, until drawn anew; the axis's times are written anew.
+ */
+function follow(v: View): void {
+  const { sx, sy, tx, ty } = reframe(v.dom, dom, v.geom);
+  const moved = `matrix(${String(sx)} 0 0 ${String(sy)} ${String(tx)} ${String(ty)})`;
+  for (const g of v.area) g.setAttribute("transform", moved);
+  v.clip.setAttribute(
+    "transform",
+    `matrix(${String(1 / sx)} 0 0 ${String(1 / sy)} ${String(-tx / sx)} ${String(-ty / sy)})`,
+  );
+  v.rowLines.setAttribute("transform", `matrix(1 0 0 ${String(sy)} 0 ${String(ty)})`);
+  v.rowClip.setAttribute("transform", `matrix(1 0 0 ${String(1 / sy)} 0 ${String(-ty / sy)})`);
+  // A pan's spans differ from the drawn ones in the last digits only.
+  const scaled = (k: number): boolean => Math.abs(k - 1) > 1e-6;
+  const show = (g: SVGGElement, shown: boolean, transform: string): void => {
+    g.setAttribute("transform", transform);
+    g.style.visibility = shown ? "" : "hidden";
+  };
+  show(v.labels, !scaled(sx) && !scaled(sy), moved);
+  for (const g of [v.nameLayer, v.peek]) show(g, !scaled(sy), `translate(0 ${String(ty)})`);
+  drawAxis(v.axis, v.geom, dom);
 }
 function mouseInPlot(e: MouseEvent, { W, H, m }: Geom): { px: number; py: number; fx: number; fy: number } {
   const r = plotEl.getBoundingClientRect();
@@ -988,9 +1094,12 @@ plotEl.addEventListener(
   (e) => {
     e.preventDefault();
     if (!geom) return;
+    startMove(true);
     const { fx, fy } = mouseInPlot(e, geom);
     dom = zoom(dom, full, { fx, fy }, Math.exp(e.deltaY * 0.0015), { time: !e.altKey, height: !e.shiftKey });
-    scheduleRender();
+    scheduleFollow();
+    clearTimeout(settle);
+    settle = window.setTimeout(endMove, SETTLE_MS);
   },
   { passive: false },
 );
@@ -1038,8 +1147,9 @@ window.addEventListener("pointermove", (e) => {
   fingers.set(e.pointerId, inPlot(e));
   const pair = two();
   if (pinching && pair) {
+    startMove(false);
     dom = pinch(pinching.dom, full, pinching.from, pair, geom);
-    scheduleRender();
+    scheduleFollow();
     return;
   }
   if (!drag) return;
@@ -1047,14 +1157,16 @@ window.addEventListener("pointermove", (e) => {
     dy = e.clientY - drag.y;
   if (!dragged && Math.hypot(dx, dy) < 4) return;
   dragged = true;
-  tip.shown = false;
+  startMove(e.pointerType !== "touch");
   dom = pan(drag.dom, full, dx, dy, geom);
-  scheduleRender();
+  scheduleFollow();
 });
 const lift = (e: PointerEvent): void => {
   if (!fingers.delete(e.pointerId)) return;
+  const moved = pinching !== null || (drag !== null && dragged);
   pinching = null;
   drag = null;
+  if (moved) endMove();
   // The click that ends a drag must not select or clear; let it pass first.
   if (fingers.size === 0 && dragged)
     setTimeout(() => {
@@ -1063,14 +1175,15 @@ const lift = (e: PointerEvent): void => {
 };
 window.addEventListener("pointerup", lift);
 window.addEventListener("pointercancel", lift);
-plotEl.addEventListener("dblclick", () => {
+/** Everything shown, drawn at once. */
+function showAll(): void {
   dom = { ...full };
-  scheduleRender();
-});
-byId("reset", HTMLButtonElement).addEventListener("click", () => {
-  dom = { ...full };
-  scheduleRender();
-});
+  clearTimeout(settle);
+  moving = false;
+  render();
+}
+plotEl.addEventListener("dblclick", showAll);
+byId("reset", HTMLButtonElement).addEventListener("click", showAll);
 
 // Clicking a line or station picks it; clicking it again unpicks it. Several
 // picks narrow down: the listed connections pass all of them, the highlight is

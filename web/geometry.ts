@@ -158,6 +158,32 @@ export function pinch(start: Domain, full: Domain, from: [Finger, Finger], to: [
   return pan(zoomed, full, m1.x - m0.x, m1.y - m0.y, g);
 }
 
+/** Pixels mapped onto pixels: x ↦ sx·x + tx, y ↦ sy·y + ty. */
+export interface Affine {
+  sx: number;
+  sy: number;
+  tx: number;
+  ty: number;
+}
+/**
+ * What moves the plot drawn for `drawn` to where `now` puts everything (both
+ * in the plot area `g`): a time at x px when drawn is at sx·x + tx px now, a
+ * height at y px at sy·y + ty px. While the wheel turns or the plot is
+ * dragged, the drawing follows this instead of being drawn anew.
+ */
+export function reframe(drawn: Domain, now: Domain, { W, H, m }: Geom): Affine {
+  const span = now.t1 - now.t0,
+    rise = now.y1 - now.y0 || 1;
+  const sx = (drawn.t1 - drawn.t0) / span,
+    sy = (drawn.y1 - drawn.y0 || 1) / rise;
+  return {
+    sx,
+    sy,
+    tx: m.l - sx * m.l + ((drawn.t0 - now.t0) / span) * (W - m.l - m.r),
+    ty: m.t - sy * m.t + ((now.y1 - drawn.y1) / rise) * (H - m.t - m.b),
+  };
+}
+
 const TICK_STEPS = [5, 10, 15, 30, 60, 120, 180, 360].map((mins) => mins * 60e3);
 /** Pixels a time label needs: "09:00" and some space. */
 const TICK_WIDTH = 50;

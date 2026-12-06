@@ -1002,6 +1002,36 @@ background ends only it, and a tap on the
 background with nothing shown clears the picks. The panel's rows preview on
 mouse or pen hover only; a tap selects.
 
+### Zoom and pan (`web/plot.ts::follow`)
+
+The wheel zooms around the pointer, a drag pans, two fingers pinch; each
+computes the new visible domain (`geometry.ts`: `zoom`, `pan`, `pinch`),
+which stays the only truth about what is in view. Drawing the plot anew for
+it (`render`) takes about 100 ms of script, style and layout on a long trip
+(Göteborg Centralstation → Bad Dürkheim, 21 Dec 2026: 451 rides, ~12 300
+SVG elements), so it no longer happens on every wheel step or pointer move.
+While the wheel turns, a drag pans or a pinch goes on (`moving`), the
+drawing is moved instead, once per frame (`follow`): `reframe` gives the
+scale and shift taking what was drawn for `view.dom` to the domain now; the
+plot area's layers (bands, lines, highlights, fallbacks, hit lines) get it
+as a `transform`, their shared clip the inverse, so the clip stays put; the
+rows' dashed lines get its height part. Lines keep their widths
+(`vector-effect: non-scaling-stroke` in `plot.html`). Text isn't scaled:
+the change labels follow a pan and are hidden while scaled, the station
+names follow a pan of the heights and are hidden while the heights scale;
+the time axis is written anew for the domain now (a dozen ticks). The plot
+is drawn anew, names placed again, once the wheel has been still for 150 ms
+(`SETTLE_MS`), the drag or pinch ends, or "Reset zoom" or a double-click
+shows everything (at once). Rows and bands outside what was drawn appear
+then.
+
+Hover rests while moving: no hit test, no highlight drawn. A mouse's hover
+ends as the move starts (the line under the pointer won't be after it), its
+tooltip with it, until the mouse moves again after the plot is drawn anew;
+a tap's highlight stays, moved with the plot. The highlights drawn while
+moving (`view.x`, `view.y`) are drawn for `view.dom`, as the layer they are
+in, and a click while moving is taken back to it (`byDistance`).
+
 ### Station names (`web/labels.ts`)
 
 The names on the left axis are 11 px, `LABEL_GAP` (12 px) apart, pushed
@@ -1252,6 +1282,15 @@ came after; not measured yet).
   Göteborg → Freiburg-Littenweiler 0.3 s, was 1.5 s.
 - **Hover:** at most 45 ms with one pick on Göteborg → Freiburg-Littenweiler,
   was 155 ms when hovering ran a search (commit 5490702).
+- **Zoom:** a wheel step on Göteborg Centralstation → Bad Dürkheim (21 Dec
+  2026, 451 rides, ~12 300 SVG elements; headless Chromium, 1400 × 900,
+  6 Dec 2026; CDP `Performance.getMetrics` per step, wheel event to two
+  frames, mean of 10 steps) costs 0.4–1.1 ms script, 0.3–1.1 ms style and
+  11–18 ms layout (without `non-scaling-stroke` 1.4 ms), was 52–65 ms
+  script, 24–28 ms style and 9–10 ms layout when every step drew the plot
+  anew (the higher figures with the pointer resting on a line). The one
+  drawing once the wheel is still: 47–75 ms script, 24–40 ms style,
+  11–18 ms layout.
 - **Fallbacks:** all fallbacks of every connection of a list, on three real
   searches (90 changes): 0.16–1.4 s by McRAPTOR, 0.5–3.6 s by the
   depth-first search before (commit "feat(web,serve): fallbacks are the
@@ -1300,6 +1339,7 @@ server (`src/reach.rs`), P page (`web/raptor.ts`).
 | Worst buffer capped at 90 minutes | P | more is enough: a 3-hour wait isn't better than a 90-minute one | kept from before (`ENOUGH_BUFFER`) | `raptor.test.ts` reference |
 | Ties are kept where the search can tell (the final filter keeps equals; a label equal in everything is spared), not where a label only equal in the four criteria is dropped on the way | P | a tie is as good as the one listed; keeping every tie at every station would keep labels no criterion asks for | decided in discussion at #142; the page dropped one of every tie that walked to its first train until the first-boarding-station field went (`4c64e88`) | `raptor.test.ts` "a tie of a listed connection, found through a pick, is beaten by no listed connection; a worse one is" |
 | Hover counts the listed connections passing a line, those a click just found too; no search on hover | P | one behaviour with and without picks; a search per hover was most of its cost | decided in discussion, `5490702`; counting the click's finds at once: bug found in review of #145 (the handlers kept the model drawn before the click until the next zoom) | browser check (no DOM tests) |
+| Zooming and panning move the drawing; it is drawn anew once the wheel has been still for 150 ms, the drag or pinch ends, or everything is shown again; no hover meanwhile, a mouse's hover ends as the move starts | P | drawing the plot anew per wheel step cost ~100 ms on long trips; the hover's highlight drawn anew each step ~16 ms more | the user's request of 6 Dec 2026 (design discussed and approved); this commit | `plot.test.ts` "while the wheel turns, the drawing is moved, not drawn anew; …", "a drag moves the drawing …", "the wheel ends the mouse's hover …"; `geometry.test.ts` `reframe` |
 | The hover highlight follows any change with a buffer ≥ 0, no limits, no missed changes | P | inherited from before McRAPTOR (`web/reach.ts`) | not decided anew; differs from the searches (section 6) | `reach.test.ts` |
 | Of a ride's stops in a row at one station (platforms within 300 m), the call takes the first's times (`leg_calls`, `Call::several_stops`); there `in_step` doesn't compare the copies' minutes, only at their other stations, and it wants at least one station where both stop once | S (timetable, `leg_calls`, `merge`) | a ride has no arrival where it was boarded: Transitous's RNV 7 boarded at Mannheim Universität (07:05) took Schloss's arrival (07:06) there, out of step with EFA's copy passing both. Copies also board or leave at different stops of one station: EFA's RNV 9 boards at Mannheim Hauptbahnhof (17:15), Transitous's passes Tattersall (17:13) and Hauptbahnhof (Mannheim Wasserturm → Oggersheim, 7 Dec 2026); compared minute by minute, the tram came out twice without DB. Copies sharing only such stations would have nothing telling a run from the next one 2 minutes behind (a ride Schloss → Paradeplatz against a run passing Universität, Schloss, Paradeplatz and Marktplatz): they stay apart, a duplicate being the lesser harm. Not seen in 12 searches within Mannheim (Universität, Schloss, Paradeplatz, Marktplatz, 7 Dec 2026, asked 6 Dec) | bugs found comparing real searches (Bad Dürkheim → Mannheim Paradeplatz, recorded 2 Dec 2026; Wasserturm → Oggersheim, recorded 5 Dec 2026); the copy passing both against one boarding at the second found in review | `trams_from_efa_and_transitous_are_one_trip_each` (recorded), `a_tram_boarded_at_the_second_stop_of_a_station_is_one_trip` (recorded), `a_tram_boarded_at_the_second_stop_of_a_station_its_copy_passes_is_one_trip` (invented: EFA's copy passing both stops where Transitous's boards at the second was not seen in 33 searches), `without_db_or_trafikverket_runs_sharing_only_stations_of_several_stops_stay_apart` (invented guard) |
 | Copies merge only across sources; within a source, trip ids at identical times are coupled portions (separate trains). Sources: each Transitous feed (in the trip id), EFA per the data it has a line from (`efa:ddb`, `efa:kvv`, `efa:rmv`, … in its ids; its ids of one run, dated by the day boarded, are one) | S (timetable, `merge`) | a source lists each train once, so another of its trips is another train: Entur lists the Snälltåget Stockholm–Berlin as three trips (IC to Malmö C, NT to Berlin, NT from Malmö C), at the same times as far as they run together; merged by those times, the IC to Malmö C ran on to Hamburg and Berlin. EFA is not one source: it carries lines from several sources' data, Karlsruhe's S5 from DB's and KVV's (two run codes for one train), Kassel's RegioTram from DB's and RMV's, Chemnitz's C11 from DB's and VMS's. The cost: coupled stretches are drawn twice, and a ride known only as far as Hamburg can't stay on past it: going on is a change between portions | bug found in review of #147 (Göteborg C → Bad Dürkheim, 21 Dec 2026, past Trafikverket's horizon); decided in discussion. EFA split by its data when the S5 from Karlsruhe Durlacher Tor (EFA, 3 Dec 2026) stayed two trains | `coupled_portions_of_one_feed_stay_separate_trains` (recorded), `northbound_portions_and_the_day_train_they_meet_stay_three_trains` (recorded), `efa_s_line_from_kvv_and_db_data_is_one_trip` (recorded) |

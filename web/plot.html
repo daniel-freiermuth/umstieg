@@ -57,6 +57,10 @@
       svg {
         display: block;
       }
+      /* The plot's lines keep their widths while its drawing is scaled, as the wheel turns (plot.ts' follow). */
+      #plot > svg :is(line, polyline) {
+        vector-effect: non-scaling-stroke;
+      }
       .axis text,
       .station text {
         fill: var(--muted);

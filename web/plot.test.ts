@@ -145,6 +145,7 @@ beforeEach(() => {
 afterEach(() => {
   localStorage.clear();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 /** The page loaded: its script run, afresh for each test (the modules were reset), hence imported here. */
@@ -946,6 +947,133 @@ test("zoomed in, the rows at the first and last height in view keep their areas 
   });
 });
 
+/** The timers the plot's zoom runs on, faked once the page has loaded (the worker's searches done). */
+const fakeFrames = (): void => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "requestAnimationFrame", "cancelAnimationFrame"] });
+};
+/** A polyline's points. */
+const pointsOf = (e: Element): [number, number][] =>
+  (e.getAttribute("points") ?? "").split(" ").map((p) => {
+    const [x = NaN, y = NaN] = p.split(",").map(Number);
+    return [x, y];
+  });
+/** The base layer's move as [sx, sy, tx, ty] (`matrix(sx 0 0 sy tx ty)`), none if it isn't moved. */
+const baseMoved = (): number[] | null => {
+  const m = /^matrix\((.*)\)$/.exec(document.querySelector("#plot > svg .base")?.getAttribute("transform") ?? "");
+  if (!m) return null;
+  const [sx = NaN, , , sy = NaN, tx = NaN, ty = NaN] = (m[1] ?? "").split(" ").map(Number);
+  return [sx, sy, tx, ty];
+};
+
+// Origin: feature — the user's request of 6 Dec 2026: on the Göteborg Centralstation → Bad Dürkheim plot
+// (21 Dec 2026, 451 rides, ~12 300 SVG elements) every wheel step drew the plot anew, 52–65 ms script,
+// 24–28 ms style and 9–10 ms layout in headless Chromium; now the drawing is moved until the wheel is still, this commit
+// (PR #163). Here on the recorded Worms → Heidelberg plot (testdata/web/plot-worms-heidelberg.json).
+test("while the wheel turns, the drawing is moved, not drawn anew; still for 150 ms, it is drawn anew once, where the moves took it", async () => {
+  room = { width: 1400, height: 400 };
+  await load();
+  await waitFor(() => {
+    expect(title()).toBe("58 best connections");
+  });
+  fakeFrames();
+  const drawn = plot();
+  const ride = (): Element => {
+    const r = document.querySelector("#plot > svg .base .ride");
+    if (!r) throw new Error("no ride drawn");
+    return r;
+  };
+  const first = ride();
+  const before = pointsOf(first);
+  const times = (): string[] => [...document.querySelectorAll("#plot > svg .axis text")].map((t) => t.textContent);
+  const timesBefore = times();
+  for (let k = 0; k < 3; k++) {
+    await fireEvent.wheel(plot(), { deltaY: -200, clientX: 700, clientY: 200 });
+    vi.advanceTimersByTime(16);
+  }
+  // The same drawing, its lines where they were drawn, the layer moved; the axis's times anew.
+  expect(plot()).toBe(drawn);
+  expect(ride()).toBe(first);
+  expect(pointsOf(first)).toEqual(before);
+  const [sx = NaN, sy = NaN, tx = NaN, ty = NaN] = baseMoved() ?? [];
+  // Three steps of e^0.3 on both axes.
+  expect(sx).toBeCloseTo(Math.exp(0.9));
+  expect(sy).toBeCloseTo(Math.exp(0.9));
+  const timesMoved = times();
+  expect(timesMoved).not.toEqual(timesBefore);
+
+  // 150 ms after the last step, 16 of them gone with its frame.
+  vi.advanceTimersByTime(133);
+  expect(plot()).toBe(drawn);
+  vi.advanceTimersByTime(1);
+  const again = plot();
+  expect(again).not.toBe(drawn);
+  // Drawn where it was moved to (its points written to 0.1 px, then scaled), the axis as it was moved.
+  expect(baseMoved()).toBeNull();
+  const after = pointsOf(ride());
+  expect(after).toHaveLength(before.length);
+  before.forEach(([x, y], k) => {
+    const [ax, ay] = item(after, k);
+    expect(Math.abs(ax - (sx * x + tx))).toBeLessThan(0.25);
+    expect(Math.abs(ay - (sy * y + ty))).toBeLessThan(0.25);
+  });
+  expect(times()).toEqual(timesMoved);
+  // Once.
+  vi.advanceTimersByTime(1000);
+  expect(plot()).toBe(again);
+});
+
+// Origin: feature — as above, this commit (PR #163): a drag drew the plot anew on every move as well. On the
+// recorded Worms → Heidelberg plot (testdata/web/plot-worms-heidelberg.json).
+test("a drag moves the drawing as far as the mouse, drawn anew once let go", async () => {
+  room = { width: 1400, height: 400 };
+  await load();
+  await waitFor(() => {
+    expect(title()).toBe("58 best connections");
+  });
+  fakeFrames();
+  // Zoomed in first: everything shown can't be panned.
+  await fireEvent.wheel(plot(), { deltaY: -500, clientX: 700, clientY: 200 });
+  vi.advanceTimersByTime(150);
+  const drawn = plot();
+  const press = { pointerType: "mouse", pointerId: 1, button: 0 };
+  await fireEvent.pointerDown(plot(), { ...press, clientX: 700, clientY: 200 });
+  await fireEvent.pointerMove(window, { ...press, clientX: 750, clientY: 230 });
+  vi.advanceTimersByTime(16);
+  expect(plot()).toBe(drawn);
+  // The pan's spans differ from the drawn ones in the last digits.
+  expect(baseMoved()?.map((v) => Math.round(v * 1e6) / 1e6)).toEqual([1, 1, 50, 30]);
+  await fireEvent.pointerUp(window, press);
+  expect(plot()).not.toBe(drawn);
+  expect(baseMoved()).toBeNull();
+});
+
+// Origin: feature — as above, this commit (PR #163): with the mouse resting on a line, each wheel step also
+// drew its highlight anew (~16 ms more on the Göteborg plot). The S5 from Worms Hbf at 10:17, as in the tests
+// above, on the recorded Worms → Heidelberg plot (testdata/web/plot-worms-heidelberg.json).
+test("the wheel ends the mouse's hover, and nothing is hovered while it turns; drawn anew, the mouse moving hovers again", async () => {
+  room = { width: 400, height: 100 };
+  await load();
+  await waitFor(() => {
+    expect(title()).toBe("58 best connections");
+  });
+  const { hit, at } = atLine(14);
+  await fireEvent.pointerMove(hit, { pointerType: "mouse", ...at });
+  expect([tipped(), hovered()]).toEqual(["■ S5 (38507) → Bensheim", 1]);
+  fakeFrames();
+  // Around the mouse: the line stays under it.
+  await fireEvent.wheel(plot(), { deltaY: -100, ...at });
+  expect([tipped(), hovered()]).toEqual([null, 0]);
+  await fireEvent.pointerMove(hit, { pointerType: "mouse", ...at });
+  vi.advanceTimersByTime(16);
+  expect([tipped(), hovered()]).toEqual([null, 0]);
+  // Drawn anew: still nothing until the mouse moves.
+  vi.advanceTimersByTime(150);
+  expect([tipped(), hovered()]).toEqual([null, 0]);
+  const moved = atLine(14);
+  await fireEvent.pointerMove(moved.hit, { pointerType: "mouse", ...moved.at });
+  expect([tipped(), hovered()]).toEqual(["■ S5 (38507) → Bensheim", 1]);
+});
+
 // Origin: bug — this commit (PR #156), seen by Daniel, 6 Dec 2026, on the Göteborg Centralstation → Freiburg
 // Littenweiler plot (9 Jan 2027 06:30, 67 of 94 rows named): with the mouse in
 // the margin beside the name Lund C, away from any name, Ballingslöv was
@@ -1004,7 +1132,7 @@ test("in the name layer only the names and the rows' areas take the pointer, not
       tick: false,
       leader: false,
     };
-    const layer = [...document.querySelectorAll("#plot > svg .station > g > *")].map(
+    const layer = [...document.querySelectorAll("#plot > svg .names > *")].map(
       (e) => [e.classList[0] ?? "", getComputedStyle(e).pointerEvents !== "none"] as const,
     );
     expect(new Set(layer.map(([kind]) => kind))).toEqual(new Set(Object.keys(takesPointer)));
