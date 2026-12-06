@@ -403,15 +403,20 @@ fn dated_link(params: &[(String, String)], at: &str) -> Option<String> {
     Some(format!("/search?{}", link.query()?))
 }
 
-/// The plot page's own link parameter (`restrictions=off`, its switch for
-/// boarding and alighting restrictions): no search value. The plot holds the
-/// trains either way, so flipping it shows the same search.
-const PAGE_ONLY: &str = "restrictions";
+/// The plot page's own link parameters: `restrictions=off`, its switch for
+/// boarding and alighting restrictions, and `pick` and `select`, what is
+/// picked and selected in it. No search values: the plot holds the trains
+/// either way, so flipping the switch, picking or selecting shows the same
+/// search.
+const PAGE_ONLY: [&str; 3] = ["restrictions", "pick", "select"];
 
 /// The search's values without blanks, in a fixed order; not the page's own.
 fn search_key(params: &[(String, String)]) -> String {
-    let mut kept: Vec<(&str, &str)> =
-        params.iter().map(|(k, v)| (k.as_str(), v.trim())).filter(|&(k, v)| !v.is_empty() && k != PAGE_ONLY).collect();
+    let mut kept: Vec<(&str, &str)> = params
+        .iter()
+        .map(|(k, v)| (k.as_str(), v.trim()))
+        .filter(|&(k, v)| !v.is_empty() && !PAGE_ONLY.contains(&k))
+        .collect();
     kept.sort_unstable();
     format!("{kept:?}")
 }

@@ -1283,3 +1283,125 @@ test("the switch follows the link: off with restrictions=off, and flipping it re
   expect(title()).toBe("49 best connections");
   expect(asked("best")).toBe(2);
 });
+
+const picksShown = (): string[] =>
+  [...document.querySelectorAll(".picks .pick span:first-child")].map((p) => p.textContent);
+const legs = (): string[] => [...document.querySelectorAll(".timeline .leg")].map((l) => l.textContent);
+/** The page opened again at the link it shows now: its script run afresh. */
+async function reopen(): Promise<string> {
+  const link = location.pathname + location.search;
+  vi.resetModules();
+  worker.asked.length = 0;
+  document.body.innerHTML = page(data);
+  history.replaceState(null, "", link);
+  await load();
+  return link;
+}
+/** The Worms plot's 10:17 → 12:26 as a link selects it: the S5 to Weinheim, the RNV 5 to Heidelberg, Stadtwerke, the walk. */
+const viaWeinheim = JSON.stringify([
+  ["ride", "Worms Hbf", "2026-12-05T09:17Z", "S5 (38507) → Bensheim", "Weinheim, Hauptbahnhof", "2026-12-05T10:16Z"],
+  [
+    "ride",
+    "Weinheim, Hauptbahnhof",
+    "2026-12-05T10:39Z",
+    "RNV 5 (1350533) → Weinheim",
+    "Heidelberg, Stadtwerke",
+    "2026-12-05T11:21Z",
+  ],
+  ["walk", "Heidelberg, Stadtwerke", "2026-12-05T11:21Z", "Heidelberg Hbf"],
+]);
+
+// Origin: recorded — Worms Hbf → Heidelberg Hbf, Sat 5 Dec 2026 09:00, Transitous + EFA + DB, searched 5 Dec 2026
+// (testdata/web/plot-worms-heidelberg.json); feature — the link holds the picks and the selection (this commit).
+// The connection selected is beaten overall: only the picks' search finds it, after the list's.
+test("the picks and the selection go into the link, by names and times; opened, the link picks and selects them again", async () => {
+  room = { width: 800, height: 500 };
+  await load();
+  await waitFor(() => {
+    expect(title()).toBe("58 best connections");
+  });
+  const station = (name: string): Element => {
+    const found = [...document.querySelectorAll("#plot > svg .station-name")].find((t) => t.textContent === name);
+    if (!found) throw new Error(`${name} not drawn`);
+    return found;
+  };
+  // The walk from Heidelberg, Stadtwerke to Heidelberg Hbf at 12:21, then Weinheim, Hauptbahnhof.
+  await clickLine(516);
+  await fireEvent.click(station("Weinheim, Hauptbahnhof"));
+  await waitFor(() => {
+    expect(title()).toBe("4 best connections pass all 2");
+  });
+  // 10:17 → 12:26: the S5 to Weinheim, the RNV 5 to Heidelberg, Stadtwerke, the walk.
+  const row = rows().find((r) => r.textContent.includes("10:17 CET → 12:26 CET"));
+  if (!row) throw new Error("10:17 → 12:26 not listed");
+  await fireEvent.click(row);
+  const link = new URLSearchParams(location.search);
+  expect(link.getAll("pick")).toEqual([
+    JSON.stringify(["walk", "Heidelberg, Stadtwerke", "2026-12-05T11:21Z", "Heidelberg Hbf"]),
+    JSON.stringify(["station", "Weinheim, Hauptbahnhof"]),
+  ]);
+  expect(link.get("select")).toBe(viaWeinheim);
+  const picked = picksShown();
+  const timeline = legs();
+
+  const opened = await reopen();
+  await waitFor(() => {
+    expect(title()).toBe("Selected connection");
+  });
+  expect([picksShown(), legs(), location.pathname + location.search]).toEqual([picked, timeline, opened]);
+  // Back: the picks' list, the link without the selection.
+  await fireEvent.click(screen.getByRole("button", { name: "← all 4 connections" }));
+  expect(new URLSearchParams(location.search).get("select")).toBeNull();
+  expect(new URLSearchParams(location.search).getAll("pick")).toHaveLength(2);
+  // The S5 from Worms Hbf at 10:17 picked too: one connection left, selected by itself, and in the link.
+  await clickLine(14);
+  await waitFor(() => {
+    expect(title()).toBe("Selected connection");
+  });
+  expect(new URLSearchParams(location.search).getAll("pick")[2]).toBe(
+    JSON.stringify(["ride", "Worms Hbf", "2026-12-05T09:17Z", "S5 (38507) → Bensheim"]),
+  );
+  expect(new URLSearchParams(location.search).get("select")).toBe(viaWeinheim);
+  // Escape: nothing picked, nothing in the link; the list as without picks.
+  await fireEvent.keyDown(document, { key: "Escape" });
+  expect(location.search).toBe("");
+  await waitFor(() => {
+    expect(title()).toBe("58 best connections");
+  });
+  expect(location.search).toBe("");
+});
+
+// Origin: partly recorded, partly invented. Recorded: the Worms Hbf → Heidelberg Hbf plot (Sat 5 Dec 2026 09:00,
+// Transitous + EFA + DB, testdata/web/plot-worms-heidelberg.json), its moment at Hofheim, Bahnhof (10:25:32.824Z,
+// where a click halfway along that wait lands at 800 px) and its 10:17 → 12:26 connection. Invented: the link's
+// other picks, as no recorded link names what its plot lacks: the S5 (38507) a day later (as if the search, run
+// again, found other trains), a pick cut short (as a chat app cuts a long link), one cut to a station without its
+// time (a moment at Weinheim, Hauptbahnhof), and a second moment on the Hofheim wait (10:25:40Z, as a hand-edited
+// or merged link may hold; hunter's review of PR #161). Point: what the plot doesn't have is left out, of the page
+// and the link, nothing is picked as another kind or twice, and a selection not among the picks' connections goes too.
+test("a link naming picks the plot doesn't have, or a connection the picks don't list, opens without them", async () => {
+  const stay = JSON.stringify(["stay", "Hofheim, Bahnhof", "2026-12-05T10:25:32.824Z"]);
+  const link = new URLSearchParams([
+    ["pick", JSON.stringify(["ride", "Worms Hbf", "2026-12-06T09:17Z", "S5 (38507) → Bensheim"])],
+    ["pick", stay],
+    ["pick", '["stay","Hofheim, Bahn'],
+    ["pick", JSON.stringify(["stay", "Weinheim, Hauptbahnhof"])],
+    ["pick", JSON.stringify(["stay", "Hofheim, Bahnhof", "2026-12-05T10:25:40Z"])],
+    ["select", viaWeinheim],
+  ]);
+  history.replaceState(null, "", `/search?${link.toString()}`);
+  worker.holding.add("picks");
+  await load();
+  // The moment at Hofheim is picked again, to the millisecond (its connections are the three through it); the
+  // link's selection waits for the picks' list.
+  await waitFor(() => {
+    expect(picksShown()).toEqual([expect.stringMatching(/^at Hofheim, Bahnhof · 11:25 .* · waiting · standing: RB63/)]);
+  });
+  expect(new URLSearchParams(location.search).getAll("pick")).toEqual([stay]);
+  expect(new URLSearchParams(location.search).get("select")).toBe(viaWeinheim);
+  release("picks");
+  await waitFor(() => {
+    expect(title()).toBe("3 best connections pass it");
+  });
+  expect(location.search).toBe(`?${new URLSearchParams([["pick", stay]]).toString()}`);
+});

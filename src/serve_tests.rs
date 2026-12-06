@@ -440,8 +440,13 @@ async fn a_search_link_finds_its_search_again_and_shows_its_plot_once_done() {
     // Order and blank values don't make another search; other values do.
     assert_eq!(key("from=A&to=B&extra_hours=2"), key("extra_hours=2&to=B&hubs=&from=A"));
     assert_ne!(key("from=A&to=B&extra_hours=2"), key("from=A&to=B&extra_hours=3"));
-    // The plot's switch for boarding and alighting restrictions is no search value.
+    // The plot's switch for boarding and alighting restrictions, its picks and
+    // its selection are no search values.
     assert_eq!(key("from=A&to=B&extra_hours=2"), key("from=A&to=B&extra_hours=2&restrictions=off"));
+    assert_eq!(
+        key("from=A&to=B&extra_hours=2"),
+        key("from=A&to=B&extra_hours=2&pick=%5B%22station%22%2C%22A%22%5D&select=%5B%5D")
+    );
     let mut running = job(None);
     running.key = key("from=A&to=B&at=2026-11-03T08:00");
     let mut done = job(Some(plotted("<html>plot</html>")));
