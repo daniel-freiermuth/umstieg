@@ -54,6 +54,21 @@ fn legs(itinerary: &Itinerary) -> Vec<String> {
         .collect()
 }
 
+// Origin: recorded — Göteborg C → Bad Dürkheim, 21 Dec 2026 06:00 (searched 6 Dec 2026): SJ refused the search with 422 for "740001585", made of Rejseplanen's Hyllie St. Transitous (6 Dec): Rejseplanen's 7401585 Hyllie St. and 7401586 Triangeln St. are Trafiklab's 740001586 Malmö Hyllie station and 740001587 Malmö Triangeln station, at the same places; its 7415362 Kalmar S St. would be Trafiklab's 740015362, the bus stop Överhörnäs.
+#[test]
+fn rejseplanens_own_numbers_are_not_taken_for_uic_codes() {
+    let cases = [
+        ("dk-rejseplanen_000007401585", Some("740001586")),
+        ("dk-rejseplanen_000007401586", Some("740001587")),
+        ("dk-rejseplanen_000007415362", None),
+        // Landskrona, as for most: the same number.
+        ("dk-rejseplanen_000007401554", Some("740001554")),
+    ];
+    for (id, expected) in cases {
+        assert_eq!(uic(id).as_deref(), expected, "{id}");
+    }
+}
+
 // Origin: feature — SJ source, 776d177; data invented
 #[test]
 fn uic_codes_from_transitous_stop_ids() {
