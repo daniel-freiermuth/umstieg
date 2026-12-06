@@ -374,8 +374,10 @@ impl Db {
     }
 
     /// Trains at `eva` during the given hours, with live changes applied.
-    /// Also returns which product classes the board covers per hour. `seen`
-    /// gets each hour's planned trains (changes applied) as its board comes.
+    /// Also returns which product classes the board covers per hour: none
+    /// abroad, where DB's board lists only its own trains (Odense st, Kolding
+    /// st: RJ, ECE and the ICs to Germany, not DSB's ICs). `seen` gets each
+    /// hour's planned trains (changes applied) as its board comes.
     pub async fn visits(
         &self,
         eva: &str,
@@ -389,7 +391,7 @@ impl Db {
             let slot = slot(*hour);
             let (mut ids, mut visits) = (Vec::new(), Vec::new());
             for visit in self.plan(eva, &slot).await?.iter() {
-                if let Some(class) = visit.class {
+                if let Some(class) = visit.class.filter(|_| eva.starts_with("80")) {
                     coverage.0.push((utc_hour(*hour), class));
                 }
                 let id = visit_id(visit);

@@ -381,7 +381,10 @@ subscribe your application to it; `DB_CLIENT_ID`, `DB_API_KEY`) gives
 hourly station boards with live changes. Requests stay under 60 per minute.
 Planned boards and station lookups are cached in `~/.cache/umstieg/`; live
 changes are fetched on every search. DB boards cover German stations (and a
-few abroad).
+few abroad). A German board lists every train: a planner's train of a class
+it lists that hour but not that train doesn't call there. Abroad it lists
+DB's own trains only (Kolding st: RJ and ECE, not DSB's ICs), so there it
+rules out none.
 
 **Trafikverket**'s [open API](https://www.trafiklab.se/api/trafiklab-apis/trafikverket/)
 (CC0; free key from [data.trafikverket.se](https://data.trafikverket.se),
