@@ -35,6 +35,7 @@ import { arrive, fallbackLines, transfers } from "./fallback";
 import { restrictedIn, withRestrictions } from "./fields";
 import { Lanes, type Reply } from "./lanes";
 import { type Narrowed, type Picked, atHeights, narrow, pinAfter, reachedOver, toggle } from "./picks";
+import { connectionKey, pickKey, picksIn, placeOf, selectedIn, withView } from "./permalink";
 import { beats } from "./raptor";
 import { type Answer, type Ask, type ToWorker, clockIn } from "./search";
 import SearchWorker from "./search.worker?worker&inline";
@@ -264,6 +265,7 @@ const actions: PanelActions = {
     endTap();
     preview = null;
     previewTrip = null;
+    linked = null;
     pin(i);
     // Selected again after its fallbacks' search failed: asked again.
     if (detailFailed?.i === i) detailFailed = null;
@@ -271,6 +273,7 @@ const actions: PanelActions = {
   },
   back: () => {
     endTap();
+    linked = null;
     pin(null);
     refresh();
   },
@@ -315,10 +318,16 @@ let preview: number | null = null; // connection hovered in the candidate list
 let previewTrip: number | null = null; // and the train of it hovered there
 let previewFallback: { change: number; k: number } | null = null; // a fallback of the selection hovered in its timeline
 /**
+ * The connection the link selects (connectionKey), until the list it is in
+ * is found (the picks' or the best overall): selected then if listed there,
+ * else dropped. Selecting or going back in the panel drops it too.
+ */
+let linked = selectedIn(location.search);
+/**
  * Selects connection `i`, or none: every change of the selection goes
- * through here. A train or fallback hovered in the former selection's
- * timeline goes with it; the rows reused for the new one's get no
- * pointerleave.
+ * through here, and into the link. A train or fallback hovered in the
+ * former selection's timeline goes with it; the rows reused for the new
+ * one's get no pointerleave.
  */
 function pin(i: number | null): void {
   if (i !== pinned) {
@@ -326,6 +335,20 @@ function pin(i: number | null): void {
     previewFallback = null;
   }
   pinned = i;
+  writeLink();
+}
+/** The link names the picks and the selection (the link's own while its list is searched). */
+function writeLink(): void {
+  const selected = pinned === null ? linked : connectionKey(item(found, pinned), D.names, D.trips);
+  const keys = picks.flatMap((p) => (p.need === null ? [] : [pickKey(p.need, D.names, D.trips)]));
+  const href = withView(location.href, keys, selected);
+  if (href !== location.href) history.replaceState(history.state, "", href);
+}
+/** The connection of `chains` the link selects, if listed there; the link's selection is settled either way. */
+function linkedIn(chains: readonly number[]): number | undefined {
+  const key = linked;
+  linked = null;
+  return key === null ? undefined : chains.find((j) => connectionKey(item(found, j), D.names, D.trips) === key);
 }
 
 byId("title", HTMLHeadingElement).textContent = D.title;
@@ -1079,6 +1102,7 @@ function choose(target: Target | Picked): void {
   endTap();
   picks = toggle(picks, asPick(target));
   applyPicks();
+  writeLink();
   peeked = null;
   refresh();
 }
@@ -1137,8 +1161,12 @@ function applyPicks(): void {
   candidates = withBest(narrow(picks));
   // Without picks the list is the best overall: a selection from it stays while listed.
   if (candidates) {
-    if (!candidates.pending) pin(pinAfter(candidates.chains, pinned));
-  } else if (pinned !== null && listed !== null && !listed.includes(pinned)) pin(null);
+    if (!candidates.pending) pin(linkedIn(candidates.chains) ?? pinAfter(candidates.chains, pinned));
+  } else if (listed !== null) pinListed(listed);
+}
+/** Without picks, the selection once the list is known: the link's if listed, else the one selected while it is listed. */
+function pinListed(list: readonly number[]): void {
+  pin(linkedIn(list) ?? (pinned !== null && list.includes(pinned) ? pinned : null));
 }
 
 /**
@@ -1191,7 +1219,7 @@ function withBest(n: Narrowed | null): Candidates | null {
         // says why there is none.
         if (candidates?.pending) {
           candidates = { ...candidates, pending: false, failed: why };
-          pin(pinAfter(candidates.chains, pinned));
+          pin(linkedIn(candidates.chains) ?? pinAfter(candidates.chains, pinned));
         }
         refresh();
       },
@@ -1218,6 +1246,7 @@ function chainOf(c: Connection): number {
 function clearPicks(): void {
   picks = [];
   candidates = null;
+  linked = null;
   pin(null);
   preview = null;
   // A grey row's peek: the picks that left it grey are gone.
@@ -1614,8 +1643,8 @@ function askList(): void {
       if (answer.kind !== "best") return;
       listed = inListOrder(answer.found.map(chainOf), listKey);
       lists.set(restricted, listed);
-      // A selection from the list goes with it (with picks, theirs decide).
-      if (!candidates && pinned !== null && !listed.includes(pinned)) pin(null);
+      // A selection from the list goes with it (with picks, theirs decide); the link's is selected if listed.
+      if (!candidates) pinListed(listed);
       foundMore();
     },
     (why) => {
@@ -1625,9 +1654,43 @@ function askList(): void {
   );
 }
 
-// The network is drawn at once; the list follows from the worker.
+/** The line or station the link picks (pickKey), as this plot draws it: none if it doesn't. */
+function linkedPick(key: string): Target | null {
+  const place = placeOf(key);
+  if (model === null || place === null) return null;
+  const { station, at } = place;
+  if (at === null) {
+    const row = rows.find((r) => r.name === station);
+    const t = row ? model.stationTarget(row.i) : null;
+    // Of its kind too: a moment or train cut to its station is no station's pick.
+    return t?.need && pickKey(t.need, D.names, D.trips) === key ? t : null;
+  }
+  for (const h of model.targets) {
+    const first = h.pts[0],
+      last = h.pts[h.pts.length - 1];
+    const s = first?.[2];
+    // A time mistyped in the link (NaN) lies on no line.
+    if (!first || !last || s === undefined || item(D.names, s) !== station || !(first[0] <= at && at <= last[0]))
+      continue;
+    const t = h.at(at);
+    if (t.need && pickKey(t.need, D.names, D.trips) === key) return t;
+  }
+  return null;
+}
+
+// The network is drawn at once; the list follows from the worker, the
+// link's picks with their own (what this plot doesn't draw left out, and out
+// of the link), the link's selection once its list is found.
 panel.missedLabel = WAITS_LABEL;
 buildModel();
+// Each line or station once: two keys may name one (two moments on one wait,
+// a pick repeated), and the panel lists picks by their ids.
+picks = picksIn(location.search).reduce<Picked[]>((kept, key) => {
+  const t = linkedPick(key);
+  return t && !kept.some((p) => p.id === t.id) ? [...kept, asPick(t)] : kept;
+}, []);
+if (picks.length > 0) applyPicks();
+writeLink();
 askList();
 // Resizing the window, dragging the divider or the sheet: drawn once per frame.
 new ResizeObserver(scheduleRender).observe(plotEl);

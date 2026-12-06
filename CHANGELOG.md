@@ -4,6 +4,16 @@ What changed and why, newest first. How things work now is in
 [ARCHITECTURE.md](ARCHITECTURE.md); this file keeps what they replaced and
 what that cost. Numbers are as measured at the time.
 
+## Unreleased: picks and selection in the link
+
+The link named only the search and the restrictions switch: shared or
+opened again, the page showed the full list, without the picks that had
+narrowed it or the connection selected. Now the picks and the selection
+are in it, by station and train names and times (not by the plot's
+indices, as a search run again may number them differently); what the
+plot no longer has is left out. Such links are long: three picks and a
+three-step connection add 743 characters (Worms Hbf → Heidelberg Hbf).
+
 ## Unreleased: the best connections as cards
 
 The panel listed each connection as two lines of text (header, then route

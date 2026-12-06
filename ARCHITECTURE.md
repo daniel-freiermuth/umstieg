@@ -690,6 +690,21 @@ On load the page asks for `bestConnections` with no needs (`plot.ts`,
 `listed`). On a click the picks narrow it as above; `Esc` or a click on the
 background clears picks and selection.
 
+The link holds the picks and the selection (`web/permalink.ts`): one
+`pick` per pick in their order, a JSON array of its kind, station, time
+(UTC, to the millisecond on a wait), then train or walk's end; `select`
+the selected connection's trains and walks, each with where and when it
+starts and ends. Named by names and times, not by the plot data's
+indices, which a search run again (the server keeps the last 20) may
+number differently. `plot.ts` rewrites the link (`replaceState`, as the
+switch does) whenever the picks or the selection change (`pin`, `choose`).
+On load each pick is looked up among the drawn lines by its station and
+time and kept if its key is the same (`linkedPick`); the selection waits
+(`linked`) for the list it belongs to, the picks' (`withBest`) or without
+picks the best overall (`askList`), and is selected if listed there. What
+isn't found is dropped, and the link with it. The server's job key
+ignores `pick` and `select` (`serve.rs::PAGE_ONLY`).
+
 ### The worker (`web/search.worker.ts`)
 
 The searches run in a Web Worker, so the page stays responsive however

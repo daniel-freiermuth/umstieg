@@ -213,6 +213,14 @@ Stuttgart, adding ICE 374 Freiburg → Offenburg the 08:55 via Mannheim, which
 the 09:21 beats. If one connection is left it is selected. `Esc` or clicking
 the background clears picks and selection.
 
+The picks and the selected connection go into the link (`pick=…` once per
+pick, `select=…`), so a link shared or opened again shows them again, as
+far as its plot still has them. They are named by stations, trains and
+times, not by positions in the plot: once the server no longer keeps the
+search and runs it again, a train gone since is left out, of the page and
+the link. The server's search ignores them, as it ignores
+`restrictions=off`.
+
 The page finds these connections itself, over the drawn network, which holds
 every connection within the limits; how, and by which rules, is in
 [ARCHITECTURE.md](ARCHITECTURE.md). It searches in the background: the
