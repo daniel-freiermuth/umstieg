@@ -11,6 +11,11 @@
   --ok: #15803d;
   --glow: color-mix(in srgb, var(--accent) 14%, transparent);
   --shadow: 0 1px 2px rgb(0 0 0 / 6%), 0 12px 32px rgb(0 0 0 / 8%);
+  /* Types of service (the panel's cards, cards.ts): long-distance, regional, S-Bahn/metro, tram/bus. */
+  --long: #7c3aed;
+  --regional: #0e7490;
+  --metro: #15803d;
+  --local: #be185d;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -24,6 +29,10 @@
     --warn: #f87171;
     --ok: #4ade80;
     --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 12px 32px rgb(0 0 0 / 35%);
+    --long: #7c4ddb;
+    --regional: #0e7f9c;
+    --metro: #1d8a45;
+    --local: #c0336f;
   }
 }
 * {
