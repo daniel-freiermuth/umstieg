@@ -160,16 +160,28 @@ impl Sj {
 
 /// The UIC code of a Swedish stop from its Transitous id: Trafiklab's
 /// "se-Trafiklab_740000073" is it; Rejseplanen's "dk-rejseplanen_000007400073"
-/// has the station's UIC number 74 00073 in it.
+/// has the station's UIC number 74 00073 in it, but for the stops in
+/// `REJSEPLANEN_OWN`, numbered its own way.
 pub fn uic(stop_id: &str) -> Option<String> {
     let digits = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_digit());
     if let Some(code) = stop_id.strip_prefix("se-Trafiklab_").filter(|c| c.len() == 9 && c.starts_with("740")) {
         return digits(code).then(|| code.to_owned());
     }
     let code = stop_id.strip_prefix("dk-rejseplanen_")?.trim_start_matches('0');
+    if let Some(&(_, uic)) = REJSEPLANEN_OWN.iter().find(|(own, _)| *own == code) {
+        return uic.map(str::to_owned);
+    }
     let station = code.strip_prefix("74").filter(|s| s.len() == 5 && digits(s))?;
     Some(format!("7400{station}"))
 }
+
+/// Rejseplanen's Swedish stops whose number is not the UIC code, and the
+/// code (Trafiklab's id at the same place), if any. Of the 40 Swedish stops
+/// of Rejseplanen's Öresundståg runs on 8 Dec 2026 (seen 6 Dec), these three
+/// differ: Hyllie and Triangeln one below theirs, so Triangeln's number is
+/// Hyllie's code; Kalmar S's is Trafiklab's bus stop Överhörnäs.
+const REJSEPLANEN_OWN: [(&str, Option<&str>); 3] =
+    [("7401585", Some("740001586")), ("7401586", Some("740001587")), ("7415362", None)];
 
 /// SJ's connections leaving in `[from, until]`, as itineraries: places with
 /// Trafiklab's stop ids, Trafikverket's positions where `stations` knows the
