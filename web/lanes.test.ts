@@ -27,6 +27,7 @@ function drain(tasks: (() => void)[]): void {
 }
 
 describe("Desk", () => {
+  // Origin: feature — computations in a worker, one lane per kind of request, c07965b (PR #155); data invented
   test("a request replaced on its lane before it started never runs; each lane's latest is answered once", () => {
     const { desk: d, handled, sent, tasks } = desk();
     d.receive({ id: 1, lane: "picks", ask: "ice 593" });
@@ -40,6 +41,7 @@ describe("Desk", () => {
     ]);
   });
 
+  // Origin: feature — computations in a worker, one lane per kind of request, c07965b (PR #155); data invented
   test("lanes run in the order they were last asked", () => {
     const { desk: d, handled, tasks } = desk();
     d.receive({ id: 1, lane: "picks", ask: "a" });
@@ -49,6 +51,7 @@ describe("Desk", () => {
     expect(handled).toEqual(["b", "c"]);
   });
 
+  // Origin: feature — computations in a worker, one lane per kind of request, c07965b (PR #155); data invented
   test("one request per task, so one arriving meanwhile still replaces a waiting one", () => {
     const { desk: d, handled, tasks } = desk();
     d.receive({ id: 1, lane: "list", ask: "list" });
@@ -67,6 +70,7 @@ describe("Desk", () => {
     expect(tasks).toHaveLength(1);
   });
 
+  // Origin: feature — computations in a worker, one lane per kind of request, c07965b (PR #155); data invented
   test("a search that throws is answered with why; the requests waiting still run", () => {
     const { desk: d, handled, sent, tasks } = desk();
     d.receive({ id: 1, lane: "picks", ask: "!out of memory" });
@@ -86,6 +90,7 @@ describe("Lanes", () => {
     return { lanes: new Lanes<string, string>((r) => posted.push(r)), posted };
   }
 
+  // Origin: feature — computations in a worker, one lane per kind of request, c07965b (PR #155); data invented
   test("only the answer to a lane's latest request is handed on", () => {
     const { lanes: l, posted } = lanes();
     const got: string[] = [];
@@ -119,6 +124,7 @@ describe("Lanes", () => {
     expect(got).toEqual(["second new"]);
   });
 
+  // Origin: feature — computations in a worker, one lane per kind of request, c07965b (PR #155); data invented
   test("a dropped lane's answer is not handed on; other lanes keep theirs", () => {
     const { lanes: l } = lanes();
     const got: string[] = [];
@@ -143,6 +149,7 @@ describe("Lanes", () => {
     expect(got).toEqual(["detail fallbacks"]);
   });
 
+  // Origin: feature — computations in a worker, one lane per kind of request, c07965b (PR #155); data invented
   test("a failed request hands on why, closing its lane: asked again, the lane takes the new answer", () => {
     const { lanes: l, posted } = lanes();
     const got: string[] = [];
@@ -167,6 +174,7 @@ describe("Lanes", () => {
     expect(got).toEqual(["failed: out of memory", "fallbacks RE 4711"]);
   });
 
+  // Origin: feature — computations in a worker, one lane per kind of request, c07965b (PR #155); data invented
   test("the worker failing outside a search fails every request awaited, once, and closes their lanes", () => {
     const { lanes: l } = lanes();
     const got: string[] = [];
@@ -187,7 +195,7 @@ describe("Lanes", () => {
     expect(l.pending("detail")).toBe(false);
   });
 
-  // Origin: review of PR #155 (hunter): once the worker could not start,
+  // Origin: review — c07965b (PR #155, hunter): once the worker could not start,
   // a later pick asked the dead worker and the panel said "Finding
   // connections…" for good.
   test("once the worker failed outside a search, every later request fails with why, after the ask returns, posting nothing", async () => {

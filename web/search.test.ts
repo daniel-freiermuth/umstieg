@@ -28,6 +28,7 @@ const ground: Ground = structuredClone({
   tz: plot.tz,
 });
 
+// Origin: recorded — Mannheim Hbf → Frankfurt (Main) Hauptbahnhof, Transitous, 25 Oct 2026 (testdata/web/plot.json); feature: computations in a worker, c07965b (PR #155)
 test("the worker's list is McRAPTOR's on the page's data, through messages' copies", () => {
   const answer = structuredClone(new Searches(ground).answer({ kind: "best", needs: [] }));
   const direct = bestConnections(plot.pieces, plot.network, plot.limits, []);
@@ -42,6 +43,7 @@ test("the worker's list is McRAPTOR's on the page's data, through messages' copi
   ]);
 });
 
+// Origin: recorded — Mannheim Hbf → Frankfurt (Main) Hauptbahnhof, Transitous, 25 Oct 2026 (testdata/web/plot.json); feature: computations in a worker, c07965b (PR #155)
 test("the worker's fallbacks are fallback.ts's, one list per change of the plan, in order", () => {
   const searches = new Searches(ground);
   const best = searches.answer({ kind: "best", needs: [] });
@@ -64,6 +66,7 @@ test("the worker's fallbacks are fallback.ts's, one list per change of the plan,
   ]);
 });
 
+// Origin: recorded — Mannheim Hbf → Frankfurt (Main) Hauptbahnhof, Transitous, 25 Oct 2026 (testdata/web/plot.json); feature: computations in a worker, c07965b (PR #155)
 test("times are written as the page writes them, in the plot's zone", () => {
   // 29881949 unix minutes: the sample's ICE leaving Mannheim, Thursday 26 November 2026.
   expect(clockIn("Europe/Berlin")(29881949 * 60e3)).toBe("09:29 CET");

@@ -2,6 +2,7 @@ use std::sync::Mutex;
 
 use super::lock;
 
+// Origin: feature — a poisoned lock still yields its value, aac781a (exhaustive tests commit, no PR); data invented
 #[test]
 #[expect(clippy::significant_drop_tightening, reason = "only panicking while holding the lock poisons it")]
 fn a_poisoned_lock_still_yields_the_value() {

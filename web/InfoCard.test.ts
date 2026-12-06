@@ -13,6 +13,7 @@ const props = {
   about: ["Data: Transitous, https://transitous.org/sources/ — live data where available."],
 };
 
+// Origin: feature — the ⓘ card, Svelte 5, 4c20013 (PR #155); data invented, the sources line as src/search.rs writes it
 test("the ⓘ card names the zone and height, links the search's sources, and a click keeps it open until a press elsewhere", async () => {
   render(InfoCard, { props });
   expect(screen.getByText(/time \(Europe\/Berlin\)/).textContent).toBe(
@@ -35,6 +36,7 @@ test("the ⓘ card names the zone and height, links the search's sources, and a 
   expect(button.getAttribute("aria-expanded")).toBe("false");
 });
 
+// Origin: feature — the ⓘ card, Svelte 5, 4c20013 (PR #155); data invented, the sources line as src/search.rs writes it
 test("nothing pressed or clicked in the card reaches what it lies on (the plot)", async () => {
   const { container } = render(InfoCard, { props });
   const reached: string[] = [];

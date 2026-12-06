@@ -36,6 +36,7 @@ fn triple(sig: &str, arr: &str, dep: &str) -> (String, String, String) {
 
 // ---- answers
 
+// Origin: feature — Trafikverket source, 8148ecc; data invented
 #[test]
 fn announcements_become_runs_with_one_stop_per_call() {
     // As the API lists them: by time, a departure sometimes before the
@@ -65,6 +66,7 @@ fn announcements_become_runs_with_one_stop_per_call() {
     assert_eq!(stops(runs.iter().find(|r| ident(r) == "1036").unwrap()), [triple("Hie", "", "09:18")]);
 }
 
+// Origin: feature — Trafikverket source, 8148ecc; data invented
 #[test]
 fn a_train_calling_twice_at_a_station_has_two_stops_there() {
     // A loop: Kristianstad, Hässleholm, back to Kristianstad.
@@ -81,6 +83,7 @@ fn a_train_calling_twice_at_a_station_has_two_stops_there() {
     );
 }
 
+// Origin: feature — Trafikverket source, 8148ecc; data invented
 #[test]
 fn only_a_departure_completes_a_stop() {
     // Odd but possible: two arrivals or two departures in a row at one station.
@@ -97,6 +100,7 @@ fn only_a_departure_completes_a_stop() {
     );
 }
 
+// Origin: feature — Trafikverket source, 8148ecc; data invented
 #[test]
 fn live_times_cancellations_and_deletions() {
     let mut late = announcement("1", "A", "Avgang", "08:00");
@@ -118,6 +122,7 @@ fn live_times_cancellations_and_deletions() {
     assert_eq!(run.stops.len(), 2, "deleted announcements don't count");
 }
 
+// Origin: feature — Trafikverket source, 8148ecc; data invented
 #[test]
 fn products_give_label_number_and_class_and_buses_are_dropped() {
     let with = |ident: &str, product: Option<&str>, traffic: &str| {
@@ -149,6 +154,7 @@ fn products_give_label_number_and_class_and_buses_are_dropped() {
     );
 }
 
+// Origin: feature — Trafikverket source, 8148ecc; data invented
 #[test]
 fn api_errors_fail_with_their_message() {
     let error = r#"{"RESPONSE":{"RESULT":[{"ERROR":{"SOURCE":"Security","MESSAGE":"Invalid authentication"}}]}}"#;
@@ -158,6 +164,7 @@ fn api_errors_fail_with_their_message() {
     assert!(parse_announcements("not json").is_err());
 }
 
+// Origin: feature — Trafikverket source, 8148ecc; data invented
 #[test]
 fn station_positions_from_wkt_points() {
     let cases = [
@@ -174,6 +181,7 @@ fn station_positions_from_wkt_points() {
     }
 }
 
+// Origin: feature — Trafikverket source, 8148ecc; data invented
 #[test]
 fn attribute_values_are_escaped() {
     assert_eq!(attribute(r#"a"b<c>&d"#), "a&quot;b&lt;c&gt;&amp;d");
@@ -196,6 +204,7 @@ fn world() -> Arc<TvWorld> {
     )
 }
 
+// Origin: feature — Trafikverket source, 8148ecc; data invented
 #[tokio::test]
 async fn boards_list_each_train_once_without_buses_in_the_asked_span() {
     let world = world();
@@ -209,6 +218,7 @@ async fn boards_list_each_train_once_without_buses_in_the_asked_span() {
     assert_eq!(tv.request_count(), 1);
 }
 
+// Origin: feature — Trafikverket source, 8148ecc; data invented
 #[tokio::test]
 async fn runs_come_whole_in_batches() {
     let world = world();
@@ -228,6 +238,7 @@ async fn runs_come_whole_in_batches() {
     assert_eq!(tv.request_count(), 2, "nothing asked for, no request");
 }
 
+// Origin: feature — Trafikverket source, 8148ecc; data invented
 #[tokio::test]
 async fn stations_are_fetched_once_and_cached_on_disk() {
     let world = world();
@@ -251,6 +262,7 @@ async fn stations_are_fetched_once_and_cached_on_disk() {
     assert_eq!(world.log(), ["stations"]);
 }
 
+// Origin: feature — Trafikverket source, 8148ecc; data invented
 #[tokio::test]
 async fn a_wrong_key_fails() {
     let world = world();
@@ -259,6 +271,7 @@ async fn a_wrong_key_fails() {
     assert!(e.contains("Invalid authentication"), "{e}");
 }
 
+// Origin: bug — station cache keyed per endpoint, errors never cached, a4fe2b0 (PR #37, Flourish finding 6266); data invented
 #[tokio::test]
 async fn an_error_answer_for_stations_is_not_cached() {
     let world = world();
@@ -271,6 +284,7 @@ async fn an_error_answer_for_stations_is_not_cached() {
     assert_eq!(fixed.stations().await.unwrap().len(), 2);
 }
 
+// Origin: bug — station cache keyed per endpoint, errors never cached, a4fe2b0 (PR #37, Flourish finding 6266); data invented
 #[tokio::test]
 async fn each_endpoint_has_its_own_cached_stations() {
     let world = world();
@@ -281,6 +295,7 @@ async fn each_endpoint_has_its_own_cached_stations() {
     assert_eq!(world.log(), ["stations", "stations"]);
 }
 
+// Origin: feature — Trafikverket source, 8148ecc; data invented
 #[tokio::test]
 async fn dropped_connections_are_retried_then_given_up() {
     let body = r#"{"RESPONSE":{"RESULT":[{"TrainAnnouncement":[]}]}}"#;
@@ -295,6 +310,7 @@ async fn dropped_connections_are_retried_then_given_up() {
     assert_eq!(tv.request_count(), MAX_ATTEMPTS as usize);
 }
 
+// Origin: feature — Trafikverket source, 8148ecc; data invented
 #[tokio::test]
 async fn busy_servers_are_retried() {
     use axum::http::StatusCode;
@@ -316,6 +332,7 @@ async fn busy_servers_are_retried() {
     assert_eq!(answers.load(Ordering::SeqCst), 3);
 }
 
+// Origin: feature — Trafikverket source, 8148ecc; data invented
 #[tokio::test]
 async fn http_errors_fail_with_their_status() {
     let (url, _) = serve_faulty(Fault::Drop, 0, "400 Bad Request", "bad query").await;

@@ -59,6 +59,7 @@ const HOUR: SignedDuration = SignedDuration::from_hours(1);
 /// RE 7 and RE 9 (17:30) too; within 75 minutes also RJ 388 (18:10), which
 /// leaves 14:02, more than two hours after the missed train, where the old
 /// fallback window ended. RJ 386 arrives after either.
+// Origin: feature — time box replaces the departure window for fallbacks, 027e6bb (PR #148); data invented
 #[test]
 fn fallbacks_leave_after_the_missed_train_and_arrive_within_the_tolerance_of_the_earliest_from_there() {
     let tt = hamburg();
@@ -94,6 +95,7 @@ fn walked_change(tt: &Timetable, walk_starts: &str) -> Usable {
 
 /// The network the page gets holds a missed walked change's fallbacks that
 /// leave where the train arrived before the walk would have ended.
+// Origin: bug — missed change with a walk lacked fallbacks from the arrival, aa33358 (PR #46, Flourish finding 6314); data invented
 #[test]
 fn the_network_of_a_missed_change_with_a_walk_holds_its_fallbacks_from_the_arrival() {
     let mut b = walked_change_world("08:55+10"); // STR 4 at 09:05, at Hbf 09:13
@@ -107,6 +109,7 @@ fn the_network_of_a_missed_change_with_a_walk_holds_its_fallbacks_from_the_arriv
 /// 2, and wherever RJ 384 stands (Altona, Schleswig), from a minute after the
 /// train missed, also when arriving a little late (missed by up to
 /// `missed_by`); nothing at the origin, where nothing arrives.
+// Origin: feature — every change on the network gets its fallbacks, 71076a5 (no PR); data invented
 #[test]
 fn every_change_on_the_network_gets_its_fallbacks() {
     let tt = hamburg();
@@ -137,6 +140,7 @@ fn every_change_on_the_network_gets_its_fallbacks() {
 
 /// After a walked change also from where the next train leaves: ICE 2 leaves
 /// Hbf within the walk's length after ICE 1, so only the fallbacks from Hbf hold it.
+// Origin: bug — walked change lacked fallbacks from where the missed train left, afad3e6 (PR #52, Flourish finding 6448); data invented
 #[test]
 fn a_change_with_a_walk_gets_the_fallbacks_from_both_stations() {
     let mut b = walked_change_world("08:30");
@@ -152,6 +156,7 @@ fn a_change_with_a_walk_gets_the_fallbacks_from_both_stations() {
 
 /// The page bounds what it lists from Hbf by the earliest arrival from
 /// there, walking first or not: the network holds the walks first too.
+// Origin: bug — walked change lacked fallbacks walking first from where the train leaves, afad3e6 (PR #52, Flourish finding 6448); data invented
 #[test]
 fn a_change_with_a_walk_sends_from_where_the_train_leaves_what_walks_first_too() {
     let mut b = walked_change_world("08:30");
@@ -169,6 +174,7 @@ fn a_change_with_a_walk_sends_from_where_the_train_leaves_what_walks_first_too()
 /// number of changes: from B that changes four times (09:40), so RB 6
 /// (10:20) is drawn and BUS 1 (10:50) not. The page bounds them the same:
 /// the network holds that earliest arrival.
+// Origin: feature — fallbacks bounded by the earliest arrival with any number of changes, 027e6bb (PR #148); data invented
 #[test]
 fn fallbacks_are_bounded_by_the_earliest_arrival_with_any_number_of_changes() {
     let mut b = Builder::new();
@@ -197,7 +203,7 @@ fn fallbacks_are_bounded_by_the_earliest_arrival_with_any_number_of_changes() {
 // Origin: bug — the server drew the fallback network with at most four
 // trains counted to the destination, the plan's rest after the rejoin too, so
 // S 4 wasn't in the network and the page listed only X; hunter review round
-// 848 on PR #146; data invented.
+// 848 on PR #146, 2910f79; data invented.
 #[test]
 fn the_way_to_a_rejoin_is_drawn_however_many_trains_the_plan_has_after_it() {
     let mut b = Builder::new();
@@ -231,6 +237,7 @@ fn the_way_to_a_rejoin_is_drawn_however_many_trains_the_plan_has_after_it() {
 
 /// A change with a walk over two footpaths (Zentrum to Mitte to Hbf) gets its
 /// fallbacks too: from both ends of the walk, as with one footpath.
+// Origin: bug — change with a walk over two footpaths got no fallbacks, 30421c0 (PR #144); data invented
 #[test]
 fn a_change_with_a_two_footpath_walk_gets_its_fallbacks() {
     let mut b = Builder::new();
@@ -256,7 +263,7 @@ fn a_change_with_a_two_footpath_walk_gets_its_fallbacks() {
 /// X–Y.
 // Origin: bug — the server and the page bounded by STR 9 to ICE 1, so X–Y
 // was cut and the page said nothing within 2 h; hunter review round 861 on
-// PR #146; data invented.
+// PR #146, 2910f79; data invented.
 #[test]
 fn the_box_is_built_on_the_earliest_never_catching_the_missed_train() {
     let mut b = walked_change_world("08:30");

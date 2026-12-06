@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 // The plot page's panel and tooltip as plot.ts writes them (ui.svelte.ts).
-// Origin: the texts of a real plot, Mannheim Hbf → Würzburg Hbf, Sat 5 Dec
+// Origin: recorded — the texts of a real plot, Mannheim Hbf → Würzburg Hbf, Sat 5 Dec
 // 2026 17:00 Europe/Berlin (Transitous + EFA + DB, searched 4 Dec 2026),
 // with the FlixBus N161 from Frankfurt picked and the first connection
-// selected, as the shell in Svelte showed them in Chromium.
+// selected, as the shell in Svelte showed them in Chromium; test added
+// 88c72cd (PR #155).
 import { fireEvent, render, screen } from "@testing-library/svelte";
 import { expect, test, vi } from "vitest";
 import Panel from "./Panel.svelte";
@@ -42,6 +43,7 @@ const picked: PanelState = {
   selection: null,
 };
 
+// Origin: recorded — the texts of a real plot above, Mannheim Hbf → Würzburg Hbf, Sat 5 Dec 2026 17:00, Transitous + EFA + DB, searched 4 Dec 2026; feature 88c72cd (PR #155)
 test("the list: the picks under the title, each removed by a click; the missed connections under their label; beaten ones marked", async () => {
   const a = actions();
   const { container } = render(Panel, { props: { panel: picked, actions: a } });
@@ -64,6 +66,7 @@ test("the list: the picks under the title, each removed by a click; the missed c
   expect(screen.queryByText(/more: click lines/)).toBeNull();
 });
 
+// Origin: recorded — the texts of a real plot above, Mannheim Hbf → Würzburg Hbf, Sat 5 Dec 2026 17:00, Transitous + EFA + DB, searched 4 Dec 2026; feature 88c72cd (PR #155)
 test("a row previews under a mouse, not under a finger, and a click or tap selects it", async () => {
   const a = actions();
   const { container } = render(Panel, { props: { panel: picked, actions: a } });
@@ -79,6 +82,7 @@ test("a row previews under a mouse, not under a finger, and a click or tap selec
   expect(a.select).toHaveBeenCalledWith(1);
 });
 
+// Origin: recorded — the texts of a real plot above, Mannheim Hbf → Würzburg Hbf, Sat 5 Dec 2026 17:00, Transitous + EFA + DB, searched 4 Dec 2026; feature 88c72cd (PR #155)
 test("beyond the rows shown, the list says how many more", () => {
   render(Panel, {
     props: { panel: { ...picked, picks: [], title: "28 best connections", more: 8 }, actions: actions() },
@@ -109,6 +113,7 @@ const selected: PanelState = {
   },
 };
 
+// Origin: recorded — the texts of a real plot above, Mannheim Hbf → Würzburg Hbf, Sat 5 Dec 2026 17:00, Transitous + EFA + DB, searched 4 Dec 2026; feature 88c72cd (PR #155)
 test("a selection: back to the list, the route a ride per line, the fallbacks per change", async () => {
   const a = actions();
   const { container } = render(Panel, { props: { panel: selected, actions: a } });
@@ -122,6 +127,7 @@ test("a selection: back to the list, the route a ride per line, the fallbacks pe
   ]);
 });
 
+// Origin: recorded — the texts of a real plot above, Mannheim Hbf → Würzburg Hbf, Sat 5 Dec 2026 17:00, Transitous + EFA + DB, searched 4 Dec 2026; feature 88c72cd (PR #155)
 test("a selection whose fallbacks are being found says so; a change with none says no other connection goes from there", () => {
   const s = selected.selection;
   if (!s) throw new Error("no selection");
@@ -146,6 +152,7 @@ test("a selection whose fallbacks are being found says so; a change with none sa
   expect(screen.queryByText(/← all/)).toBeNull();
 });
 
+// Origin: recorded — the texts of a real plot above, Mannheim Hbf → Würzburg Hbf, Sat 5 Dec 2026 17:00, Transitous + EFA + DB, searched 4 Dec 2026; feature 88c72cd (PR #155)
 test("a selection whose fallbacks' search failed says so where they would be, not busy; back to the list stays", async () => {
   // Review of PR #155, finding 2: it kept saying "Finding the fallbacks…".
   const s = selected.selection;
@@ -163,6 +170,7 @@ test("a selection whose fallbacks' search failed says so where they would be, no
   expect(a.back).toHaveBeenCalled();
 });
 
+// Origin: recorded — the texts of a real plot above, Mannheim Hbf → Würzburg Hbf, Sat 5 Dec 2026 17:00, Transitous + EFA + DB, searched 4 Dec 2026; feature 88c72cd (PR #155)
 test("the tooltip: hidden until shown, then the train's colour and name, its stretch, the notes", () => {
   const tip: Tip = {
     shown: false,
@@ -189,15 +197,17 @@ test("the tooltip: hidden until shown, then the train's colour and name, its str
   expect(shown?.querySelector(".note.accent")).toBeNull();
 });
 
-// Origin: fallbacks may miss a change (fallback.ts's `missed`). Mannheim Hbf →
+// Origin: recorded — fallbacks may miss a change (fallback.ts's `missed`). Mannheim Hbf →
 // Würzburg Hbf, Sun 6 Dec 2026 17:00 Europe/Berlin (searched 5 Dec 2026): the
 // 17:03 ECE 4's change at Frankfurt has the U4 (40006) and U3 (30009) to
 // Südbahnhof among its fallbacks, missing the RE50 (4534) there by 1m, which
-// plot.ts puts last, under the label (fallback.ts::fallbackLines).
+// plot.ts puts last, under the label (fallback.ts::fallbackLines); test added
+// 88c72cd (PR #155).
 const U4 =
   "• 19:25 CET U4 (40006) → 19:26 CET Frankfurt (Main) Willy-Brandt-Platz ‖2m⚠‖ 19:28 CET U3 (30009) → 19:32 CET Frankfurt (Main) Südbahnhof ‖missed 1m✗‖ 19:31 CET RE50 (4534) → 20:48 CET Fulda Bahnhof ‖8m‖ 20:56 CET ICE 885 → 21:28 CET Würzburg Hbf · arrive 21:28 CET (+1h51)";
 const WAITS = "Only if a train waits: a change missed by up to 5m ✗";
 
+// Origin: recorded — the fallback texts above, Mannheim Hbf → Würzburg Hbf, Sun 6 Dec 2026 17:00, searched 5 Dec 2026; feature 88c72cd (PR #155)
 test("a selection's fallbacks missing a change come last, under the label", () => {
   const s = selected.selection;
   if (!s) throw new Error("no selection");
@@ -222,6 +232,7 @@ test("a selection's fallbacks missing a change come last, under the label", () =
   ]);
 });
 
+// Origin: recorded — the fallback texts above, Mannheim Hbf → Würzburg Hbf, Sun 6 Dec 2026 17:00, searched 5 Dec 2026; feature 88c72cd (PR #155)
 test("the tooltip over a fallback: the change in the accent, the missed ones' label as a warning", () => {
   const tip: Tip = {
     shown: true,

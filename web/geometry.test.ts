@@ -25,10 +25,12 @@ describe("clipLine", () => {
     [24, 0, 3],
   ];
 
+  // Origin: feature — written with the exhaustive Rust and web tests, aac781a (no PR); data invented
   test("unbounded is the line itself", () => {
     expect(clipLine(ride, -Infinity, Infinity)).toBe(ride);
   });
 
+  // Origin: feature — written with the exhaustive Rust and web tests, aac781a (no PR); data invented
   test("cuts edges at the bounds, interpolating heights", () => {
     expect(clipLine(ride, 2, 6)).toEqual([
       [2, 90, 1],
@@ -36,6 +38,7 @@ describe("clipLine", () => {
     ]);
   });
 
+  // Origin: feature — written with the exhaustive Rust and web tests, aac781a (no PR); data invented
   test("keeps whole edges inside and joins them without repeating points", () => {
     expect(clipLine(ride, 5, 19)).toEqual([
       [5, 75, 1],
@@ -45,6 +48,7 @@ describe("clipLine", () => {
     ]);
   });
 
+  // Origin: feature — written with the exhaustive Rust and web tests, aac781a (no PR); data invented
   test("half-bounded keeps everything on the open side", () => {
     expect(clipLine(ride, 12, Infinity)).toEqual([
       [12, 50, 2],
@@ -58,11 +62,13 @@ describe("clipLine", () => {
     ]);
   });
 
+  // Origin: feature — written with the exhaustive Rust and web tests, aac781a (no PR); data invented
   test("bounds touching a point keep only that point", () => {
     expect(clipLine(ride, 10, 10)).toEqual([[10, 50, 1]]);
     expect(clipLine(ride, 30, 40)).toEqual([]);
   });
 
+  // Origin: feature — written with the exhaustive Rust and web tests, aac781a (no PR); data invented
   test("an edge without time (a jump at one instant) is kept whole when it touches", () => {
     const jump: Pt[] = [
       [0, 10, 1],
@@ -97,11 +103,13 @@ describe("clipLine", () => {
 describe("clampDomain", () => {
   const full: Domain = { t0: 0, t1: 600 * MIN, y0: 0, y1: 1000 };
 
+  // Origin: feature — written with the exhaustive Rust and web tests, aac781a (no PR); data invented
   test("leaves a domain inside the full extent alone", () => {
     const dom = { t0: 60 * MIN, t1: 120 * MIN, y0: 100, y1: 500 };
     expect(clampDomain(dom, full)).toEqual(dom);
   });
 
+  // Origin: feature — written with the exhaustive Rust and web tests, aac781a (no PR); data invented
   test("widens to 10 minutes and 1/200 of the height around the centre", () => {
     expect(clampDomain({ t0: 100 * MIN, t1: 102 * MIN, y0: 400, y1: 401 }, full)).toEqual({
       t0: 96 * MIN,
@@ -111,10 +119,12 @@ describe("clampDomain", () => {
     });
   });
 
+  // Origin: feature — written with the exhaustive Rust and web tests, aac781a (no PR); data invented
   test("never wider than everything", () => {
     expect(clampDomain({ t0: -MIN, t1: 700 * MIN, y0: -5, y1: 2000 }, full)).toEqual(full);
   });
 
+  // Origin: mutant — kills surviving Stryker EqualityOperator mutants on the minimum height/width in clampDomain (extent away from zero), afbfda2 (no PR); data invented
   test("an extent away from zero: its own height and width count", () => {
     const away: Domain = { t0: 600 * MIN, t1: 1200 * MIN, y0: 1000, y1: 2000 };
     // 1/200 of the height is 5.
@@ -128,6 +138,7 @@ describe("clampDomain", () => {
     expect(clampDomain({ t0: 500 * MIN, t1: 1300 * MIN, y0: 900, y1: 2100 }, away)).toEqual(away);
   });
 
+  // Origin: feature — written with the exhaustive Rust and web tests, aac781a (no PR); data invented
   test("shifts back inside, keeping the width", () => {
     expect(clampDomain({ t0: -30 * MIN, t1: 30 * MIN, y0: 900, y1: 1100 }, full)).toEqual({
       t0: 0,
@@ -143,6 +154,7 @@ describe("clampDomain", () => {
     });
   });
 
+  // Origin: feature — written with the exhaustive Rust and web tests, aac781a (no PR); data invented
   test("a widened domain at the edge is shifted inside too", () => {
     expect(clampDomain({ t0: 0, t1: MIN, y0: 0, y1: 1000 }, full)).toEqual({ t0: 0, t1: 10 * MIN, y0: 0, y1: 1000 });
   });
@@ -152,6 +164,7 @@ describe("zoom", () => {
   const full: Domain = { t0: 0, t1: 600 * MIN, y0: 0, y1: 1000 };
   const dom: Domain = { t0: 100 * MIN, t1: 300 * MIN, y0: 200, y1: 600 };
 
+  // Origin: feature — written with the exhaustive Rust and web tests, aac781a (no PR); data invented
   test("keeps the point under the mouse in place", () => {
     // A quarter from the left, three quarters from the top: 150 min, height 300.
     const z = zoom(dom, full, { fx: 0.25, fy: 0.75 }, 0.5, { time: true, height: true });
@@ -160,6 +173,7 @@ describe("zoom", () => {
     expect(z.y1 - 0.75 * (z.y1 - z.y0)).toBe(300);
   });
 
+  // Origin: feature — written with the exhaustive Rust and web tests, aac781a (no PR); data invented
   test("zooms only the chosen axes", () => {
     expect(zoom(dom, full, { fx: 0.5, fy: 0.5 }, 0.5, { time: true, height: false })).toEqual({
       ...dom,
@@ -173,6 +187,7 @@ describe("zoom", () => {
     });
   });
 
+  // Origin: feature — written with the exhaustive Rust and web tests, aac781a (no PR); data invented
   test("zooming out stops at everything", () => {
     expect(zoom(dom, full, { fx: 0.5, fy: 0.5 }, 100, { time: true, height: true })).toEqual(full);
   });
@@ -184,11 +199,13 @@ describe("pan", () => {
   const geom: Geom = { W: 450, H: 260, m: { l: 40, r: 10, t: 20, b: 40 } };
   const start: Domain = { t0: 100 * MIN, t1: 300 * MIN, y0: 200, y1: 600 };
 
+  // Origin: feature — written with the exhaustive Rust and web tests, aac781a (no PR); data invented
   test("the content follows the mouse", () => {
     // Right by a quarter: a quarter of the span earlier. Down by half: half higher.
     expect(pan(start, full, 100, 100, geom)).toEqual({ t0: 50 * MIN, t1: 250 * MIN, y0: 400, y1: 800 });
   });
 
+  // Origin: feature — written with the exhaustive Rust and web tests, aac781a (no PR); data invented
   test("stops at the edges", () => {
     expect(pan(start, full, 1000, -1000, geom)).toEqual({ t0: 0, t1: 200 * MIN, y0: 0, y1: 400 });
   });
@@ -201,6 +218,7 @@ describe("pinch", () => {
   const start: Domain = { t0: 100 * MIN, t1: 300 * MIN, y0: 200, y1: 600 };
   const f = (x: number, y: number): { x: number; y: number } => ({ x, y });
 
+  // Origin: feature — touch pan and pinch zoom on phones, d08e506 (no PR); data invented
   test("spreading apart sideways zooms the time in around the fingers, the height stays", () => {
     expect(pinch(start, full, [f(190, 120), f(290, 120)], [f(140, 120), f(340, 120)], geom)).toEqual({
       ...start,
@@ -209,6 +227,7 @@ describe("pinch", () => {
     });
   });
 
+  // Origin: feature — touch pan and pinch zoom on phones, d08e506 (no PR); data invented
   test("spreading apart up and down zooms the height in, the time stays", () => {
     expect(pinch(start, full, [f(240, 70), f(240, 170)], [f(240, 20), f(240, 220)], geom)).toEqual({
       ...start,
@@ -217,6 +236,7 @@ describe("pinch", () => {
     });
   });
 
+  // Origin: feature — touch pan and pinch zoom on phones, d08e506 (no PR); data invented
   test("diagonally both; pinching together zooms out", () => {
     expect(pinch(start, full, [f(140, 20), f(340, 220)], [f(190, 70), f(290, 170)], geom)).toEqual({
       t0: 0,
@@ -226,16 +246,19 @@ describe("pinch", () => {
     });
   });
 
+  // Origin: feature — touch pan and pinch zoom on phones, d08e506 (no PR); data invented
   test("moving both fingers alike pans like one", () => {
     const moved = pinch(start, full, [f(190, 100), f(290, 140)], [f(290, 200), f(390, 240)], geom);
     expect(moved).toEqual(pan(start, full, 100, 100, geom));
   });
 
+  // Origin: feature — touch pan and pinch zoom on phones, d08e506 (no PR); data invented
   test("fingers too close along an axis don't zoom it, however they move", () => {
     expect(pinch(start, full, [f(230, 120), f(250, 120)], [f(140, 120), f(340, 120)], geom)).toEqual(start);
     expect(pinch(start, full, [f(140, 120), f(340, 120)], [f(230, 120), f(250, 120)], geom)).toEqual(start);
   });
 
+  // Origin: feature — touch pan and pinch zoom on phones, d08e506 (no PR); data invented
   test("40 px apart is far enough, before and after", () => {
     // 40 → 80 px: the time span halves; 80 → 40 px: it doubles.
     expect(pinch(start, full, [f(220, 120), f(260, 120)], [f(200, 120), f(280, 120)], geom)).toEqual({
@@ -266,10 +289,12 @@ describe("tickStep", () => {
     [500 * 60, 360],
   ];
   for (const [span, step] of cases)
+    // Origin: feature — written with the exhaustive Rust and web tests, aac781a (no PR); data invented
     test(`${String(span)} min → every ${String(step)} min`, () => {
       expect(tickStep(span * MIN, 1000)).toBe(step * MIN);
     });
 
+  // Origin: feature — touch pan and pinch zoom on phones, d08e506 (no PR); data invented
   test("a narrow plot gets as many ticks as labels fit, at least two", () => {
     // 4 hours over 200 px: 4 labels fit, so hourly; over 199 px only 3.
     expect(tickStep(240 * MIN, 200)).toBe(60 * MIN);
@@ -281,22 +306,27 @@ describe("tickStep", () => {
 });
 
 describe("spreadLabels", () => {
+  // Origin: feature — written with the exhaustive Rust and web tests, aac781a (no PR); data invented
   test("rows far enough apart keep their places", () => {
     expect(spreadLabels([10, 30, 50], 12, 100)).toEqual([10, 30, 50]);
   });
 
+  // Origin: feature — written with the exhaustive Rust and web tests, aac781a (no PR); data invented
   test("close rows are pushed down to the gap", () => {
     expect(spreadLabels([10, 12, 14, 40], 12, 100)).toEqual([10, 22, 34, 46]);
   });
 
+  // Origin: feature — written with the exhaustive Rust and web tests, aac781a (no PR); data invented
   test("running past the bottom pushes them back up from there", () => {
     expect(spreadLabels([60, 90, 92, 94], 12, 100)).toEqual([60, 76, 88, 100]);
   });
 
+  // Origin: mutant — kills surviving Stryker mutant in spreadLabels' push back up from the bottom, afbfda2 (no PR); data invented
   test("pushed back up as far as needed, the first row too", () => {
     expect(spreadLabels([90, 92, 94], 12, 100)).toEqual([76, 88, 100]);
   });
 
+  // Origin: feature — written with the exhaustive Rust and web tests, aac781a (no PR); data invented
   test("nothing to place", () => {
     expect(spreadLabels([], 12, 100)).toEqual([]);
   });
@@ -316,15 +346,18 @@ describe("distanceToLine", () => {
     [10, 0, 0], // on the corner
   ];
   for (const [px, py, d] of cases)
+    // Origin: feature — written with the exhaustive Rust and web tests, aac781a (no PR); data invented
     test(`(${String(px)}, ${String(py)}) is ${String(d)} away`, () => {
       expect(distanceToLine(px, py, line)).toBeCloseTo(d, 9);
     });
 
+  // Origin: mutant — kills surviving Stryker mutant in distanceToLine that only held for a line at the origin, afbfda2 (no PR); data invented
   test("wherever the line is", () => {
     const moved = line.map(({ x, y }) => ({ x: x + 7, y: y - 11 }));
     for (const [px, py, d] of cases) expect(distanceToLine(px + 7, py - 11, moved)).toBeCloseTo(d, 9);
   });
 
+  // Origin: feature — written with the exhaustive Rust and web tests, aac781a (no PR); data invented
   test("a single point and no points", () => {
     expect(distanceToLine(3, 4, [{ x: 0, y: 0 }])).toBe(5);
     expect(distanceToLine(3, 4, [])).toBe(Infinity);
