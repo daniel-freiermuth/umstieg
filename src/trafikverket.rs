@@ -11,6 +11,7 @@ use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
 use jiff::Timestamp;
+use jiff::civil::Date;
 use serde::Deserialize;
 use tokio::sync::{OnceCell, Semaphore};
 
@@ -319,7 +320,7 @@ impl Trafikverket {
             zone::utc_seconds(from),
             zone::utc_seconds(until),
         );
-        let announcements = parse_announcements(&self.post(&announcement_query(&filter)).await?)?;
+        let announcements = parse_announcements(&self.post(&announcement_query(&filter, ORDERED)).await?)?;
         let mut seen: Vec<Seen> = announcements
             .iter()
             .filter(|a| a.is_train())
@@ -350,7 +351,7 @@ impl Trafikverket {
                 .ok();
                 any
             });
-            parse_announcements(&self.post(&announcement_query(&format!("<OR>{any}</OR>"))).await?)
+            parse_announcements(&self.post(&announcement_query(&format!("<OR>{any}</OR>"), ORDERED)).await?)
         });
         let mut runs = Vec::new();
         for answer in futures::future::join_all(requests).await {
@@ -358,16 +359,32 @@ impl Trafikverket {
         }
         Ok(runs)
     }
+
+    /// Whether Trafikverket has published the runs starting on `day` (a
+    /// Swedish date). It undocumentedly publishes a whole day about two weeks
+    /// ahead each morning: on 6 Dec 2026 the newest was 20 Dec, loaded 05:15
+    /// UTC. A board on a later day lists only the trains of the day before
+    /// running past midnight. One announcement answers it in 0.1 s.
+    pub async fn published(&self, day: Date) -> Result<bool> {
+        let filter = format!("<EQ name=\"ScheduledDepartureDateTime\" value=\"{day}T00:00:00\"/>");
+        // Any announcement says the day is loaded, a deleted one too: the
+        // unordered first one may be.
+        Ok(!answer(&self.post(&announcement_query(&filter, "limit=\"1\"")).await?)?.announcements.is_empty())
+    }
 }
 
-/// Advertised announcements matching `filter`, with the fields used.
-fn announcement_query(filter: &str) -> String {
+/// Announcements ordered by time: boards and runs.
+const ORDERED: &str = "orderby=\"AdvertisedTimeAtLocation\"";
+
+/// Advertised announcements matching `filter`, with the fields used;
+/// `attributes` of the query order or limit them.
+fn announcement_query(filter: &str, attributes: &str) -> String {
     let fields = ANNOUNCEMENT_FIELDS.iter().fold(String::new(), |mut all, f| {
         write!(all, "<INCLUDE>{f}</INCLUDE>").ok();
         all
     });
     format!(
-        "<QUERY objecttype=\"TrainAnnouncement\" schemaversion=\"1.9\" orderby=\"AdvertisedTimeAtLocation\">\
+        "<QUERY objecttype=\"TrainAnnouncement\" schemaversion=\"1.9\" {attributes}>\
          <FILTER><AND><EQ name=\"Advertised\" value=\"true\"/>{filter}</AND></FILTER>{fields}</QUERY>"
     )
 }

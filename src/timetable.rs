@@ -1204,6 +1204,16 @@ fn board_span(lo: Timestamp, hi: Timestamp) -> (Timestamp, Timestamp) {
     (from, until)
 }
 
+/// Why Trafikverket's boards can't be taken.
+enum Unlisted {
+    /// A day they span is past Trafikverket's horizon: a board there lists
+    /// only the trains of the day before running past midnight, yet would
+    /// cover its hours as if no other train called there.
+    Unpublished,
+    /// Trafikverket failed to answer what was needed: the warning.
+    Failed(String),
+}
+
 /// Trains at the boards of `wanted` (signature → span): per signature what it
 /// lists, and the runs not in `known` yet (in `known` from then on). Each
 /// board is drawn as it comes, at its station in `by_sig`.
@@ -1215,14 +1225,25 @@ async fn tv_boards(
     known: &mut HashSet<trafikverket::RunKey>,
     keep: impl Fn(&trafikverket::Seen) -> bool,
     warnings: &mut Vec<String>,
-) -> (HashMap<String, Vec<trafikverket::Seen>>, Vec<trafikverket::RunKey>) {
-    let fetches = wanted.iter().map(|(sig, &(lo, hi))| async move {
-        let span = board_span(lo, hi);
-        let result = tv.board(sig, span.0, span.1).await;
+) -> Result<(HashMap<String, Vec<trafikverket::Seen>>, Vec<trafikverket::RunKey>), Unlisted> {
+    let spans: Vec<(String, (Timestamp, Timestamp))> =
+        wanted.iter().map(|(sig, &(lo, hi))| (sig.clone(), board_span(lo, hi))).collect();
+    // A span ends before its end: one until midnight touches no next day.
+    let days: Vec<_> = spans
+        .iter()
+        .map(|(_, (from, until))| (*from, checked::earlier_or_min(*until, SignedDuration::from_secs(1))))
+        .collect();
+    match published(tv, &days).await {
+        Ok(true) => {}
+        Ok(false) => return Err(Unlisted::Unpublished),
+        Err(e) => return Err(Unlisted::Failed(format!("Trafikverket's horizon: {e:#}"))),
+    }
+    let fetches = spans.into_iter().map(|(sig, span)| async move {
+        let result = tv.board(&sig, span.0, span.1).await;
         if let (Ok(seen), Some(station)) = (&result, by_sig.get(sig.as_str())) {
             sketch.draw_all(|| sketch::tv_board(station, span, seen));
         }
-        (sig.clone(), result)
+        (sig, result)
     });
     let mut listed = HashMap::new();
     let mut new = Vec::new();
@@ -1240,7 +1261,7 @@ async fn tv_boards(
         }
     }
     new.sort();
-    (listed, new)
+    Ok((listed, new))
 }
 
 /// Draws Trafikverket's `runs`, their stops at the stations of `by_sig`.
@@ -1292,31 +1313,58 @@ async fn swedish(
     }
     let line =
         stations.list.get(ends.0.0).and_then(|s| s.position).zip(stations.list.get(ends.1.0).and_then(|s| s.position));
-    let mut known = HashSet::new();
-    let sketch = motis.sketch();
-    let (mut listed, keys) = tv_boards(tv, &first, &by_sig, sketch, &mut known, |_| true, warnings).await;
-    if !listed.is_empty() && listed.values().all(Vec::is_empty) {
-        // Trafikverket announces trains about two weeks ahead: past that its
-        // boards are empty, and Transitous's departures stand in.
-        let at = Board { list: &list, by_sig: &by_sig, boarded: &boarded };
-        return from_departures(motis, &at, stations, &first, line, discovered, warnings).await;
-    }
-    // A board whose runs are missing would cover hours no fed train fills.
-    let mut runs = match tv.runs(&keys).await {
-        Ok(runs) => runs,
-        Err(e) => {
-            warnings.push(format!("Trafikverket runs: {e:#}"));
-            return Swedish::default();
+    let sources = Board { list: &list, by_sig: &by_sig, boarded: &boarded };
+    // Past Trafikverket's horizon, in either round of boards, Transitous's
+    // departures stand in for all of Sweden.
+    match from_trafikverket(tv, motis.sketch(), stations, &sources, &first, line, warnings).await {
+        Ok((found, names)) => {
+            discovered.extend(names);
+            found
         }
-    };
-    draw_runs(sketch, &runs, &by_sig);
+        Err(Unlisted::Unpublished) => {
+            from_departures(motis, &sources, stations, &first, line, discovered, warnings).await
+        }
+        Err(Unlisted::Failed(warning)) => {
+            warnings.push(warning);
+            Swedish::default()
+        }
+    }
+}
 
-    let second = change_points(&runs, &by_sig, line, &first);
+/// Sweden from Trafikverket: the boards of the corridor's stations (`first`),
+/// their trains' whole runs, then the boards and runs of the change points;
+/// and the names of those change points, sorted.
+async fn from_trafikverket(
+    tv: &Trafikverket,
+    sketch: &Sketch,
+    stations: &mut Stations,
+    at: &Board<'_>,
+    first: &HashMap<String, (Timestamp, Timestamp)>,
+    line: Option<((f64, f64), (f64, f64))>,
+    warnings: &mut Vec<String>,
+) -> Result<(Swedish, Vec<String>), Unlisted> {
+    let by_sig = at.by_sig;
+    let mut known = HashSet::new();
+    let (mut listed, keys) = tv_boards(tv, first, by_sig, sketch, &mut known, |_| true, warnings).await?;
+    // A board whose runs are missing would cover hours no fed train fills.
+    let mut runs = tv.runs(&keys).await.map_err(|e| Unlisted::Failed(format!("Trafikverket runs: {e:#}")))?;
+    draw_runs(sketch, &runs, by_sig);
+
+    let second = change_points(&runs, by_sig, line, first);
     let keep = |s: &trafikverket::Seen| s.class != ProductClass::SBahn;
-    let (more, keys) = tv_boards(tv, &second, &by_sig, sketch, &mut known, keep, warnings).await;
+    // Past the horizon all of Sweden is Transitous's; a failure here only
+    // loses this round, as a failure of its runs does.
+    let (more, keys) = match tv_boards(tv, &second, by_sig, sketch, &mut known, keep, warnings).await {
+        Ok(found) => found,
+        Err(Unlisted::Failed(warning)) => {
+            warnings.push(warning);
+            (HashMap::new(), Vec::new())
+        }
+        Err(unpublished) => return Err(unpublished),
+    };
     let fed = match tv.runs(&keys).await {
         Ok(found) => {
-            draw_runs(sketch, &found, &by_sig);
+            draw_runs(sketch, &found, by_sig);
             runs.extend(found);
             true
         }
@@ -1327,15 +1375,14 @@ async fn swedish(
     };
     let mut found: Vec<String> = more.keys().filter_map(|sig| Some(by_sig.get(sig.as_str())?.name.clone())).collect();
     found.sort();
-    discovered.extend(found);
     if fed {
         listed.extend(more);
     }
 
-    let trips = runs.iter().map(|run| fed_trip(run, &by_sig, stations)).collect();
+    let trips = runs.iter().map(|run| fed_trip(run, by_sig, stations)).collect();
     let mut coverage = Vec::new();
     for (sig, seen) in &listed {
-        let idx = boarded.get(sig).copied().or_else(|| stations.by_key.get(&format!("tv:{sig}")).copied());
+        let idx = at.boarded.get(sig).copied().or_else(|| stations.by_key.get(&format!("tv:{sig}")).copied());
         if let Some(idx) = idx {
             // Trafikverket announces every train: an hour its board has any
             // covers all classes, whatever class another feed gives a train,
@@ -1349,7 +1396,26 @@ async fn swedish(
             coverage.push((idx, Coverage::of(&entries)));
         }
     }
-    Swedish { trips, coverage, departures: Vec::new(), from_transitous: false }
+    Ok((Swedish { trips, coverage, departures: Vec::new(), from_transitous: false }, found))
+}
+
+/// Whether Trafikverket has published every Swedish day of `spans`.
+async fn published(tv: &Trafikverket, spans: &[(Timestamp, Timestamp)]) -> anyhow::Result<bool> {
+    let zone = crate::zone::stockholm();
+    let mut days = std::collections::BTreeSet::new();
+    for &(lo, hi) in spans {
+        let (mut day, last) = (zone.to_datetime(lo).date(), zone.to_datetime(hi).date());
+        while day <= last {
+            days.insert(day);
+            day = day.tomorrow()?;
+        }
+    }
+    for day in days {
+        if !tv.published(day).await? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 /// Where Swedish boards are: Trafikverket's stations, by signature, and the

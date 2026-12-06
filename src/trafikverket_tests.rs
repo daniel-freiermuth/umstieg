@@ -122,6 +122,19 @@ fn live_times_cancellations_and_deletions() {
     assert_eq!(run.stops.len(), 2, "deleted announcements don't count");
 }
 
+// Origin: review — a deleted first announcement made a published day unpublished (hunter on PR #160, the commit of the publication check); data invented: Trafikverket answering the publication question with one announcement, deleted, or none. Point: any announcement, a deleted one too, shows the day is loaded.
+#[tokio::test]
+async fn a_day_is_published_whatever_its_first_announcement() {
+    let mut deleted = announcement("1", "A", "Avgang", "08:00");
+    deleted["Deleted"] = json!(true);
+    let day = jiff::civil::date(2026, 10, 24);
+    for (answer, published) in [(answer_of(&[deleted]), true), (answer_of(&[]), false)] {
+        let url = testkit::serve(axum::Router::new().fallback(move || async move { answer })).await;
+        let tv = Trafikverket::new(&url, "key", "umstieg-test").unwrap();
+        assert_eq!(tv.published(day).await.unwrap(), published);
+    }
+}
+
 // Origin: feature — Trafikverket source, 8148ecc; data invented
 #[test]
 fn products_give_label_number_and_class_and_buses_are_dropped() {
