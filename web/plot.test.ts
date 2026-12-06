@@ -19,6 +19,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/svelte";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import altona from "../testdata/web/plot-altona-harburg.json?raw";
 import data from "../testdata/web/plot-worms-heidelberg.json?raw";
+import { type Json, array, field, nullable, number, object, parseJson, string } from "./decode";
 import { Desk } from "./lanes";
 import html from "./plot.html?raw";
 import { type Answer, type Ask, Searches, type ToWorker } from "./search";
@@ -1437,4 +1438,314 @@ test("the switch follows the link: off with restrictions=off, and flipping it re
   // Each setting's list was searched once, in the page.
   expect(title()).toBe("49 best connections");
   expect(asked("best")).toBe(2);
+});
+
+const picksShown = (): string[] =>
+  [...document.querySelectorAll(".picks .pick span:first-child")].map((p) => p.textContent);
+const legs = (): string[] => [...document.querySelectorAll(".timeline .leg")].map((l) => l.textContent);
+/** The page opened again at the link it shows now, carrying `plot`: its script run afresh. */
+async function reopen(plot = data): Promise<string> {
+  const link = location.pathname + location.search;
+  vi.resetModules();
+  worker.asked.length = 0;
+  document.body.innerHTML = page(plot);
+  history.replaceState(null, "", link);
+  await load();
+  return link;
+}
+/** The Worms plot's 10:17 → 12:26 as a link selects it: the S5 to Weinheim, the RNV 5 to Heidelberg, Stadtwerke, the walk. */
+const viaWeinheim = JSON.stringify([
+  ["ride", "Worms Hbf", "2026-12-05T09:17Z", "S5 (38507) → Bensheim", "Weinheim, Hauptbahnhof", "2026-12-05T10:16Z"],
+  [
+    "ride",
+    "Weinheim, Hauptbahnhof",
+    "2026-12-05T10:39Z",
+    "RNV 5 (1350533) → Weinheim",
+    "Heidelberg, Stadtwerke",
+    "2026-12-05T11:21Z",
+  ],
+  ["walk", "Heidelberg, Stadtwerke", "2026-12-05T11:21Z", "Heidelberg Hbf"],
+]);
+
+// Origin: recorded — Worms Hbf → Heidelberg Hbf, Sat 5 Dec 2026 09:00, Transitous + EFA + DB, searched 5 Dec 2026
+// (testdata/web/plot-worms-heidelberg.json); feature — the link holds the picks and the selection (this commit).
+// The connection selected is beaten overall: only the picks' search finds it, after the list's.
+test("the picks and the selection go into the link, by names and times; opened, the link picks and selects them again", async () => {
+  room = { width: 800, height: 500 };
+  await load();
+  await waitFor(() => {
+    expect(title()).toBe("58 best connections");
+  });
+  const station = (name: string): Element => {
+    const found = [...document.querySelectorAll("#plot > svg .station-name")].find((t) => t.textContent === name);
+    if (!found) throw new Error(`${name} not drawn`);
+    return found;
+  };
+  // The walk from Heidelberg, Stadtwerke to Heidelberg Hbf at 12:21, then Weinheim, Hauptbahnhof.
+  await clickLine(516);
+  await fireEvent.click(station("Weinheim, Hauptbahnhof"));
+  await waitFor(() => {
+    expect(title()).toBe("4 best connections pass all 2");
+  });
+  // 10:17 → 12:26: the S5 to Weinheim, the RNV 5 to Heidelberg, Stadtwerke, the walk.
+  const row = rows().find((r) => r.textContent.includes("10:17 CET → 12:26 CET"));
+  if (!row) throw new Error("10:17 → 12:26 not listed");
+  await fireEvent.click(row);
+  const link = new URLSearchParams(location.search);
+  expect(link.getAll("pick")).toEqual([
+    JSON.stringify(["walk", "Heidelberg, Stadtwerke", "2026-12-05T11:21Z", "Heidelberg Hbf"]),
+    JSON.stringify(["station", "Weinheim, Hauptbahnhof"]),
+  ]);
+  expect(link.get("select")).toBe(viaWeinheim);
+  const picked = picksShown();
+  const timeline = legs();
+
+  const opened = await reopen();
+  await waitFor(() => {
+    expect(title()).toBe("Selected connection");
+  });
+  expect([picksShown(), legs(), location.pathname + location.search]).toEqual([picked, timeline, opened]);
+  // Back: the picks' list, the link without the selection.
+  await fireEvent.click(screen.getByRole("button", { name: "← all 4 connections" }));
+  expect(new URLSearchParams(location.search).get("select")).toBeNull();
+  expect(new URLSearchParams(location.search).getAll("pick")).toHaveLength(2);
+  // The S5 from Worms Hbf at 10:17 picked too: one connection left, selected by itself, and in the link.
+  await clickLine(14);
+  await waitFor(() => {
+    expect(title()).toBe("Selected connection");
+  });
+  expect(new URLSearchParams(location.search).getAll("pick")[2]).toBe(
+    JSON.stringify([
+      "ride",
+      "Worms Hbf",
+      "2026-12-05T09:17Z",
+      "S5 (38507) → Bensheim",
+      "Bobenheim, Bahnhof",
+      "2026-12-05T09:21Z",
+    ]),
+  );
+  expect(new URLSearchParams(location.search).get("select")).toBe(viaWeinheim);
+  // Escape: nothing picked, nothing in the link; the list as without picks.
+  await fireEvent.keyDown(document, { key: "Escape" });
+  expect(location.search).toBe("");
+  await waitFor(() => {
+    expect(title()).toBe("58 best connections");
+  });
+  expect(location.search).toBe("");
+});
+
+// Origin: partly recorded, partly invented. Recorded: the Worms Hbf → Heidelberg Hbf plot (Sat 5 Dec 2026 09:00,
+// Transitous + EFA + DB, testdata/web/plot-worms-heidelberg.json), its moment at Hofheim, Bahnhof (10:25:32.824Z,
+// where a click halfway along that wait lands at 800 px) and its 10:17 → 12:26 connection. Invented: the link's
+// other picks, as no recorded link names what its plot lacks: the S5 (38507) a day later (as if the search, run
+// again, found other trains), a pick cut short (as a chat app cuts a long link), one cut to a station without its
+// time (a moment at Weinheim, Hauptbahnhof), and a second moment on the Hofheim wait (10:25:40Z, as a hand-edited
+// or merged link may hold; hunter's review of PR #161). Point: what the plot doesn't have is left out, of the page
+// and the link, nothing is picked as another kind or twice, and a selection not among the picks' connections goes too.
+test("a link naming picks the plot doesn't have, or a connection the picks don't list, opens without them", async () => {
+  const stay = JSON.stringify(["stay", "Hofheim, Bahnhof", "2026-12-05T10:25:32.824Z"]);
+  const link = new URLSearchParams([
+    [
+      "pick",
+      JSON.stringify([
+        "ride",
+        "Worms Hbf",
+        "2026-12-06T09:17Z",
+        "S5 (38507) → Bensheim",
+        "Weinheim, Hauptbahnhof",
+        "2026-12-06T10:16Z",
+      ]),
+    ],
+    ["pick", stay],
+    ["pick", '["stay","Hofheim, Bahn'],
+    ["pick", JSON.stringify(["stay", "Weinheim, Hauptbahnhof"])],
+    ["pick", JSON.stringify(["stay", "Hofheim, Bahnhof", "2026-12-05T10:25:40Z"])],
+    ["select", viaWeinheim],
+  ]);
+  history.replaceState(null, "", `/search?${link.toString()}`);
+  worker.holding.add("picks");
+  await load();
+  // The moment at Hofheim is picked again, to the millisecond (its connections are the three through it); the
+  // link's selection waits for the picks' list.
+  await waitFor(() => {
+    expect(picksShown()).toEqual([expect.stringMatching(/^at Hofheim, Bahnhof · 11:25 .* · waiting · standing: RB63/)]);
+  });
+  expect(new URLSearchParams(location.search).getAll("pick")).toEqual([stay]);
+  expect(new URLSearchParams(location.search).get("select")).toBe(viaWeinheim);
+  release("picks");
+  await waitFor(() => {
+    expect(title()).toBe("3 best connections pass it");
+  });
+  expect(location.search).toBe(`?${new URLSearchParams([["pick", stay]]).toString()}`);
+});
+
+const metricSelect = (): HTMLSelectElement =>
+  document.querySelector<HTMLSelectElement>("#metric") ?? fail("no #metric");
+function fail(why: string): never {
+  throw new Error(why);
+}
+/** The station names drawn as `name`, top to bottom. */
+const stationNamed = (name: string): Element[] =>
+  [...document.querySelectorAll("#plot > svg .station-name")].filter((t) => t.textContent === name);
+
+// Origin: partly recorded, partly invented. Recorded: the Worms Hbf → Heidelberg Hbf plot (Sat 5 Dec 2026 09:00,
+// Transitous + EFA + DB, testdata/web/plot-worms-heidelberg.json). Invented: Weinheim, Hauptbahnhof without a height
+// in the plot's own metric (remaining-time), as no recorded plot (the four here, seven live searches of 8 Dec 2026)
+// has a drawn station that one metric gives a row and another not; a station without coordinates has none in the
+// geometric metrics. Review finding (hunter on #171): a pick made after switching the metric went into the link
+// without the metric, so the link, opened, dropped it; and (a later round) a pick carried into a metric where it has
+// no row stayed on the page and in the link but was dropped when the link was opened. Point: the metric is in the
+// link, and a pick only another metric draws is picked again either way.
+test("the metric goes into the link, so a station only it gives a row is picked again", async () => {
+  const plot = object(parseJson(data), "plot");
+  const weinheim = field(plot, "names", array(string), "plot").indexOf("Weinheim, Hauptbahnhof");
+  const [own, ...others] = field(plot, "metrics", array(object), "plot");
+  if (!own) throw new Error("no metrics");
+  const heights: Json[] = field(own, "heights", array(nullable(number)), "metric").map((h, i) =>
+    i === weinheim ? null : h,
+  );
+  const without = JSON.stringify({ ...plot, metrics: [{ ...own, heights }, ...others] });
+  document.body.innerHTML = page(without);
+  room = { width: 800, height: 500 };
+  await load();
+  await waitFor(() => {
+    expect(title()).toBe("58 best connections");
+  });
+  expect(stationNamed("Weinheim, Hauptbahnhof")).toEqual([]);
+  await fireEvent.change(metricSelect(), { target: { value: "2" } });
+  await fireEvent.click(item(stationNamed("Weinheim, Hauptbahnhof"), 0));
+  const link = new URLSearchParams(location.search);
+  expect([link.get("metric"), link.getAll("pick")]).toEqual([
+    "hyperbolic",
+    [JSON.stringify(["station", "Weinheim, Hauptbahnhof"])],
+  ]);
+  const picked = picksShown();
+
+  const opened = await reopen(without);
+  await waitFor(() => {
+    expect(picksShown()).toEqual(picked);
+  });
+  expect([metricSelect().value, location.pathname + location.search]).toEqual(["2", opened]);
+  // Back to the plot's own metric: the metric out of the link, the pick (without a row there) kept, as on the page.
+  await fireEvent.change(metricSelect(), { target: { value: "0" } });
+  const back = new URLSearchParams(location.search);
+  expect([back.get("metric"), back.getAll("pick")]).toEqual([
+    null,
+    [JSON.stringify(["station", "Weinheim, Hauptbahnhof"])],
+  ]);
+  const listed = title();
+  const again = await reopen(without);
+  await waitFor(() => {
+    expect([picksShown(), title()]).toEqual([picked, listed]);
+  });
+  expect([metricSelect().value, location.pathname + location.search]).toEqual(["0", again]);
+});
+
+// Origin: partly recorded, partly invented. Recorded: the Worms Hbf → Heidelberg Hbf plot (Sat 5 Dec 2026 09:00,
+// Transitous + EFA + DB, testdata/web/plot-worms-heidelberg.json). Invented: Hofheim, Bahnhof renamed to Weinheim,
+// Hauptbahnhof's name, as no recorded plot has two stations of one name, which the server keeps apart when their
+// EVA numbers differ (Timetable::intern). Review finding (hunter on #171): a station's row was named by its name
+// alone and picked the first of that name. Point: the link says which of them, and picks that one again.
+test("of two stations of one name, the link picks the one picked", async () => {
+  const plot = object(parseJson(data), "plot");
+  const names = field(plot, "names", array(string), "plot").map((n) =>
+    n === "Hofheim, Bahnhof" ? "Weinheim, Hauptbahnhof" : n,
+  );
+  const twins = JSON.stringify({ ...plot, names });
+  document.body.innerHTML = page(twins);
+  room = { width: 800, height: 500 };
+  await load();
+  await waitFor(() => {
+    expect(title()).toBe("58 best connections");
+  });
+  expect(stationNamed("Weinheim, Hauptbahnhof")).toHaveLength(2);
+  // Each of the two picked, the link opened again: that one picked again.
+  const keys: (string | null)[] = [];
+  for (const k of [0, 1]) {
+    const t = item(stationNamed("Weinheim, Hauptbahnhof"), k);
+    await fireEvent.click(t);
+    const key = new URLSearchParams(location.search).get("pick");
+    keys.push(key);
+    await reopen(twins);
+    await waitFor(() => {
+      expect(picksShown()).toHaveLength(1);
+    });
+    expect(new URLSearchParams(location.search).get("pick")).toBe(key);
+    await fireEvent.keyDown(document, { key: "Escape" });
+  }
+  expect(new Set(keys).size).toBe(2);
+});
+
+// Origin: partly recorded, partly invented. Recorded: the Worms Hbf → Heidelberg Hbf plot (Sat 5 Dec 2026 09:00,
+// Transitous + EFA + DB, testdata/web/plot-worms-heidelberg.json), where Bobenheim, Bahnhof and Hofheim, Bahnhof
+// both have a wait at 10:25:32.824Z (Hofheim's: standing RB63). Invented: Bobenheim renamed to Hofheim, Bahnhof, as no
+// recorded plot has two stations of one name. Review finding (hunter on #171): waits and walks named their station by
+// name alone, so a wait at the second of two stations of one name was picked again at the first. Point: every
+// station in the link says which of its name, so each wait comes back where it was picked.
+test("of two stations of one name with a wait at one moment, the link picks the wait picked", async () => {
+  const plot = object(parseJson(data), "plot");
+  const names = field(plot, "names", array(string), "plot").map((n) =>
+    n === "Bobenheim, Bahnhof" ? "Hofheim, Bahnhof" : n,
+  );
+  const twins = JSON.stringify({ ...plot, names });
+  const shown: string[][] = [];
+  for (const n of [1, 2]) {
+    const key = JSON.stringify(["stay", ["Hofheim, Bahnhof", n], "2026-12-05T10:25:32.824Z"]);
+    history.replaceState(null, "", `/search?${new URLSearchParams([["pick", key]]).toString()}`);
+    await reopen(twins);
+    await waitFor(() => {
+      expect(picksShown()).toHaveLength(1);
+    });
+    expect(new URLSearchParams(location.search).get("pick")).toBe(key);
+    shown.push(picksShown());
+  }
+  expect(item(shown, 1)).toEqual([expect.stringMatching(/^at Hofheim, Bahnhof · 11:25 .* · standing: RB63/)]);
+  expect(item(shown, 0)).not.toEqual(item(shown, 1));
+});
+
+// Origin: partly recorded, partly invented. Recorded: the Worms Hbf → Heidelberg Hbf plot (Sat 5 Dec 2026 09:00,
+// Transitous + EFA + DB, testdata/web/plot-worms-heidelberg.json) and its S5 (38507) from Mannheim, Hauptbahnhof at
+// 10:57 CET. Invented: Weinheim, Hauptbahnhof without a height in the plot's own metric, as in the metric test above.
+// Review finding (hunter on #171): a ride's key left out where it is left, so the S5 to Weinheim picked at the
+// hyperbolic heights and carried to the plot's own came back there as the S5 on to Bensheim (5 connections became
+// 0). Point: the key names the ride's end, so the link brings back the stretch picked.
+test("a ride carried into another metric comes back as the stretch picked", async () => {
+  const plot = object(parseJson(data), "plot");
+  const weinheim = field(plot, "names", array(string), "plot").indexOf("Weinheim, Hauptbahnhof");
+  const [own, ...others] = field(plot, "metrics", array(object), "plot");
+  if (!own) throw new Error("no metrics");
+  const heights: Json[] = field(own, "heights", array(nullable(number)), "metric").map((h, i) =>
+    i === weinheim ? null : h,
+  );
+  const without = JSON.stringify({ ...plot, metrics: [{ ...own, heights }, ...others] });
+  const ride = JSON.stringify([
+    "ride",
+    "Mannheim, Hauptbahnhof",
+    "2026-12-05T09:57Z",
+    "S5 (38507) → Bensheim",
+    "Weinheim, Hauptbahnhof",
+    "2026-12-05T10:16Z",
+  ]);
+  history.replaceState(
+    null,
+    "",
+    `/search?${new URLSearchParams([
+      ["metric", "hyperbolic"],
+      ["pick", ride],
+    ]).toString()}`,
+  );
+  room = { width: 800, height: 500 };
+  await reopen(without);
+  await waitFor(() => {
+    expect(title()).toMatch(/pass it$/);
+  });
+  const picked = picksShown();
+  const listed = title();
+  await fireEvent.change(metricSelect(), { target: { value: "0" } });
+  expect(new URLSearchParams(location.search).getAll("pick")).toEqual([ride]);
+  await reopen(without);
+  await waitFor(() => {
+    expect([picksShown(), title()]).toEqual([picked, listed]);
+  });
+  expect(new URLSearchParams(location.search).getAll("pick")).toEqual([ride]);
 });
