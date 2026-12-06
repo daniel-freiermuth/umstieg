@@ -1,8 +1,23 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { type Card, type Entry, type Service, cardOf, fit, labelsOf, serviceOf, timelineOf, waitLabels } from "./cards";
+import {
+  type Card,
+  type ChangeFallbacks,
+  type Entry,
+  type FallbackRow,
+  type Segment,
+  type Service,
+  cardOf,
+  fallbackRowsOf,
+  fit,
+  labelsOf,
+  serviceOf,
+  timelineOf,
+  waitLabels,
+} from "./cards";
 import { route } from "./connections";
 import { decodeData, load } from "./data";
+import { Fallbacks, arrive } from "./fallback";
 import { parseJson } from "./decode";
 import { type Connection, type Need, type Step, alightAt, boardAt } from "./model";
 import { bestConnections } from "./raptor";
@@ -118,17 +133,22 @@ const walkedTo = transcribed("2026-12-06", null, [
   "10:26 Mannheim, Collini-Center | RNV 5 (1450460) → Heidelberg | 10:59 Heidelberg Hbf",
 ]);
 
-/** A bar as [what, from, to] in minutes since the departure: a ride's name, "walk", or a change's buffer and look (* the tightest). */
-const bar = (cd: Card, span: number): [string, number, number][] =>
-  cd.bar.map((s) => [
-    s.kind === "ride"
+/**
+ * Bar pieces as [what, from, to] in minutes since the bar's start: a ride's name, "walk", or a
+ * change's buffer and look (* the tightest); "(plan)" after one back on the plan.
+ */
+const pieces = (segments: readonly Segment[], span: number): [string, number, number][] =>
+  segments.map((s) => [
+    (s.kind === "ride"
       ? (s.labels[0] ?? "")
       : s.kind === "walk"
         ? "walk"
-        : `${s.text} ${s.level}${s.tightest ? " *" : ""}`,
+        : `${s.text} ${s.level}${s.tightest ? " *" : ""}`) + (s.plan ? " (plan)" : ""),
     Math.round(s.left * span),
     Math.round((s.left + s.width) * span),
   ]);
+/** A card's bar so, in minutes since the departure. */
+const bar = (cd: Card, span: number): [string, number, number][] => pieces(cd.bar, span);
 /** A timeline in one line per entry, a time's zone after it where it has one. */
 const lines = (entries: Entry[]): string[] => {
   const at = (t: { time: string; zone: string | null; station: string }): string =>
@@ -506,5 +526,132 @@ describe("a selected connection's timeline", () => {
     expect(lines(transcribedTimeline(nj403))).toEqual([
       "02:45 CEST Frankfurt (M) Hbf | NJ 403 → Zürich HB (NJ 403 → Zürich HB) long 44m | 02:29 Mannheim Hbf",
     ]);
+  });
+});
+
+/** The fallbacks of change `change` of `plan` as the timeline shows them, found as the page's worker finds them. */
+function fallbackRows(plan: Connection, change: number): ChangeFallbacks {
+  const found = new Fallbacks({ ...plot, clock }).forChange(plan, change).map((a) => ({
+    connection: a.connection,
+    line: a.line,
+    arrive: arrive(a.lands, plan.arrival, clock),
+    missed: a.missed,
+  }));
+  return fallbackRowsOf(found, plan, plot.names, plot.trips, plot.limits.minTransfer, clock);
+}
+/** A row in a line: its place, arrival, delay and its look, "back" if back on the plan, and what is under its bar. */
+const summary = (r: FallbackRow): string =>
+  `${String(r.k)}: ${r.arrival} ${r.delay.text} ${r.delay.level}${r.back ? " back" : ""} | ${r.foot}`;
+
+// Origin: feature — the fallbacks as small bars (this commit, PR #159); recorded — the
+// Mannheim Hbf → Würzburg Hbf plot above (Transitous + EFA + DB, Sun 6 Dec 2026,
+// searched 5 Dec 2026), the fallbacks as fallback.ts finds them on it.
+describe("a change's fallbacks as rows", () => {
+  test("on one time from the earliest departure to the latest arrival, each to its arrival, back on the plan faded", () => {
+    // The IC 2048's change at Heidelberg missed: the S1 (38139) at 19:55 gets back on the
+    // plan's RE8 (19084) at Osterburken with 4 minutes; the same S1 to the next RE8, or the
+    // next S1 an hour later, land at 23:29. One time for all, 19:55 to 23:29 (214 minutes).
+    const plan = found("19:23 CET IC 2048");
+    const { fallbacks, missed } = fallbackRows(plan, 0);
+    expect(missed).toEqual([]);
+    expect(fallbacks.map((r) => pieces(r.bar, 214))).toEqual([
+      [
+        ["S1 (38139)", 0, 88],
+        // The change onto the plan's train is the fallback's own.
+        ["4m⚠ tight *", 88, 92],
+        ["RE8 (19084) (plan)", 92, 145],
+      ],
+      [
+        ["S1 (38139)", 0, 88],
+        ["1h13 ok *", 88, 161],
+        ["RE8 (19098)", 161, 214],
+      ],
+      // Leaving an hour later starts further right.
+      [
+        ["S1 (38141)", 60, 148],
+        ["13m ok *", 148, 161],
+        ["RE8 (19098)", 161, 214],
+      ],
+    ]);
+    expect(fallbacks.map(summary)).toEqual([
+      "0: 22:20 +0 ok back | S1 (38139) · RE8 (19084)",
+      "1: 23:29 +1h09 very | via Osterburken, Bahnhof",
+      "2: 23:29 +1h09 very | via Osterburken, Bahnhof",
+    ]);
+    expect(fallbacks[0]?.text).toBe(
+      "19:55 CET S1 (38139) → 21:23 CET Osterburken, Bahnhof ‖4m⚠‖ 21:27 CET RE8 (19084) (back on plan) · arrive 22:20 CET (+0m)",
+    );
+  });
+
+  test("how late each lands: amber below an hour, red from an hour; those missing a change apart, their places kept", () => {
+    // The ICE 9563's change at Frankfurt Hbf (3 minutes) missed, the plan landing at 21:28:
+    // the ICE 729 7 minutes later, the RE50 and ICE 685 exactly an hour later. Missing a
+    // change at Schweizer-/Gartenstraße, the U4, U3 and tram 16 are back on the plan's RE50.
+    const plan = found("18:39 CET ICE 9563 → 19:21 CET Frankfurt (Main) Hauptbahnhof ‖3m⚠‖");
+    const { fallbacks, missed } = fallbackRows(plan, 0);
+    expect(fallbacks.map(summary)).toEqual([
+      "0: 21:35 +7m late | ICE 729",
+      "1: 21:45 +17m late | FlixBus N261",
+      "2: 22:28 +1h00 very | via Fulda Bahnhof",
+      "3: 23:33 +2h05 very | via Aschaffenburg Hbf · Gemünden (Main)",
+      "4: 23:35 +2h07 very | FlixBus N61",
+    ]);
+    expect(missed.map(summary)).toEqual([
+      "5: 21:28 +0 ok back | U4 (40006) · U3 (30009) · Stadtwerke Verkehrsgesellschaft Frankfurt 16 (160004) · RE50 (4534)",
+    ]);
+    // From 19:25 to 23:35 (250 minutes); after the plan's RE50, its change and ICE 885 are the plan's.
+    expect(pieces(missed[0]?.bar ?? [], 250)).toEqual([
+      ["U4 (40006)", 0, 1],
+      ["2m⚠ tight", 1, 3],
+      ["U3 (30009)", 3, 5],
+      ["missed 4m✗ missed *", 5, 5],
+      ["Stadtwerke Verkehrsgesellschaft Frankfurt 16 (160004)", 5, 5],
+      ["1m⚠ tight", 5, 6],
+      ["RE50 (4534) (plan)", 6, 83],
+      ["8m ok (plan)", 83, 91],
+      ["ICE 885 (plan)", 91, 123],
+    ]);
+  });
+
+  // Origin: recorded — the page's fallbacks of Göteborg Centralstation → Freiburg Littenweiler
+  // Bahnhof, Sat 9 Jan 2027 06:30 Europe/Stockholm (searched 6 Dec 2026): of the first
+  // connection's 7m change at Freiburg Hauptbahnhof, the Stadtbahn 1 at 22:11 and a walk to
+  // the station; mutant — kills naming a walk as a train (this commit, PR #159).
+  test("one without a change names its train, a walk to the end adds none", () => {
+    const tram = transcribed("2027-01-09", null, [
+      "22:11 Freiburg Hauptbahnhof | VAG - Stadtbahn 1 (880005) → Littenweiler | 22:29 Freiburg, Laßbergstraße",
+      ["walk", "Freiburg, Laßbergstraße", "Freiburg Littenweiler Bahnhof", "22:29", "22:35"],
+    ]);
+    const line =
+      "22:11 CET VAG - Stadtbahn 1 (880005) → 22:29 CET Freiburg, Laßbergstraße walk 6m to Freiburg Littenweiler Bahnhof";
+    const rows = fallbackRowsOf(
+      [{ connection: tram, line, arrive: "22:35 CET (+18m)", missed: false }],
+      fiveChanges,
+      names,
+      trips,
+      5 * M,
+      cet,
+    );
+    expect(rows.fallbacks.map(summary)).toEqual(["0: 22:35 +18m late | VAG - Stadtbahn 1 (880005)"]);
+  });
+
+  // Origin: feature — the user's request of 6 Dec 2026: each change's fallbacks collapsible
+  // behind the change, which says how many and the first to land, this commit (PR #159).
+  test("what the change says of them: how many, and of those making every change the first to land, the first of equals", () => {
+    // The IC 2048's change at Heidelberg: the S1 back on the plan lands first.
+    const atHeidelberg = fallbackRows(found("19:23 CET IC 2048"), 0);
+    expect([atHeidelberg.count, atHeidelberg.best?.k]).toEqual(["3 fallbacks", 0]);
+    // The ICE 9563's at Frankfurt: the U4 back on the plan at 21:28 misses a change; the ICE 729 counts.
+    const atFrankfurt = fallbackRows(found("18:39 CET ICE 9563 → 19:21 CET Frankfurt (Main) Hauptbahnhof ‖3m⚠‖"), 0);
+    expect([atFrankfurt.count, atFrankfurt.best?.k, atFrankfurt.best?.arrival]).toEqual(["6 fallbacks", 0, "21:35"]);
+    // The ICE 912's at Südbahnhof: two land at 21:45 first, by the S-Bahn to the Hbf or by U-Bahn.
+    const atSuedbahnhof = fallbackRows(found("19:07 CET ICE 912"), 1);
+    expect(atSuedbahnhof.fallbacks.slice(0, 2).map(summary)).toEqual([
+      "0: 21:45 +10m late | via Frankfurt (Main) Hauptbahnhof",
+      "1: 21:45 +10m late | via Frankfurt (Main) Willy-Brandt-Platz · Frankfurt (Main) Hauptbahnhof",
+    ]);
+    expect(atSuedbahnhof.best?.k).toBe(0);
+    // One alone: no plural.
+    expect(fallbackRows(found("19:23 CET IC 2048"), 1).count).toBe("1 fallback");
   });
 });

@@ -914,7 +914,8 @@ fallbacks with nothing drawn, and the plot draws all of it once opened.
 The components hold no search state. `plot.ts` writes what they show into
 Svelte state in `ui.svelte.ts` (`panel`, `tip`, `legend`), as plain texts
 and flags (`Panel`, `Tip`, `Legend`), and they call back through
-`PanelActions` (unpick, preview, select, back), which change `plot.ts`'s
+`PanelActions` (unpick, preview, select, back, the hovered train or
+fallback of the selection), which change `plot.ts`'s
 variables and call `refresh` as the old DOM handlers did. `refresh` ends
 with `flushSync`, so the tooltip has its new size before `moveTip` places
 it.
@@ -943,6 +944,40 @@ EuroNight, FlixTrain, SJ, EFA's "Dänische Staatsbahnen"), the rest
 regional. Each has a real name testing it; others no answer has shown yet
 (Snälltåget, …) are left out until one does. A line known only by its
 number ("M85") reads as regional.
+
+Under each change of the timeline, `fallbackRowsOf` makes its fallbacks
+rows (`FallbackBar.svelte`): the same bar as a card's (`barOf`), thin,
+on one time for all the change's fallbacks, the missed ones' too, from the
+earliest departure to the latest arrival, so one leaving later starts
+further right and one landing later ends further right. Each is drawn to
+its arrival; from where it is back on the plan (`Connection.back`, kept
+with the fallback: the worker's `Alternative` carries the connection) its
+pieces are the plan's and drawn faded, the change onto the plan's train
+still its own. On the right its arrival and the delay against the plan's:
+"+0" green (one landing before the plan too), amber below an hour, red from
+an hour on (`VERY_LATE`, a choice: the cards' chips grade buffers, not
+delays), "back on plan" under it; under the bar its change stations ("via …"), or its
+trains up to the plan's when back on it, or its train without a change.
+Its route as text is the row's tooltip and accessible name and shows under
+it once the row (a button, `aria-expanded`) is clicked. Hovering a row
+with a mouse emphasises that fallback's pieces in the plot as hovering a
+train does (`selectedFallback`, by its place among the change's fallbacks
+in `Detail`), cleared with the selection or the switch.
+
+The fallbacks are collapsed behind their change (`Panel.svelte`): once
+found, the change's line is a button (`aria-expanded`, `aria-controls`)
+saying what is behind it, "17m change · 7 fallbacks · best 20:25 +48m":
+how many (`ChangeFallbacks.count`, the missed ones too) and, of those
+making every change, the first to land (`best`, the first of equals) with
+its delay in its row's colour; "only if a train waits" if all miss a
+change; "no other connection from there", not a button, if there are none.
+While they are being found, or the search failed, the status above the
+timeline says so as before. Which changes are open is kept per selected
+connection (a `$derived` on the selection's index: the fallbacks found
+anew after a flip of the switch keep it; another connection starts with all
+closed). The rows exist only while open. The plot draws every fallback of
+the selection either way, as before: it shows the whole picture, and the
+panel only chooses how much text to show.
 
 The layout's rules are in `layout.ts` (tested in `layout.test.ts`): from a
 900 px wide shell on (`WIDE`; 270 px of panel at the default 30 %), the

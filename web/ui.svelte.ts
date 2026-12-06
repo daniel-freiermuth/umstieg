@@ -2,7 +2,7 @@
 // (plot.ts): Svelte state, so the components follow every change. The
 // components call back into the script through `PanelActions`.
 
-import type { Card, Entry } from "./cards";
+import type { Card, ChangeFallbacks, Entry } from "./cards";
 
 /** The ⓘ card's content: the zone, the chosen height's meaning, what the search did. */
 export interface Legend {
@@ -29,11 +29,6 @@ export interface ListRow {
   /** A change is missed (by up to the limit): it works only if a train waits. */
   missed: boolean;
 }
-/** A fallback of a change: the line ("18:35 CET FlixBus N161 → 20:25 CET Würzburg Hbf") and when it lands. */
-export interface FallbackLine {
-  line: string;
-  arrive: string;
-}
 /** The selected connection: its card, its timeline, and its fallbacks per change. */
 export interface Selected {
   /** Its index in the page's connections (its trains hovered are emphasised in the plot). */
@@ -47,7 +42,7 @@ export interface Selected {
    * change, then those missing one (under `Panel.missedLabel`); null while
    * they are being found, or if that failed.
    */
-  changes: { fallbacks: FallbackLine[]; missed: FallbackLine[] }[] | null;
+  changes: ChangeFallbacks[] | null;
   /** Why finding the fallbacks failed, if it did: selecting the connection again asks again. */
   failed: string | null;
 }
@@ -73,6 +68,8 @@ export interface PanelActions {
   preview: (i: number | null, trip?: number) => void;
   /** Hovering a train of the selected connection emphasises it, without previewing anything (null: none). */
   selectedTrip: (trip: number | null) => void;
+  /** Hovering a fallback (the `k`-th of change `change`) emphasises it in the plot (null: none). */
+  selectedFallback: (at: { change: number; k: number } | null) => void;
   select: (i: number) => void;
   back: () => void;
   /** The switch flipped: the list, the picks' and the fallbacks found again as it says. */

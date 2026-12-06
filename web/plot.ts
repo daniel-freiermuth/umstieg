@@ -1,7 +1,7 @@
 import { flushSync, mount } from "svelte";
 import Shell from "./Shell.svelte";
 import { trainColor } from "./color";
-import { cardOf, timelineOf } from "./cards";
+import { cardOf, fallbackRowsOf, timelineOf } from "./cards";
 import {
   type Detail,
   type Fallback,
@@ -221,6 +221,7 @@ function detailOf(i: number): Detail | null {
       const changes = transfers(c).map((_, change) => ({
         fallbacks: (answer.changes[change] ?? []).map((a) => ({
           at: item(D.names, a.station),
+          connection: a.connection,
           line: a.line,
           pieces: a.pieces.map((p) => addPiece(D, p, metricIndex)),
           arrive: arrive(a.lands, c.arrival, clock),
@@ -253,6 +254,10 @@ const actions: PanelActions = {
   },
   selectedTrip: (trip) => {
     previewTrip = trip;
+    refresh();
+  },
+  selectedFallback: (at) => {
+    previewFallback = at;
     refresh();
   },
   select: (i) => {
@@ -308,13 +313,18 @@ let tappedRow: number | null = null;
 let onNames = false;
 let preview: number | null = null; // connection hovered in the candidate list
 let previewTrip: number | null = null; // and the train of it hovered there
+let previewFallback: { change: number; k: number } | null = null; // a fallback of the selection hovered in its timeline
 /**
  * Selects connection `i`, or none: every change of the selection goes
- * through here. A train hovered in the former selection's timeline goes with
- * it; the rows reused for the new one's legs get no pointerleave.
+ * through here. A train or fallback hovered in the former selection's
+ * timeline goes with it; the rows reused for the new one's get no
+ * pointerleave.
  */
 function pin(i: number | null): void {
-  if (i !== pinned) previewTrip = null;
+  if (i !== pinned) {
+    previewTrip = null;
+    previewFallback = null;
+  }
   pinned = i;
 }
 
@@ -401,8 +411,9 @@ function restrict(on: boolean): void {
   D.limits = { ...D.limits, restricted: on };
   panel.restricted = on;
   history.replaceState(history.state, "", withRestrictions(location.href, on));
-  // The selection's fallbacks are asked again when shown.
+  // The selection's fallbacks are asked again when shown (one hovered goes with them).
   D.details.clear();
+  previewFallback = null;
   detailAsked = null;
   detailFailed = null;
   lanes.drop("detail");
@@ -1374,6 +1385,12 @@ function highlight(view: View): void {
       if (p.kind === "ride" && p.trip === previewTrip)
         el("polyline", { points: pts(p), class: "hover-piece" }, hoverLayer);
     }
+  // A fallback hovered in the selection's timeline: its pieces.
+  const fallback =
+    pinned === null || previewFallback === null
+      ? undefined
+      : D.details.get(pinned)?.changes[previewFallback.change]?.fallbacks[previewFallback.k];
+  for (const p of fallback?.pieces ?? []) el("polyline", { points: pts(p), class: "hover-piece" }, hoverLayer);
 
   // Fallbacks of the selection, dashed in train colours, hoverable. Redrawn
   // only when the selection changes, so hovering them doesn't replace them.
@@ -1540,10 +1557,7 @@ function renderPanel(): void {
       all: list.length,
       // Those making every change first, then those missing one, under the label.
       changes:
-        d?.changes.map((ch) => ({
-          fallbacks: ch.fallbacks.filter((f) => !f.missed).map(({ line, arrive }) => ({ line, arrive })),
-          missed: ch.fallbacks.filter((f) => f.missed).map(({ line, arrive }) => ({ line, arrive })),
-        })) ?? null,
+        d?.changes.map((ch) => fallbackRowsOf(ch.fallbacks, c, D.names, D.trips, D.limits.minTransfer, clock)) ?? null,
       failed: fbFailed,
     };
     return;

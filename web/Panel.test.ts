@@ -16,20 +16,21 @@ import { beforeEach, expect, test, vi } from "vitest";
 import data from "../testdata/web/plot-mannheim-wuerzburg.json?raw";
 import Panel from "./Panel.svelte";
 import Tooltip from "./Tooltip.svelte";
-import { cardOf, timelineOf } from "./cards";
+import { type ChangeFallbacks, cardOf, fallbackRowsOf, timelineOf } from "./cards";
 import { header, route } from "./connections";
 import { decodeData, load } from "./data";
-import { type Alternative, Fallbacks, arrive } from "./fallback";
+import { Fallbacks, arrive } from "./fallback";
 import { parseJson } from "./decode";
 import type { Connection } from "./model";
 import { bestConnections } from "./raptor";
 import { clockIn } from "./search";
-import type { FallbackLine, ListRow, Panel as PanelState, PanelActions, Selected, Tip } from "./ui.svelte";
+import type { ListRow, Panel as PanelState, PanelActions, Selected, Tip } from "./ui.svelte";
 
 const actions = (): PanelActions => ({
   unpick: vi.fn(),
   preview: vi.fn(),
   selectedTrip: vi.fn(),
+  selectedFallback: vi.fn(),
   select: vi.fn(),
   back: vi.fn(),
   restrict: vi.fn(),
@@ -195,23 +196,37 @@ test("the switch shows whether the searches keep to the restrictions, and a clic
 });
 
 const first = connection("17:03 CET ECE 4 → 17:40 CET Frankfurt (Main) Hauptbahnhof ‖17m‖");
+/** The fallbacks of a change as plot.ts passes them on: found as the page's worker finds them, as rows. */
+const rowsFor = (plan: Connection, change: number): ChangeFallbacks =>
+  fallbackRowsOf(
+    new Fallbacks({ ...plot, clock }).forChange(plan, change).map((a) => ({
+      connection: a.connection,
+      line: a.line,
+      arrive: arrive(a.lands, plan.arrival, clock),
+      missed: a.missed,
+    })),
+    plan,
+    names,
+    trips,
+    minTransfer,
+    clock,
+  );
+/** The first's fallbacks at Frankfurt. */
+const fallbacks = rowsFor(first, 0);
 const selection: Selected = {
   i: 0,
   card: cardOf(first, names, trips, minTransfer, clock),
   timeline: timelineOf(first, names, trips, minTransfer, clock),
   all: 28,
-  changes: [
-    {
-      fallbacks: [
-        { line: "18:35 CET FlixBus N161 → 20:25 CET Würzburg Hbf", arrive: "20:25 CET (+48m)" },
-        { line: "18:58 CET ICE 727 → 20:37 CET Würzburg Hbf", arrive: "20:37 CET (+1h00)" },
-      ],
-      missed: [],
-    },
-  ],
+  changes: [fallbacks],
   failed: null,
 };
 const selected: PanelState = { ...picked, title: "Selected connection", picks: [], rows: [], selection };
+/** Every change's fallbacks opened (they come collapsed behind their change). */
+async function openAll(root: ParentNode): Promise<void> {
+  for (const head of root.querySelectorAll<HTMLButtonElement>(".change .head[aria-expanded='false']"))
+    await fireEvent.click(head);
+}
 
 // Origin: recorded — the plot above, Mannheim Hbf → Würzburg Hbf, Sun 6 Dec 2026 17:00, Transitous + EFA + DB, searched 5 Dec 2026; feature 88c72cd (PR #155), as a card and timeline by the cards (PR #159); review — of PR #159, a hovered ride previewing the selection, fixed by selectedTrip (PR #159)
 test("a selection: back to the list, its card, a timeline of its rides and changes, the fallbacks under each change", async () => {
@@ -220,21 +235,19 @@ test("a selection: back to the list, its card, a timeline of its rides and chang
   await fireEvent.click(screen.getByRole("button", { name: "← all 28 connections" }));
   expect(a.back).toHaveBeenCalled();
   expect(texts(container, ".selected .top")).toEqual(["17:03 → 19:37 CET 2h34 1 change min 17m"]);
-  // The rides and the change between them, in order; under it, its fallbacks.
+  // The rides and the change between them, in order; behind it, its fallbacks.
   expect(texts(container, ".timeline > li > :first-child")).toEqual([
     "17:03 Mannheim Hbf",
-    "17m change",
+    "17m change · 7 fallbacks · best 20:25 +48m›",
     "17:57 Frankfurt (Main) Hauptbahnhof",
   ]);
   expect(texts(container, ".leg")).toEqual([
     "17:03 Mannheim Hbf ECE 4 → Hamburg Hbf 37m 17:40 Frankfurt (Main) Hauptbahnhof",
     "17:57 Frankfurt (Main) Hauptbahnhof ICE 725 → Nürnberg Hbf 1h40 19:37 Würzburg Hbf",
   ]);
-  expect(texts(container, ".change .if, .change .fallback")).toEqual([
-    "If missed:",
-    "18:35 CET FlixBus N161 → 20:25 CET Würzburg Hbf arrive 20:25 CET (+48m)",
-    "18:58 CET ICE 727 → 20:37 CET Würzburg Hbf arrive 20:37 CET (+1h00)",
-  ]);
+  await openAll(container);
+  expect(texts(container, ".change .if")).toEqual(["If missed:"]);
+  expect(container.querySelectorAll(".change .row")).toHaveLength(7);
   // A ride hovered: its train emphasised in the plot, and no longer once left; the selection
   // previews nothing (review of #159: a preview left set stayed drawn after "back").
   const leg = container.querySelector(".leg");
@@ -257,11 +270,16 @@ test("a selection whose fallbacks are being found says so; a change with none sa
   unmount();
   render(Panel, {
     props: {
-      panel: { ...selected, selection: { ...selection, all: 1, changes: [{ fallbacks: [], missed: [] }] } },
+      panel: {
+        ...selected,
+        selection: { ...selection, all: 1, changes: [{ fallbacks: [], missed: [], count: "0 fallbacks", best: null }] },
+      },
       actions: actions(),
     },
   });
-  expect(screen.getByText("no other connection from there")).toBeTruthy();
+  // Nothing behind the change to open.
+  expect(texts(document.body, ".change .head")).toEqual(["17m change · no other connection from there"]);
+  expect(document.querySelector("button.head")).toBeNull();
   // Nothing to go back to.
   expect(screen.queryByText(/← all/)).toBeNull();
 });
@@ -270,29 +288,125 @@ test("a selection whose fallbacks are being found says so; a change with none sa
 // the recorded plot the first connection's change at Frankfurt has one: the
 // U4 (40006) and U3 (30009) to Südbahnhof, missing the RE50 (4534) there by
 // 1m, as fallback.ts finds it on testdata/web/plot-mannheim-wuerzburg.json;
-// feature 88c72cd (PR #155), in the selection's timeline by this commit (PR #159).
-test("a change's fallbacks missing a change come last, under the label, as the missed connections in the list", () => {
-  const found = new Fallbacks({ ...plot, clock }).forChange(first, 0);
-  const line = (a: Alternative): FallbackLine => ({ line: a.line, arrive: arrive(a.lands, first.arrival, clock) });
-  const changes = [
-    { fallbacks: found.filter((a) => !a.missed).map(line), missed: found.filter((a) => a.missed).map(line) },
-  ];
-  const { container } = render(Panel, {
-    props: { panel: { ...selected, selection: { ...selection, changes } }, actions: actions() },
-  });
-  expect(texts(container, ".change .if, .change .fallback, .change .waits")).toEqual([
+// feature 88c72cd (PR #155), in the selection's timeline as small bars by this commit (PR #159).
+test("a change's fallbacks missing a change come last, under the label, as the missed connections in the list", async () => {
+  const { container } = render(Panel, { props: { panel: selected, actions: actions() } });
+  await openAll(container);
+  // Each row read as its text.
+  expect(texts(container, ".change .if, .change .row .sr, .change .waits")).toEqual([
     "If missed:",
-    "18:35 CET FlixBus N161 → 20:25 CET Würzburg Hbf arrive 20:25 CET (+48m)",
-    "18:58 CET ICE 727 → 20:37 CET Würzburg Hbf arrive 20:37 CET (+1h00)",
-    "19:24 CET RE50 (4534) → 20:48 CET Fulda Bahnhof ‖8m‖ 20:56 CET ICE 885 → 21:28 CET Würzburg Hbf arrive 21:28 CET (+1h51)",
-    "19:57 CET ICE 729 → 21:35 CET Würzburg Hbf arrive 21:35 CET (+1h58)",
+    "18:35 CET FlixBus N161 → 20:25 CET Würzburg Hbf · arrive 20:25 CET (+48m)",
+    "18:58 CET ICE 727 → 20:37 CET Würzburg Hbf · arrive 20:37 CET (+1h00)",
+    "19:24 CET RE50 (4534) → 20:48 CET Fulda Bahnhof ‖8m‖ 20:56 CET ICE 885 → 21:28 CET Würzburg Hbf · arrive 21:28 CET (+1h51)",
+    "19:57 CET ICE 729 → 21:35 CET Würzburg Hbf · arrive 21:35 CET (+1h58)",
     // Leaving more than 2 h after the missed ICE 725 (17:57), within the time box from there.
-    "20:15 CET FlixBus N261 → 21:45 CET Würzburg Hbf arrive 21:45 CET (+2h08)",
-    "20:24 CET RE50 (4536) → 21:48 CET Fulda Bahnhof ‖8m‖ 21:56 CET ICE 685 → 22:28 CET Würzburg Hbf arrive 22:28 CET (+2h51)",
+    "20:15 CET FlixBus N261 → 21:45 CET Würzburg Hbf · arrive 21:45 CET (+2h08)",
+    "20:24 CET RE50 (4536) → 21:48 CET Fulda Bahnhof ‖8m‖ 21:56 CET ICE 685 → 22:28 CET Würzburg Hbf · arrive 22:28 CET (+2h51)",
     "Only if a train waits: a change missed by up to 5m ✗",
-    "19:25 CET U4 (40006) → 19:26 CET Frankfurt (Main) Willy-Brandt-Platz ‖2m⚠‖ 19:28 CET U3 (30009) → 19:32 CET Frankfurt (Main) Südbahnhof ‖missed 1m✗‖ 19:31 CET RE50 (4534) → 20:48 CET Fulda Bahnhof ‖8m‖ 20:56 CET ICE 885 → 21:28 CET Würzburg Hbf arrive 21:28 CET (+1h51)",
+    "19:25 CET U4 (40006) → 19:26 CET Frankfurt (Main) Willy-Brandt-Platz ‖2m⚠‖ 19:28 CET U3 (30009) → 19:32 CET Frankfurt (Main) Südbahnhof ‖missed 1m✗‖ 19:31 CET RE50 (4534) → 20:48 CET Fulda Bahnhof ‖8m‖ 20:56 CET ICE 885 → 21:28 CET Würzburg Hbf · arrive 21:28 CET (+1h51)",
   ]);
-  expect(container.querySelectorAll(".fallback.missed")).toHaveLength(1);
+});
+
+/** An element's classes but Svelte's own. */
+const classes = (e: Element): string => [...e.classList].filter((c) => !c.startsWith("svelte-")).join(" ");
+
+// Origin: feature — the fallbacks as small bars (this commit, PR #159); recorded — the
+// first connection's fallbacks above (Mannheim Hbf → Würzburg Hbf, Sun 6 Dec 2026,
+// searched 5 Dec 2026).
+test("a fallback as a small bar: its trains by type of service on the change's time, its arrival and delay, its stations; opened, its text", async () => {
+  const a = actions();
+  const { container } = render(Panel, { props: { panel: selected, actions: a } });
+  await openAll(container);
+  const rows = [...container.querySelectorAll<HTMLButtonElement>(".change .row")];
+  // What each row shows: arrival and delay, then what is under its bar.
+  expect(rows.map((r) => texts(r, ".arrival, .foot").join(" | "))).toEqual([
+    "20:25 +48m | FlixBus N161",
+    "20:37 +1h00 | ICE 727",
+    "21:28 +1h51 | via Fulda Bahnhof",
+    "21:35 +1h58 | ICE 729",
+    "21:45 +2h08 | FlixBus N261",
+    "22:28 +2h51 | via Fulda Bahnhof",
+    "21:28 +1h51 | via Frankfurt (Main) Willy-Brandt-Platz · Frankfurt (Main) Südbahnhof · Fulda Bahnhof",
+  ]);
+  // Under an hour late amber, from an hour red.
+  expect(rows.slice(0, 2).map((r) => classes(r.querySelector(".delay") ?? r))).toEqual(["delay late", "delay very"]);
+  // The RE50 and ICE 885: on the time from the FlixBus N161's 18:35 to the ICE 685's 22:28
+  // (233 minutes), from 19:24 (49) to 21:28 (173), the change at Fulda between them.
+  const re50 = rows[2];
+  if (!re50) throw new Error("no third fallback");
+  expect(
+    [...re50.querySelectorAll<HTMLElement>(".bar > span")].map((s) => [
+      classes(s),
+      Math.round((parseFloat(s.style.left) * 233) / 100),
+      Math.round(((parseFloat(s.style.left) + parseFloat(s.style.width)) * 233) / 100),
+    ]),
+  ).toEqual([
+    ["block regional", 49, 133],
+    // jsdom lays nothing out: every wait is as narrow as a tick.
+    ["wait ok tick", 133, 141],
+    ["block long", 141, 173],
+  ]);
+  // Its text is its tooltip, and shows under it while opened.
+  const text =
+    "19:24 CET RE50 (4534) → 20:48 CET Fulda Bahnhof ‖8m‖ 20:56 CET ICE 885 → 21:28 CET Würzburg Hbf · arrive 21:28 CET (+1h51)";
+  expect(re50.title).toBe(text);
+  const full = (): HTMLElement | null =>
+    container.querySelector<HTMLElement>(`#${re50.getAttribute("aria-controls") ?? ""}`);
+  expect([re50.getAttribute("aria-expanded"), full()?.hidden, full()?.textContent]).toEqual(["false", true, text]);
+  await fireEvent.click(re50);
+  expect([re50.getAttribute("aria-expanded"), full()?.hidden]).toEqual(["true", false]);
+  await fireEvent.click(re50);
+  expect([re50.getAttribute("aria-expanded"), full()?.hidden]).toEqual(["false", true]);
+  // Hovered with a mouse it is emphasised in the plot, the missed one too by its place; a touch doesn't.
+  await fireEvent.pointerEnter(re50, { pointerType: "mouse" });
+  expect(a.selectedFallback).toHaveBeenLastCalledWith({ change: 0, k: 2 });
+  await fireEvent.pointerLeave(re50, { pointerType: "mouse" });
+  expect(a.selectedFallback).toHaveBeenLastCalledWith(null);
+  await fireEvent.pointerEnter(rows[6] ?? re50, { pointerType: "mouse" });
+  expect(a.selectedFallback).toHaveBeenLastCalledWith({ change: 0, k: 6 });
+  await fireEvent.pointerEnter(re50, { pointerType: "touch" });
+  await fireEvent.pointerLeave(re50, { pointerType: "touch" });
+  expect(a.selectedFallback).toHaveBeenCalledTimes(3);
+  // Origin: review — of PR #159: its change collapsed (Enter on the focused head) while the mouse
+  // rests on a row, the row went without a pointerleave and stayed emphasised in the plot.
+  const head = container.querySelector<HTMLButtonElement>(".change .head[aria-expanded='true']");
+  if (!head) throw new Error("no open change");
+  await fireEvent.click(head);
+  expect(container.querySelectorAll(".change .row")).toHaveLength(0);
+  expect(a.selectedFallback).toHaveBeenLastCalledWith(null);
+  expect(a.selectedFallback).toHaveBeenCalledTimes(4);
+});
+
+// Origin: feature — the fallbacks as small bars (this commit, PR #159); recorded — the
+// Mannheim Hbf → Würzburg Hbf plot above: the IC 2048's change at Heidelberg missed,
+// the S1 (38139) gets back on the plan's RE8 (19084) at Osterburken.
+test("a fallback back on the plan says so under its arrival, the plan's train faded", async () => {
+  const plan = connection("19:23 CET IC 2048");
+  const { container } = render(Panel, {
+    props: {
+      panel: {
+        ...selected,
+        selection: {
+          ...selection,
+          card: cardOf(plan, names, trips, minTransfer, clock),
+          timeline: timelineOf(plan, names, trips, minTransfer, clock),
+          changes: [rowsFor(plan, 0), rowsFor(plan, 1)],
+        },
+      },
+      actions: actions(),
+    },
+  });
+  await openAll(container);
+  const back = container.querySelector(".change .row");
+  if (!back) throw new Error("no fallback");
+  expect(texts(back, ".arrival, .foot, .back")).toEqual(["22:20 +0", "S1 (38139) · RE8 (19084)", "back on plan"]);
+  expect(classes(back.querySelector(".delay") ?? back)).toBe("delay ok");
+  expect([...back.querySelectorAll(".bar > span")].map(classes)).toEqual([
+    "block metro",
+    "wait tight tick",
+    "block regional plan",
+  ]);
+  expect(container.querySelectorAll(".change .back")).toHaveLength(1);
 });
 
 // Origin: review — 88c72cd (PR #155, finding 2) on the plot above, moved onto the recording by this commit (PR #159)
@@ -367,4 +481,84 @@ test("the tooltip over a fallback: the change in the accent, the missed ones' la
     "note warn",
     "note",
   ]);
+});
+
+// Origin: feature — the user's request of 6 Dec 2026: each change's fallbacks collapsible behind
+// the change, this commit (PR #159); recorded — the first connection's fallbacks above (Mannheim
+// Hbf → Würzburg Hbf, Sun 6 Dec 2026, searched 5 Dec 2026), and the IC 2048's two changes.
+test("a change's fallbacks come collapsed behind it, which says how many and the first to land; a click opens and closes them; another connection selected, closed again", async () => {
+  const a = actions();
+  const { container, rerender } = render(Panel, { props: { panel: selected, actions: a } });
+  const head = (): HTMLButtonElement => {
+    const h = container.querySelector<HTMLButtonElement>("button.head");
+    if (!h) throw new Error("no change to open");
+    return h;
+  };
+  const shown = (): number => container.querySelectorAll(".change .row").length;
+  // The FlixBus N161 lands first, 48 minutes late (amber); the U4 that misses a change counts too.
+  // Read as a button by what it says, without the chevron.
+  expect(screen.getByRole("button", { name: "17m change · 7 fallbacks · best 20:25 +48m", expanded: false })).toBe(
+    head(),
+  );
+  expect(classes(head().querySelector(".delay") ?? head())).toBe("delay late");
+  const list = (): HTMLElement | null =>
+    container.querySelector<HTMLElement>(`#${head().getAttribute("aria-controls") ?? ""}`);
+  expect([head().getAttribute("aria-expanded"), list()?.hidden, shown()]).toEqual(["false", true, 0]);
+  await fireEvent.click(head());
+  expect([head().getAttribute("aria-expanded"), list()?.hidden, shown()]).toEqual(["true", false, 7]);
+  await fireEvent.click(head());
+  expect([head().getAttribute("aria-expanded"), list()?.hidden, shown()]).toEqual(["false", true, 0]);
+
+  // Opened, it stays open while the same connection is selected (its fallbacks found anew, as after a flip).
+  await fireEvent.click(head());
+  await rerender({ panel: { ...selected, selection: { ...selection, changes: [rowsFor(first, 0)] } }, actions: a });
+  expect(shown()).toBe(7);
+  // Another connection selected: its changes closed. The IC 2048's first is back on the plan, +0 green.
+  const plan = connection("19:23 CET IC 2048");
+  await rerender({
+    panel: {
+      ...selected,
+      selection: {
+        ...selection,
+        i: 5,
+        card: cardOf(plan, names, trips, minTransfer, clock),
+        timeline: timelineOf(plan, names, trips, minTransfer, clock),
+        changes: [rowsFor(plan, 0), rowsFor(plan, 1)],
+      },
+    },
+    actions: a,
+  });
+  expect(texts(container, ".change .head")).toEqual([
+    "15m change · 3 fallbacks · best 22:20 +0›",
+    "17m change · 1 fallback · best 23:29 +1h09›",
+  ]);
+  expect(classes(head().querySelector(".delay") ?? head())).toBe("delay ok");
+  expect(shown()).toBe(0);
+});
+
+// Origin: feature — the user's request of 6 Dec 2026, this commit (PR #159); data partly
+// invented: no recorded change has only fallbacks missing a change, so of the first
+// connection's fallbacks at Frankfurt (recorded above) only the U4 one, missing the RE50 at
+// Südbahnhof by 1m, is kept, to show what the change says then.
+test("a change whose fallbacks all miss a change says they work only if a train waits", async () => {
+  const found = new Fallbacks({ ...plot, clock })
+    .forChange(first, 0)
+    .filter((f) => f.missed)
+    .map((f) => ({
+      connection: f.connection,
+      line: f.line,
+      arrive: arrive(f.lands, first.arrival, clock),
+      missed: true,
+    }));
+  const changes = [fallbackRowsOf(found, first, names, trips, minTransfer, clock)];
+  const { container } = render(Panel, {
+    props: { panel: { ...selected, selection: { ...selection, changes } }, actions: actions() },
+  });
+  expect(texts(container, ".change .head")).toEqual(["17m change · 1 fallback · only if a train waits›"]);
+  await openAll(container);
+  expect(texts(container, ".change .if, .change .waits")).toEqual([
+    "If missed:",
+    "Only if a train waits: a change missed by up to 5m ✗",
+  ]);
+  expect(container.querySelectorAll(".change .row")).toHaveLength(1);
 });
