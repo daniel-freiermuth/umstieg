@@ -961,7 +961,10 @@ fn db_places_are_rail_stops_in_germany_plus_the_ends() {
     };
     let origin = Stop { id: "o-id".to_owned(), name: "Origin".to_owned(), position: None };
     let destination = Stop { id: "d-id".to_owned(), name: "Destination".to_owned(), position: None };
-    let places = db_places(std::slice::from_ref(&itinerary), &origin, &destination);
+    let places: HashMap<&str, Option<&str>> = db_places(std::slice::from_ref(&itinerary), &origin, &destination)
+        .into_iter()
+        .map(|(name, (id, _))| (name, id))
+        .collect();
     let expected: HashMap<&str, Option<&str>> = HashMap::from([
         ("Origin", Some("o-id")),
         ("Destination", Some("d-id")),
@@ -970,6 +973,25 @@ fn db_places_are_rail_stops_in_germany_plus_the_ends() {
         ("Flensburg", Some("Flensburg")),
     ]);
     assert_eq!(places, expected);
+}
+
+// Origin: recorded — Neustadt (Weinstr) → Göteborg C, Transitous plan for
+// 24 Oct 2026 (testdata/motis/plan_neustadt_goeteborg.json): Entur's
+// Öresundståg calls at Laholm station (no-Entur_NSR:Quay:109083, 56.5023° N
+// 12.9989° E, tz Europe/Berlin), whose id names no country; DELFI's Mannheim
+// Hauptbahnhof (de-DELFI_de:08222:2417:4:2) is at 49.4792° N 8.4700° E.
+// Their positions, latitude first, are what tells DB's lookup that Laholm
+// lies outside Germany and Mannheim inside (hunter on #168).
+#[test]
+fn db_places_carry_their_stops_positions() {
+    let plan: serde_json::Value =
+        serde_json::from_str(include_str!("../testdata/motis/plan_neustadt_goeteborg.json")).unwrap();
+    let itineraries: Vec<Itinerary> = serde_json::from_value(plan["itineraries"].clone()).unwrap();
+    let end = |name: &str| Stop { id: name.to_owned(), name: name.to_owned(), position: None };
+    let (from, to) = (end("Neustadt"), end("Göteborg"));
+    let places = db_places(&itineraries, &from, &to);
+    assert_eq!(places["Laholm station"], (Some("no-Entur_NSR:Quay:109083"), Some((56.502_316_000_000_01, 12.998_937))));
+    assert_eq!(places["Mannheim, Hauptbahnhof"], (Some("de-DELFI_de:08222:2417:4:2"), Some((49.479_23, 8.470_026))));
 }
 
 // Origin: recorded — the fixture itinerary Bad Dürkheim → Hamburg-Altona (RB45, S4, ICE 774, S1), Transitous, 24 Oct 2026 (testdata/timetable/motis-itinerary.json); test added aac781a
@@ -5249,11 +5271,11 @@ async fn no_swedish_stop_of_a_search_gets_a_german_station() {
     let credentials = crate::db::Credentials { client_id: "id".to_owned(), api_key: "key".to_owned() };
     let db = crate::db::Db::new(&base, credentials, "t").unwrap();
     let mut places: Vec<_> = db_places(&itineraries, &from, &to).into_iter().collect();
-    places.sort_unstable();
-    assert!(places.contains(&("Falkenberg", Some("dk-rejseplanen_000007401579"))));
+    places.sort_unstable_by_key(|&(name, (id, _))| (name, id));
+    assert!(places.iter().any(|&(name, (id, _))| (name, id) == ("Falkenberg", Some("dk-rejseplanen_000007401579"))));
     let mut wrong = Vec::new();
-    for (name, id) in places {
-        if let Some(station) = db.resolve(name, id).await.unwrap() {
+    for (name, (id, at)) in places {
+        if let Some(station) = db.resolve(name, id, at).await.unwrap() {
             wrong.push(format!("{name} ({id:?}): {} {}", station.name, station.eva));
         }
     }
