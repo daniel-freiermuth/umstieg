@@ -1,6 +1,7 @@
 <!--
   The side panel: the picks (each removed by clicking it), the title, and the
-  best connections as cards (hovering one previews it, hovering one of its
+  best connections as cards (hovering one previews it until another is hovered
+  or the list is left, hovering one of its
   trains emphasises that train, clicking selects it) or the selected one:
   its card and its timeline, with the fallbacks behind each change as small
   bars (FallbackBar.svelte; hovering one emphasises it in the plot),
@@ -180,37 +181,44 @@
         </ol>
       </div>
     {:else}
-      {#each panel.rows as row, k (row.i)}
-        {#if row.missed && !panel.rows[k - 1]?.missed}
-          <div class="divider" role="separator" aria-label={panel.missedLabel}></div>
-        {/if}
-        <!-- Previews follow a mouse or pen; a tap selects. -->
-        <button
-          type="button"
-          class="connection"
-          onpointerenter={(e) => {
-            if (e.pointerType !== "touch") actions.preview(row.i);
-          }}
-          onpointerleave={(e) => {
-            if (e.pointerType !== "touch") actions.preview(null);
-          }}
-          onclick={() => {
-            actions.select(row.i);
-          }}
-        >
-          <span class="sr">{row.header}{row.beaten ? " · beaten overall" : ""} {row.route}</span>
-          <span class="face" aria-hidden="true">
-            <ConnectionCard
-              card={row.card}
-              width={barWidth}
-              note={row.beaten ? "beaten overall" : null}
-              ontrip={(trip: number | null) => {
-                actions.preview(row.i, trip ?? undefined);
-              }}
-            />
-          </span>
-        </button>
-      {/each}
+      <!-- Previews follow a mouse or pen; a tap selects. Leaving a card keeps
+           its preview until the next card is entered or the list is left, so
+           crossing the gap between two cards doesn't redraw the plot unfocused. -->
+      <div
+        class="cards"
+        role="presentation"
+        onpointerleave={(e) => {
+          if (e.pointerType !== "touch") actions.preview(null);
+        }}
+      >
+        {#each panel.rows as row, k (row.i)}
+          {#if row.missed && !panel.rows[k - 1]?.missed}
+            <div class="divider" role="separator" aria-label={panel.missedLabel}></div>
+          {/if}
+          <button
+            type="button"
+            class="connection"
+            onpointerenter={(e) => {
+              if (e.pointerType !== "touch") actions.preview(row.i);
+            }}
+            onclick={() => {
+              actions.select(row.i);
+            }}
+          >
+            <span class="sr">{row.header}{row.beaten ? " · beaten overall" : ""} {row.route}</span>
+            <span class="face" aria-hidden="true">
+              <ConnectionCard
+                card={row.card}
+                width={barWidth}
+                note={row.beaten ? "beaten overall" : null}
+                ontrip={(trip: number | null) => {
+                  actions.preview(row.i, trip ?? undefined);
+                }}
+              />
+            </span>
+          </button>
+        {/each}
+      </div>
       {#if panel.more > 0}
         <div class="hint">… and {panel.more} more: click lines or stations to narrow down.</div>
       {/if}

@@ -170,7 +170,12 @@ test("a card previews under a mouse, not under a finger, a train of it too; a cl
   expect(a.preview).toHaveBeenLastCalledWith(1, trips.indexOf("ECE 4 → Hamburg Hbf"));
   await fireEvent.pointerLeave(block, { pointerType: "mouse" });
   expect(a.preview).toHaveBeenLastCalledWith(1, undefined);
+  // Off the card (the gap to the next) it stays previewed; off the list, not.
   await fireEvent.pointerLeave(card, { pointerType: "mouse" });
+  expect(a.preview).toHaveBeenLastCalledWith(1, undefined);
+  await fireEvent.pointerLeave(card.parentElement ?? card, { pointerType: "touch" });
+  expect(a.preview).toHaveBeenLastCalledWith(1, undefined);
+  await fireEvent.pointerLeave(card.parentElement ?? card, { pointerType: "mouse" });
   expect(a.preview).toHaveBeenLastCalledWith(null);
   await fireEvent.click(card);
   expect(a.select).toHaveBeenCalledWith(1);
