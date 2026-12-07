@@ -2952,6 +2952,64 @@ fn coupled_db_runs_are_boarded_and_left_where_either_lets_passengers() {
     }
 }
 
+// Origin: recorded — Göteborg C → Bad Dürkheim, 21 Dec 2026 06:00, searched
+// 7 Dec 2026 (Trafikverket had published 21 Dec since): no Öresundståg
+// reached København H, earliest arrival Tue 22 Dec 05:19 instead of Mon
+// 20:58. Trafikverket announces Öresundståg 1043 (ToLocation Dk.kh,
+// Köpenhamn H) from Göteborg C 06:25 up to Malmö C 09:18/09:20, Triangeln
+// 09:23 and Hyllie 09:27/09:29, nothing past; 1046 (FromLocation Hie) from
+// Hyllie 10:27/10:33 on. Transitous's copies (Rejseplanen's feed) go on to
+// or come from Københavns Lufthavn St. and København H, which DB names
+// "Koebenhavn H". The runs cut to Hyllie, Triangeln and Malmö C; times UTC.
+#[test]
+fn a_copy_keeps_its_stops_past_where_trafikverket_announces_the_train() {
+    let stations = tv_stations(&[("Mc", (55.609, 13.000)), ("Tri", (55.594, 13.001)), ("Hie", (55.563, 12.975))]);
+    let by_sig = stations.iter().map(|s| (s.signature.as_str(), s)).collect();
+    let moment = |hhmm: &str| {
+        (!hhmm.is_empty()).then(|| crate::trafikverket::Moment { planned: at(hhmm), live: None, cancelled: false })
+    };
+    let stop = |sig: &str, arrival: &str, departure: &str| crate::trafikverket::Stop {
+        signature: sig.to_owned(),
+        arrival: moment(arrival),
+        departure: moment(departure),
+    };
+    let south = [("Mc", "08:18", "08:20"), ("Tri", "08:23", "08:23"), ("Hie", "08:27", "08:29")];
+    let south_copy = [("Lufthavn", "08:43", "08:45"), ("København H", "08:58", "09:01")];
+    let north = [("Hie", "09:27", "09:33"), ("Tri", "09:36", "09:36"), ("Mc", "09:40", "09:42")];
+    let north_copy = [("København H", "08:56", "08:59"), ("Lufthavn", "09:13", "09:15")];
+    for (ident, announced, danish, southbound) in
+        [("1043", south, south_copy, true), ("1046", north, north_copy, false)]
+    {
+        let run = crate::trafikverket::Run {
+            key: crate::trafikverket::RunKey { ident: ident.to_owned(), date: "2026-12-21".to_owned() },
+            product: Some("Öresundståg".to_owned()),
+            class: Regional,
+            stops: announced.iter().map(|&(sig, a, d)| stop(sig, a, d)).collect(),
+        };
+        let mut interned = Stations::default();
+        let fed = fed_trip(&run, &by_sig, &mut interned);
+        let airport = interned.intern(Sighting { name: "Københavns Lufthavn St.", ..Sighting::default() });
+        let copenhagen = interned.intern(Sighting {
+            name: "København H",
+            eva: Some("8600626"),
+            board_name: Some("Koebenhavn H"),
+            ..Sighting::default()
+        });
+        let at_danish = |name: &str| if name == "Lufthavn" { airport.0 } else { copenhagen.0 };
+        let swedish = announced.iter().enumerate().map(|(i, &(_, a, d))| (i, a, d));
+        let danish = danish.iter().map(|&(name, a, d)| (at_danish(name), a, d));
+        let stops: Vec<(usize, &str, &str)> =
+            if southbound { swedish.chain(danish).collect() } else { danish.chain(swedish).collect() };
+        let label = format!("Öresundståg {ident}");
+        let copy = motis_trip(&label, Some(Regional), &stops);
+        let trips = merge(&interned.list, &Boards::new(), raw(vec![("m", copy)]), vec![fed], false);
+        assert_eq!(labels(&trips), [label.as_str()]);
+        let mut called: Vec<usize> = trips[0].calls.iter().map(|c| c.station.0).collect();
+        called.sort_unstable();
+        assert_eq!(called, [0, 1, 2, airport.0, copenhagen.0], "{label}");
+    }
+}
+
 // Origin: recorded — Snälltåget 3943 Stockholm C → Malmö C on 10 Dec 2026,
 // queried 5 Dec 2026: Trafikverket's announcements (Cst departs 16:25 CET,
 // Södertälje syd departs 16:45 only, Norrköping and Hässleholm arrive and
@@ -4036,7 +4094,8 @@ fn transitous_copies_merge_into_trafikverket_runs_whatever_their_class() {
         Some(LongDistance),
         &[(0, "", "09:41"), (3, "10:14", "10:16"), (2, "11:21", "11:22"), (4, "11:48", "")],
     );
-    let fed = vec![(tv, route, Vec::new(), Vec::new())];
+    // Karlshamn its end (no departure there): the route is known throughout.
+    let fed = vec![(tv, route, (None, None), Vec::new(), Vec::new())];
     let trips = merge(&stations, &Boards::new(), raw(vec![("m", motis)]), fed, false);
     assert_eq!(labels(&trips), ["Öresundståg 1036"]);
     assert_eq!(calls_of(&trips[0]), [(0, true), (1, true), (2, true), (4, false)]);

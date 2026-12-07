@@ -1155,9 +1155,17 @@ async fn fetch_boards(
 }
 
 /// A train known in full from a board feed, with its route's station names,
-/// its planned timetable (cancelled events too) and the stretches it doesn't
-/// run.
-type Fed = (Trip, HashSet<String>, Signature, Vec<Gap>);
+/// how far that route goes, its planned timetable (cancelled events too) and
+/// the stretches it doesn't run.
+type Fed = (Trip, HashSet<String>, Known, Signature, Vec<Gap>);
+
+/// Between which planned times a train's route names every station it calls
+/// at: `None` for its start or end. DB's path lists the whole run, so its
+/// trains' routes are known throughout. Trafikverket announces a train only
+/// in Sweden: Öresundståg 1043 Göteborg C → Köpenhamn H (its `ToLocation`) is
+/// announced up to its departure from Hyllie 09:29 (21 Dec 2026), so its
+/// route says nothing of København H past it.
+type Known = (Option<Timestamp>, Option<Timestamp>);
 
 /// What Trafikverket contributes: its trains, and per boarded station which
 /// classes its board lists by the hour.
@@ -1698,7 +1706,11 @@ fn fed_trip(run: &trafikverket::Run, by_sig: &HashMap<&str, &trafikverket::Stati
         calls,
         transitous: false,
     };
-    (trip, route, planned, gaps)
+    // Announced arriving where it is first announced, or departing where it
+    // is last, the train runs on beyond: its route is known only between.
+    let first = trip.calls.first().and_then(|c| c.arrival).map(|t| t.planned);
+    let last = trip.calls.last().and_then(|c| c.departure).map(|t| t.planned);
+    (trip, route, (first, last), planned, gaps)
 }
 
 /// Whole seconds of a float, rounded and clamped to what a timetable needs.
@@ -1722,7 +1734,7 @@ type Gap = (Option<Timestamp>, Timestamp, Option<(Timestamp, Vec<String>)>);
 /// run. Empty for a train not coupled: the copy goes into it alone.
 type Copies = Vec<usize>;
 /// The trains `join_coupled` keeps, with their routes, gaps and copies.
-type Joined = (Vec<Trip>, Vec<HashSet<String>>, Vec<Vec<Gap>>, Vec<Copies>);
+type Joined = (Vec<Trip>, Vec<HashSet<String>>, Vec<Known>, Vec<Vec<Gap>>, Vec<Copies>);
 
 /// DB trains from the boards, one per trip in trip id order.
 fn db_trips(stations: &[Station], boards: &Boards) -> Vec<Fed> {
@@ -1846,6 +1858,7 @@ fn board_trip(stations: &[Station], mut calls: Vec<(StationIdx, &Visit)>) -> Fed
             transitous: false,
         },
         route,
+        (None, None),
         planned,
         gap,
     )
@@ -1868,8 +1881,9 @@ fn join_coupled(trips: impl IntoIterator<Item = Fed>) -> Joined {
     let mut portions: HashMap<Signature, Vec<usize>> = HashMap::new();
     let mut kept: Vec<Trip> = Vec::new();
     let mut kept_routes: Vec<HashSet<String>> = Vec::new();
+    let mut kept_known: Vec<Known> = Vec::new();
     let mut kept_gaps = Vec::new();
-    for (trip, route, planned, gap) in trips {
+    for (trip, route, known, planned, gap) in trips {
         let signature: Signature = trip
             .calls
             .iter()
@@ -1880,6 +1894,8 @@ fn join_coupled(trips: impl IntoIterator<Item = Fed>) -> Joined {
         // sooner) runs together with the other as far as DB knows.
         let together = |&i: &usize| kept_routes.get(i).is_some_and(|r| r.is_subset(&route) || route.is_subset(r));
         let twin = seen.get(&key).and_then(|g| g.iter().copied().find(together));
+        // The same calls: a twin's route is known as far as the kept one's,
+        // DB's (it comes first) throughout.
         if let Some((other, other_route)) = twin.and_then(|i| kept.get_mut(i).zip(kept_routes.get_mut(i))) {
             other.label = format!("{} + {}", other.label, trip.label);
             other.numbers.extend(trip.numbers);
@@ -1899,6 +1915,7 @@ fn join_coupled(trips: impl IntoIterator<Item = Fed>) -> Joined {
             seen.entry(key).or_default().push(kept.len());
             kept.push(trip);
             kept_routes.push(route);
+            kept_known.push(known);
         }
     }
     // Portions kept apart with one timetable are still coupled: a copy of the
@@ -1915,7 +1932,7 @@ fn join_coupled(trips: impl IntoIterator<Item = Fed>) -> Joined {
             }
         }
     }
-    (kept, kept_routes, kept_gaps, copies)
+    (kept, kept_routes, kept_known, kept_gaps, copies)
 }
 
 /// DB trains from the boards and `fed` trains (Trafikverket's), MOTIS trains
@@ -1935,7 +1952,7 @@ fn merge(
     fed: Vec<Fed>,
     planners_only: bool,
 ) -> Vec<Trip> {
-    let (mut trips, mut routes, gaps, copies) = join_coupled(db_trips(stations, boards).into_iter().chain(fed));
+    let (mut trips, mut routes, known, gaps, copies) = join_coupled(db_trips(stations, boards).into_iter().chain(fed));
 
     let mut by_number: HashMap<u32, Vec<usize>> = HashMap::new();
     for (i, t) in trips.iter().enumerate() {
@@ -2180,9 +2197,16 @@ fn merge(
                 // or starting late.
                 let cancelled = trip.calls.iter().filter(|c| c.from_board).all(|c| c.cancelled);
                 let mut added = Vec::new();
+                // Past where its route is known (Trafikverket's announced
+                // stretch) the route names nothing to be off.
+                let (from, until) = known.get(i).copied().unwrap_or_default();
+                let known_at = |t: Option<Timestamp>| {
+                    t.is_some_and(|t| from.is_none_or(|f| f <= t) && until.is_none_or(|u| t <= u))
+                };
                 for call in &motis.calls {
                     let name = stations.get(call.station.0).and_then(|s| s.board_name.as_ref());
-                    let off_route = name.is_some_and(|n| !route.is_empty() && !route.contains(n));
+                    let off_route =
+                        known_at(call.planned()) && name.is_some_and(|n| !route.is_empty() && !route.contains(n));
                     let inside = within(span, call);
                     let unknown_inside = name.is_none() && !route.is_empty() && inside;
                     let parted = !whole
