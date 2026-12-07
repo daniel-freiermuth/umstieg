@@ -269,8 +269,35 @@ test("a card hovered previews its connection in the plot; one of its trains hove
   expect(emphasised()).toBe(1);
   await fireEvent.pointerLeave(block, { pointerType: "mouse" });
   expect(emphasised()).toBe(0);
+  // Leaving the card keeps its preview (the gap to the next card); leaving the list ends it.
   await fireEvent.pointerLeave(first, { pointerType: "mouse" });
+  expect(document.querySelectorAll("#plot > svg .overlay .strong").length).toBeGreaterThan(0);
+  await fireEvent.pointerLeave(first.parentElement ?? first, { pointerType: "mouse" });
   expect(document.querySelectorAll("#plot > svg .overlay .strong").length).toBe(0);
+});
+
+// Origin: the user's request of 7 Dec 2026, on the recorded Worms Hbf → Heidelberg Hbf plot (testdata/web/plot-worms-heidelberg.json): moving the mouse from one card to the next
+// crossed the gap between them, where the first card's pointerleave ended its
+// preview, so for a moment the whole plot was drawn unfocused.
+test("from one card to the next, the preview goes straight from the first connection to the second", async () => {
+  room = { width: 800, height: 500 };
+  await load();
+  await waitFor(() => {
+    expect(title()).toBe("58 best connections");
+  });
+  const [first, second] = rows();
+  if (!first || !second) throw new Error("nothing listed");
+  const strong = (): string[] =>
+    [...document.querySelectorAll("#plot > svg .overlay .strong")].map((e) => e.getAttribute("points") ?? "");
+  await fireEvent.pointerEnter(first, { pointerType: "mouse" });
+  const firstDrawn = strong();
+  // In the gap: the first connection still previewed, the plot still focused on it.
+  await fireEvent.pointerLeave(first, { pointerType: "mouse" });
+  expect(strong()).toEqual(firstDrawn);
+  expect(document.querySelector("#plot > svg")?.classList.contains("focus")).toBe(true);
+  await fireEvent.pointerEnter(second, { pointerType: "mouse" });
+  expect(strong().length).toBeGreaterThan(0);
+  expect(strong()).not.toEqual(firstDrawn);
 });
 
 // Origin: review — of PR #159, fixed in this commit, on the recorded Worms Hbf → Heidelberg Hbf plot (testdata/web/plot-worms-heidelberg.json): hovering a train of the selected connection set
