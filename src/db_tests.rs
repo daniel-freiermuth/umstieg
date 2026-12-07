@@ -613,7 +613,7 @@ async fn resolve_prefers_the_exact_name() {
     let fake = Arc::new(Fake::default());
     fake.on("/station/Fulda", 200, &stations_xml(&[("Fulda-Horas", "8002048"), ("Fulda", "8000115")]));
     let db = client(&fake).await;
-    let station = db.resolve("Fulda Bahnhof", None).await.unwrap().unwrap();
+    let station = db.resolve("Fulda Bahnhof", None, None).await.unwrap().unwrap();
     assert_eq!((station.eva.as_str(), station.name.as_str()), ("8000115", "Fulda"));
     assert_eq!(fake.log(), ["/station/Fulda"]);
 }
@@ -628,7 +628,7 @@ async fn resolve_falls_back_to_the_same_place_skipping_bus_stops_and_other_place
         &stations_xml(&[("Testheim ZOB", "123456"), ("Neustadt(Weinstr)Hbf", "8000276"), ("Testheim-Nord", "8000998")]),
     );
     let db = client(&fake).await;
-    let station = db.resolve("Testheim Bahnhof", None).await.unwrap().unwrap();
+    let station = db.resolve("Testheim Bahnhof", None, None).await.unwrap().unwrap();
     assert_eq!(station.eva, "8000998");
 }
 
@@ -642,7 +642,7 @@ async fn resolve_takes_the_station_the_stop_ids_eva_names_whatever_its_name() {
         &stations_xml(&[("Nykøbing F St", "8650551")]),
     );
     let db = client(&fake).await;
-    let station = db.resolve("Nykøbing F St.", Some("dk-rejseplanen_000008600551")).await.unwrap().unwrap();
+    let station = db.resolve("Nykøbing F St.", Some("dk-rejseplanen_000008600551"), None).await.unwrap().unwrap();
     assert_eq!(station.eva, "8600551");
     assert_eq!(fake.log(), ["/station/8600551"]);
 }
@@ -659,7 +659,7 @@ async fn resolve_prefers_the_station_under_another_spelling_to_a_bus_stop_named_
         &stations_xml(&[("Padborg st", "8601899")]),
     );
     let db = client(&fake).await;
-    let station = db.resolve("Padborg St.", None).await.unwrap().unwrap();
+    let station = db.resolve("Padborg St.", None, None).await.unwrap().unwrap();
     assert_eq!((station.eva.as_str(), station.name.as_str()), ("8601899", "Padborg st"));
 }
 
@@ -677,11 +677,51 @@ async fn a_later_pattern_failing_keeps_the_station_of_the_same_place_found_befor
         &stations_xml(&[("Padborg st", "8601899")]),
     );
     let db = client(&fake).await;
-    let station = db.resolve("Padborg St.", None).await.unwrap().unwrap();
+    let station = db.resolve("Padborg St.", None, None).await.unwrap().unwrap();
     assert_eq!(station.eva, "8650100", "the lookup doesn't fail for the pattern after it");
     // Not kept: once DB answers again, the next lookup finds the station.
-    let again = db.resolve("Padborg St.", None).await.unwrap().unwrap();
+    let again = db.resolve("Padborg St.", None, None).await.unwrap().unwrap();
     assert_eq!(again.eva, "8601899");
+}
+
+// Origin: recorded — Transitous, 7 Dec 2026: Entur's copy of Öresundståg
+// Göteborg → Köpenhamn on 8 Dec (trip ...ServiceJourney:121120000398364706)
+// calls at Falkenberg station, no-Entur_NSR:Quay:109089, at 56.9196° N
+// 12.5081° E with tz Europe/Berlin, so asked at DB (hunter on #167). DB's
+// answers the same day: "Falkenberg station" none, "Falkenberg" only
+// Falkenberg(Elster) 8010103. DELFI's Falkenberg stop in Bavaria
+// (de-DELFI_de:09175:4155:0:1, 48.0351° N 11.8912° E) still gets it. A
+// lookup of the name with no id nor position takes it too, as
+// stations-2.tsv here holds "Falkenberg station → Falkenberg(Elster)": the
+// stop outside Germany doesn't get that answer.
+#[tokio::test]
+async fn a_stop_outside_germany_whose_id_names_no_country_gets_no_german_station() {
+    let fake = Arc::new(Fake::default());
+    for _ in 0..2 {
+        fake.on("/station/Falkenberg%20station", 200, &stations_xml(&[]));
+    }
+    for _ in 0..3 {
+        fake.on("/station/Falkenberg", 200, &stations_xml(&[("Falkenberg(Elster)", "8010103")]));
+    }
+    let db = client(&fake).await;
+    let unplaced = db.resolve("Falkenberg station", None, None).await.unwrap();
+    assert_eq!(unplaced.map(|s| s.eva).as_deref(), Some("8010103"));
+    let swedish = db
+        .resolve("Falkenberg station", Some("no-Entur_NSR:Quay:109089"), Some((56.919_647, 12.508_104)))
+        .await
+        .unwrap();
+    assert_eq!(swedish.map(|s| s.eva), None);
+    let bavarian = db.resolve("Falkenberg", Some("de-DELFI_de:09175:4155:0:1"), Some((48.035_13, 11.891_224)));
+    assert_eq!(bavarian.await.unwrap().map(|s| s.eva).as_deref(), Some("8010103"));
+    // A new client reads them back from the station cache file, the stop
+    // outside Germany apart from the unplaced name, without asking.
+    let empty = Arc::new(Fake::default());
+    let again = client(&empty).await;
+    let unplaced = again.resolve("Falkenberg station", None, None).await.unwrap();
+    assert_eq!(unplaced.map(|s| s.eva).as_deref(), Some("8010103"));
+    let swedish = again.resolve("Falkenberg station", Some("no-Entur_NSR:Quay:109089"), Some((56.919_647, 12.508_104)));
+    assert_eq!(swedish.await.unwrap().map(|s| s.eva), None);
+    assert_eq!(empty.log(), Vec::<String>::new(), "nothing asked");
 }
 
 // Origin: review — hunter on #167: no test sent the same-place fallback a
@@ -700,7 +740,7 @@ async fn a_stop_naming_its_country_takes_a_station_of_the_same_place_there() {
         fake.on("/station/Padborg", 500, "upstream down");
     }
     let db = client(&fake).await;
-    let station = db.resolve("Padborg St.", Some("dk-rejseplanen_000008600100")).await.unwrap().unwrap();
+    let station = db.resolve("Padborg St.", Some("dk-rejseplanen_000008600100"), None).await.unwrap().unwrap();
     assert_eq!(station.eva, "8650100");
 }
 
@@ -712,9 +752,9 @@ async fn resolve_tries_patterns_in_order_starting_with_the_embedded_eva() {
     fake.on("/station/8600626", 200, &stations_xml(&[("København H", "8600626")]));
     let db = client(&fake).await;
 
-    let sued = db.resolve("Frankfurt (Main) Südbahnhof", None).await.unwrap().unwrap();
+    let sued = db.resolve("Frankfurt (Main) Südbahnhof", None, None).await.unwrap().unwrap();
     assert_eq!(sued.eva, "8002041");
-    let koebenhavn = db.resolve("København H", Some("dk-rejseplanen_000008600626")).await.unwrap().unwrap();
+    let koebenhavn = db.resolve("København H", Some("dk-rejseplanen_000008600626"), None).await.unwrap().unwrap();
     assert_eq!(koebenhavn.eva, "8600626");
 
     let log = fake.log();
@@ -737,13 +777,22 @@ async fn a_station_of_the_same_place_is_of_the_stops_country() {
     fake.on("/station/Falkenberg", 200, &stations_xml(&[("Falkenberg(Elster)", "8010103")]));
     let db = client(&fake).await;
     // A German stop of that name (no UIC number in its id) still gets it.
-    let german = db.resolve("Falkenberg", Some("de-DELFI_de:09175:4155:0:1")).await.unwrap();
+    let german = db.resolve("Falkenberg", Some("de-DELFI_de:09175:4155:0:1"), None).await.unwrap();
     assert_eq!(german.map(|s| s.eva).as_deref(), Some("8010103"));
     // The Swedish one gets none, although DB's answer for the name is known.
     for id in ["dk-rejseplanen_000007401579", "se-Trafiklab_740001579"] {
-        let swedish = db.resolve("Falkenberg", Some(id)).await.unwrap();
+        let swedish = db.resolve("Falkenberg", Some(id), None).await.unwrap();
         assert_eq!(swedish.map(|s| s.eva), None, "{id}");
     }
+    // A new client reads the answers back from the station cache file, each
+    // under its own country, without asking (hunter on #168).
+    let empty = Arc::new(Fake::default());
+    let again = client(&empty).await;
+    let german = again.resolve("Falkenberg", Some("de-DELFI_de:09175:4155:0:1"), None).await.unwrap();
+    assert_eq!(german.map(|s| s.eva).as_deref(), Some("8010103"));
+    let swedish = again.resolve("Falkenberg", Some("dk-rejseplanen_000007401579"), None).await.unwrap();
+    assert_eq!(swedish.map(|s| s.eva), None);
+    assert_eq!(empty.log(), Vec::<String>::new(), "nothing asked");
 }
 
 // Origin: feature — disk cache of lookups, aac781a; data invented
@@ -752,19 +801,19 @@ async fn resolve_caches_hits_and_misses_on_disk() {
     let fake = Arc::new(Fake::default());
     fake.on("/station/Cacheort", 200, &stations_xml(&[("Cacheort", "8000901")]));
     let db = client(&fake).await;
-    assert_eq!(db.resolve("Cacheort", None).await.unwrap().map(|s| s.eva), Some("8000901".to_owned()));
-    assert!(db.resolve("Nirgendwo Bahnhof", None).await.unwrap().is_none());
+    assert_eq!(db.resolve("Cacheort", None, None).await.unwrap().map(|s| s.eva), Some("8000901".to_owned()));
+    assert!(db.resolve("Nirgendwo Bahnhof", None, None).await.unwrap().is_none());
     let asked = fake.log().len();
     assert_eq!(asked, 3, "Cacheort, then both patterns of Nirgendwo");
-    assert!(db.resolve("Nirgendwo Bahnhof", None).await.unwrap().is_none());
+    assert!(db.resolve("Nirgendwo Bahnhof", None, None).await.unwrap().is_none());
     assert_eq!(fake.log().len(), asked, "known in memory");
 
     // A new client reads them back from the station cache file.
     let empty = Arc::new(Fake::default());
     let again = client(&empty).await;
-    let hit = again.resolve("Cacheort", None).await.unwrap().unwrap();
+    let hit = again.resolve("Cacheort", None, None).await.unwrap().unwrap();
     assert_eq!((hit.eva.as_str(), hit.name.as_str()), ("8000901", "Cacheort"));
-    assert!(again.resolve("Nirgendwo Bahnhof", None).await.unwrap().is_none());
+    assert!(again.resolve("Nirgendwo Bahnhof", None, None).await.unwrap().is_none());
     assert_eq!(empty.log(), Vec::<String>::new(), "nothing asked");
     assert_eq!(again.request_count(), 0);
 }
@@ -778,10 +827,10 @@ async fn failed_lookups_are_not_cached() {
         .on("/station/Pannenstadt", 500, "upstream down")
         .on("/station/Pannenstadt", 200, &stations_xml(&[("Pannenstadt", "8000902")]));
     let db = client(&fake).await;
-    let error = db.resolve("Pannenstadt", None).await.unwrap_err();
+    let error = db.resolve("Pannenstadt", None, None).await.unwrap_err();
     assert!(format!("{error:#}").contains("500"), "{error:#}");
     assert_eq!(fake.log().len(), MAX_ATTEMPTS as usize, "5xx is retried");
-    assert_eq!(db.resolve("Pannenstadt", None).await.unwrap().map(|s| s.eva), Some("8000902".to_owned()));
+    assert_eq!(db.resolve("Pannenstadt", None, None).await.unwrap().map(|s| s.eva), Some("8000902".to_owned()));
 }
 
 // Origin: feature — 429 retry, aac781a; data invented
@@ -990,7 +1039,7 @@ async fn an_unwritable_cache_still_answers() {
         .on("/fchg/8000913", 200, "<timetable/>");
     let mut db = client(&fake).await;
     db.cache_dir = Some(blocked);
-    let station = db.resolve("Schreibschutz", None).await.unwrap().unwrap();
+    let station = db.resolve("Schreibschutz", None, None).await.unwrap().unwrap();
     assert_eq!(station.eva, "8000913");
     let (visits, _) = db.visits("8000913", &[at("06:00")], &|_, _| {}).await.unwrap();
     assert_eq!(visits.len(), 6);
@@ -1013,7 +1062,7 @@ async fn concurrent_lookups_leave_one_intact_cache_line_each() {
         .zip(clients.iter().cycle())
         .map(|(name, db)| {
             let (db, name) = (db.clone(), name.clone());
-            tokio::spawn(async move { db.resolve(&name, None).await })
+            tokio::spawn(async move { db.resolve(&name, None, None).await })
         })
         .collect();
     for lookup in lookups {

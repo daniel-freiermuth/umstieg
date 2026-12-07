@@ -605,7 +605,7 @@ pub async fn build(
     let mut resolved: HashMap<String, db::Station> = HashMap::new();
     if let Some(db) = db {
         let places = db_places(itineraries, origin, destination);
-        let lookups = places.iter().map(|(name, id)| async move { (*name, db.resolve(name, *id).await) });
+        let lookups = places.iter().map(|(name, (id, at))| async move { (*name, db.resolve(name, *id, *at).await) });
         for (name, result) in join_all(lookups).await {
             match result {
                 Ok(Some(station)) => {
@@ -673,20 +673,23 @@ pub async fn build(
     }
 }
 
+/// A stop's id and position, as MOTIS gives them.
+type PlaceOf<'a> = (Option<&'a str>, Option<(f64, f64)>);
+
 /// Every German rail station MOTIS mentions (no time zone or DB's), by name
-/// with its stop id: these are looked up as DB stations.
+/// with its stop id and position: these are looked up as DB stations.
 fn db_places<'a>(
     itineraries: &'a [Itinerary],
     origin: &'a Stop,
     destination: &'a Stop,
-) -> HashMap<&'a str, Option<&'a str>> {
-    let mut places: HashMap<&str, Option<&str>> = HashMap::new();
-    places.insert(&origin.name, Some(&origin.id));
-    places.insert(&destination.name, Some(&destination.id));
+) -> HashMap<&'a str, PlaceOf<'a>> {
+    let mut places: HashMap<&str, PlaceOf<'_>> = HashMap::new();
+    places.insert(&origin.name, (Some(&origin.id), origin.position));
+    places.insert(&destination.name, (Some(&destination.id), destination.position));
     for leg in itineraries.iter().flat_map(|i| &i.legs).filter(|l| l.class().is_some()) {
         for p in leg_places(leg) {
             if p.tz.as_deref().is_none_or(|tz| tz == DB_TIME_ZONE) {
-                places.insert(&p.name, p.stop_id.as_deref());
+                places.insert(&p.name, (p.stop_id.as_deref(), p.lat.zip(p.lon)));
             }
         }
     }
@@ -1120,7 +1123,7 @@ async fn fetch_boards(
     // unify, and trains there can be looked up. A stop MOTIS lacks is no error;
     // failing to ask is, as the station then has no position or id.
     let lookups = between.iter().map(|(name, _)| async move {
-        let station = db.resolve(name, None).await;
+        let station = db.resolve(name, None, None).await;
         let stop = motis.find_stop(name).await.map(|(stop, _)| stop.filter(|s| db::same_place(&s.name, name)));
         (station, stop)
     });

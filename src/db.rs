@@ -351,18 +351,33 @@ impl Db {
         }
     }
 
-    /// Map a station known by name (and maybe a foreign stop id) to a DB station.
-    pub async fn resolve(&self, name: &str, stop_id: Option<&str>) -> Result<Option<Station>> {
+    /// Map a station known by name (and maybe a foreign stop id and its
+    /// position) to a DB station.
+    pub async fn resolve(
+        &self,
+        name: &str,
+        stop_id: Option<&str>,
+        position: Option<(f64, f64)>,
+    ) -> Result<Option<Station>> {
         // A station of the same place must be of the stop's country, as its
         // id's UIC number names it: DB's only Falkenberg is Falkenberg(Elster)
         // (8010103), not Rejseplanen's Swedish one (dk-rejseplanen_000007401579).
         // DB numbers foreign stations by their country's code too (Padborg
         // 8601899). By name, DB may number a station across a border
-        // otherwise, so the name's matches stand.
+        // otherwise, so the name's matches stand. An id naming no country
+        // (Entur's no-Entur_NSR:Quay:109089, Falkenberg station) still rules
+        // out German stations if the stop lies outside Germany.
         let country = stop_id.and_then(country);
-        let of_country = |s: &&Station| country.as_ref().is_none_or(|c| s.eva.starts_with(c.as_str()));
+        let abroad = country.is_none() && position.is_some_and(|p| !near_germany(p));
+        let of_country = |s: &&Station| {
+            country.as_ref().map_or_else(|| !(abroad && s.eva.starts_with(GERMANY)), |c| s.eva.starts_with(c.as_str()))
+        };
         // A same-place station of one country is none of another's.
-        let cache_key = country.as_ref().map_or_else(|| name.to_owned(), |c| format!("{name} [{c}]"));
+        let cache_key = match (&country, abroad) {
+            (Some(c), _) => format!("{name} [{c}]"),
+            (None, true) => format!("{name} [not {GERMANY}]"),
+            (None, false) => name.to_owned(),
+        };
         if let Some(hit) = lock(&self.stations).get(&cache_key) {
             return Ok(hit.clone());
         }
@@ -789,6 +804,16 @@ fn country(stop_id: &str) -> Option<String> {
         .map(str::to_owned)
         .or_else(|| uic(stop_id))
         .and_then(|n| n.get(..2).map(str::to_owned))
+}
+
+/// UIC's country code for Germany, DB's own stations' numbers.
+const GERMANY: &str = "80";
+
+/// Whether a position (latitude, longitude) lies within the box around
+/// Germany (47.27–55.06° N, 5.87–15.04° E). Outside, a stop is no German
+/// station: Falkenberg station (Sweden) is at 56.92° N.
+fn near_germany((lat, lon): (f64, f64)) -> bool {
+    (47.27..=55.06).contains(&lat) && (5.87..=15.04).contains(&lon)
 }
 
 fn urlencode(s: &str) -> String {
