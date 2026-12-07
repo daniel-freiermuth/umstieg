@@ -5159,3 +5159,44 @@ fn with_db_or_trafikverket_rail_rides_on_another_lines_run_stay_apart() {
     }
     assert!(merged.is_empty(), "{merged:#?}");
 }
+
+// Origin: recorded — Göteborg C → Malmö C, 21 Dec 2026 (Transitous's plan,
+// recorded 6 Dec 2026), and DB's answers to every station lookup a search of
+// it makes (recorded 7 Dec 2026): of the Swedish stops Rejseplanen's and
+// Trafiklab's feeds give the time zone Europe/Berlin, only Falkenberg
+// (Rejseplanen's) matches a station of DB's, Falkenberg(Elster), 8010103. DB
+// numbers its Swedish stations 74xxxxx, which aren't rail EVA numbers here.
+#[tokio::test]
+async fn no_swedish_stop_of_a_search_gets_a_german_station() {
+    let plan: serde_json::Value =
+        serde_json::from_str(include_str!("../testdata/motis/plan_goteborg_malmo_20261221.json")).unwrap();
+    let itineraries: Vec<Itinerary> = serde_json::from_value(plan["itineraries"].clone()).unwrap();
+    let end = |p: &serde_json::Value| Stop {
+        id: p["stopId"].as_str().unwrap().to_owned(),
+        name: p["name"].as_str().unwrap().to_owned(),
+        position: None,
+    };
+    let (from, to) = (end(&plan["from"]), end(&plan["to"]));
+    let answers: HashMap<String, String> =
+        serde_json::from_str(include_str!("../testdata/db/stations_goteborg_malmo_20261221.json")).unwrap();
+    let base =
+        crate::testkit::serve(axum::Router::new().fallback(move |uri: axum::http::Uri| {
+            let answer = answers.get(uri.path()).cloned();
+            async move {
+                answer.map_or((axum::http::StatusCode::NOT_FOUND, String::new()), |a| (axum::http::StatusCode::OK, a))
+            }
+        }))
+        .await;
+    let credentials = crate::db::Credentials { client_id: "id".to_owned(), api_key: "key".to_owned() };
+    let db = crate::db::Db::new(&base, credentials, "t").unwrap();
+    let mut places: Vec<_> = db_places(&itineraries, &from, &to).into_iter().collect();
+    places.sort_unstable();
+    assert!(places.contains(&("Falkenberg", Some("dk-rejseplanen_000007401579"))));
+    let mut wrong = Vec::new();
+    for (name, id) in places {
+        if let Some(station) = db.resolve(name, id).await.unwrap() {
+            wrong.push(format!("{name} ({id:?}): {} {}", station.name, station.eva));
+        }
+    }
+    assert_eq!(wrong, Vec::<String>::new());
+}

@@ -353,7 +353,17 @@ impl Db {
 
     /// Map a station known by name (and maybe a foreign stop id) to a DB station.
     pub async fn resolve(&self, name: &str, stop_id: Option<&str>) -> Result<Option<Station>> {
-        if let Some(hit) = lock(&self.stations).get(name) {
+        // A station of the same place must be of the stop's country, as its
+        // id's UIC number names it: DB's only Falkenberg is Falkenberg(Elster)
+        // (8010103), not Rejseplanen's Swedish one (dk-rejseplanen_000007401579).
+        // DB numbers foreign stations by their country's code too (Padborg
+        // 8601899). By name, DB may number a station across a border
+        // otherwise, so the name's matches stand.
+        let country = stop_id.and_then(country);
+        let of_country = |s: &&Station| country.as_ref().is_none_or(|c| s.eva.starts_with(c.as_str()));
+        // A same-place station of one country is none of another's.
+        let cache_key = country.as_ref().map_or_else(|| name.to_owned(), |c| format!("{name} [{c}]"));
+        if let Some(hit) = lock(&self.stations).get(&cache_key) {
             return Ok(hit.clone());
         }
         let key = station_key(name);
@@ -391,11 +401,11 @@ impl Db {
                 break;
             }
             if same_place_only.is_none() {
-                same_place_only = candidates.iter().find(|s| same_place(&s.name, name)).cloned();
+                same_place_only = candidates.iter().filter(of_country).find(|s| same_place(&s.name, name)).cloned();
             }
         }
         let found = found.or(same_place_only);
-        lock(&self.stations).insert(name.to_owned(), found.clone());
+        lock(&self.stations).insert(cache_key.clone(), found.clone());
         if let Some(dir) = &self.cache_dir {
             let append = || -> Result<()> {
                 use std::io::Write;
@@ -408,7 +418,7 @@ impl Db {
                     .with_context(|| format!("opening {}", path.display()))?;
                 let (eva, db_name) = found.as_ref().map_or(("", ""), |s| (s.eva.as_str(), s.name.as_str()));
                 // One write per line: appends of concurrent searches don't interleave.
-                file.write_all(format!("{name}\t{eva}\t{db_name}\n").as_bytes())
+                file.write_all(format!("{cache_key}\t{eva}\t{db_name}\n").as_bytes())
                     .with_context(|| format!("writing {}", path.display()))
             };
             if let Err(e) = append() {
@@ -759,8 +769,26 @@ pub fn same_place(db_name: &str, place_name: &str) -> bool {
 
 /// German and many European stop ids end in the 7-digit UIC/EVA number (80xxxxx, 86xxxxx, …).
 fn embedded_eva(stop_id: &str) -> Option<String> {
-    let digits: String = stop_id.rsplit(|c: char| !c.is_ascii_digit()).next()?.trim_start_matches('0').to_owned();
-    (digits.len() == 7 && digits.starts_with('8')).then_some(digits)
+    uic(stop_id).filter(|n| n.starts_with('8'))
+}
+
+/// The 7-digit UIC number a stop id ends in, its first two digits the
+/// country's code: Rejseplanen's Falkenberg is dk-rejseplanen_000007401579.
+fn uic(stop_id: &str) -> Option<String> {
+    let digits = stop_id.rsplit(|c: char| !c.is_ascii_digit()).next()?.trim_start_matches('0');
+    (digits.len() == 7).then(|| digits.to_owned())
+}
+
+/// The country code (UIC's first two digits) a stop id names: by its UIC
+/// number, or the start of Trafiklab's id, which is its UIC code padded to 9
+/// digits (Falkenberg se-Trafiklab_740001579, Kolding st
+/// se-Trafiklab_860000083; every Trafiklab stop seen is numbered so).
+fn country(stop_id: &str) -> Option<String> {
+    stop_id
+        .strip_prefix("se-Trafiklab_")
+        .map(str::to_owned)
+        .or_else(|| uic(stop_id))
+        .and_then(|n| n.get(..2).map(str::to_owned))
 }
 
 fn urlencode(s: &str) -> String {

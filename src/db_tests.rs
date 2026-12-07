@@ -684,6 +684,26 @@ async fn a_later_pattern_failing_keeps_the_station_of_the_same_place_found_befor
     assert_eq!(again.eva, "8601899");
 }
 
+// Origin: review — hunter on #167: no test sent the same-place fallback a
+// stop whose id names a country. Data real but the failure: DB's answers (7
+// Dec 2026) for 8600100 (none), "Padborg St." (only the bus stop "Padborg
+// St. (togbus)", 8650100) and Rejseplanen's id for Padborg St.
+// (dk-rejseplanen_000008600100, its LocMatch the same day); "Padborg"
+// failing is invented, as above, so the fallback is all there is. A Danish
+// stop takes a Danish station of the same place.
+#[tokio::test]
+async fn a_stop_naming_its_country_takes_a_station_of_the_same_place_there() {
+    let fake = Arc::new(Fake::default());
+    fake.on("/station/8600100", 200, &stations_xml(&[]));
+    fake.on("/station/Padborg%20St.", 200, &stations_xml(&[("Padborg St. (togbus)", "8650100")]));
+    for _ in 0..MAX_ATTEMPTS {
+        fake.on("/station/Padborg", 500, "upstream down");
+    }
+    let db = client(&fake).await;
+    let station = db.resolve("Padborg St.", Some("dk-rejseplanen_000008600100")).await.unwrap().unwrap();
+    assert_eq!(station.eva, "8650100");
+}
+
 // Origin: feature — resolve pattern order, aac781a; data invented
 #[tokio::test]
 async fn resolve_tries_patterns_in_order_starting_with_the_embedded_eva() {
@@ -702,6 +722,28 @@ async fn resolve_tries_patterns_in_order_starting_with_the_embedded_eva() {
     assert_eq!(sued_requests, ["/station/Frankfurt(Main)S%C3%BCd"], "stops at the first pattern that finds it");
     assert!(log.contains(&"/station/Frankfurt(M)%20S%C3%BCd".to_owned()));
     assert_eq!(log.last().map(String::as_str), Some("/station/8600626"), "the EVA alone is enough");
+}
+
+// Origin: recorded — Göteborg C → Bad Dürkheim, 21 Dec 2026, searched 7 Dec
+// 2026: Transitous's copy of Öresundståg 1043 from Rejseplanen's feed calls
+// at Falkenberg (dk-rejseplanen_000007401579, tz Europe/Berlin, so asked at
+// DB), which got DB's Falkenberg(Elster). DB's station search for
+// "Falkenberg" (7 Dec 2026) finds only that one, 8010103. Trafiklab's id for
+// the same station (Transitous's geocoder, 7 Dec) is se-Trafiklab_740001579
+// (hunter on #167).
+#[tokio::test]
+async fn a_station_of_the_same_place_is_of_the_stops_country() {
+    let fake = Arc::new(Fake::default());
+    fake.on("/station/Falkenberg", 200, &stations_xml(&[("Falkenberg(Elster)", "8010103")]));
+    let db = client(&fake).await;
+    // A German stop of that name (no UIC number in its id) still gets it.
+    let german = db.resolve("Falkenberg", Some("de-DELFI_de:09175:4155:0:1")).await.unwrap();
+    assert_eq!(german.map(|s| s.eva).as_deref(), Some("8010103"));
+    // The Swedish one gets none, although DB's answer for the name is known.
+    for id in ["dk-rejseplanen_000007401579", "se-Trafiklab_740001579"] {
+        let swedish = db.resolve("Falkenberg", Some(id)).await.unwrap();
+        assert_eq!(swedish.map(|s| s.eva), None, "{id}");
+    }
 }
 
 // Origin: feature — disk cache of lookups, aac781a; data invented
