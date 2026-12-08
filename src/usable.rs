@@ -41,6 +41,19 @@ pub struct Usable {
     pub walks: Vec<Walk>,
 }
 
+impl Usable {
+    /// Taken apart again, to join with more pieces: each run's stretches,
+    /// ridden through between them.
+    pub fn pieces(self) -> Pieces {
+        let mut out = Pieces { waits: self.waits, walks: self.walks, ..Pieces::default() };
+        for run in self.rides {
+            out.stretches.extend((run.from.0..run.to.0).map(|k| (run.trip, CallIdx(k))));
+            out.through.extend((run.from.0.saturating_add(1)..run.to.0).map(|k| (run.trip, CallIdx(k))));
+        }
+        out
+    }
+}
+
 /// What connections use, piece by piece, before it is joined up.
 #[derive(Debug, Default, Clone)]
 pub struct Pieces {

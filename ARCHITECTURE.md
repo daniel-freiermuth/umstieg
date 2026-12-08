@@ -273,6 +273,28 @@ cancelled stop and back there for a change sets the box's end
 IC 4, the earliest arrival never passing a station twice, is over an hour
 later and isn't drawn).
 
+**Dead ends are not drawn** (`dead_ends.rs`). The network the search and
+the fallbacks found is taken as a graph of stations and split at its cut
+stations; what hangs off one station and holds neither origin nor
+destination goes. Every connection into such a part comes back out through
+that station, so waiting there instead beats it on all four criteria, in
+the same box; a missed change in it is a missed change there, later. The
+rule needs no time and runs once on the finished network, so the passes
+and McRAPTOR keep no path rules. Where the train in may not be left at
+that station, or the train out not boarded there (cancelled, or a
+restriction, which the page may or may not respect), waiting there is no
+way and the part stays. A train running on into a dead end is drawn up to
+its station; one running out into it and back through that station is
+ridden through and stays whole. What is left only towards the origin but
+entered from the way on is no dead end: a fallback may go back to start
+again (Snälltåget 30 from Mölndal to Gamlestaden and Trollhättan, then back
+to Göteborg C, on Göteborg C → Bad Dürkheim, 21 Dec 2026); telling a
+pointless way back from a useful one needs the times. It
+is no "no station twice" rule: a loop through stations on the way (Köln
+Hbf → Messe/Deutz and back) stays, since telling those is a search over
+paths McRAPTOR can't do (measured on 8 Dec 2026 searches: up to a quarter
+of the pieces, against 0–22 % the dead ends take).
+
 **The rules that remain:**
 
 - Never back to the origin: no train is ridden to it, no walk ends there
