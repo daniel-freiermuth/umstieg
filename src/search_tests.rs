@@ -681,3 +681,75 @@ fn the_drawn_network_holds_the_fallbacks_too() {
     let drawn = super::drawn(&net, pieces, SignedDuration::from_mins(5), SignedDuration::from_hours(1)).unwrap();
     assert_eq!(drawn.rides.iter().map(|r| r.trip).collect::<Vec<TripIdx>>(), [re1, re2, re3]);
 }
+
+// Origin: review finding (hunter on #170): fallbacks were searched for the
+// changes inside a dead end, so what they use beyond it stayed drawn once the
+// dead end went (a wait fed by a train no longer drawn, a train no change the
+// page offers needs); data invented, the reviewer's network after Göteborg C
+// → Hamburg Hbf (8 Dec 2026): out to Alingsås from Herrljunga and back.
+// The point: a dead end's changes get no fallbacks drawn.
+#[test]
+fn the_changes_in_a_dead_end_get_no_fallbacks() {
+    let mut b = Builder::new();
+    b.trip("RE 1", &[("Göteborg C", "", "08:00"), ("Herrljunga", "08:40", "")]);
+    b.trip("ICE 2", &[("Herrljunga", "", "09:30"), ("Hamburg", "14:00", "")]);
+    b.trip("VT 3", &[("Herrljunga", "", "08:45"), ("Alingsås", "09:00", "")]);
+    b.trip("VT 4", &[("Alingsås", "", "09:05"), ("Herrljunga", "09:20", "")]);
+    b.trip("VT 5", &[("Alingsås", "", "11:25"), ("Herrljunga", "11:40", "")]);
+    for (label, leaves, arrives) in [
+        ("ICE 11", "10:00", "14:30"),
+        ("ICE 12", "11:30", "16:00"),
+        ("ICE 13", "12:30", "17:00"),
+        ("ICE 14", "13:30", "18:00"),
+    ] {
+        b.trip(label, &[("Herrljunga", "", leaves), ("Hamburg", arrives, "")]);
+    }
+    let tt = b.build("Göteborg C", "Hamburg");
+    let limits = Limits {
+        origin: tt.origin,
+        at: At::Departure(at("08:00")),
+        extra: SignedDuration::from_hours(1),
+        missed_by: SignedDuration::from_mins(5),
+    };
+    let net = Network::new(&tt).unwrap();
+    let found = reach::connections(&net, &limits).unwrap().unwrap();
+    let drawn = testkit::drawn(&tt, &super::drawn(&net, found.pieces, limits.missed_by, limits.extra).unwrap());
+    assert!(!drawn.iter().any(|d| d.starts_with("ICE 14") || d.starts_with("wait Herrljunga 11:40")), "{drawn:?}");
+}
+
+// Origin: review finding (hunter on #170): the drawing was pruned on the
+// connections and their fallbacks together, where a fallback riding back
+// through a dead end (VT 6 Herrljunga → Alingsås → Göteborg C) joined it to
+// the way on, so the dead end's own trains and wait were drawn again while
+// its change had no fallbacks drawn: the page, for the missed VT 5, found
+// only VT 6 → RE 7 instead of Bus 8 → RE 9. Data invented, the reviewer's
+// network after Göteborg C → Hamburg Hbf (8 Dec 2026).
+// The point: the connections' dead end stays out.
+#[test]
+fn a_fallback_through_a_dead_end_does_not_bring_it_back() {
+    let mut b = Builder::new();
+    b.trip("RE 1", &[("Göteborg C", "", "08:00"), ("Herrljunga", "08:40", "")]);
+    b.trip("ICE 2", &[("Herrljunga", "", "09:30"), ("Hamburg", "14:00", "")]);
+    b.trip("ICE 11", &[("Herrljunga", "", "10:00"), ("Hamburg", "14:30", "")]);
+    b.trip("VT 3", &[("Herrljunga", "", "08:45"), ("Alingsås", "09:00", "")]);
+    b.trip("VT 4", &[("Alingsås", "", "09:05"), ("Herrljunga", "09:20", "")]);
+    b.trip("VT 5", &[("Alingsås", "", "09:30"), ("Herrljunga", "09:45", "")]);
+    b.trip("VT 6", &[("Herrljunga", "", "09:35"), ("Alingsås", "09:50", "09:51"), ("Göteborg C", "10:20", "")]);
+    b.trip("RE 7", &[("Göteborg C", "", "10:40"), ("Hamburg", "15:20", "")]);
+    b.trip("Bus 8", &[("Alingsås", "", "09:40"), ("Göteborg C", "09:58", "")]);
+    b.trip("RE 9", &[("Göteborg C", "", "10:05"), ("Hamburg", "15:10", "")]);
+    let tt = b.build("Göteborg C", "Hamburg");
+    let limits = Limits {
+        origin: tt.origin,
+        at: At::Departure(at("08:00")),
+        extra: SignedDuration::from_hours(1),
+        missed_by: SignedDuration::from_mins(5),
+    };
+    let net = Network::new(&tt).unwrap();
+    let found = reach::connections(&net, &limits).unwrap().unwrap();
+    let drawn = testkit::drawn(&tt, &super::drawn(&net, found.pieces, limits.missed_by, limits.extra).unwrap());
+    assert!(
+        !drawn.iter().any(|d| d.starts_with("VT 3") || d.starts_with("VT 5") || d.starts_with("wait Alingsås")),
+        "{drawn:?}"
+    );
+}

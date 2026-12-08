@@ -4,6 +4,25 @@ What changed and why, newest first. How things work now is in
 [ARCHITECTURE.md](ARCHITECTURE.md); this file keeps what they replaced and
 what that cost. Numbers are as measured at the time.
 
+## Unreleased: dead ends aren't drawn
+
+December 2026.
+
+### Before
+
+- Everything on a connection within the limits or on a change's fallback
+  was drawn, also what only led out from a station and back to it. On
+  Göteborg C → Hamburg Hbf (8 Dec 2026), 103 of 475 pieces were Västtågen
+  and SJ Regional runs from Göteborg C out to Alingsås, Älvängen or
+  Vänersborg and back, and the waits there.
+
+### Now
+
+- What hangs off a single station of the network and holds neither origin
+  nor destination isn't drawn: no connection gains anything going there and
+  back. German searches lose 0–2 % of their pieces (none on the recorded
+  plots), Göteborg C → Hamburg Hbf 22 %.
+
 ## Unreleased: zooming and panning move the drawing
 
 December 2026.

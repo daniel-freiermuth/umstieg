@@ -19,7 +19,7 @@ use crate::sketch::{self, Sketch};
 use crate::text::{clock, clock_from, duration, moment};
 use crate::trafikverket::{self, Trafikverket};
 use crate::usable::{Pieces, Usable};
-use crate::{checked, complete, db, efa, fallback, plot, rough, timetable, zone};
+use crate::{checked, complete, db, dead_ends, efa, fallback, plot, rough, timetable, zone};
 
 /// Upper limit of the options in minutes (`--min-transfer`, `--missed-by`):
 /// a week, far beyond any search the timetable covers.
@@ -433,12 +433,18 @@ async fn searched(
 
 /// What the connections use, and also what the fallbacks of every change on
 /// them use, drawn: so the page finds the fallbacks of connections it finds
-/// itself.
+/// itself. Without the dead ends ([`dead_ends`]): no connection gains
+/// anything going into one, so their changes get no fallbacks either (what
+/// those use beyond the dead end, no change the page offers would). The
+/// connections' dead ends stay out also where a fallback joins them to the
+/// way on (riding back through one): drawn, their changes would lack the
+/// fallbacks the page then finds itself.
 fn drawn(net: &Network<'_>, pieces: Pieces, missed_by: SignedDuration, extra: SignedDuration) -> Result<Usable> {
-    let fallbacks = fallback::drawn(net, &pieces.clone().usable(), missed_by, extra)?;
-    let mut all = pieces;
+    let main = dead_ends::pruned(net.tt, pieces.usable())?;
+    let fallbacks = fallback::drawn(net, &main, missed_by, extra)?;
+    let mut all = main.pieces();
     all.extend(fallbacks);
-    Ok(all.usable())
+    dead_ends::pruned(net.tt, all.usable())
 }
 
 /// Often there is a connection, only outside the time and corridor searched
