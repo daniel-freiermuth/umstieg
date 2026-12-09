@@ -2037,10 +2037,11 @@ fn join_coupled(trips: impl IntoIterator<Item = Fed>) -> Joined {
 /// station's board lists other trains of that class for the hour. Copies no
 /// board or fed train takes become one, EFA's times winning: by number, and
 /// unless `planners_only` also by the same times at two stations; two trips
-/// of one source never do. With `planners_only` (no DB or Trafikverket
-/// asked) such a copy is merged only if none of its stops, nor either half
-/// of one, is lost; a copy a board train (Rejseplanen's) takes still goes in
-/// by the board rules.
+/// of one source never do, nor a copy losing a half of a call where a feed's
+/// ride ends or starts. With `planners_only` (no DB or Trafikverket asked)
+/// such a copy is merged only if none of its stops, nor either half of one,
+/// is lost; a copy a board train (Rejseplanen's) takes still goes in by the
+/// board rules.
 #[expect(clippy::too_many_lines, reason = "the merge rules read best in one place, in order")]
 fn merge(
     stations: &[Station],
@@ -2174,7 +2175,8 @@ fn merge(
                 } else {
                     named_alike(base, &motis) || (rail && same_times(base, &motis))
                 };
-                same && one_run(base, &motis)
+                // Into a planner's trip, as by number: not losing a hub's half.
+                same && one_run(base, &motis) && keeps_halves(base, &motis)
             };
             shared
                 .into_iter()
@@ -2199,7 +2201,10 @@ fn merge(
         // its line, that takes it whole (`absorbs`), and the shared-times rule
         // is off. With a board or fed train, a copy goes in as one run
         // (`one_run`): SL's pendeltåg and GB's split portions share a number;
-        // `anchored` drops the stops it adds where the copies disagree.
+        // `anchored` drops the stops it adds where the copies disagree. EFA's
+        // times win there, but a copy disagreeing where the base's ride ends
+        // or starts (`keeps_halves`) stays apart: merged, the hub's other
+        // half and every stop beyond it would go.
         let same_run = || {
             let fits = |&i: &usize| {
                 let Some(base) = trips.get(i).filter(|_| !same_source(&sources, i)) else { return false };
@@ -2221,7 +2226,7 @@ fn merge(
                 met && if alone {
                     absorbs(base, &motis) && (rail || in_step(base, &motis))
                 } else {
-                    one_run(base, &motis)
+                    one_run(base, &motis) && keeps_halves(base, &motis)
                 }
             };
             let of_line = || motis.class.is_none().then(|| feed_by_line.get(line(&motis.label))).flatten();
@@ -2328,9 +2333,9 @@ fn merge(
                         // stands: no recorded copies from two sources disagree.
                         base.access.board = base.access.board.or(call.access.board);
                         base.access.alight = base.access.alight.or(call.access.alight);
-                        // Where the base's ride ends or starts, the copy passing
-                        // through gives the half it lacks (`absorbs` checked they agree).
-                        if alone {
+                        // Where a feed's ride ends or starts, the copy passing
+                        // through gives the half it lacks if they agree there.
+                        if from_feed && agree(call, base) {
                             base.arrival = base.arrival.or(call.arrival);
                             base.departure = base.departure.or(call.departure);
                         }
@@ -2474,22 +2479,24 @@ fn anchored(anchors: &[(Timestamp, bool)], t: Option<Timestamp>) -> bool {
 
 /// Whether `other`, a copy of the planners' train `base`, merges into it
 /// losing nothing: they are of `one_run`, a stop `base` lacks is anchored,
-/// and where `base` lacks a half of a call `other` has (its ride ends or
-/// starts there), they agree.
+/// and `keeps_halves`.
 fn absorbs(base: &Trip, other: &Trip) -> bool {
-    if !one_run(base, other) {
+    if !one_run(base, other) || !keeps_halves(base, other) {
         return false;
     }
     let anchors = anchors_of(base, &other.calls);
+    other.calls.iter().all(|c| base.call_at(c.station).is_some() || anchored(&anchors, c.planned()))
+}
+
+/// Whether, where `base` lacks a half of a call `other` has (its ride ends or
+/// starts there), the copies agree.
+fn keeps_halves(base: &Trip, other: &Trip) -> bool {
     other.calls.iter().all(|c| {
-        base.call_at(c.station).map_or_else(
-            || anchored(&anchors, c.planned()),
-            |b| {
-                let lacks =
-                    (c.arrival.is_some() && b.arrival.is_none()) || (c.departure.is_some() && b.departure.is_none());
-                !lacks || agree(c, b)
-            },
-        )
+        base.call_at(c.station).is_none_or(|b| {
+            let lacks =
+                (c.arrival.is_some() && b.arrival.is_none()) || (c.departure.is_some() && b.departure.is_none());
+            !lacks || agree(c, b)
+        })
     })
 }
 
