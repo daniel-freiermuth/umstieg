@@ -2163,6 +2163,49 @@ fn coupled_db_runs_splitting_past_the_boards_dont_take_each_others_copies() {
     }
 }
 
+// Origin: review — hunter's review of PR #172 (a coupled portion took the other portion's departure where they part); data invented, after the coupled ICE 774 and ICE 2808 of the tests above: no recording has coupled portions parting at a station without a board where a planner's ride ends. The point: each portion keeps its own departure there, whichever trip ids sort first.
+#[test]
+fn coupled_portions_parting_where_a_planners_ride_ends_each_take_their_own_departure() {
+    // Boards at A and B, where ICE 774 and ICE 2808 run coupled; they part at
+    // P, unboarded: 774 leaves at 10:03 for C, 2808 at 10:08 for E. EFA's ride
+    // on 2808 ends at P; Transitous's copies pass it, each with its departure.
+    let stations: Vec<Station> = [("A", Some("A")), ("B", Some("B")), ("P", None), ("C", None), ("E", None)]
+        .iter()
+        .map(|&(n, b)| station(n, b))
+        .collect();
+    let stops: &Stops<'_> = &[(0, "", "08:00"), (1, "09:00", "09:02")];
+    let portion = |id, label, to: &str| {
+        path_after(path_after(run(id, label, Some(LongDistance), stops), 0, &["B", "P", to]), 1, &["P", to])
+    };
+    let copy = |label, departs, to| {
+        motis_trip(
+            label,
+            Some(LongDistance),
+            &[(0, "", "08:00"), (1, "09:00", "09:02"), (2, "10:00", departs), (to, "11:00", "")],
+        )
+    };
+    let efa = motis_trip("ICE 2808", Some(LongDistance), &[(1, "", "09:02"), (2, "10:00", "")]);
+    for (id_774, id_2808) in [("1-774", "2-2808"), ("2-774", "1-2808")] {
+        for (m774, m2808) in [("m1-774", "m2-2808"), ("m2-774", "m1-2808")] {
+            let visits = portion(id_774, "ICE 774", "C").into_iter().chain(portion(id_2808, "ICE 2808", "E"));
+            let motis = raw(vec![
+                ("efa:x:2808:20261024", efa.clone()),
+                (m774, copy("ICE 774", "10:03", 3)),
+                (m2808, copy("ICE 2808", "10:08", 4)),
+            ]);
+            let trips = merge(&stations, &boards(visits), motis, Vec::new(), false);
+            let departs = |number: u32| -> Vec<Option<Timestamp>> {
+                let at_p =
+                    trips.iter().filter(|t| t.numbers.contains(&number)).filter_map(|t| t.call_at(StationIdx(2)));
+                at_p.map(|c| c.departure.map(|d| d.planned)).collect()
+            };
+            let case = format!("{id_774}, {id_2808}, {m774}, {m2808}");
+            assert_eq!(departs(774), [time("10:03").map(|t| t.planned)], "{case}");
+            assert_eq!(departs(2808), [time("10:08").map(|t| t.planned)], "{case}");
+        }
+    }
+}
+
 // Origin: bug — coupled DB runs parting past the boards took both portions' MOTIS copies, 11cfff6 (PR #84, Flourish finding 6933); data invented
 #[test]
 fn coupled_db_runs_parting_past_the_boards_dont_take_each_others_copies() {
@@ -2587,6 +2630,95 @@ fn without_route_knowledge_motis_stops_are_kept() {
     let trips = merge(&stations, &boards(visits), raw(vec![("m", motis)]), Vec::new(), false);
     assert_eq!(labels(&trips), ["EC 8"]);
     assert_eq!(calls_of(&trips[0]), [(0, true), (2, true), (1, false)]);
+}
+
+/// The board trains' departures at Neustadt-Böbig, merged from the recording
+/// of 16 Dec 2026 (EFA's Mannheim Hbf → Neustadt-Böbig, Mannheim Hbf's
+/// OpenBoards boards 13:00–14:00) and Transitous's `plan` Mannheim Hbf →
+/// Neustadt (Weinstr) Hbf, with keys.
+fn boebig_departures(plan: &serde_json::Value) -> Vec<(String, Option<Timestamp>)> {
+    use crate::openboards::{Board, hour_window, pair, parse};
+    let mut itineraries = crate::efa::parse(include_str!("../testdata/efa/trips_mannheim_boebig.json")).unwrap();
+    itineraries.extend(serde_json::from_value::<Vec<Itinerary>>(plan["itineraries"].clone()).unwrap());
+    let (stations, rough) = rough(&itineraries, false);
+    let window = hour_window("2026-12-16T13:00:00+01:00".parse().unwrap()).unwrap();
+    let departures = include_str!("../testdata/openboards/departures_8000244_261216_13.json");
+    let arrivals = include_str!("../testdata/openboards/arrivals_8000244_261216_13.json");
+    let mut halves = parse(departures, Board::Departures, window).unwrap().visits;
+    halves.extend(parse(arrivals, Board::Arrivals, window).unwrap().visits);
+    let mannheim = index_of(&stations, "Mannheim, Hauptbahnhof").0;
+    let trips =
+        merge(&stations.list, &boards(pair(halves).into_iter().map(|v| (mannheim, v))), rough.trips, Vec::new(), false);
+    let boebig = index_of(&stations, "Neustadt, Böbig");
+    let mut departs: Vec<(String, Option<Timestamp>)> = trips
+        .iter()
+        .filter(|t| t.calls.iter().any(|c| c.from_board))
+        .filter_map(|t| Some((t.label.clone(), t.call_at(boebig)?.departure.map(|d| d.planned))))
+        .collect();
+    departs.sort_unstable();
+    departs
+}
+
+fn plan_mannheim_neustadt() -> serde_json::Value {
+    serde_json::from_str(include_str!("../testdata/motis/plan_mannheim_neustadt.json")).unwrap()
+}
+
+// Origin: review — hunter's reviews of PR #172 (a ride ending where the next copy's ride starts left the stop without a departure; then, filled without a time check, a copy 22 minutes early gave it a departure before its arrival); data invented, after hunter's probes: no recording has one copy's ride ending at an unboarded stop where another copy's ride starts, and six live searches with keys (14 Dec 2026) showed none. Invented: RE 8 with boards at A (08:00) and D (10:00), EFA's ride A → B (arrives 09:00), Transitous's B → C → D either on time (B departs 09:01, D 10:00) or 22 minutes early throughout (the 22 minutes Transitous' ICE 273 was off). The point: with no half both copies give, the copy's half is taken where it agrees with the board at the stops beside, not where it doesn't.
+#[test]
+fn a_board_trains_stop_where_one_copys_ride_ends_and_the_nexts_starts_takes_both_halves_if_the_copy_agrees_beside_it() {
+    let stations = vec![station("A", Some("A")), station("B", None), station("C", None), station("D", Some("D"))];
+    let planned = |t: Option<Time>| t.map(|t| t.planned);
+    let at = |s| time(s).map(|t| t.planned);
+    let cases = [
+        ("on time", [(1, "", "09:01"), (2, "09:30", "09:31"), (3, "10:00", "")], at("09:01")),
+        ("22 minutes early", [(1, "", "08:39"), (2, "09:08", "09:09"), (3, "09:38", "")], None),
+    ];
+    for (what, stops, departs) in cases {
+        // A's board names the route on (the stops between are on it).
+        let visits =
+            path_after(run("re8", "RE 8", Some(Regional), &[(0, "", "08:00"), (3, "10:00", "")]), 0, &["B", "C", "D"]);
+        let efa = motis_trip("RE 8", Some(Regional), &[(0, "", "08:00"), (1, "09:00", "")]);
+        let motis = raw(vec![("efa:x:8:20261024", efa), ("m8", motis_trip("RE 8", Some(Regional), &stops))]);
+        let trips = merge(&stations, &boards(visits), motis, Vec::new(), false);
+        let b = trips.iter().find_map(|t| t.call_at(StationIdx(1))).expect("B is called at");
+        assert_eq!((planned(b.arrival), planned(b.departure)), (at("09:00"), departs), "{what}: {trips:?}");
+    }
+}
+
+// Origin: recorded — Mannheim Hbf → Neustadt-Böbig (EFA, vrn.de) and → Neustadt (Weinstr) Hbf (Transitous plan), 16 Dec 2026 from 13:20, with OpenBoards' Mannheim Hbf boards 13:00–14:00, queried 14 Dec 2026. As seen in a search Mannheim Paradeplatz → Bad Dürkheim, 16 Dec, where of the S1's stations only Mannheim Hbf had a board (hunter finding 6451).
+#[test]
+fn a_board_trains_stop_where_a_planners_ride_ends_takes_the_departure_of_a_copy_passing_it() {
+    // EFA's S1 38128 and S2 38236 from Mannheim Hbf end at Neustadt-Böbig,
+    // Transitous's go on to Neustadt (Weinstr) Hbf at the same minutes. Only
+    // Mannheim Hbf has a board: Böbig is a planner's call in the board train,
+    // and it can be boarded there.
+    let at = |t: &str| Some(t.parse::<Timestamp>().unwrap());
+    // 13:54 and 14:29 local, Transitous's departures.
+    let expected =
+        [("S1 (38128)".to_owned(), at("2026-12-16T12:54:00Z")), ("S2 (38236)".to_owned(), at("2026-12-16T13:29:00Z"))];
+    assert_eq!(boebig_departures(&plan_mannheim_neustadt()), expected);
+}
+
+// Origin: review — hunter's review of PR #172 (removing `agree` from the fill left every test green); data invented in part: the recording of a_board_trains_stop_where_a_planners_ride_ends_takes_the_departure_of_a_copy_passing_it with Transitous's S1 38128 made 10 minutes late at Neustadt-Böbig (13:54 → 14:04, arrival and departure, scheduled too), as copies disagreeing there were seen in no recording nor in six live searches (14 Dec 2026). The point: with nothing saying which copy is right, the disagreeing copy gives no departure.
+#[test]
+fn a_board_trains_stop_where_a_planners_ride_ends_takes_no_departure_from_a_copy_disagreeing_there() {
+    let mut plan = plan_mannheim_neustadt();
+    let s1 = plan["itineraries"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .flat_map(|i| i["legs"].as_array_mut().unwrap())
+        .find(|l| l["tripShortName"] == "038128")
+        .unwrap();
+    let boebig =
+        s1["intermediateStops"].as_array_mut().unwrap().iter_mut().find(|s| s["name"] == "Neustadt, Böbig").unwrap();
+    for field in ["arrival", "departure", "scheduledArrival", "scheduledDeparture"] {
+        assert_eq!(boebig[field], "2026-12-16T12:54:00Z", "{field} as recorded");
+        boebig[field] = "2026-12-16T13:04:00Z".into();
+    }
+    let departs = boebig_departures(&plan);
+    let s1 = departs.iter().find(|(label, _)| label == "S1 (38128)");
+    assert_eq!(s1, Some(&("S1 (38128)".to_owned(), None)), "{departs:?}");
 }
 
 // Origin: feature — unmerged MOTIS trains lose calls their board rules out, aac781a (direct commit, no PR); data invented

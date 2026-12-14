@@ -15,8 +15,7 @@ use crate::timetable::ProductClass;
 const TRIPS: &str = include_str!("../testdata/efa/trips_bad_duerkheim.json");
 
 fn itineraries(text: &str) -> Vec<Itinerary> {
-    let response: TripResponse = serde_json::from_str(text).unwrap();
-    response.journeys.iter().filter_map(itinerary).collect()
+    parse(text).unwrap()
 }
 
 fn names(places: &[Place]) -> Vec<&str> {
@@ -174,6 +173,33 @@ async fn trams_from_efa_and_transitous_are_one_trip_each() {
         .collect();
     let one_each = vec!["RNV 4", "RNV 7", "RNV 9", "RNV X"];
     assert_eq!(lines, [(false, one_each.clone()), (true, one_each)], "(DB asked, trips' lines)");
+
+    // EFA's RNV X ends at Oggersheim Comeniusstr. (07:31) and its RNV 9 at
+    // Ludwigshafen Südwest-Stadion (07:54), where Transitous's rides go on at
+    // the same minute: one trip each, they can be boarded there too. With DB
+    // asked they couldn't (hunter finding 6451; the copies were merged without
+    // the departure their EFA ride lacks).
+    let unboardable: Vec<_> = built
+        .iter()
+        .map(|(db, trips)| {
+            let passed = trips.iter().flat_map(|t| {
+                let mut calls: Vec<_> = t.calls.iter().collect();
+                calls.sort_by_key(|c| c.arrival.or(c.departure).map(|e| e.planned));
+                calls.pop();
+                calls
+                    .into_iter()
+                    .filter(|c| c.departure.is_none())
+                    .map(|c| (t.label.as_str(), c.arrival.map(|e| e.planned)))
+            });
+            let passed: Vec<(&str, Option<Timestamp>)> = passed.collect();
+            (*db, passed)
+        })
+        .collect();
+    assert_eq!(
+        unboardable,
+        [(false, vec![]), (true, vec![])],
+        "(DB asked, stops before a trip's last without a departure)"
+    );
 }
 
 /// Mannheim Paradeplatz → Vogelstang late on 3 Dec 2026, asked of EFA (vrn.de,

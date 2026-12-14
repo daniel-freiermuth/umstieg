@@ -4,6 +4,24 @@ What changed and why, newest first. How things work now is in
 [ARCHITECTURE.md](ARCHITECTURE.md); this file keeps what they replaced and
 what that cost. Numbers are as measured at the time.
 
+## Unreleased: change stops can be boarded with keys too
+
+December 2026.
+
+### Before
+
+- With DB or Trafikverket keys, a tram or train whose planner ride ended at
+  a stop lost its departure there when the copy from Transitous, passing
+  through, was merged in: nobody could board it at that stop. In six
+  searches on 14 Dec 2026, every RNV 5 at Heidelberg Hbf (9 runs), RNV 4A
+  at Mannheim Hbf, S5/S6 at LU-Oggersheim, S1/S2 at Neustadt-Böbig and
+  ICE 1081 at Hannover Hbf.
+
+### Now
+
+- Where both copies agree on the time there, the stop keeps both halves,
+  with keys as without. Where they disagree it stays as before.
+
 ## Unreleased: picks and selection in the link
 
 The link named only the search and the restrictions switch: shared or

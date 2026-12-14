@@ -2328,9 +2328,23 @@ fn merge(
                         // stands: no recorded copies from two sources disagree.
                         base.access.board = base.access.board.or(call.access.board);
                         base.access.alight = base.access.alight.or(call.access.alight);
-                        // Where the base's ride ends or starts, the copy passing
-                        // through gives the half it lacks (`absorbs` checked they agree).
-                        if alone {
+                        // Where a planner's ride ends or starts, the copy passing
+                        // through gives the half it lacks if they agree there: on
+                        // a board train too where the call is a planner's, not the
+                        // board's (S1 38128's Neustadt-Böbig, after Mannheim Hbf's
+                        // board). Where they disagree, nothing says which is right.
+                        // Where they share no half (one ride ends there, the next
+                        // copy's starts) there is no time to compare: the copy's
+                        // half is taken only where it is `anchored`, agreeing with
+                        // the base at the stops on either side; a copy minutes off
+                        // (Transitous' ICE 273) could leave before it arrives.
+                        // Of coupled portions only one the copy is of (`whole`):
+                        // arriving together, they agree where they part, but each
+                        // leaves at its own time.
+                        let shared = (base.arrival.is_some() && call.arrival.is_some())
+                            || (base.departure.is_some() && call.departure.is_some());
+                        let fits = agree(call, base) || (!shared && anchored(&anchors, call.planned()));
+                        if whole && !base.from_board && fits {
                             base.arrival = base.arrival.or(call.arrival);
                             base.departure = base.departure.or(call.departure);
                         }
