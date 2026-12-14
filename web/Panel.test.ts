@@ -88,6 +88,7 @@ const N161 =
 const picked: PanelState = {
   title: "2 best connections pass it",
   busy: false,
+  drawFailed: null,
   // The id is plot.ts's own (opaque to the panel): made up here.
   picks: [{ id: "ride:41:18:35", info: N161 }],
   rows: [

@@ -48,6 +48,9 @@
       }}
     /> Respect boarding/alighting restrictions
   </label>
+  {#if panel.drawFailed !== null}
+    <div class="status failed">The plot's fallbacks are left out, their search failed: {panel.drawFailed}</div>
+  {/if}
   {#if panel.picks.length}
     <div class="picks">
       {#each panel.picks as p (p.id)}

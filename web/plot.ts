@@ -32,7 +32,7 @@ import {
 } from "./geometry";
 import type { Connection, Need } from "./model";
 import { type ListKey, duration, header, inListOrder, piecesOf, route, signature } from "./connections";
-import { arrive, fallbackLines, transfers } from "./fallback";
+import { type Alternative, arrive, fallbackLines, transfers } from "./fallback";
 import { restrictedIn, withRestrictions } from "./fields";
 import { Lanes, type Reply } from "./lanes";
 import { type Narrowed, type Picked, atHeights, narrow, pinAfter, reachedOver, toggle } from "./picks";
@@ -55,6 +55,7 @@ import {
 } from "./reach";
 import { againIn } from "./hover";
 import { LABEL_GAP, type Weight, chooseLabels, labelGap, weigh } from "./labels";
+import { SHOWS, piecesShown, rowsShown, showIn, withShow } from "./show";
 import { entry, item } from "./util";
 import { type Note, type PanelActions, legend, panel, tip } from "./ui.svelte";
 
@@ -95,6 +96,9 @@ interface Model {
   stationTarget: (s: number) => Target;
   /** What makes a station worth a name when not all fit (labels.ts). */
   weights: Map<number, Weight>;
+  /** What it was built on (`shownKey`), null when built whole for the link's picks; the extent of what it draws. */
+  key: string | null;
+  extent: Domain;
 }
 interface View {
   svg: SVGSVGElement;
@@ -224,23 +228,12 @@ function detailOf(i: number): Detail | null {
   if (detailFailed?.i === i || (detailAsked === i && lanes.pending("detail"))) return null;
   detailAsked = i;
   detailFailed = null;
-  const c = item(found, i);
   lanes.ask(
     "detail",
-    { kind: "fallbacks", plan: c, restricted: D.limits.restricted },
+    { kind: "fallbacks", plans: [item(found, i)], restricted: D.limits.restricted },
     (answer) => {
       if (answer.kind !== "fallbacks") return;
-      const changes = transfers(c).map((_, change) => ({
-        fallbacks: (answer.changes[change] ?? []).map((a) => ({
-          at: item(D.names, a.station),
-          connection: a.connection,
-          line: a.line,
-          pieces: a.pieces.map((p) => addPiece(D, p, metricIndex)),
-          arrive: arrive(a.lands, c.arrival, clock),
-          missed: a.missed,
-        })),
-      }));
-      D.details.set(i, { changes });
+      keepDetail(i, answer.fallbacks[0] ?? []);
       refresh();
     },
     (why) => {
@@ -249,6 +242,57 @@ function detailOf(i: number): Detail | null {
     },
   );
   return null;
+}
+/** Connection `i`'s fallbacks as found, per change: kept, their pieces drawn at the heights shown. */
+function keepDetail(i: number, changes: readonly Alternative[][]): void {
+  const c = item(found, i);
+  D.details.set(i, {
+    changes: transfers(c).map((_, change) => ({
+      fallbacks: (changes[change] ?? []).map((a) => ({
+        at: item(D.names, a.station),
+        connection: a.connection,
+        line: a.line,
+        pieces: a.pieces.map((p) => addPiece(D, p, metricIndex)),
+        arrive: arrive(a.lands, c.arrival, clock),
+        missed: a.missed,
+      })),
+    })),
+  });
+}
+/** The fallbacks asked for last to be drawn (`fill`), and why their search failed, if it did. */
+let fillAsked: string | null = null;
+let fillFailed: { key: string; why: string } | null = null;
+/**
+ * The fallbacks of the connections `chains` drawn (show.ts), those not known yet asked of
+ * the worker in one go and kept as the selection's are. A failed search is asked again once
+ * the connections drawn change.
+ */
+function fill(chains: readonly number[]): void {
+  const missing = chains.filter((i) => !D.details.has(i));
+  const key = JSON.stringify([D.limits.restricted, missing]);
+  if (missing.length === 0) {
+    // Every connection drawn has its fallbacks: none is left out.
+    fillFailed = null;
+    return;
+  }
+  if (fillFailed?.key === key || (fillAsked === key && lanes.pending("fill"))) return;
+  fillAsked = key;
+  fillFailed = null;
+  lanes.ask(
+    "fill",
+    { kind: "fallbacks", plans: missing.map((i) => item(found, i)), restricted: D.limits.restricted },
+    (answer) => {
+      if (answer.kind !== "fallbacks") return;
+      missing.forEach((i, k) => {
+        if (!D.details.has(i)) keepDetail(i, answer.fallbacks[k] ?? []);
+      });
+      refresh();
+    },
+    (why) => {
+      fillFailed = { key, why };
+      refresh();
+    },
+  );
 }
 
 const NS = "http://www.w3.org/2000/svg";
@@ -398,24 +442,31 @@ function el<K extends keyof SVGElementTagNameMap>(
 const bandColor = (s: number): string => `hsl(${String((s * 47) % 360)}, 60%, 50%)`;
 
 let metricIndex = D.metric;
-let rows: Row[] = []; // stations with a row, top to bottom
+let allRows: Row[] = []; // stations with a row at the heights shown, top to bottom
+let rows: Row[] = []; // those of what is drawn
 let full: Domain = { t0: Infinity, t1: -Infinity, y0: 0, y1: 0 };
 let dom: Domain = { ...full }; // visible part: zoomed and panned
+/** The zoom's bounds are fitted to what is drawn once it is built next (`fit`). */
+let refit = true;
 let model: Model | null = null; // shared stretches of the visible connections
 let view: View | null = null; // per-render drawing context
 let geom: Geom | null = null; // plot area of the last render
+/** How much the plot draws: as the link says, else the best connections with a fallback per change. */
+let show = showIn(location.search);
 
 // Height of station s per the chosen metric, null if it has none.
 function heightOf(s: number): number | null {
   return item(D.metrics, metricIndex).heights[s] ?? null;
 }
-// Heights per the chosen metric, the picks' too; zoom resets to the full extent.
+// Heights per the chosen metric, the picks' too; zoom resets to the network's
+// extent, fitted to what is drawn once it is built.
 function applyMetric(k: number): void {
   metricIndex = k;
-  rows = applyHeights(D, k);
+  allRows = applyHeights(D, k);
   picks = atHeights(picks, D.pieces, item(D.metrics, k).heights);
-  full = extent(D);
+  full = extent(D, D.network);
   dom = { ...full };
+  refit = true;
   writeLegend();
 }
 const metricSelect = byId("metric", HTMLSelectElement);
@@ -438,6 +489,21 @@ metricSelect.addEventListener("change", () => {
   writeLink();
 });
 applyMetric(+metricSelect.value);
+// How much is drawn, picked in the header, kept in the link.
+const showSelect = byId("show", HTMLSelectElement);
+for (const s of SHOWS) {
+  const o = document.createElement("option");
+  o.value = s.id;
+  o.textContent = s.label;
+  showSelect.appendChild(o);
+}
+showSelect.value = show.id;
+showSelect.addEventListener("change", () => {
+  show = SHOWS.find((s) => s.id === showSelect.value) ?? show;
+  history.replaceState(history.state, "", withShow(location.href, show));
+  refit = true;
+  refresh();
+});
 
 /**
  * The panel's switch: the list, the picks' connections and the selection's
@@ -449,24 +515,93 @@ function restrict(on: boolean): void {
   D.limits = { ...D.limits, restricted: on };
   panel.restricted = on;
   history.replaceState(history.state, "", withRestrictions(location.href, on));
-  // The selection's fallbacks are asked again when shown (one hovered goes with them).
+  // The selection's fallbacks are asked again when shown (one hovered goes with them), the drawn ones too.
   D.details.clear();
   previewFallback = null;
   detailAsked = null;
   detailFailed = null;
   lanes.drop("detail");
+  fillAsked = null;
+  fillFailed = null;
+  lanes.drop("fill");
   askList();
   buildModel();
   applyPicks();
   render();
 }
 
+/**
+ * The connections drawn but at the setting "everything": the best overall, those through the picks, the selection.
+ * While the list is searched after a flip of the switch, the other setting's, so the plot doesn't go blank meanwhile.
+ */
+function shownChains(): number[] {
+  const best = listed ?? lists.get(!D.limits.restricted) ?? [];
+  const chains = new Set([...best, ...(candidates?.chains ?? [])]);
+  if (pinned !== null) chains.add(pinned);
+  return [...chains];
+}
+/**
+ * Whether the whole network is drawn: at the setting "everything", and while there is no list (its search
+ * failed, the worker didn't start, or it found none), so the plot is there to hover and pick, as without the list.
+ */
+function drawsAll(): boolean {
+  return show.fallbacks === null || (listed === null ? listFailed !== null : listed.length === 0);
+}
+/** What the model is built on: the setting, the connections drawn, the selection, whose fallbacks are known. */
+function shownKey(): string {
+  if (drawsAll()) return "all";
+  const chains = shownChains();
+  return JSON.stringify([show.id, chains, pinned, chains.filter((i) => D.details.has(i))]);
+}
+
+/**
+ * The zoom's bounds (`full`) as what is drawn changes: fitted to it after the
+ * setting or the heights changed (`refit`; nothing drawn yet, the network's
+ * from applyMetric meanwhile), else widened to it, so connections found
+ * later fit and the view stays.
+ */
+function fit(drawn: Domain): void {
+  if (drawn.t0 > drawn.t1) return;
+  if (refit) {
+    full = drawn;
+    dom = { ...full };
+    refit = false;
+  } else
+    full = {
+      t0: Math.min(full.t0, drawn.t0),
+      t1: Math.max(full.t1, drawn.t1),
+      y0: 0,
+      y1: Math.max(full.y1, drawn.y1),
+    };
+}
+
 // The network's smallest units (reach.ts), each drawn once and used as hover
 // target; stays are resolved by the time under the mouse. Depends only on
 // the heights, not on zoom, and on the connections found so far (those
-// through picks too), which the hovered ones count among, and on the switch.
-function buildModel(): void {
-  const net = network(D.pieces, D.network, D.chains, D.limits.restricted);
+// through picks too), which the hovered ones count among, and on the switch;
+// and, unless the setting draws everything, on what it draws (show.ts): the
+// connections drawn, the first fallbacks of their changes (asked of the
+// worker if not known), the selection's all. `links`: everything, for the
+// link's picks to be found in.
+function buildModel(links = false): void {
+  // The picks' reach is found anew over this network: a hover's narrowed reach from the last one goes.
+  hoverPick = null;
+  const n = drawsAll() ? null : show.fallbacks;
+  let shown: number[] | null = null;
+  if (!links && n !== null) {
+    const chains = shownChains();
+    shown = piecesShown(
+      chains.map((i) => ({
+        pieces: item(D.chains, i).pieces,
+        changes: D.details.get(i)?.changes ?? [],
+        fallbacks: i === pinned ? Infinity : n,
+      })),
+    );
+    // Not for the other setting's list kept meanwhile: its fallbacks would be found for the wrong switch.
+    if (n > 0 && listed !== null) fill(chains);
+  }
+  rows = shown === null ? allRows : rowsShown(allRows, D.pieces, shown);
+  const net = network(D.pieces, D.network, D.chains, D.limits.restricted, shown);
   const { stays, walks, touching, chainsAt, reach: closure, moment } = net;
   // Which stations one changes trains at depends on the heights: the picks
   // reach over this network what picking them here does, named as here.
@@ -535,8 +670,16 @@ function buildModel(): void {
           const r: Reach = reach?.key === key ? reach : { key, segments: closure(src) };
           reach = r;
           const trip = trains.length === 1 && !waiting ? trains[0] : undefined;
+          // A pick of a moment in this run is this run's, whatever run it was picked on: below "everything"
+          // the runs are of what is drawn, so they start and end elsewhere at another setting or from the link.
+          // Of several, the one nearest the moment hovered (two picked in runs that are one here). Else the run
+          // is named by its start and end: a shorter run starting with a longer one picked is another run.
+          let picked: Picked | undefined;
+          for (const p of picks)
+            if (p.need?.kind === "stay" && p.need.station === s && from <= p.need.at && p.need.at <= to)
+              if (picked?.need?.kind !== "stay" || Math.abs(p.need.at - t) < Math.abs(picked.need.at - t)) picked = p;
           return {
-            id: `stay:${String(s)}:${String(from)}`,
+            id: picked?.id ?? `stay:${String(s)}:${String(from)}-${String(to)}`,
             info: `at ${item(D.names, s)} · ${timeFmt.format(t)} · ${parts.join(" · ")}`,
             ...(trip === undefined ? {} : { trip }),
             chains: chainsAt(s, t),
@@ -551,8 +694,9 @@ function buildModel(): void {
   for (const [pi, chains] of walks) {
     const p = item(D.pieces, pi);
     const [first, last] = [p.pts[0], p.pts[p.pts.length - 1]];
+    // By where and when, not by piece: the drawn connections' own pieces stand for the network's below "everything".
     const t: Target = {
-      id: `walk:${String(pi)}`,
+      id: `walk:${p.raw.map(([time, s]) => `${String(s)}@${String(time)}`).join(">")}`,
       info: p.info,
       chains: [...chains],
       pts: p.pts,
@@ -607,7 +751,10 @@ function buildModel(): void {
         ...[...walks.keys()].map((pi) => item(D.pieces, pi).raw.map(([, s]) => s)),
       ],
     ),
+    key: links ? null : shownKey(),
+    extent: extent(D, shown ?? D.network),
   };
+  if (!links) fit(model.extent);
 }
 
 /** The time ticks for domain `d`: the coarsest step that still gives about ten labels. */
@@ -1202,8 +1349,10 @@ const lift = (e: PointerEvent): void => {
 };
 window.addEventListener("pointerup", lift);
 window.addEventListener("pointercancel", lift);
-/** Everything shown, drawn at once. */
+/** Everything drawn shown, drawn at once: the zoom's bounds fitted to it again. */
 function showAll(): void {
+  refit = true;
+  if (model) fit(model.extent);
   dom = { ...full };
   clearTimeout(settle);
   moving = false;
@@ -1249,15 +1398,24 @@ function endTap(): void {
   peeked = null;
 }
 /**
- * Connections just found (the list's or the picks' search) are drawn and
- * counted on hover at once: the model is rebuilt and drawn, as the hover
- * handlers use the drawn one, and so does the hover.
+ * Connections just found (the list's or the picks' search), or what is drawn
+ * changed: the model is rebuilt and drawn, as the hover handlers use the
+ * drawn one, and so does the hover, and the picks' highlight (their reach
+ * found anew over it).
  */
 function foundMore(): void {
   buildModel();
+  const narrowed = narrow(picks);
+  if (candidates && narrowed) candidates = { ...candidates, reach: narrowed.reach };
   if (model && hoverTarget && isTarget(hoverTarget))
     hoverTarget = againIn(hoverTarget, model.targets, model.stationTarget);
   render();
+}
+/** What is drawn changed (the setting, the connections found, the selection, fallbacks found): built and drawn anew (foundMore, which refreshes). */
+function reshown(): boolean {
+  if (model === null || model.key === shownKey()) return false;
+  foundMore();
+  return true;
 }
 /** A line's or station's hover, not a fallback's: the model has it. */
 const isTarget = (h: Hover): h is Target => "id" in h;
@@ -1427,6 +1585,7 @@ const ridingOf = (h: Hover): number[] => shownOf(h.chains);
  * selects and asks for fallbacks; the plot draws all of it once opened.
  */
 function refresh(): void {
+  if (reshown()) return;
   // A hover or tap elsewhere ends a grey row's peek.
   if (hoverTarget !== null) peeked = null;
   if (view) highlight(view);
@@ -1536,7 +1695,8 @@ function highlight(view: View): void {
     pinned === null || previewFallback === null
       ? undefined
       : D.details.get(pinned)?.changes[previewFallback.change]?.fallbacks[previewFallback.k];
-  for (const p of fallback?.pieces ?? []) el("polyline", { points: pts(p), class: "hover-piece" }, hoverLayer);
+  for (const pi of fallback?.pieces ?? [])
+    el("polyline", { points: pts(item(D.pieces, pi)), class: "hover-piece" }, hoverLayer);
 
   // Fallbacks of the selection, dashed in train colours, hoverable. Redrawn
   // only when the selection changes, so hovering them doesn't replace them.
@@ -1558,7 +1718,7 @@ function highlight(view: View): void {
         waits = new Map<number, { y: number; spans: { from: number; to: number; f: Fallback }[] }>();
       for (const f of fbDetail.changes.flatMap((ch) => ch.fallbacks)) {
         const g = el("g", {}, fbLayer);
-        for (const p of f.pieces) {
+        for (const p of f.pieces.map((pi) => item(D.pieces, pi))) {
           const line = el("polyline", { points: pts(p), class: `${p.kind}${p.warn ? " warn" : ""}` }, g);
           if (p.kind === "ride" && p.trip !== null) line.setAttribute("stroke", trainColor(p.trip));
           const first = p.pts[0],
@@ -1664,9 +1824,11 @@ function renderPanel(): void {
   // Why the list's search failed (the picks' or the best overall), and the selection's fallbacks'.
   const failed = candidates ? candidates.failed : listFailed;
   const fbFailed = detailFailed !== null && detailFailed.i === pinned ? detailFailed.why : null;
-  // A search waited for: the list (the picks' or the best overall), the selection's fallbacks.
+  // A search waited for: the list (the picks' or the best overall), the selection's fallbacks, the drawn ones'.
   const listing = candidates ? candidates.pending : listed === null && failed === null;
-  const waiting = listing || (pinned !== null && !D.details.has(pinned) && fbFailed === null);
+  const waiting = listing || lanes.pending("fill") || (pinned !== null && !D.details.has(pinned) && fbFailed === null);
+  // Only where the setting draws fallbacks of the connections drawn.
+  const drawFailed = show.fallbacks ? (fillFailed?.why ?? null) : null;
   const key = JSON.stringify([
     pinned,
     picks.map((p) => p.id),
@@ -1677,6 +1839,7 @@ function renderPanel(): void {
     waiting,
     failed,
     fbFailed,
+    drawFailed,
     // The selection's fallbacks found: on their own, as they may come while the list is searched.
     pinned !== null && D.details.has(pinned),
   ]);
@@ -1685,6 +1848,7 @@ function renderPanel(): void {
   // The picks, each unpicked by clicking it (or its line again).
   Object.assign(panel, {
     busy: waiting,
+    drawFailed,
     picks: picks.map(({ id, info }) => ({ id, info })),
     rows: [],
     more: 0,
@@ -1798,11 +1962,11 @@ function linkedPick(key: string): Target | null {
   return null;
 }
 
-// The network is drawn at once; the list follows from the worker, the
-// link's picks with their own (what this plot doesn't draw left out, and out
-// of the link), the link's selection once its list is found.
+// The link's picks are looked up in the whole network; what the setting draws
+// follows once the list is found (the picks' highlight over it), the link's
+// selection once its list is found.
 panel.missedLabel = WAITS_LABEL;
-buildModel();
+buildModel(true);
 // Each line or station once: two keys may name one (two moments on one wait,
 // a pick repeated), and the panel lists picks by their ids. A pick made at
 // another metric's heights and kept on switching (atHeights) may have no row
@@ -1815,7 +1979,7 @@ for (const k of [linkedAt, ...D.metrics.keys()]) {
   if (linkedKeys.every((key) => idOf.has(key))) break;
   if (k !== metricIndex) {
     applyMetric(k);
-    buildModel();
+    buildModel(true);
   }
   for (const key of linkedKeys) {
     const t = idOf.has(key) ? null : linkedPick(key);
@@ -1824,10 +1988,8 @@ for (const k of [linkedAt, ...D.metrics.keys()]) {
     if (!picks.some((p) => p.id === t.id)) picks = [...picks, asPick(t)];
   }
 }
-if (metricIndex !== linkedAt) {
-  applyMetric(linkedAt);
-  buildModel();
-}
+if (metricIndex !== linkedAt) applyMetric(linkedAt);
+buildModel();
 // In the link's order.
 const order = [...new Set(linkedKeys.flatMap((key) => idOf.get(key) ?? []))];
 picks = order.flatMap((id) => picks.filter((p) => p.id === id));

@@ -4,6 +4,37 @@ What changed and why, newest first. How things work now is in
 [ARCHITECTURE.md](ARCHITECTURE.md); this file keeps what they replaced and
 what that cost. Numbers are as measured at the time.
 
+## Unreleased: the plot draws the best connections and their first fallbacks
+
+December 2026.
+
+### Before
+
+- The plot drew everything the search found: every connection within the
+  limits and the fallbacks of every change those can make. Crowded plots
+  zoomed and panned slowly. On Mannheim Hbf → Würzburg Hbf (6 Dec 2026,
+  1178 train stretches, 2921 SVG elements; headless Chromium, 1400 × 900,
+  14 Dec 2026, traced over 10 wheel steps), a wheel step cost 6.4 ms paint
+  and 25 ms raster, and drawing anew 26 ms script, 12 ms style and 10 ms
+  layout.
+
+### Now
+
+- `Show` in the header chooses what is drawn: by default the best
+  connections (listed, through the picks, selected) and the first fallback
+  of each of their changes; the best only, with 2, 3 or all fallbacks per
+  change, or everything as before. The selection's fallbacks are always
+  drawn. The setting goes into the link (`show=…`).
+- On the same plot the default draws 382 stretches (1240 SVG elements): a
+  wheel step costs 3.0 ms paint and 13.7 ms raster, drawing anew 9 ms
+  script, 4 ms style and 4 ms layout. On Worms Hbf → Heidelberg Hbf it
+  draws 215 stretches on 17 rows, where everything is 744 on 51.
+- Rows, the zoom's bounds, hover and highlight keep to what is drawn. The
+  list and the picks' searches still run over everything, so a pick may
+  find (and then draw) a connection not drawn before. The page finds the
+  fallbacks drawn itself in the background, all of a list's at once (0.1–
+  0.35 s on the recorded plots).
+
 ## Unreleased: change stops can be boarded with keys too
 
 December 2026.

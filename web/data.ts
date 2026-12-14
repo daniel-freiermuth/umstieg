@@ -137,7 +137,8 @@ export interface Fallback {
   /** The fallback from the change to the destination (the timeline draws it as a bar). */
   connection: Connection;
   line: string;
-  pieces: Piece[];
+  /** Its pieces, by index (`addPiece`). */
+  pieces: number[];
   arrive: string;
   /** A change is missed (by up to the limit): it works only if a train waits. */
   missed: boolean;
@@ -228,22 +229,25 @@ export function applyHeights(plot: Plot, metric: number): Row[] {
 /**
  * A piece the page draws itself (a connection's, a fallback's), with its points at `metric`'s
  * heights at once: whatever finds it (the list, a pick, the switch, a selection) draws and
- * counts it. The search runs over `plot.network`, which these never join.
+ * counts it. The search runs over `plot.network`, which these never join. Its index.
  */
-export function addPiece(plot: Plot, p: Pick<Piece, "kind" | "info" | "warn" | "trip" | "raw">, metric: number): Piece {
+export function addPiece(
+  plot: Plot,
+  p: Pick<Piece, "kind" | "info" | "warn" | "trip" | "raw">,
+  metric: number,
+): number {
   const pts = pointsAt(p.raw, item(plot.metrics, metric).heights);
-  const piece = { ...p, skips: [], setdowns: [], noBoard: [], noAlight: [], span: null, pts };
-  plot.pieces.push(piece);
-  return piece;
+  return plot.pieces.push({ ...p, skips: [], setdowns: [], noBoard: [], noAlight: [], span: null, pts }) - 1;
 }
 
 /**
- * Full extent of the network (fallbacks reaching beyond are clipped): its
- * times padded by 10 minutes, heights from 0 (the goal) to the highest.
+ * Full extent of `pieces` (the network, or what is drawn of it): their
+ * times padded by 10 minutes, heights from 0 (the goal) to the highest;
+ * t0 above t1 for none.
  */
-export function extent(plot: Plot): Domain {
+export function extent(plot: Plot, pieces: Iterable<number>): Domain {
   const full: Domain = { t0: Infinity, t1: -Infinity, y0: 0, y1: 0 };
-  for (const i of plot.network)
+  for (const i of pieces)
     for (const [t, v] of item(plot.pieces, i).pts) {
       full.t0 = Math.min(full.t0, t);
       full.t1 = Math.max(full.t1, t);

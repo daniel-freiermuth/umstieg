@@ -102,12 +102,24 @@ settings.
 ### The plot
 
 x is time, y a fixed height per station with the goal at the bottom (a
-Marey chart generalised to a network). Drawn is everything on some connection
-within the limits, listed or not, and on the fallbacks of every change those
-can make, each stretch once: riding in one colour per train (follow a train
-across all connections), waiting as a thin horizontal line (merged per
-station; red where a change is below Min transfer or missed), walking
-dotted.
+Marey chart generalised to a network). Each stretch is drawn once: riding
+in one colour per train (follow a train across all connections), waiting
+as a thin horizontal line (merged per station; red where a change is below
+Min transfer or missed), walking dotted.
+
+What is drawn is chosen in the page (`Show`): by default the best
+connections (those listed, those found through picks, the selection) and
+the first fallback of each of their changes, as the selection's list them;
+or the best connections only, with 2 or 3 or all fallbacks per change, or
+everything the search found: everything on some connection within the
+limits, listed or not, and on the fallbacks of every change those can make.
+The selection's fallbacks are drawn at every setting. Less drawn zooms and
+pans faster: on Worms Hbf → Heidelberg Hbf the default draws 215 train
+stretches on 17 station rows, everything 744 on 51. Rows, the zoom's
+bounds, hovering and the highlight keep to what is drawn; the list and the
+picks' searches don't, so a pick can find a connection not drawn, which is
+drawn from then on. The page finds the fallbacks drawn itself, in the
+background, as it does the list.
 
 The subtitle gives the time asked for, the earliest arrival (or, arriving by
 a time, the latest departure) and the tolerance: together the time box every
@@ -118,7 +130,7 @@ stations, the requests sent, and where the data comes from.
 The mouse wheel zooms around the pointer (`Shift`: time only, `Alt`: height
 only), dragging pans, two fingers on a touch screen zoom (spread sideways:
 time, up and down: height), double-click or "Reset zoom" shows everything
-again. While zooming or panning, the drawing is only moved (station names
+drawn again. While zooming or panning, the drawing is only moved (station names
 hidden while the heights scale, nothing hovered); it is drawn anew, names
 placed again, once the wheel has been still for 150 ms or the drag ends.
 
@@ -215,9 +227,10 @@ Stuttgart, adding ICE 374 Freiburg → Offenburg the 08:55 via Mannheim, which
 the 09:21 beats. If one connection is left it is selected. `Esc` or clicking
 the background clears picks and selection.
 
-The picks, the selected connection and the height metric (unless the
-plot's own) go into the link (`pick=…` once per pick, `select=…`,
-`metric=…`), so a link shared or opened again shows them again, as far as
+The picks, the selected connection, the height metric (unless the plot's
+own) and what is drawn (unless the default) go into the link (`pick=…` once
+per pick, `select=…`, `metric=…`, `show=…`), so a link shared or opened
+again shows them again, as far as
 its plot still has them. They are named by stations, trains and
 times, not by positions in the plot: once the server no longer keeps the
 search and runs it again, a train gone since is left out, of the page and

@@ -748,7 +748,8 @@ sends the worker the network once (the pieces as the search reads them,
 the limits, names and zone), then requests; answers are plain data
 (`Connection`s, `Alternative`s), which `plot.ts` turns into drawn pieces
 and texts (`chainOf`, `addPiece`) as before. Requests go in lanes
-(`lanes.ts`): "list", "picks", "detail". Per lane only the latest request
+(`lanes.ts`): "list", "picks", "detail", "fill" (the fallbacks drawn, see
+*What is drawn*). Per lane only the latest request
 counts: the worker skips one replaced before it started (`Desk`: one
 request per task, so requests arriving meanwhile replace waiting ones), and
 the page drops an answer to a replaced request, or to a lane it dropped
@@ -940,6 +941,41 @@ click finds new connections the model is rebuilt (`applyPicks` →
 `buildModel`) and the plot redrawn (`choose` → `render`), as the hover
 handlers use the model drawn: connections listed only through picks count
 on hover too, right after the click rather than after the next zoom.
+
+### What is drawn (`web/show.ts`)
+
+The header's `Show` (in the link as `show=…`, the default left out)
+chooses how much of the network the plot draws: the connections drawn
+(`plot.ts::shownChains`: the list, the picks' list, the selection) with up
+to 0, 1 (the default), 2 or 3 of the fallbacks of each of their changes, in
+the panel's order, or all of them, or everything (the network as the
+server sends it, as before the setting). The selection's fallbacks are
+drawn at every setting. While there is no list (its search failed, the
+worker didn't start, or it found none) the whole network is drawn, as without the setting, so there
+is still something to hover and pick (`drawsAll`). `piecesShown` gives the pieces of the page's own
+connections and fallbacks drawn; `reach.ts::network` takes them as `shown`
+and keeps, of the network's rides, only the stretches they ride (with the
+network's own boarding and alighting rules), their waits and walks in
+place of the network's (each once), so the hover targets, stays and reach
+are of what is drawn: the highlight never runs over lines not drawn. The
+rows are the stations those pieces pass (`rowsShown`), the zoom's bounds
+their extent (`plot.ts::fit`: fitted when the setting or the metric
+changes, else widened as more is found, so the view stays). The model is
+built again whenever what it is built on changes (`shownKey`, checked in
+`refresh`). The searches still run over the whole network: the list and
+the picks' list are what they are at every setting, and a pick's
+connections not drawn yet are drawn once found. The fallbacks drawn are
+asked of the worker in one request for every connection drawn whose
+fallbacks aren't known (lane "fill", `plot.ts::fill`), kept as a
+selection's are (`D.details`), so selecting one of them shows its
+fallbacks at once; a failed request says so in the panel and is asked
+again when the set of connections without fallbacks changes. All of Worms
+Hbf → Heidelberg Hbf's 58 connections' fallbacks take 0.35 s (Node,
+14 Dec 2026; Altona → Harburg 0.11 s, Mannheim → Würzburg 0.19 s).
+
+The link's picks are looked up in the whole network (`buildModel(true)`),
+as a link may name a line another setting drew; their highlight is then
+found again over what is drawn.
 
 ### The page's shell (`web/Shell.svelte`)
 
@@ -1443,8 +1479,9 @@ Stated as claims, with their evidence, so they can be checked again later.
   server's rules are looser than the page's (rides past the destination,
   fallbacks returning to their station) and the
   fallback sources pair every arrival with every departure, some pieces are
-  drawn that no search in the page will use. They are drawn faintly as part
-  of the network and never listed.
+  drawn, when the plot draws everything (`Show`), that no search in the
+  page will use. They are drawn faintly as part of the network and never
+  listed.
 - **The box can be wide.** With no departure window, a search with a large
   tolerance covers every departure that can arrive in time: more rough-route
   requests (an hour each across the departures the estimate allows, hours

@@ -24,6 +24,7 @@
     "raptor.ts",
     "reach.ts",
     "search.ts",
+    "show.ts",
     "sketch.ts",
     "status.ts",
     "util.ts"

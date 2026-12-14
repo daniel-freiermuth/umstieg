@@ -21,10 +21,14 @@ export interface Ground {
   tz: string;
 }
 
-/** A request; `restricted`: keeping to boarding and alighting restrictions (the page's switch when asked). */
+/**
+ * A request; `restricted`: keeping to boarding and alighting restrictions (the page's switch when asked).
+ * Fallbacks: of each of `plans`, per change, in order.
+ */
 export type Ask =
-  { kind: "best"; needs: Need[]; restricted: boolean } | { kind: "fallbacks"; plan: Connection; restricted: boolean };
-export type Answer = { kind: "best"; found: Connection[] } | { kind: "fallbacks"; changes: Alternative[][] };
+  | { kind: "best"; needs: Need[]; restricted: boolean }
+  | { kind: "fallbacks"; plans: Connection[]; restricted: boolean };
+export type Answer = { kind: "best"; found: Connection[] } | { kind: "fallbacks"; fallbacks: Alternative[][][] };
 
 /** A message to the worker: the ground first, then requests. */
 export type ToWorker = { kind: "ground"; ground: Ground } | ({ kind: "ask" } & Request<Ask>);
@@ -61,7 +65,7 @@ export class Searches {
         );
         return {
           kind: "fallbacks",
-          changes: transfers(ask.plan).map((_, change) => fallbacks.forChange(ask.plan, change)),
+          fallbacks: ask.plans.map((plan) => transfers(plan).map((_, change) => fallbacks.forChange(plan, change))),
         };
       }
     }
