@@ -168,8 +168,7 @@ impl Efa {
         ];
         let url = format!("{}/XML_TRIP_REQUEST2", self.base);
         let text = self.disk.get_or_fetch(&format!("{url}{query:?}"), self.get(&url, &query)).await?;
-        let response: TripResponse = serde_json::from_str(&text).with_context(|| format!("decoding {url}"))?;
-        let itineraries: Vec<Itinerary> = response.journeys.iter().filter_map(itinerary).collect();
+        let itineraries = parse(&text).with_context(|| format!("decoding {url}"))?;
         self.sketch.draw_all(|| sketch::itineraries(&itineraries));
         Ok(itineraries)
     }
@@ -230,6 +229,12 @@ fn place(s: &EfaStop) -> Place {
         pickup_type: Some(if s.says("NOBOARDING") { Rule::NotAllowed } else { Rule::Normal }),
         dropoff_type: Some(if s.says("NOALIGHTING") { Rule::NotAllowed } else { Rule::Normal }),
     }
+}
+
+/// The journeys of a trip request's answer (`rapidJSON`).
+pub fn parse(text: &str) -> Result<Vec<Itinerary>> {
+    let response: TripResponse = serde_json::from_str(text)?;
+    Ok(response.journeys.iter().filter_map(itinerary).collect())
 }
 
 fn itinerary(journey: &Journey) -> Option<Itinerary> {
