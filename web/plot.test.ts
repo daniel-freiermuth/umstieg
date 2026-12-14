@@ -35,6 +35,8 @@ const worker: {
   holding: Set<string>;
   held: { lane: string; send: () => void }[];
   dead: boolean;
+  nothing: Set<string>;
+  current: InPage | null;
 } = {
   /** The kinds of search ("best", "fallbacks") whose next request fails. */
   failing: new Set(),
@@ -46,6 +48,13 @@ const worker: {
   held: [],
   /** Whether the worker cannot start (its script not loaded): it runs nothing. */
   dead: false,
+  /** The kinds of search ("best") whose next request finds nothing. */
+  nothing: new Set(),
+  /**
+   * The worker of the page loaded last: a page gone (the test over, or the page opened again) takes its worker
+   * with it, as a browser ends it, so searches still waiting there neither run nor count for the next page.
+   */
+  current: null,
 };
 /** Sends the answers held back on `lane`, in order, and holds none from now on. */
 function release(lane: string): void {
@@ -60,6 +69,7 @@ vi.mock("./search.worker?worker&inline", () => ({ default: InPage }));
 class InPage extends EventTarget {
   constructor() {
     super();
+    worker.current = this;
     // What a browser fires at a worker whose script it could not load: a
     // plain Event, not an ErrorEvent, so no message.
     if (worker.dead)
@@ -72,6 +82,7 @@ class InPage extends EventTarget {
     (ask) => {
       worker.asked.push(ask.kind);
       if (worker.failing.delete(ask.kind)) throw new Error("out of memory");
+      if (ask.kind === "best" && worker.nothing.delete(ask.kind)) return { kind: "best", found: [] };
       if (this.searches === null) throw new Error("asked before the ground came");
       return this.searches.answer(ask);
     },
@@ -82,6 +93,7 @@ class InPage extends EventTarget {
     },
     (run) =>
       setTimeout(() => {
+        if (worker.current !== this) return;
         try {
           run();
         } catch (e) {
@@ -105,6 +117,7 @@ let watchingPlot: (() => void)[] = [];
 beforeEach(() => {
   vi.resetModules();
   worker.failing.clear();
+  worker.nothing.clear();
   worker.asked.length = 0;
   worker.holding.clear();
   worker.held = [];
@@ -140,8 +153,9 @@ beforeEach(() => {
   // jsdom measures no text.
   Object.assign(SVGElement.prototype, { getComputedTextLength: () => 0 });
   document.body.innerHTML = page(data);
-  // The search's link, no switch in it.
-  history.replaceState(null, "", "/search");
+  // The search's link, no switch in it, the whole network drawn: the tests below pick its lines by their places
+  // in it (those of what the setting "show" draws are further down).
+  history.replaceState(null, "", "/search?show=all");
 });
 afterEach(() => {
   localStorage.clear();
@@ -1525,13 +1539,13 @@ test("the picks and the selection go into the link, by names and times; opened, 
     ]),
   );
   expect(new URLSearchParams(location.search).get("select")).toBe(viaWeinheim);
-  // Escape: nothing picked, nothing in the link; the list as without picks.
+  // Escape: nothing picked, nothing in the link but what is drawn; the list as without picks.
   await fireEvent.keyDown(document, { key: "Escape" });
-  expect(location.search).toBe("");
+  expect(location.search).toBe("?show=all");
   await waitFor(() => {
     expect(title()).toBe("58 best connections");
   });
-  expect(location.search).toBe("");
+  expect(location.search).toBe("?show=all");
 });
 
 // Origin: partly recorded, partly invented. Recorded: the Worms Hbf → Heidelberg Hbf plot (Sat 5 Dec 2026 09:00,
@@ -1748,4 +1762,283 @@ test("a ride carried into another metric comes back as the stretch picked", asyn
     expect([picksShown(), title()]).toEqual([picked, listed]);
   });
   expect(new URLSearchParams(location.search).getAll("pick")).toEqual([ride]);
+});
+
+const showSelect = (): HTMLSelectElement => document.querySelector<HTMLSelectElement>("#show") ?? fail("no #show");
+/** The train stretches drawn, and the rows. */
+const drawn = (): [rides: number, rows: number] => [
+  document.querySelectorAll("#plot > svg .base polyline.ride").length,
+  rowHeights().length,
+];
+
+// Origin: recorded — Worms Hbf → Heidelberg Hbf, Sat 5 Dec 2026 09:00, Transitous + EFA + DB, searched 5 Dec 2026
+// (testdata/web/plot-worms-heidelberg.json); feature — how much the plot draws, the user's request of 14 Dec 2026
+// (crowded plots zoom and pan slowly), this commit. Point: the default draws the listed connections and the first
+// fallback of each of their changes (found for all of them in one search), each setting draws more than the one before,
+// the last as much as the whole network, and the link keeps the setting.
+test("by default the best connections are drawn with the first fallback of each change; the setting draws less or more, and goes into the link", async () => {
+  history.replaceState(null, "", "/search");
+  room = { width: 800, height: 500 };
+  await load();
+  await waitFor(() => {
+    expect([title(), busy()]).toEqual(["58 best connections", "false"]);
+  });
+  expect([showSelect().value, asked("fallbacks")]).toEqual(["fallbacks-1", 1]);
+  // The choices as the header offers them (an empty label, CI's Stryker on #173, went unnoticed).
+  expect([...showSelect().options].map((o) => o.textContent)).toEqual([
+    "Best connections",
+    "Best + 1 fallback per change",
+    "Best + 2 fallbacks per change",
+    "Best + 3 fallbacks per change",
+    "Best + all fallbacks",
+    "Everything searched",
+  ]);
+  const at: Record<string, [number, number]> = { "fallbacks-1": drawn() };
+  for (const id of ["best", "fallbacks-2", "fallbacks-3", "fallbacks", "all"]) {
+    await fireEvent.change(showSelect(), { target: { value: id } });
+    expect(new URLSearchParams(location.search).get("show")).toBe(id);
+    at[id] = drawn();
+  }
+  // No more searches: the fallbacks found for the first one are all of them.
+  expect(asked("fallbacks")).toBe(1);
+  const settings = ["best", "fallbacks-1", "fallbacks-2", "fallbacks-3", "fallbacks", "all"];
+  const rides = settings.map((id) => at[id]?.[0] ?? 0),
+    rowsAt = settings.map((id) => at[id]?.[1] ?? 0);
+  // Each draws more stretches than the one before (142, 215, 254, 272, 386, 744), and no fewer rows (16, 17, 31, 31, 31, 51).
+  expect([new Set(rides).size, rides]).toEqual([settings.length, rides.toSorted((a, b) => a - b)]);
+  expect(rowsAt).toEqual(rowsAt.toSorted((a, b) => a - b));
+  await fireEvent.change(showSelect(), { target: { value: "fallbacks-1" } });
+  expect([location.search, drawn()]).toEqual(["", at["fallbacks-1"]]);
+  // Everything: as the page drew it before the setting, the whole network.
+  history.replaceState(null, "", "/search?show=all");
+  await reopen();
+  await waitFor(() => {
+    expect(title()).toBe("58 best connections");
+  });
+  expect(drawn()).toEqual(at["all"]);
+});
+
+// Origin: recorded — the Worms Hbf → Heidelberg Hbf plot (testdata/web/plot-worms-heidelberg.json), as above;
+// feature — how much the plot draws, this commit. Point: drawing only the best connections asks for no fallbacks,
+// draws the selection's once it is selected and not after, and the hover highlight keeps to what is drawn.
+test("drawing the best connections only, the selection's fallbacks are drawn too, and the highlight keeps to what is drawn", async () => {
+  history.replaceState(null, "", "/search?show=best");
+  room = { width: 800, height: 500 };
+  await load();
+  await waitFor(() => {
+    expect([title(), busy()]).toEqual(["58 best connections", "false"]);
+  });
+  expect(asked("fallbacks")).toBe(0);
+  const best = drawn();
+  const highlighted = async (): Promise<number> => {
+    await fireEvent.pointerMove(item(stationNamed("Worms Hbf"), 0));
+    const n = document.querySelectorAll("#plot > svg .overlay polyline").length;
+    await fireEvent.pointerLeave(item(stationNamed("Worms Hbf"), 0));
+    return n;
+  };
+  const reached = await highlighted();
+  const [first] = rows();
+  if (!first) throw new Error("nothing listed");
+  await fireEvent.click(first);
+  await waitFor(async () => {
+    expect(await fallbacks()).not.toEqual(["Finding the fallbacks…"]);
+  });
+  expect(drawn()[0]).toBeGreaterThan(best[0]);
+  await fireEvent.click(screen.getByRole("button", { name: "← all 58 connections" }));
+  expect(drawn()).toEqual(best);
+  await fireEvent.change(showSelect(), { target: { value: "all" } });
+  expect(await highlighted()).toBeGreaterThan(reached);
+});
+
+// Origin: recorded — the Worms Hbf → Heidelberg Hbf plot (testdata/web/plot-worms-heidelberg.json), as above;
+// feature — how much the plot draws, this commit. The failure is made up (the worker throws), as no recorded search
+// fails. Point: the panel says the fallbacks drawn are left out and why, only at settings drawing fallbacks of the
+// connections drawn (review of PR #173: the message stayed at "best" and "everything"); the next fallbacks found (the
+// selection's) ask for the rest again.
+test("the drawn fallbacks' search failing says so in the panel, and they are asked for again once others are found", async () => {
+  history.replaceState(null, "", "/search");
+  worker.failing.add("fallbacks");
+  await load();
+  const failed = (): string | null => document.querySelector(".panel > .status.failed")?.textContent ?? null;
+  const message = "The plot's fallbacks are left out, their search failed: out of memory";
+  await waitFor(() => {
+    expect(failed()).toBe(message);
+  });
+  expect(busy()).toBe("false");
+  const said: (string | null)[] = [];
+  for (const id of ["best", "all", "fallbacks-1"]) {
+    await fireEvent.change(showSelect(), { target: { value: id } });
+    said.push(failed());
+  }
+  expect(said).toEqual([null, null, message]);
+  const [first] = rows();
+  if (!first) throw new Error("nothing listed");
+  await fireEvent.click(first);
+  // The selection's own, then the other drawn ones' again.
+  await waitFor(() => {
+    expect([asked("fallbacks"), busy(), document.querySelector(".panel > .status.failed")]).toEqual([3, "false", null]);
+  });
+});
+
+// Origin: recorded — the Worms Hbf → Heidelberg Hbf plot (testdata/web/plot-worms-heidelberg.json), as above, and its
+// walk from Heidelberg, Stadtwerke to Heidelberg Hbf at 12:21 (none of the 58 best connections walks: the picks' do);
+// review of PR #173 (hunter): below "everything" a walk's pick was named by the drawn connection's own piece, so a
+// walk picked with everything drawn wasn't the walk drawn after switching, and clicking it picked it twice. Point: a
+// walk is the same pick whichever piece draws it.
+test("a walk picked with everything drawn is unpicked by clicking it once less is drawn", async () => {
+  room = { width: 800, height: 500 };
+  await load();
+  await waitFor(() => {
+    expect(title()).toBe("58 best connections");
+  });
+  await clickLine(516);
+  await waitFor(() => {
+    expect([title().endsWith("pass it"), busy()]).toEqual([true, "false"]);
+  });
+  await fireEvent.change(showSelect(), { target: { value: "fallbacks-1" } });
+  await waitFor(() => {
+    expect(busy()).toBe("false");
+  });
+  const picked = document.querySelector("#plot > svg .picked-piece")?.getAttribute("points");
+  const hit = [...document.querySelectorAll<SVGElement>("#plot > svg .hit[data-t]")].find(
+    (h) => h.getAttribute("points") === picked,
+  );
+  await clickLine(Number(hit?.dataset["t"] ?? fail("the walk picked is not drawn")));
+  expect(picksShown()).toEqual([]);
+});
+
+// Origin: recorded — the Worms Hbf → Heidelberg Hbf plot (testdata/web/plot-worms-heidelberg.json), as above; review
+// of PR #173 (hunter, second round): the fallbacks' search failing for the picks' connections, its message stayed once
+// the picks went, although every connection drawn then had its fallbacks. The failure is made up (the worker throws).
+// Point: the message goes once nothing drawn lacks fallbacks.
+test("the drawn fallbacks' failure goes once every connection drawn has its fallbacks", async () => {
+  history.replaceState(null, "", "/search");
+  room = { width: 800, height: 500 };
+  await load();
+  await waitFor(() => {
+    expect([title(), busy()]).toEqual(["58 best connections", "false"]);
+  });
+  const failed = (): string | null => document.querySelector(".panel > .status.failed")?.textContent ?? null;
+  worker.failing.add("fallbacks");
+  await fireEvent.click(item(stationNamed("Weinheim, Hauptbahnhof"), 0));
+  await waitFor(() => {
+    expect([busy(), failed()]).toEqual([
+      "false",
+      "The plot's fallbacks are left out, their search failed: out of memory",
+    ]);
+  });
+  await fireEvent.keyDown(document, { key: "Escape" });
+  expect(failed()).toBeNull();
+});
+
+// Origin: recorded — the Worms Hbf → Heidelberg Hbf plot (testdata/web/plot-worms-heidelberg.json), as above, where
+// the best connections alone wait at Frankenthal, Hauptbahnhof in several runs (from 08:27, 08:50, …) that the whole
+// network merges into one; review of PR #173 (hunter, second and fourth rounds): a stay's pick was named by the start
+// of its run, so a stay picked with less drawn wasn't the stay drawn with everything, and clicking it picked it twice;
+// and a run starting with the merged one picked, but not holding its moment, took its name, so clicking it unpicked
+// it; and (fifth round) a run holding two picked moments took the first pick's name wherever clicked. Point: a run
+// holding a picked moment is that pick, the nearest of several, another run is another pick.
+test("a stay picked at one setting is the run holding its moment at another, and no other run", async () => {
+  history.replaceState(null, "", "/search?show=best");
+  room = { width: 800, height: 500 };
+  await load();
+  await waitFor(() => {
+    expect([title(), busy()]).toEqual(["58 best connections", "false"]);
+  });
+  /** The stays' hit lines at Frankenthal, left to right: their target indices and x ranges. */
+  const runs = async (): Promise<{ t: number; x0: number; x1: number }[]> => {
+    const found: { t: number; x0: number; x1: number }[] = [];
+    for (const h of document.querySelectorAll<SVGElement>("#plot > svg .hit[data-t]")) {
+      const pts = (h.getAttribute("points") ?? "").split(" ").map((p) => p.split(",").map(Number));
+      const [a, b] = [pts[0], pts[pts.length - 1]];
+      if (!a || !b || a[1] !== b[1] || a[0] === b[0]) continue;
+      const t = Number(h.dataset["t"]);
+      const { hit, at } = atLine(t);
+      await fireEvent.pointerMove(hit, { pointerType: "mouse", ...at });
+      if (tipped()?.includes("at Frankenthal, Hauptbahnhof")) found.push({ t, x0: a[0] ?? 0, x1: b[0] ?? 0 });
+    }
+    return found.sort((p, q) => p.x0 - q.x0);
+  };
+  const [, second] = await runs();
+  if (!second) throw new Error("Frankenthal waits in one run only");
+  await clickLine(second.t);
+  expect(picksShown()).toHaveLength(1);
+  await fireEvent.change(showSelect(), { target: { value: "all" } });
+  const xs = (document.querySelector("#plot > svg .picked-piece")?.getAttribute("points") ?? "")
+    .split(" ")
+    .map((p) => Number(p.split(",")[0]));
+  const x = ((xs[0] ?? 0) + (xs[xs.length - 1] ?? 0)) / 2;
+  const run = (await runs()).find((r) => r.x0 <= x && x <= r.x1);
+  if (!run) throw new Error("the stay picked is not drawn");
+  expect(run.x0).toBeLessThan(second.x0);
+  await clickLine(run.t);
+  expect(picksShown()).toEqual([]);
+  // Picked on the merged run, at its middle: the first of the best connections' runs starts with it, but ends before.
+  await clickLine(run.t);
+  await fireEvent.change(showSelect(), { target: { value: "best" } });
+  const [first] = await runs();
+  if (!first) throw new Error("Frankenthal not drawn");
+  await clickLine(first.t);
+  expect(picksShown()).toHaveLength(2);
+  // Everything drawn again, both in one run: clicked at the second, the second goes.
+  const kept = picksShown();
+  await fireEvent.change(showSelect(), { target: { value: "all" } });
+  const second2 = [...document.querySelectorAll("#plot > svg .picked-piece")][1]?.getAttribute("points") ?? "";
+  const sx = second2.split(" ").map((p) => Number(p.split(",")[0]));
+  const x2 = ((sx[0] ?? 0) + (sx[sx.length - 1] ?? 0)) / 2;
+  const both = (await runs()).find((r) => r.x0 <= x2 && x2 <= r.x1);
+  if (!both) throw new Error("the second stay picked is not drawn");
+  const { hit, at } = atLine(both.t);
+  await fireEvent.click(hit, { ...at, clientX: x2 });
+  expect(picksShown()).toEqual([kept[0]]);
+});
+
+// Origin: recorded — the Worms Hbf → Heidelberg Hbf plot (testdata/web/plot-worms-heidelberg.json), as above; review
+// of PR #173 (hunter, third and fourth rounds): below "everything" the plot drew nothing while there was no list, so
+// there was nothing to hover or pick. The failures and the empty list are made up (the worker throws, doesn't start,
+// or finds nothing; with the restrictions on, a network the server built without them may hold no connection the
+// list keeps). Point: without a list the whole network is drawn, as everything is.
+test("with the list's search failed, the worker not started, or no connection found, the whole network is drawn", async () => {
+  room = { width: 800, height: 500 };
+  await load();
+  await waitFor(() => {
+    expect(title()).toBe("58 best connections");
+  });
+  const everything = drawn();
+  const cases: [() => void, RegExp][] = [
+    [() => worker.failing.add("best"), /^The search failed/],
+    [() => (worker.dead = true), /^The search failed/],
+    [() => worker.nothing.add("best"), /^0 best connections$/],
+  ];
+  for (const [fails, said] of cases) {
+    history.replaceState(null, "", "/search");
+    worker.dead = false;
+    fails();
+    await reopen();
+    await waitFor(() => {
+      expect(title()).toMatch(said);
+    });
+    expect(drawn()).toEqual(everything);
+  }
+});
+
+// Origin: recorded — Hamburg-Altona → Hamburg Bf. Harburg (testdata/web/plot-altona-harburg.json, as the switch's
+// tests above: 28 connections with the restrictions, 49 without); review of PR #173 (hunter, sixth round): flipping
+// the switch to a setting whose list wasn't found yet blanked the plot until it was. Point: meanwhile the other
+// setting's list stays drawn, and the new one is drawn once found.
+test("flipping the switch, the plot keeps the list drawn until the new one is found", async () => {
+  room = { width: 800, height: 500 };
+  await loadAltona(searchLink);
+  await waitFor(() => {
+    expect([title(), busy()]).toEqual(["28 best connections", "false"]);
+  });
+  const before = drawn();
+  worker.holding.add("list");
+  await fireEvent.click(restrictions());
+  expect(drawn()).toEqual(before);
+  release("list");
+  await waitFor(() => {
+    expect([title(), busy()]).toEqual(["49 best connections", "false"]);
+  });
+  expect(drawn()[0]).toBeGreaterThan(before[0]);
 });

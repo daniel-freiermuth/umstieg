@@ -51,6 +51,8 @@ export interface Panel {
   title: string;
   /** A search the panel waits for is running. */
   busy: boolean;
+  /** Why finding the fallbacks the plot draws failed, if it did (they are left out). */
+  drawFailed: string | null;
   picks: PanelPick[];
   rows: ListRow[];
   /** Above the connections missing a change (the divider's accessible name) and a change's fallbacks missing one. */
@@ -96,6 +98,7 @@ export const legend: Legend = $state({ tz: "", description: "", unit: "", about:
 export const panel: Panel = $state({
   title: "Finding connections…",
   busy: true,
+  drawFailed: null,
   picks: [],
   rows: [],
   missedLabel: "",

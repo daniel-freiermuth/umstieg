@@ -296,13 +296,17 @@ const stretchKey = (trip: number, a: Pt, b: Pt): string =>
  * `base` are the network's pieces (everything on some connection within the
  * limits); `chains` the listed connections, which only say who passes where.
  * `restricted`: trains are boarded and left only where passengers may, as
- * the page's search keeps to while its switch says so.
+ * the page's search keeps to while its switch says so. `shown`: what the
+ * plot draws, if not all of it (show.ts): of `base`'s rides only the
+ * stretches these pieces ride, and these pieces' waits and walks in place of
+ * `base`'s; null: all of `base`.
  */
 export function network(
   pieces: readonly Line[],
   base: readonly number[],
   chains: readonly Route[],
   restricted: boolean,
+  shown: readonly number[] | null = null,
 ): Network {
   const rides = new Map<string, Ride>(),
     waits: number[] = [],
@@ -312,6 +316,24 @@ export function network(
   // Stryker disable next-line StringLiteral: without the separator two walks' keys only meet with times a factor ten apart, never in one plot.
   const walkKey = (p: Line): string => p.pts.map(([t, , s]) => `${String(s)}@${String(t)}`).join(">");
   const walkAt = new Map<string, number>();
+  // The rides' stretches drawn (null: all), and the pieces gone through: `base`'s rides, the waits and walks drawn.
+  let drawn: Set<string> | null = null;
+  let own = base;
+  if (shown !== null) {
+    drawn = new Set();
+    for (const pi of shown) {
+      const p = item(pieces, pi);
+      if (p.trip !== null)
+        for (let k = 1; k < p.pts.length; k++) drawn.add(stretchKey(p.trip, item(p.pts, k - 1), item(p.pts, k)));
+    }
+    own = [
+      ...base.filter((pi) => item(pieces, pi).trip !== null),
+      ...shown.filter((pi) => item(pieces, pi).trip === null),
+    ];
+  }
+  // Connections drawn as their own pieces (`shown`) may wait or walk alike: each such wait once, each walk once (the
+  // network's own walks are each once already, as the server sends them).
+  const waitAt = new Set<string>();
   const stay = (s: number, y: number, span: Span): void => {
     entry(stays, s, () => ({ y, spans: [] })).spans.push(span);
   };
@@ -322,7 +344,7 @@ export function network(
   // passes.
   const runEnds = new Map<string, { trip: number; at: Pt }>(),
     runStarts = new Map<string, Pt>();
-  for (const pi of base) {
+  for (const pi of own) {
     const p = item(pieces, pi);
     // Rides carry their train, waits and walks none.
     if (p.trip !== null) {
@@ -334,18 +356,21 @@ export function network(
         const a = item(p.pts, k - 1),
           b = item(p.pts, k);
         const at: [boolean, boolean] = [stops(a) && !setsDown(a) && !noBoard(a), stops(b) && !noAlight(b)];
-        rides.set(stretchKey(p.trip, a, b), {
-          trip: p.trip,
-          pts: [a, b],
-          piece: pi,
-          chains: new Set(),
-          stops: at,
-          calls: [stops(a), stops(b)],
-        });
-        // Passing a stop is no standing there.
-        if (a[2] === b[2] && stops(a)) {
-          stay(a[2], a[1], { from: a[0], to: b[0], trip: p.trip });
-          entry(standing, a[2], () => []).push({ trip: p.trip, from: a[0], to: b[0] });
+        const key = stretchKey(p.trip, a, b);
+        if (drawn === null || drawn.has(key)) {
+          rides.set(key, {
+            trip: p.trip,
+            pts: [a, b],
+            piece: pi,
+            chains: new Set(),
+            stops: at,
+            calls: [stops(a), stops(b)],
+          });
+          // Passing a stop is no standing there.
+          if (a[2] === b[2] && stops(a)) {
+            stay(a[2], a[1], { from: a[0], to: b[0], trip: p.trip });
+            entry(standing, a[2], () => []).push({ trip: p.trip, from: a[0], to: b[0] });
+          }
         }
         // A run's first point, and its last (each stretch's end in turn, the last stays).
         if (p.span) {
@@ -357,9 +382,12 @@ export function network(
       const first = p.pts[0],
         last = p.pts[p.pts.length - 1];
       if (!first || !last) continue;
+      const key = `${String(first[2])}@${String(first[0])}-${String(last[0])}`;
+      if (drawn !== null && waitAt.has(key)) continue;
+      waitAt.add(key);
       waits.push(pi);
       stay(first[2], first[1], { from: first[0], to: last[0] });
-    } else {
+    } else if (!walkAt.has(walkKey(p))) {
       walks.set(pi, new Set());
       walkAt.set(walkKey(p), pi);
     }

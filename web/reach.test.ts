@@ -1576,3 +1576,55 @@ describe("picked moments and stations are met on board, whatever the train allow
     expect(agree(ice, [{ kind: "stay", station: 2, at: 940 }], moment, 0, 4)).toEqual({ listed: 1, covered: true });
   });
 });
+
+// Origin: feature — how much the plot draws, the user's request of 14 Dec 2026, this commit; data invented, as the
+// other reach tests' (the plot tests cover a recorded plot as a whole). The network: T1 A → B (standing 10–12) → C,
+// a wait at B merged over two connections (10–50, as the server sends it), T2 B → C at 30, T3 B → E at 50, a walk
+// C → D at 20. Drawn: one connection, T1 to B, a wait there to 30 (its own pieces, as the page draws a connection),
+// T2, a walk C → D at 40; and another connection's wait and walk alike (the walk added to kill CI's Stryker mutant
+// `drawn !== null` in the walks' dedup on #173). Point: of the network's rides only the stretches drawn, with the
+// network's own rules; the waits and walks drawn in place of the network's, each once; nothing else; and reach keeps
+// to them.
+test("drawing part of the network: only the stretches drawn, their waits and walks once, and reach over them", () => {
+  const plot = new Plot({
+    T1: ride(1, [
+      [A, 0],
+      [B, 10, 12],
+      [C, 20],
+    ]),
+    waitB: wait(B, 10, 50),
+    T2: ride(2, [
+      [B, 30],
+      [C, 40],
+    ]),
+    T3: ride(3, [
+      [B, 50],
+      [E, 60],
+    ]),
+    w: walk(C, 20, D, 25),
+    own1: ride(1, [
+      [A, 0],
+      [B, 10],
+    ]),
+    ownWait: wait(B, 10, 30),
+    own2: ride(2, [
+      [B, 30],
+      [C, 40],
+    ]),
+    otherWait: wait(B, 10, 30),
+    ownWalk: walk(C, 40, D, 45),
+    otherWalk: walk(C, 40, D, 45),
+  });
+  const base = ["T1", "waitB", "T2", "T3", "w"].map((n) => plot.index(n));
+  const shown = ["own1", "ownWait", "own2", "otherWait", "ownWalk", "otherWalk"].map((n) => plot.index(n));
+  const net = network(plot.pieces, base, [], true, shown);
+  expect(net.rides.map((r) => [plot.names[r.piece], r.pts[0][0], r.pts[1][0]])).toEqual([
+    ["T1", 0, 10],
+    ["T2", 30, 40],
+  ]);
+  expect([net.waits.map((pi) => plot.names[pi]), [...net.walks.keys()].map((pi) => plot.names[pi])]).toEqual([
+    ["ownWait"],
+    ["ownWalk"],
+  ]);
+  expect(plot.show(net.reach({ at: [[A, 0]] }))).toEqual(["T1 0-10", "T2 30-40", "ownWait 10-30", "ownWalk 40-45"]);
+});

@@ -52,21 +52,21 @@ test("the worker's list is McRAPTOR's on the page's data, through messages' copi
   ]);
 });
 
-// Origin: recorded — Mannheim Hbf → Frankfurt (Main) Hauptbahnhof, Transitous, 25 Oct 2026 (testdata/web/plot.json); feature: computations in a worker, c07965b (PR #155)
-test("the worker's fallbacks are fallback.ts's, one list per change of the plan, in order", () => {
+// Origin: recorded — Mannheim Hbf → Frankfurt (Main) Hauptbahnhof, Transitous, 25 Oct 2026 (testdata/web/plot.json); feature: computations in a worker, c07965b (PR #155); several plans at once, for the plot drawing their fallbacks (this commit)
+test("the worker's fallbacks are fallback.ts's, for each plan one list per change, in order", () => {
   const searches = new Searches(ground);
   const best = searches.answer({ kind: "best", needs: [], restricted: true });
   if (best.kind !== "best") throw new Error(best.kind);
-  const [plan] = best.found;
-  if (!plan) throw new Error("no connection");
-  const answer = structuredClone(searches.answer({ kind: "fallbacks", plan, restricted: true }));
+  const plans = best.found;
+  expect(plans).toHaveLength(2);
+  const answer = structuredClone(searches.answer({ kind: "fallbacks", plans, restricted: true }));
   const fallbacks = new Fallbacks({ ...plot, clock: clockIn(plot.tz) });
   expect(answer).toEqual({
     kind: "fallbacks",
-    changes: transfers(plan).map((_, change) => fallbacks.forChange(plan, change)),
+    fallbacks: plans.map((plan) => transfers(plan).map((_, change) => fallbacks.forChange(plan, change))),
   });
-  // The plan changes at Frankfurt Süd, then at Willy-Brandt-Platz.
-  expect(answer.kind === "fallbacks" && answer.changes.map((c) => c.map((a) => a.line))).toEqual([
+  // The first plan changes at Frankfurt Süd, then at Willy-Brandt-Platz.
+  expect(answer.kind === "fallbacks" && answer.fallbacks[0]?.map((c) => c.map((a) => a.line))).toEqual([
     [
       "10:24 CET RE54 (4608) → 10:29 CET Frankfurt (Main) Hauptbahnhof",
       "10:28 CET U3 (30008) → 10:30 CET Frankfurt (Main) Willy-Brandt-Platz ‖3m⚠‖ 10:33 CET U4 (40001) → 10:35 CET Frankfurt (Main) Hauptbahnhof",
@@ -105,8 +105,8 @@ test("each request keeps to the restrictions or not, as it says", () => {
   );
   if (!plan) throw new Error("no connection with the RE3");
   const ices = (restricted: boolean): string[] => {
-    const a = searches.answer({ kind: "fallbacks", plan, restricted });
-    return a.kind === "fallbacks" ? a.changes.flat().flatMap((f) => (f.line.includes("ICE") ? [f.line] : [])) : [];
+    const a = searches.answer({ kind: "fallbacks", plans: [plan], restricted });
+    return a.kind === "fallbacks" ? a.fallbacks.flat(2).flatMap((f) => (f.line.includes("ICE") ? [f.line] : [])) : [];
   };
   // Missing the RE3 at Hamburg Hbf: the ICE 683 left at Harburg only with the switch off.
   expect(ices(true)).toEqual([]);

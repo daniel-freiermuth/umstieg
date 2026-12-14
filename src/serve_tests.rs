@@ -443,11 +443,11 @@ async fn a_search_link_finds_its_search_again_and_shows_its_plot_once_done() {
     assert_eq!(key("from=A&to=B&extra_hours=2"), key("extra_hours=2&to=B&hubs=&from=A"));
     assert_ne!(key("from=A&to=B&extra_hours=2"), key("from=A&to=B&extra_hours=3"));
     // The plot's switch for boarding and alighting restrictions, its picks,
-    // its selection and its metric are no search values.
+    // its selection, its metric and how much it draws are no search values.
     assert_eq!(key("from=A&to=B&extra_hours=2"), key("from=A&to=B&extra_hours=2&restrictions=off"));
     assert_eq!(
         key("from=A&to=B&extra_hours=2"),
-        key("from=A&to=B&extra_hours=2&pick=%5B%22station%22%2C%22A%22%5D&select=%5B%5D&metric=hyperbolic")
+        key("from=A&to=B&extra_hours=2&pick=%5B%22station%22%2C%22A%22%5D&select=%5B%5D&metric=hyperbolic&show=all")
     );
     let mut running = job(None);
     running.key = key("from=A&to=B&at=2026-11-03T08:00");

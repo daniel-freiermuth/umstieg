@@ -160,7 +160,7 @@ test("extent: the network's times padded by 10 minutes, heights from 0, fallback
   const plot = load(fresh());
   applyHeights(plot, 0);
   // The connection runs 09:29–10:15; its fallbacks until 10:35.
-  expect(extent(plot)).toEqual({ t0: (29881949 - 10) * MIN, t1: (29881995 + 10) * MIN, y0: 0, y1: 36 });
+  expect(extent(plot, plot.network)).toEqual({ t0: (29881949 - 10) * MIN, t1: (29881995 + 10) * MIN, y0: 0, y1: 36 });
 });
 
 // Origin: recorded — Mannheim Hbf → Frankfurt (Main) Hauptbahnhof, Transitous, 25 Oct 2026 (testdata/web/plot.json); test added aac781a (no PR)
@@ -190,8 +190,8 @@ test("a piece the page adds is drawn at the heights shown, and its connection co
   const ice = plot.pieces[0];
   if (!ice) throw new Error("no ride");
   const added = addPiece(plot, { kind: "ride", info: ice.info, warn: false, trip: ice.trip, raw: ice.raw }, 0);
-  expect(added.pts).toEqual(ice.pts);
-  const net = network(plot.pieces, plot.network, [{ pieces: [plot.pieces.length - 1] }], true);
+  expect(plot.pieces[added]?.pts).toEqual(ice.pts);
+  const net = network(plot.pieces, plot.network, [{ pieces: [added] }], true);
   // Its one stretch, Mannheim Hbf → Frankfurt Süd, is the network's ICE 692 stretch.
   expect(net.rides.filter((r) => r.chains.has(0)).map((r) => r.piece)).toEqual([0]);
 });
