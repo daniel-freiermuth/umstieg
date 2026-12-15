@@ -1842,6 +1842,69 @@ fn coupled_runs_share_their_routes_and_numbers() {
     }
 }
 
+// Origin: recorded — Hamburg Dammtor's OpenBoards boards 11:00–12:00 for 16 Dec 2026 and Transitous's `plan` Hamburg Dammtor → Sternschanze (Messe) and → Berliner Tor from 11:00 that day, queried 15 Dec 2026. As seen in searches Hamburg Hbf → Rendsburg and Hamburg Dammtor → Reinbek (16 Dec), where of the S2's stations only Dammtor had a board: every S2 pair meeting there was joined (hunter finding 7140's probe).
+#[test]
+fn trains_meeting_at_a_board_at_the_same_minute_in_opposite_directions_stay_two_trains() {
+    // The S2 runs both ways through Dammtor every 20 minutes, the trains to
+    // Altona and those to Bergedorf or Aumühle arriving and departing there
+    // at the same minutes (42096 to Altona and 42097 to Aumühle at
+    // 11:00/11:01). Coupled portions run the same way; these meet.
+    use crate::openboards::{Board, hour_window, pair, parse};
+    let plans = [
+        include_str!("../testdata/motis/plan_dammtor_sternschanze.json"),
+        include_str!("../testdata/motis/plan_dammtor_berliner_tor.json"),
+    ]
+    .map(|p| serde_json::from_str::<serde_json::Value>(p).unwrap());
+    let itineraries: Vec<Itinerary> = plans
+        .iter()
+        .flat_map(|p| serde_json::from_value::<Vec<Itinerary>>(p["itineraries"].clone()).unwrap())
+        .collect();
+    let (stations, rough) = rough(&itineraries, false);
+    let window = hour_window("2026-12-16T11:00:00+01:00".parse().unwrap()).unwrap();
+    let departures = include_str!("../testdata/openboards/departures_8002548_261216_11.json");
+    let arrivals = include_str!("../testdata/openboards/arrivals_8002548_261216_11.json");
+    let mut halves = parse(departures, Board::Departures, window).unwrap().visits;
+    halves.extend(parse(arrivals, Board::Arrivals, window).unwrap().visits);
+    let dammtor = index_of(&stations, "Hamburg Dammtor");
+    let trips = merge(
+        &stations.list,
+        &boards(pair(halves).into_iter().map(|v| (dammtor.0, v))),
+        rough.trips,
+        Vec::new(),
+        false,
+    );
+    // Every S2 ride Transitous offers from Dammtor, on its own train: (number,
+    // departure from Dammtor, where to, arrival there).
+    let rides: Vec<(u32, Timestamp, String, Timestamp, String)> = plans
+        .iter()
+        .flat_map(|p| p["itineraries"].as_array().unwrap())
+        .flat_map(|i| i["legs"].as_array().unwrap())
+        .filter(|l| l["routeShortName"] == "S2")
+        .map(|l| {
+            let time = |f: &str| l[f].as_str().unwrap().parse::<Timestamp>().unwrap();
+            let number = l["tripShortName"].as_str().unwrap().parse().unwrap();
+            let to = l["to"]["name"].as_str().unwrap().to_owned();
+            (number, time("startTime"), to, time("endTime"), l["headsign"].as_str().unwrap().to_owned())
+        })
+        .collect();
+    assert_eq!(rides.len(), 14, "as recorded");
+    for (number, departs, to, arrives, headsign) in rides {
+        let to = index_of(&stations, &to);
+        let ridden = trips.iter().find(|t| {
+            t.numbers == [number]
+                && t.call_at(dammtor).and_then(|c| c.departure).is_some_and(|d| d.planned == departs)
+                && t.call_at(to).and_then(|c| c.arrival).is_some_and(|a| a.planned == arrives)
+        });
+        let s2: Vec<_> = trips.iter().filter(|t| t.label.starts_with("S2")).map(|t| &t.label).collect();
+        let ridden =
+            ridden.unwrap_or_else(|| panic!("S2 {number} from Dammtor {departs} to {to:?} at {arrives}: {s2:?}"));
+        // Heading its own way: DB's "Hamburg-Altona(S)" for Transitous's
+        // "Altona", "Hamburg-Bergedorf" for "Bergedorf".
+        let heads = ridden.headsign.as_deref().unwrap_or_default();
+        assert!(heads.contains(headsign.as_str()), "S2 {number} to {headsign} shown to {heads}");
+    }
+}
+
 /// (station, cancelled) per call of each trip numbered `number`.
 fn calls_numbered(trips: &[Trip], number: u32) -> Vec<Vec<(usize, bool)>> {
     trips
@@ -4478,12 +4541,12 @@ fn a_train_only_cut_short_runs_nowhere_past_its_new_end() {
     cancel(&mut run.stops[1].departure);
     cancel(&mut run.stops[2].arrival);
     cancel(&mut run.stops[2].departure);
-    let (.., gaps) = fed_trip(&run, &by_sig, &mut Stations::default());
+    let (.., gaps, _) = fed_trip(&run, &by_sig, &mut Stations::default());
     assert_eq!(gaps, [(Some(at("08:10")), Timestamp::MAX, None)], "nothing after B");
     // Turned at B, C's arrival announced and running: it starts again at C.
     let mut run = tv_run("1", Regional, &["A", "B", "C"]);
     cancel(&mut run.stops[1].departure);
-    let (.., gaps) = fed_trip(&run, &by_sig, &mut Stations::default());
+    let (.., gaps, _) = fed_trip(&run, &by_sig, &mut Stations::default());
     assert_eq!(gaps, [(Some(at("08:10")), at("08:20"), None)], "not B to C");
 }
 
@@ -4595,7 +4658,7 @@ fn transitous_copies_merge_into_trafikverket_runs_whatever_their_class() {
         &[(0, "", "09:41"), (3, "10:14", "10:16"), (2, "11:21", "11:22"), (4, "11:48", "")],
     );
     // Karlshamn its end (no departure there): the route is known throughout.
-    let fed = vec![(tv, route, (None, None), Vec::new(), Vec::new())];
+    let fed = vec![(tv, route, (None, None), Vec::new(), Vec::new(), Default::default())];
     let trips = merge(&stations, &Boards::new(), raw(vec![("m", motis)]), fed, false);
     assert_eq!(labels(&trips), ["Öresundståg 1036"]);
     assert_eq!(calls_of(&trips[0]), [(0, true), (1, true), (2, true), (4, false)]);

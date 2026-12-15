@@ -1251,9 +1251,21 @@ async fn fetch_boards(
 }
 
 /// A train known in full from a board feed, with its route's station names,
-/// how far that route goes, its planned timetable (cancelled events too) and
-/// the stretches it doesn't run.
-type Fed = (Trip, HashSet<String>, Known, Signature, Vec<Gap>);
+/// how far that route goes, its planned timetable (cancelled events too), the
+/// stretches it doesn't run and the stations it comes from and goes to.
+type Fed = (Trip, HashSet<String>, Known, Signature, Vec<Gap>, Ends);
+
+/// The station names of a train's route before its first board call and past
+/// its last (empty for Trafikverket's, which announces each stop).
+type Ends = (HashSet<String>, HashSet<String>);
+
+/// Whether a train with ends `a` comes from where one with ends `b` goes:
+/// with the same calls, they meet there running opposite ways. The S2s to
+/// Altona and to Aumühle both arrive at Hamburg Dammtor at 11:00 and leave at
+/// 11:01 (16 Dec 2026). DB's paths name both ends, so one way round tells.
+fn opposite(a: &Ends, b: &Ends) -> bool {
+    !a.0.is_disjoint(&b.1)
+}
 
 /// Between which planned times a train's route names every station it calls
 /// at: `None` for its start or end. DB's path lists the whole run, so its
@@ -1806,7 +1818,7 @@ fn fed_trip(run: &trafikverket::Run, by_sig: &HashMap<&str, &trafikverket::Stati
     // is last, the train runs on beyond: its route is known only between.
     let first = trip.calls.first().and_then(|c| c.arrival).map(|t| t.planned);
     let last = trip.calls.last().and_then(|c| c.departure).map(|t| t.planned);
-    (trip, route, (first, last), planned, gaps)
+    (trip, route, (first, last), planned, gaps, Ends::default())
 }
 
 /// Whole seconds of a float, rounded and clamped to what a timetable needs.
@@ -1861,6 +1873,12 @@ fn board_trip(stations: &[Station], mut calls: Vec<(StationIdx, &Visit)>) -> Fed
             route.extend(e.path().iter().cloned());
         }
     }
+    // Where it comes from before its first board call, and goes past its last.
+    let path = |e: Option<&Event>| e.map(|e| e.path().iter().cloned().collect()).unwrap_or_default();
+    let ends = (
+        path(calls.first().and_then(|(_, v)| v.arrival.as_ref())),
+        path(calls.last().and_then(|(_, v)| v.departure.as_ref())),
+    );
     let mut labels: HashMap<String, usize> = HashMap::new();
     for (_, v) in calls.iter().filter(|(_, v)| v.category.is_some()) {
         let count = labels.entry(v.label()).or_default();
@@ -1957,6 +1975,7 @@ fn board_trip(stations: &[Station], mut calls: Vec<(StationIdx, &Visit)>) -> Fed
         (None, None),
         planned,
         gap,
+        ends,
     )
 }
 
@@ -1965,9 +1984,10 @@ fn board_trip(stations: &[Station], mut calls: Vec<(StationIdx, &Visit)>) -> Fed
 /// cancelled where the other isn't, or not running a stretch the other does
 /// (a portion that doesn't run, or is cut short), is a train of its own; so
 /// is one whose route goes where the other's doesn't, and the other's where
-/// its own doesn't: they part past the boards. The trains kept, in order,
-/// with their routes, the stretches they don't run, and the trains a copy of
-/// each goes into (`Copies`).
+/// its own doesn't: they part past the boards. Two runs meeting at the boards
+/// running opposite ways (`opposite`) aren't coupled at all. The trains kept,
+/// in order, with their routes, the stretches they don't run, and the trains
+/// a copy of each goes into (`Copies`).
 fn join_coupled(trips: impl IntoIterator<Item = Fed>) -> Joined {
     // A departure cancelled alone is dropped like one never planned, so
     // the calls don't tell a run cut short from one ending there: its gaps do.
@@ -1979,7 +1999,8 @@ fn join_coupled(trips: impl IntoIterator<Item = Fed>) -> Joined {
     let mut kept_routes: Vec<HashSet<String>> = Vec::new();
     let mut kept_known: Vec<Known> = Vec::new();
     let mut kept_gaps = Vec::new();
-    for (trip, route, known, planned, gap) in trips {
+    let mut kept_ends: Vec<Ends> = Vec::new();
+    for (trip, route, known, planned, gap, ends) in trips {
         let signature: Signature = trip
             .calls
             .iter()
@@ -1987,8 +2008,12 @@ fn join_coupled(trips: impl IntoIterator<Item = Fed>) -> Joined {
             .collect();
         let key = (signature, trip.calls.iter().map(|c| c.cancelled).collect(), gap);
         // A route that tells less (no path past the boards, or one ending
-        // sooner) runs together with the other as far as DB knows.
-        let together = |&i: &usize| kept_routes.get(i).is_some_and(|r| r.is_subset(&route) || route.is_subset(r));
+        // sooner) runs together with the other as far as DB knows, unless
+        // they meet running opposite ways.
+        let together = |&i: &usize| {
+            kept_routes.get(i).is_some_and(|r| r.is_subset(&route) || route.is_subset(r))
+                && kept_ends.get(i).is_some_and(|e| !opposite(e, &ends))
+        };
         let twin = seen.get(&key).and_then(|g| g.iter().copied().find(together));
         // The same calls: a twin's route is known as far as the kept one's,
         // DB's (it comes first) throughout.
@@ -2012,6 +2037,7 @@ fn join_coupled(trips: impl IntoIterator<Item = Fed>) -> Joined {
             kept.push(trip);
             kept_routes.push(route);
             kept_known.push(known);
+            kept_ends.push(ends);
         }
     }
     // Portions kept apart with one timetable are still coupled: a copy of the

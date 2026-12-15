@@ -1,0 +1,3990 @@
+{
+ "administrations": [
+  {
+   "administrationId": "0S",
+   "operatorCode": "S",
+   "operatorName": "S-Bahn Hamburg",
+   "transportCompanies": [
+    {
+     "email": "s-bahn.hamburg@deutschebahn.com",
+     "language": "deu",
+     "name": "S-Bahn Hamburg GmbH",
+     "phoneNumber": "+49 40 39184385",
+     "shortName": "S-Bahn Hamburg GmbH",
+     "website": "https://www.s-bahn-hamburg.de"
+    }
+   ]
+  },
+  {
+   "administrationId": "800201",
+   "operatorCode": "DB",
+   "operatorName": "DB Regio AG Nord",
+   "transportCompanies": [
+    {
+     "language": "deu",
+     "name": "DB Regio AG",
+     "phoneNumber": "+49 30 2970",
+     "shortName": "DB Regio AG",
+     "website": "https://www.bahn.de"
+    }
+   ]
+  },
+  {
+   "administrationId": "O0",
+   "operatorCode": "NBE",
+   "operatorName": "nordbahn",
+   "transportCompanies": [
+    {
+     "email": "moin@nordbahn.de",
+     "language": "deu",
+     "name": "NBE nordbahn Eisenbahngesellschaft mbH & Co. KG",
+     "phoneNumber": "+49 40 303977333",
+     "shortName": "NBE nordbahn Eisenbahngesellschaft mbH & Co. KG",
+     "website": "https://www.nordbahn.de"
+    }
+   ]
+  },
+  {
+   "administrationId": "80",
+   "operatorCode": "DB",
+   "operatorName": "DB Fernverkehr AG",
+   "transportCompanies": [
+    {
+     "language": "deu",
+     "name": "DB Fernverkehr AG",
+     "phoneNumber": "+49 30 2970",
+     "shortName": "DB Fernverkehr AG",
+     "website": "https://www.bahn.de"
+    }
+   ]
+  }
+ ],
+ "arrivals": [
+  {
+   "arrivalId": "8002548_A_1",
+   "evaNumber": "8002548",
+   "journeyId": "20261216-db4af96b-d7b8-381a-881c-03f2c80fea58",
+   "journeyInfo": {
+    "destination": {
+     "evaNumber": "8098553"
+    },
+    "headerAdministrationId": "0S",
+    "headerJourneyNumber": 42096,
+    "origin": {
+     "evaNumber": "8000669"
+    },
+    "scheduledStartTime": "2026-12-16T10:26:00+01:00",
+    "transportAtStart": {
+     "administrationId": "0S",
+     "category": "S",
+     "categoryInternal": "DBS",
+     "journeyDescription": "S2",
+     "journeyNumber": 42096,
+     "line": {
+      "name": "S2"
+     },
+     "operationalJourneyNumber": "42096",
+     "type": "CITY_TRAIN"
+    },
+    "type": "REGULAR"
+   },
+   "pastDisruptions": true,
+   "platform": {
+    "ifopt": "de:02000:11951:1:119105",
+    "name": "1"
+   },
+   "platformSchedule": {
+    "ifopt": "de:02000:11951:1:119105",
+    "name": "1"
+   },
+   "time": "2026-12-16T11:00:00+01:00",
+   "timeSchedule": "2026-12-16T11:00:00+01:00",
+   "timeType": "SCHEDULE",
+   "transport": {
+    "administrationId": "0S",
+    "category": "S",
+    "categoryInternal": "DBS",
+    "direction": {
+     "stopPlaces": [
+      {
+       "evaNumber": "8098553"
+      }
+     ]
+    },
+    "journeyDescription": "S2",
+    "journeyNumber": 42096,
+    "line": {
+     "name": "S2"
+    },
+    "operationalJourneyNumber": "42096",
+    "type": "CITY_TRAIN",
+    "via": [
+     {
+      "displayPriority": 1,
+      "evaNumber": "8098549"
+     },
+     {
+      "displayPriority": 2,
+      "evaNumber": "8000908"
+     },
+     {
+      "displayPriority": 4,
+      "evaNumber": "8005191"
+     },
+     {
+      "displayPriority": 8,
+      "evaNumber": "8005870"
+     },
+     {
+      "displayPriority": 9,
+      "evaNumber": "8000971"
+     },
+     {
+      "displayPriority": 5,
+      "evaNumber": "8004048"
+     },
+     {
+      "displayPriority": 6,
+      "evaNumber": "8000779"
+     },
+     {
+      "displayPriority": 7,
+      "evaNumber": "8004241"
+     },
+     {
+      "displayPriority": 3,
+      "evaNumber": "8002554"
+     },
+     {
+      "displayPriority": 10,
+      "evaNumber": "8005016"
+     },
+     {
+      "displayPriority": 11,
+      "evaNumber": "8006541"
+     }
+    ]
+   }
+  },
+  {
+   "arrivalId": "8002548_A_1",
+   "evaNumber": "8002548",
+   "journeyId": "20261216-432a5cff-620c-30b2-8f74-d03ab1a0471e",
+   "journeyInfo": {
+    "destination": {
+     "evaNumber": "8000669"
+    },
+    "headerAdministrationId": "0S",
+    "headerJourneyNumber": 42097,
+    "origin": {
+     "evaNumber": "8098553"
+    },
+    "scheduledStartTime": "2026-12-16T10:52:00+01:00",
+    "transportAtStart": {
+     "administrationId": "0S",
+     "category": "S",
+     "categoryInternal": "DBS",
+     "journeyDescription": "S2",
+     "journeyNumber": 42097,
+     "line": {
+      "name": "S2"
+     },
+     "operationalJourneyNumber": "42097",
+     "type": "CITY_TRAIN"
+    },
+    "type": "REGULAR"
+   },
+   "platform": {
+    "ifopt": "de:02000:11951:1:119104",
+    "name": "2"
+   },
+   "platformSchedule": {
+    "ifopt": "de:02000:11951:1:119104",
+    "name": "2"
+   },
+   "time": "2026-12-16T11:00:00+01:00",
+   "timeSchedule": "2026-12-16T11:00:00+01:00",
+   "timeType": "SCHEDULE",
+   "transport": {
+    "administrationId": "0S",
+    "category": "S",
+    "categoryInternal": "DBS",
+    "direction": {
+     "stopPlaces": [
+      {
+       "evaNumber": "8000669"
+      }
+     ]
+    },
+    "journeyDescription": "S2",
+    "journeyNumber": 42097,
+    "line": {
+     "name": "S2"
+    },
+    "operationalJourneyNumber": "42097",
+    "type": "CITY_TRAIN",
+    "via": [
+     {
+      "displayPriority": 1,
+      "evaNumber": "8070146"
+     },
+     {
+      "displayPriority": 2,
+      "evaNumber": "8002550"
+     }
+    ]
+   }
+  },
+  {
+   "arrivalId": "8002548_A_1",
+   "evaNumber": "8002548",
+   "journeyId": "20261216-8840d6fe-0df6-3bdf-986b-a010f1320aa6",
+   "journeyInfo": {
+    "destination": {
+     "evaNumber": "8001739"
+    },
+    "headerAdministrationId": "0S",
+    "headerJourneyNumber": 45098,
+    "origin": {
+     "evaNumber": "8002557"
+    },
+    "scheduledStartTime": "2026-12-16T10:32:00+01:00",
+    "transportAtStart": {
+     "administrationId": "0S",
+     "category": "S",
+     "categoryInternal": "DBS",
+     "journeyDescription": "S5",
+     "journeyNumber": 45098,
+     "line": {
+      "name": "S5"
+     },
+     "operationalJourneyNumber": "45098",
+     "type": "CITY_TRAIN"
+    },
+    "type": "REGULAR"
+   },
+   "platform": {
+    "ifopt": "de:02000:11951:1:119105",
+    "name": "1"
+   },
+   "platformSchedule": {
+    "ifopt": "de:02000:11951:1:119105",
+    "name": "1"
+   },
+   "time": "2026-12-16T11:02:00+01:00",
+   "timeSchedule": "2026-12-16T11:02:00+01:00",
+   "timeType": "SCHEDULE",
+   "transport": {
+    "administrationId": "0S",
+    "category": "S",
+    "categoryInternal": "DBS",
+    "direction": {
+     "stopPlaces": [
+      {
+       "evaNumber": "8001739"
+      }
+     ]
+    },
+    "journeyDescription": "S5",
+    "journeyNumber": 45098,
+    "line": {
+     "name": "S5"
+    },
+    "operationalJourneyNumber": "45098",
+    "type": "CITY_TRAIN",
+    "via": [
+     {
+      "displayPriority": 1,
+      "evaNumber": "8098549"
+     },
+     {
+      "displayPriority": 4,
+      "evaNumber": "8004266"
+     },
+     {
+      "displayPriority": 5,
+      "evaNumber": "8002551"
+     },
+     {
+      "displayPriority": 6,
+      "evaNumber": "8006062"
+     },
+     {
+      "displayPriority": 7,
+      "evaNumber": "8002561"
+     },
+     {
+      "displayPriority": 2,
+      "evaNumber": "8098147"
+     },
+     {
+      "displayPriority": 3,
+      "evaNumber": "8004267"
+     },
+     {
+      "displayPriority": 8,
+      "evaNumber": "8006749"
+     },
+     {
+      "displayPriority": 9,
+      "evaNumber": "8006750"
+     }
+    ]
+   }
+  },
+  {
+   "arrivalId": "8002548_A_1",
+   "evaNumber": "8002548",
+   "journeyId": "20261216-5ba5b84d-e959-3492-933b-2e50e8664dc6",
+   "journeyInfo": {
+    "destination": {
+     "evaNumber": "8002557"
+    },
+    "headerAdministrationId": "0S",
+    "headerJourneyNumber": 45099,
+    "origin": {
+     "evaNumber": "8001739"
+    },
+    "scheduledStartTime": "2026-12-16T10:53:00+01:00",
+    "transportAtStart": {
+     "administrationId": "0S",
+     "category": "S",
+     "categoryInternal": "DBS",
+     "journeyDescription": "S5",
+     "journeyNumber": 45099,
+     "line": {
+      "name": "S5"
+     },
+     "operationalJourneyNumber": "45099",
+     "type": "CITY_TRAIN"
+    },
+    "type": "REGULAR"
+   },
+   "platform": {
+    "ifopt": "de:02000:11951:1:119104",
+    "name": "2"
+   },
+   "platformSchedule": {
+    "ifopt": "de:02000:11951:1:119104",
+    "name": "2"
+   },
+   "time": "2026-12-16T11:08:00+01:00",
+   "timeSchedule": "2026-12-16T11:08:00+01:00",
+   "timeType": "SCHEDULE",
+   "transport": {
+    "administrationId": "0S",
+    "category": "S",
+    "categoryInternal": "DBS",
+    "direction": {
+     "stopPlaces": [
+      {
+       "evaNumber": "8002557"
+      }
+     ]
+    },
+    "journeyDescription": "S5",
+    "journeyNumber": 45099,
+    "line": {
+     "name": "S5"
+    },
+    "operationalJourneyNumber": "45099",
+    "type": "CITY_TRAIN",
+    "via": [
+     {
+      "displayPriority": 1,
+      "evaNumber": "8070146"
+     },
+     {
+      "displayPriority": 3,
+      "evaNumber": "8002550"
+     },
+     {
+      "displayPriority": 6,
+      "evaNumber": "8001438"
+     },
+     {
+      "displayPriority": 4,
+      "evaNumber": "8003541"
+     },
+     {
+      "displayPriority": 5,
+      "evaNumber": "8002559"
+     },
+     {
+      "displayPriority": 2,
+      "evaNumber": "8002555"
+     }
+    ]
+   }
+  },
+  {
+   "arrivalId": "8002548_A_1",
+   "evaNumber": "8002548",
+   "journeyId": "20261216-9a1a9178-5094-3369-900e-8a3d8c84de06",
+   "journeyInfo": {
+    "destination": {
+     "evaNumber": "8098553"
+    },
+    "headerAdministrationId": "0S",
+    "headerJourneyNumber": 42098,
+    "origin": {
+     "evaNumber": "8002554"
+    },
+    "scheduledStartTime": "2026-12-16T10:46:00+01:00",
+    "transportAtStart": {
+     "administrationId": "0S",
+     "category": "S",
+     "categoryInternal": "DBS",
+     "journeyDescription": "S2",
+     "journeyNumber": 42098,
+     "line": {
+      "name": "S2"
+     },
+     "operationalJourneyNumber": "42098",
+     "type": "CITY_TRAIN"
+    },
+    "type": "REGULAR"
+   },
+   "pastDisruptions": true,
+   "platform": {
+    "ifopt": "de:02000:11951:1:119105",
+    "name": "1"
+   },
+   "platformSchedule": {
+    "ifopt": "de:02000:11951:1:119105",
+    "name": "1"
+   },
+   "time": "2026-12-16T11:10:00+01:00",
+   "timeSchedule": "2026-12-16T11:10:00+01:00",
+   "timeType": "SCHEDULE",
+   "transport": {
+    "administrationId": "0S",
+    "category": "S",
+    "categoryInternal": "DBS",
+    "direction": {
+     "stopPlaces": [
+      {
+       "evaNumber": "8098553"
+      }
+     ]
+    },
+    "journeyDescription": "S2",
+    "journeyNumber": 42098,
+    "line": {
+     "name": "S2"
+    },
+    "operationalJourneyNumber": "42098",
+    "type": "CITY_TRAIN",
+    "via": [
+     {
+      "displayPriority": 1,
+      "evaNumber": "8098549"
+     },
+     {
+      "displayPriority": 2,
+      "evaNumber": "8000908"
+     },
+     {
+      "displayPriority": 3,
+      "evaNumber": "8005191"
+     },
+     {
+      "displayPriority": 7,
+      "evaNumber": "8005870"
+     },
+     {
+      "displayPriority": 8,
+      "evaNumber": "8000971"
+     },
+     {
+      "displayPriority": 4,
+      "evaNumber": "8004048"
+     },
+     {
+      "displayPriority": 5,
+      "evaNumber": "8000779"
+     },
+     {
+      "displayPriority": 6,
+      "evaNumber": "8004241"
+     }
+    ]
+   }
+  },
+  {
+   "arrivalId": "8002548_A_1",
+   "evaNumber": "8002548",
+   "journeyId": "20261216-fdcf4aeb-f48a-3ba8-bfc8-bb8799325a25",
+   "journeyInfo": {
+    "destination": {
+     "evaNumber": "8002554"
+    },
+    "headerAdministrationId": "0S",
+    "headerJourneyNumber": 42099,
+    "origin": {
+     "evaNumber": "8098553"
+    },
+    "scheduledStartTime": "2026-12-16T11:02:00+01:00",
+    "transportAtStart": {
+     "administrationId": "0S",
+     "category": "S",
+     "categoryInternal": "DBS",
+     "journeyDescription": "S2",
+     "journeyNumber": 42099,
+     "line": {
+      "name": "S2"
+     },
+     "operationalJourneyNumber": "42099",
+     "type": "CITY_TRAIN"
+    },
+    "type": "REGULAR"
+   },
+   "platform": {
+    "ifopt": "de:02000:11951:1:119104",
+    "name": "2"
+   },
+   "platformSchedule": {
+    "ifopt": "de:02000:11951:1:119104",
+    "name": "2"
+   },
+   "time": "2026-12-16T11:10:00+01:00",
+   "timeSchedule": "2026-12-16T11:10:00+01:00",
+   "timeType": "SCHEDULE",
+   "transport": {
+    "administrationId": "0S",
+    "category": "S",
+    "categoryInternal": "DBS",
+    "direction": {
+     "stopPlaces": [
+      {
+       "evaNumber": "8002554"
+      }
+     ]
+    },
+    "journeyDescription": "S2",
+    "journeyNumber": 42099,
+    "line": {
+     "name": "S2"
+    },
+    "operationalJourneyNumber": "42099",
+    "type": "CITY_TRAIN",
+    "via": [
+     {
+      "displayPriority": 1,
+      "evaNumber": "8070146"
+     },
+     {
+      "displayPriority": 2,
+      "evaNumber": "8002550"
+     }
+    ]
+   }
+  },
+  {
+   "arrivalId": "8002548_A_1",
+   "evaNumber": "8002548",
+   "journeyId": "20261216-660036e3-cdb5-31cb-90e1-6b83f7bb7fb8",
+   "journeyInfo": {
+    "destination": {
+     "evaNumber": "8001739"
+    },
+    "headerAdministrationId": "0S",
+    "headerJourneyNumber": 45100,
+    "origin": {
+     "evaNumber": "8002557"
+    },
+    "scheduledStartTime": "2026-12-16T10:42:00+01:00",
+    "transportAtStart": {
+     "administrationId": "0S",
+     "category": "S",
+     "categoryInternal": "DBS",
+     "journeyDescription": "S5",
+     "journeyNumber": 45100,
+     "line": {
+      "name": "S5"
+     },
+     "operationalJourneyNumber": "45100",
+     "type": "CITY_TRAIN"
+    },
+    "type": "REGULAR"
+   },
+   "platform": {
+    "ifopt": "de:02000:11951:1:119105",
+    "name": "1"
+   },
+   "platformSchedule": {
+    "ifopt": "de:02000:11951:1:119105",
+    "name": "1"
+   },
+   "time": "2026-12-16T11:12:00+01:00",
+   "timeSchedule": "2026-12-16T11:12:00+01:00",
+   "timeType": "SCHEDULE",
+   "transport": {
+    "administrationId": "0S",
+    "category": "S",
+    "categoryInternal": "DBS",
+    "direction": {
+     "stopPlaces": [
+      {
+       "evaNumber": "8001739"
+      }
+     ]
+    },
+    "journeyDescription": "S5",
+    "journeyNumber": 45100,
+    "line": {
+     "name": "S5"
+    },
+    "operationalJourneyNumber": "45100",
+    "type": "CITY_TRAIN",
+    "via": [
+     {
+      "displayPriority": 1,
+      "evaNumber": "8098549"
+     },
+     {
+      "displayPriority": 4,
+      "evaNumber": "8004266"
+     },
+     {
+      "displayPriority": 5,
+      "evaNumber": "8002551"
+     },
+     {
+      "displayPriority": 6,
+      "evaNumber": "8006062"
+     },
+     {
+      "displayPriority": 7,
+      "evaNumber": "8002561"
+     },
+     {
+      "displayPriority": 2,
+      "evaNumber": "8098147"
+     },
+     {
+      "displayPriority": 3,
+      "evaNumber": "8004267"
+     },
+     {
+      "displayPriority": 8,
+      "evaNumber": "8006749"
+     },
+     {
+      "displayPriority": 9,
+      "evaNumber": "8006750"
+     }
+    ]
+   }
+  },
+  {
+   "arrivalId": "8002548_A_1",
+   "evaNumber": "8002548",
+   "journeyId": "20261216-ad7f4d46-7a46-36a0-b3bb-2062822bc26e",
+   "journeyInfo": {
+    "destination": {
+     "evaNumber": "8002549"
+    },
+    "headerAdministrationId": "800201",
+    "headerJourneyNumber": 11265,
+    "origin": {
+     "evaNumber": "8000199"
+    },
+    "scheduledStartTime": "2026-12-16T10:04:00+01:00",
+    "transportAtStart": {
+     "administrationId": "800201",
+     "category": "RE",
+     "categoryInternal": "NRE",
+     "dfid": "de:hvv:RE7::11265|1004",
+     "dtid": "de:hvv:RE7:",
+     "journeyDescription": "RE7",
+     "journeyNumber": 11265,
+     "line": {
+      "name": "RE7"
+     },
+     "operationalJourneyNumber": "11265",
+     "type": "REGIONAL_TRAIN"
+    },
+    "type": "REGULAR"
+   },
+   "platform": {
+    "ifopt": "de:02000:8002548:2:254804",
+    "name": "4"
+   },
+   "platformSchedule": {
+    "ifopt": "de:02000:8002548:2:254804",
+    "name": "4"
+   },
+   "time": "2026-12-16T11:16:00+01:00",
+   "timeSchedule": "2026-12-16T11:16:00+01:00",
+   "timeType": "SCHEDULE",
+   "transport": {
+    "administrationId": "800201",
+    "category": "RE",
+    "categoryInternal": "NRE",
+    "dfid": "de:hvv:RE7::11165|0917",
+    "direction": {
+     "stopPlaces": [
+      {
+       "evaNumber": "8002549"
+      }
+     ]
+    },
+    "dtid": "de:hvv:RE7:",
+    "journeyDescription": "RE7",
+    "journeyNumber": 11265,
+    "line": {
+     "name": "RE7"
+    },
+    "operationalJourneyNumber": "11265",
+    "type": "REGIONAL_TRAIN",
+    "via": [
+     {
+      "displayPriority": 2,
+      "evaNumber": "8000092"
+     },
+     {
+      "displayPriority": 1,
+      "evaNumber": "8000271"
+     },
+     {
+      "displayPriority": 4,
+      "evaNumber": "8001718"
+     },
+     {
+      "displayPriority": 3,
+      "evaNumber": "8001092"
+     },
+     {
+      "displayPriority": 5,
+      "evaNumber": "8002011"
+     }
+    ]
+   },
+   "travelsWith": [
+    {
+     "administrationId": "800201",
+     "category": "RE",
+     "categoryInternal": "NRE",
+     "dfid": "de:hvv:RE7::11165|0917",
+     "dtid": "de:hvv:RE7:",
+     "journeyDescription": "RE7",
+     "journeyID": "20261216-46710acc-c35e-3a1f-beaa-dd454dd0cf9b",
+     "journeyNumber": 11165,
+     "line": {
+      "name": "RE7"
+     },
+     "operationalJourneyNumber": "11165",
+     "origin": {
+      "evaNumber": "8000103"
+     },
+     "type": "REGIONAL_TRAIN"
+    }
+   ]
+  },
+  {
+   "arrivalId": "8002548_A_1",
+   "evaNumber": "8002548",
+   "journeyId": "20261216-46710acc-c35e-3a1f-beaa-dd454dd0cf9b",
+   "journeyInfo": {
+    "destination": {
+     "evaNumber": "8002549"
+    },
+    "headerAdministrationId": "800201",
+    "headerJourneyNumber": 11165,
+    "origin": {
+     "evaNumber": "8000103"
+    },
+    "scheduledStartTime": "2026-12-16T09:17:00+01:00",
+    "transportAtStart": {
+     "administrationId": "800201",
+     "category": "RE",
+     "categoryInternal": "NRE",
+     "dfid": "de:hvv:RE7::11165|0917",
+     "dtid": "de:hvv:RE7:",
+     "journeyDescription": "RE7",
+     "journeyNumber": 11165,
+     "line": {
+      "name": "RE7"
+     },
+     "operationalJourneyNumber": "11165",
+     "type": "REGIONAL_TRAIN"
+    },
+    "type": "REGULAR"
+   },
+   "platform": {
+    "ifopt": "de:02000:8002548:2:254804",
+    "name": "4"
+   },
+   "platformSchedule": {
+    "ifopt": "de:02000:8002548:2:254804",
+    "name": "4"
+   },
+   "time": "2026-12-16T11:16:00+01:00",
+   "timeSchedule": "2026-12-16T11:16:00+01:00",
+   "timeType": "SCHEDULE",
+   "transport": {
+    "administrationId": "800201",
+    "category": "RE",
+    "categoryInternal": "NRE",
+    "dfid": "de:hvv:RE7::11165|0917",
+    "direction": {
+     "stopPlaces": [
+      {
+       "evaNumber": "8002549"
+      }
+     ]
+    },
+    "dtid": "de:hvv:RE7:",
+    "journeyDescription": "RE7",
+    "journeyNumber": 11165,
+    "line": {
+     "name": "RE7"
+    },
+    "operationalJourneyNumber": "11165",
+    "type": "REGIONAL_TRAIN",
+    "via": [
+     {
+      "displayPriority": 2,
+      "evaNumber": "8000092"
+     },
+     {
+      "displayPriority": 1,
+      "evaNumber": "8000271"
+     },
+     {
+      "displayPriority": 6,
+      "evaNumber": "8004466"
+     },
+     {
+      "displayPriority": 3,
+      "evaNumber": "8000312"
+     },
+     {
+      "displayPriority": 4,
+      "evaNumber": "8004741"
+     },
+     {
+      "displayPriority": 5,
+      "evaNumber": "8005362"
+     },
+     {
+      "displayPriority": 7,
+      "evaNumber": "8000334"
+     },
+     {
+      "displayPriority": 8,
+      "evaNumber": "8005825"
+     }
+    ]
+   },
+   "travelsWith": [
+    {
+     "administrationId": "800201",
+     "category": "RE",
+     "categoryInternal": "NRE",
+     "dfid": "de:hvv:RE7::11265|1004",
+     "dtid": "de:hvv:RE7:",
+     "journeyDescription": "RE7",
+     "journeyID": "20261216-ad7f4d46-7a46-36a0-b3bb-2062822bc26e",
+     "journeyNumber": 11265,
+     "line": {
+      "name": "RE7"
+     },
+     "operationalJourneyNumber": "11265",
+     "origin": {
+      "evaNumber": "8000199"
+     },
+     "type": "REGIONAL_TRAIN"
+    }
+   ]
+  },
+  {
+   "arrivalId": "8002548_A_1",
+   "continuationBy": [
+    {
+     "administrationId": "0S",
+     "category": "S",
+     "categoryInternal": "DBS",
+     "destination": {
+      "evaNumber": "8000089"
+     },
+     "journeyDescription": "S5",
+     "journeyID": "20261216-278bf225-56cc-3990-8e9e-10e6e8173e11",
+     "journeyNumber": 9101,
+     "line": {
+      "name": "S5"
+     },
+     "operationalJourneyNumber": "9101",
+     "type": "CITY_TRAIN"
+    }
+   ],
+   "evaNumber": "8002548",
+   "journeyId": "20261216-f33cb322-8b03-316f-9fc0-09760b3fa925",
+   "journeyInfo": {
+    "destination": {
+     "evaNumber": "8002557"
+    },
+    "headerAdministrationId": "0S",
+    "headerJourneyNumber": 45101,
+    "origin": {
+     "evaNumber": "8001739"
+    },
+    "scheduledStartTime": "2026-12-16T11:03:00+01:00",
+    "transportAtStart": {
+     "administrationId": "0S",
+     "category": "S",
+     "categoryInternal": "DBS",
+     "journeyDescription": "S5",
+     "journeyNumber": 45101,
+     "line": {
+      "name": "S5"
+     },
+     "operationalJourneyNumber": "45101",
+     "type": "CITY_TRAIN"
+    },
+    "type": "REGULAR"
+   },
+   "platform": {
+    "ifopt": "de:02000:11951:1:119104",
+    "name": "2"
+   },
+   "platformSchedule": {
+    "ifopt": "de:02000:11951:1:119104",
+    "name": "2"
+   },
+   "time": "2026-12-16T11:18:00+01:00",
+   "timeSchedule": "2026-12-16T11:18:00+01:00",
+   "timeType": "SCHEDULE",
+   "transport": {
+    "administrationId": "0S",
+    "category": "S",
+    "categoryInternal": "DBS",
+    "direction": {
+     "stopPlaces": [
+      {
+       "evaNumber": "8002557"
+      }
+     ]
+    },
+    "journeyDescription": "S5",
+    "journeyNumber": 45101,
+    "line": {
+     "name": "S5"
+    },
+    "operationalJourneyNumber": "45101",
+    "type": "CITY_TRAIN",
+    "via": [
+     {
+      "displayPriority": 1,
+      "evaNumber": "8070146"
+     },
+     {
+      "displayPriority": 3,
+      "evaNumber": "8002550"
+     },
+     {
+      "displayPriority": 6,
+      "evaNumber": "8001438"
+     },
+     {
+      "displayPriority": 4,
+      "evaNumber": "8003541"
+     },
+     {
+      "displayPriority": 5,
+      "evaNumber": "8002559"
+     },
+     {
+      "displayPriority": 2,
+      "evaNumber": "8002555"
+     }
+    ]
+   }
+  },
+  {
+   "arrivalId": "8002548_A_1",
+   "evaNumber": "8002548",
+   "journeyId": "20261216-783dda9f-3d18-389f-ab35-6d2dcf2534ea",
+   "journeyInfo": {
+    "destination": {
+     "evaNumber": "8098553"
+    },
+    "headerAdministrationId": "0S",
+    "headerJourneyNumber": 42100,
+    "origin": {
+     "evaNumber": "8000669"
+    },
+    "scheduledStartTime": "2026-12-16T10:46:00+01:00",
+    "transportAtStart": {
+     "administrationId": "0S",
+     "category": "S",
+     "categoryInternal": "DBS",
+     "journeyDescription": "S2",
+     "journeyNumber": 42100,
+     "line": {
+      "name": "S2"
+     },
+     "operationalJourneyNumber": "42100",
+     "type": "CITY_TRAIN"
+    },
+    "type": "REGULAR"
+   },
+   "pastDisruptions": true,
+   "platform": {
+    "ifopt": "de:02000:11951:1:119105",
+    "name": "1"
+   },
+   "platformSchedule": {
+    "ifopt": "de:02000:11951:1:119105",
+    "name": "1"
+   },
+   "time": "2026-12-16T11:20:00+01:00",
+   "timeSchedule": "2026-12-16T11:20:00+01:00",
+   "timeType": "SCHEDULE",
+   "transport": {
+    "administrationId": "0S",
+    "category": "S",
+    "categoryInternal": "DBS",
+    "direction": {
+     "stopPlaces": [
+      {
+       "evaNumber": "8098553"
+      }
+     ]
+    },
+    "journeyDescription": "S2",
+    "journeyNumber": 42100,
+    "line": {
+     "name": "S2"
+    },
+    "operationalJourneyNumber": "42100",
+    "type": "CITY_TRAIN",
+    "via": [
+     {
+      "displayPriority": 1,
+      "evaNumber": "8098549"
+     },
+     {
+      "displayPriority": 2,
+      "evaNumber": "8000908"
+     },
+     {
+      "displayPriority": 4,
+      "evaNumber": "8005191"
+     },
+     {
+      "displayPriority": 8,
+      "evaNumber": "8005870"
+     },
+     {
+      "displayPriority": 9,
+      "evaNumber": "8000971"
+     },
+     {
+      "displayPriority": 5,
+      "evaNumber": "8004048"
+     },
+     {
+      "displayPriority": 6,
+      "evaNumber": "8000779"
+     },
+     {
+      "displayPriority": 7,
+      "evaNumber": "8004241"
+     },
+     {
+      "displayPriority": 3,
+      "evaNumber": "8002554"
+     },
+     {
+      "displayPriority": 10,
+      "evaNumber": "8005016"
+     },
+     {
+      "displayPriority": 11,
+      "evaNumber": "8006541"
+     }
+    ]
+   }
+  },
+  {
+   "arrivalId": "8002548_A_1",
+   "evaNumber": "8002548",
+   "journeyId": "20261216-e4aff737-87c0-351b-b0ed-0e0ec67edb78",
+   "journeyInfo": {
+    "destination": {
+     "evaNumber": "8000669"
+    },
+    "headerAdministrationId": "0S",
+    "headerJourneyNumber": 42101,
+    "origin": {
+     "evaNumber": "8098553"
+    },
+    "scheduledStartTime": "2026-12-16T11:12:00+01:00",
+    "transportAtStart": {
+     "administrationId": "0S",
+     "category": "S",
+     "categoryInternal": "DBS",
+     "journeyDescription": "S2",
+     "journeyNumber": 42101,
+     "line": {
+      "name": "S2"
+     },
+     "operationalJourneyNumber": "42101",
+     "type": "CITY_TRAIN"
+    },
+    "type": "REGULAR"
+   },
+   "platform": {
+    "ifopt": "de:02000:11951:1:119104",
+    "name": "2"
+   },
+   "platformSchedule": {
+    "ifopt": "de:02000:11951:1:119104",
+    "name": "2"
+   },
+   "time": "2026-12-16T11:20:00+01:00",
+   "timeSchedule": "2026-12-16T11:20:00+01:00",
+   "timeType": "SCHEDULE",
+   "transport": {
+    "administrationId": "0S",
+    "category": "S",
+    "categoryInternal": "DBS",
+    "direction": {
+     "stopPlaces": [
+      {
+       "evaNumber": "8000669"
+      }
+     ]
+    },
+    "journeyDescription": "S2",
+    "journeyNumber": 42101,
+    "line": {
+     "name": "S2"
+    },
+    "operationalJourneyNumber": "42101",
+    "type": "CITY_TRAIN",
+    "via": [
+     {
+      "displayPriority": 1,
+      "evaNumber": "8070146"
+     },
+     {
+      "displayPriority": 2,
+      "evaNumber": "8002550"
+     }
+    ]
+   }
+  },
+  {
+   "arrivalId": "8002548_A_1",
+   "evaNumber": "8002548",
+   "journeyId": "20261216-ebd1a8cd-9914-34b2-b2b2-df83716bfe83",
+   "journeyInfo": {
+    "destination": {
+     "evaNumber": "8006572"
+    },
+    "headerAdministrationId": "O0",
+    "headerJourneyNumber": 81874,
+    "origin": {
+     "evaNumber": "8002549"
+    },
+    "scheduledStartTime": "2026-12-16T11:17:00+01:00",
+    "transportAtStart": {
+     "administrationId": "O0",
+     "category": "NBE",
+     "categoryInternal": "DRB",
+     "journeyDescription": "RB71",
+     "journeyNumber": 81874,
+     "line": {
+      "name": "RB71"
+     },
+     "operationalJourneyNumber": "81874",
+     "type": "REGIONAL_TRAIN"
+    },
+    "type": "REGULAR"
+   },
+   "platform": {
+    "ifopt": "de:02000:8002548:2:254803",
+    "name": "3"
+   },
+   "platformSchedule": {
+    "ifopt": "de:02000:8002548:2:254803",
+    "name": "3"
+   },
+   "time": "2026-12-16T11:20:00+01:00",
+   "timeSchedule": "2026-12-16T11:20:00+01:00",
+   "timeType": "SCHEDULE",
+   "transport": {
+    "administrationId": "O0",
+    "category": "NBE",
+    "categoryInternal": "DRB",
+    "direction": {
+     "stopPlaces": [
+      {
+       "evaNumber": "8006572"
+      }
+     ]
+    },
+    "journeyDescription": "RB71",
+    "journeyNumber": 81874,
+    "line": {
+     "name": "RB71"
+    },
+    "operationalJourneyNumber": "81874",
+    "type": "REGIONAL_TRAIN"
+   }
+  },
+  {
+   "arrivalId": "8002548_A_1",
+   "evaNumber": "8002548",
+   "journeyId": "20261216-dfbcbc23-9905-3583-a7aa-b291526cb14c",
+   "journeyInfo": {
+    "destination": {
+     "evaNumber": "8001739"
+    },
+    "headerAdministrationId": "0S",
+    "headerJourneyNumber": 45102,
+    "origin": {
+     "evaNumber": "8002557"
+    },
+    "scheduledStartTime": "2026-12-16T10:52:00+01:00",
+    "transportAtStart": {
+     "administrationId": "0S",
+     "category": "S",
+     "categoryInternal": "DBS",
+     "journeyDescription": "S5",
+     "journeyNumber": 45102,
+     "line": {
+      "name": "S5"
+     },
+     "operationalJourneyNumber": "45102",
+     "type": "CITY_TRAIN"
+    },
+    "type": "REGULAR"
+   },
+   "platform": {
+    "ifopt": "de:02000:11951:1:119105",
+    "name": "1"
+   },
+   "platformSchedule": {
+    "ifopt": "de:02000:11951:1:119105",
+    "name": "1"
+   },
+   "time": "2026-12-16T11:22:00+01:00",
+   "timeSchedule": "2026-12-16T11:22:00+01:00",
+   "timeType": "SCHEDULE",
+   "transport": {
+    "administrationId": "0S",
+    "category": "S",
+    "categoryInternal": "DBS",
+    "direction": {
+     "stopPlaces": [
+      {
+       "evaNumber": "8001739"
+      }
+     ]
+    },
+    "journeyDescription": "S5",
+    "journeyNumber": 45102,
+    "line": {
+     "name": "S5"
+    },
+    "operationalJourneyNumber": "45102",
+    "type": "CITY_TRAIN",
+    "via": [
+     {
+      "displayPriority": 1,
+      "evaNumber": "8098549"
+     },
+     {
+      "displayPriority": 4,
+      "evaNumber": "8004266"
+     },
+     {
+      "displayPriority": 5,
+      "evaNumber": "8002551"
+     },
+     {
+      "displayPriority": 6,
+      "evaNumber": "8006062"
+     },
+     {
+      "displayPriority": 7,
+      "evaNumber": "8002561"
+     },
+     {
+      "displayPriority": 2,
+      "evaNumber": "8098147"
+     },
+     {
+      "displayPriority": 3,
+      "evaNumber": "8004267"
+     },
+     {
+      "displayPriority": 8,
+      "evaNumber": "8006749"
+     },
+     {
+      "displayPriority": 9,
+      "evaNumber": "8006750"
+     }
+    ]
+   }
+  },
+  {
+   "arrivalId": "8002548_A_1",
+   "evaNumber": "8002548",
+   "journeyId": "20261216-16020c43-ff6b-3cec-898b-c51dfae69edf",
+   "journeyInfo": {
+    "destination": {
+     "evaNumber": "8002553"
+    },
+    "headerAdministrationId": "80",
+    "headerJourneyNumber": 206,
+    "origin": {
+     "evaNumber": "8000207"
+    },
+    "scheduledStartTime": "2026-12-16T07:11:00+01:00",
+    "transportAtStart": {
+     "administrationId": "80",
+     "category": "ICE",
+     "categoryInternal": "ICE",
+     "journeyDescription": "ICE 206",
+     "journeyNumber": 206,
+     "operationalJourneyNumber": "206",
+     "type": "HIGH_SPEED_TRAIN"
+    },
+    "type": "REGULAR"
+   },
+   "messages": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "platform": {
+    "ifopt": "de:02000:8002548:2:254803",
+    "name": "3"
+   },
+   "platformSchedule": {
+    "ifopt": "de:02000:8002548:2:254803",
+    "name": "3"
+   },
+   "time": "2026-12-16T11:25:00+01:00",
+   "timeSchedule": "2026-12-16T11:25:00+01:00",
+   "timeType": "SCHEDULE",
+   "transport": {
+    "administrationId": "80",
+    "category": "ICE",
+    "categoryInternal": "ICE",
+    "direction": {
+     "stopPlaces": [
+      {
+       "evaNumber": "8002553"
+      }
+     ]
+    },
+    "journeyDescription": "ICE 206",
+    "journeyNumber": 206,
+    "operationalJourneyNumber": "206",
+    "type": "HIGH_SPEED_TRAIN",
+    "via": [
+     {
+      "displayPriority": 4,
+      "evaNumber": "8000050"
+     },
+     {
+      "displayPriority": 6,
+      "evaNumber": "8000294"
+     },
+     {
+      "displayPriority": 7,
+      "evaNumber": "8000263"
+     },
+     {
+      "displayPriority": 1,
+      "evaNumber": "8000080"
+     },
+     {
+      "displayPriority": 8,
+      "evaNumber": "8000041"
+     },
+     {
+      "displayPriority": 2,
+      "evaNumber": "8000098"
+     },
+     {
+      "displayPriority": 3,
+      "evaNumber": "8000086"
+     },
+     {
+      "displayPriority": 5,
+      "evaNumber": "8000085"
+     }
+    ]
+   }
+  },
+  {
+   "arrivalId": "8002548_A_1",
+   "evaNumber": "8002548",
+   "journeyId": "20261216-f83c74e6-0177-33bc-89f6-8ae09dc2cd28",
+   "journeyInfo": {
+    "destination": {
+     "evaNumber": "8002557"
+    },
+    "headerAdministrationId": "0S",
+    "headerJourneyNumber": 45103,
+    "origin": {
+     "evaNumber": "8001739"
+    },
+    "scheduledStartTime": "2026-12-16T11:13:00+01:00",
+    "transportAtStart": {
+     "administrationId": "0S",
+     "category": "S",
+     "categoryInternal": "DBS",
+     "journeyDescription": "S5",
+     "journeyNumber": 45103,
+     "line": {
+      "name": "S5"
+     },
+     "operationalJourneyNumber": "45103",
+     "type": "CITY_TRAIN"
+    },
+    "type": "REGULAR"
+   },
+   "platform": {
+    "ifopt": "de:02000:11951:1:119104",
+    "name": "2"
+   },
+   "platformSchedule": {
+    "ifopt": "de:02000:11951:1:119104",
+    "name": "2"
+   },
+   "time": "2026-12-16T11:28:00+01:00",
+   "timeSchedule": "2026-12-16T11:28:00+01:00",
+   "timeType": "SCHEDULE",
+   "transport": {
+    "administrationId": "0S",
+    "category": "S",
+    "categoryInternal": "DBS",
+    "direction": {
+     "stopPlaces": [
+      {
+       "evaNumber": "8002557"
+      }
+     ]
+    },
+    "journeyDescription": "S5",
+    "journeyNumber": 45103,
+    "line": {
+     "name": "S5"
+    },
+    "operationalJourneyNumber": "45103",
+    "type": "CITY_TRAIN",
+    "via": [
+     {
+      "displayPriority": 1,
+      "evaNumber": "8070146"
+     },
+     {
+      "displayPriority": 3,
+      "evaNumber": "8002550"
+     },
+     {
+      "displayPriority": 6,
+      "evaNumber": "8001438"
+     },
+     {
+      "displayPriority": 4,
+      "evaNumber": "8003541"
+     },
+     {
+      "displayPriority": 5,
+      "evaNumber": "8002559"
+     },
+     {
+      "displayPriority": 2,
+      "evaNumber": "8002555"
+     }
+    ]
+   }
+  },
+  {
+   "arrivalId": "8002548_A_1",
+   "evaNumber": "8002548",
+   "journeyId": "20261216-f0c81778-8400-37e6-94d1-cf83876d1025",
+   "journeyInfo": {
+    "destination": {
+     "evaNumber": "8002554"
+    },
+    "headerAdministrationId": "0S",
+    "headerJourneyNumber": 42103,
+    "origin": {
+     "evaNumber": "8098553"
+    },
+    "scheduledStartTime": "2026-12-16T11:22:00+01:00",
+    "transportAtStart": {
+     "administrationId": "0S",
+     "category": "S",
+     "categoryInternal": "DBS",
+     "journeyDescription": "S2",
+     "journeyNumber": 42103,
+     "line": {
+      "name": "S2"
+     },
+     "operationalJourneyNumber": "42103",
+     "type": "CITY_TRAIN"
+    },
+    "type": "REGULAR"
+   },
+   "platform": {
+    "ifopt": "de:02000:11951:1:119104",
+    "name": "2"
+   },
+   "platformSchedule": {
+    "ifopt": "de:02000:11951:1:119104",
+    "name": "2"
+   },
+   "time": "2026-12-16T11:30:00+01:00",
+   "timeSchedule": "2026-12-16T11:30:00+01:00",
+   "timeType": "SCHEDULE",
+   "transport": {
+    "administrationId": "0S",
+    "category": "S",
+    "categoryInternal": "DBS",
+    "direction": {
+     "stopPlaces": [
+      {
+       "evaNumber": "8002554"
+      }
+     ]
+    },
+    "journeyDescription": "S2",
+    "journeyNumber": 42103,
+    "line": {
+     "name": "S2"
+    },
+    "operationalJourneyNumber": "42103",
+    "type": "CITY_TRAIN",
+    "via": [
+     {
+      "displayPriority": 1,
+      "evaNumber": "8070146"
+     },
+     {
+      "displayPriority": 2,
+      "evaNumber": "8002550"
+     }
+    ]
+   }
+  },
+  {
+   "arrivalId": "8002548_A_1",
+   "evaNumber": "8002548",
+   "journeyId": "20261216-c0a94cb1-5122-306b-ace4-8376b6560ebd",
+   "journeyInfo": {
+    "destination": {
+     "evaNumber": "8098553"
+    },
+    "headerAdministrationId": "0S",
+    "headerJourneyNumber": 42102,
+    "origin": {
+     "evaNumber": "8002554"
+    },
+    "scheduledStartTime": "2026-12-16T11:06:00+01:00",
+    "transportAtStart": {
+     "administrationId": "0S",
+     "category": "S",
+     "categoryInternal": "DBS",
+     "journeyDescription": "S2",
+     "journeyNumber": 42102,
+     "line": {
+      "name": "S2"
+     },
+     "operationalJourneyNumber": "42102",
+     "type": "CITY_TRAIN"
+    },
+    "type": "REGULAR"
+   },
+   "pastDisruptions": true,
+   "platform": {
+    "ifopt": "de:02000:11951:1:119105",
+    "name": "1"
+   },
+   "platformSchedule": {
+    "ifopt": "de:02000:11951:1:119105",
+    "name": "1"
+   },
+   "time": "2026-12-16T11:30:00+01:00",
+   "timeSchedule": "2026-12-16T11:30:00+01:00",
+   "timeType": "SCHEDULE",
+   "transport": {
+    "administrationId": "0S",
+    "category": "S",
+    "categoryInternal": "DBS",
+    "direction": {
+     "stopPlaces": [
+      {
+       "evaNumber": "8098553"
+      }
+     ]
+    },
+    "journeyDescription": "S2",
+    "journeyNumber": 42102,
+    "line": {
+     "name": "S2"
+    },
+    "operationalJourneyNumber": "42102",
+    "type": "CITY_TRAIN",
+    "via": [
+     {
+      "displayPriority": 1,
+      "evaNumber": "8098549"
+     },
+     {
+      "displayPriority": 2,
+      "evaNumber": "8000908"
+     },
+     {
+      "displayPriority": 3,
+      "evaNumber": "8005191"
+     },
+     {
+      "displayPriority": 7,
+      "evaNumber": "8005870"
+     },
+     {
+      "displayPriority": 8,
+      "evaNumber": "8000971"
+     },
+     {
+      "displayPriority": 4,
+      "evaNumber": "8004048"
+     },
+     {
+      "displayPriority": 5,
+      "evaNumber": "8000779"
+     },
+     {
+      "displayPriority": 6,
+      "evaNumber": "8004241"
+     }
+    ]
+   }
+  },
+  {
+   "arrivalId": "8002548_A_1",
+   "evaNumber": "8002548",
+   "journeyId": "20261216-bd9a5ef7-d17b-3126-bc29-98717280ab1e",
+   "journeyInfo": {
+    "destination": {
+     "evaNumber": "8002553"
+    },
+    "headerAdministrationId": "80",
+    "headerJourneyNumber": 604,
+    "origin": {
+     "evaNumber": "8000284"
+    },
+    "scheduledStartTime": "2026-12-16T05:38:00+01:00",
+    "transportAtStart": {
+     "administrationId": "80",
+     "category": "ICE",
+     "categoryInternal": "ICE",
+     "journeyDescription": "ICE 604",
+     "journeyNumber": 604,
+     "operationalJourneyNumber": "604",
+     "type": "HIGH_SPEED_TRAIN"
+    },
+    "type": "REGULAR"
+   },
+   "messages": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "platform": {
+    "ifopt": "de:02000:8002548:2:254803",
+    "name": "3"
+   },
+   "platformSchedule": {
+    "ifopt": "de:02000:8002548:2:254803",
+    "name": "3"
+   },
+   "time": "2026-12-16T11:31:00+01:00",
+   "timeSchedule": "2026-12-16T11:31:00+01:00",
+   "timeType": "SCHEDULE",
+   "transport": {
+    "administrationId": "80",
+    "category": "ICE",
+    "categoryInternal": "ICE",
+    "direction": {
+     "stopPlaces": [
+      {
+       "evaNumber": "8002553"
+      }
+     ]
+    },
+    "journeyDescription": "ICE 604",
+    "journeyNumber": 604,
+    "operationalJourneyNumber": "604",
+    "type": "HIGH_SPEED_TRAIN",
+    "via": [
+     {
+      "displayPriority": 4,
+      "evaNumber": "8010404"
+     },
+     {
+      "displayPriority": 1,
+      "evaNumber": "8098160"
+     },
+     {
+      "displayPriority": 2,
+      "evaNumber": "8011113"
+     },
+     {
+      "displayPriority": 7,
+      "evaNumber": "8010222"
+     },
+     {
+      "displayPriority": 8,
+      "evaNumber": "8010050"
+     },
+     {
+      "displayPriority": 3,
+      "evaNumber": "8010205"
+     },
+     {
+      "displayPriority": 5,
+      "evaNumber": "8010101"
+     },
+     {
+      "displayPriority": 9,
+      "evaNumber": "8001338"
+     },
+     {
+      "displayPriority": 6,
+      "evaNumber": "8000025"
+     },
+     {
+      "displayPriority": 10,
+      "evaNumber": "8001844"
+     }
+    ]
+   }
+  },
+  {
+   "arrivalId": "8002548_A_1",
+   "evaNumber": "8002548",
+   "journeyId": "20261216-6f1437af-83c9-38ed-aba1-ef5786d48092",
+   "journeyInfo": {
+    "destination": {
+     "evaNumber": "8001739"
+    },
+    "headerAdministrationId": "0S",
+    "headerJourneyNumber": 45104,
+    "origin": {
+     "evaNumber": "8002557"
+    },
+    "scheduledStartTime": "2026-12-16T11:02:00+01:00",
+    "transportAtStart": {
+     "administrationId": "0S",
+     "category": "S",
+     "categoryInternal": "DBS",
+     "journeyDescription": "S5",
+     "journeyNumber": 45104,
+     "line": {
+      "name": "S5"
+     },
+     "operationalJourneyNumber": "45104",
+     "type": "CITY_TRAIN"
+    },
+    "type": "REGULAR"
+   },
+   "platform": {
+    "ifopt": "de:02000:11951:1:119105",
+    "name": "1"
+   },
+   "platformSchedule": {
+    "ifopt": "de:02000:11951:1:119105",
+    "name": "1"
+   },
+   "time": "2026-12-16T11:32:00+01:00",
+   "timeSchedule": "2026-12-16T11:32:00+01:00",
+   "timeType": "SCHEDULE",
+   "transport": {
+    "administrationId": "0S",
+    "category": "S",
+    "categoryInternal": "DBS",
+    "direction": {
+     "stopPlaces": [
+      {
+       "evaNumber": "8001739"
+      }
+     ]
+    },
+    "journeyDescription": "S5",
+    "journeyNumber": 45104,
+    "line": {
+     "name": "S5"
+    },
+    "operationalJourneyNumber": "45104",
+    "type": "CITY_TRAIN",
+    "via": [
+     {
+      "displayPriority": 1,
+      "evaNumber": "8098549"
+     },
+     {
+      "displayPriority": 4,
+      "evaNumber": "8004266"
+     },
+     {
+      "displayPriority": 5,
+      "evaNumber": "8002551"
+     },
+     {
+      "displayPriority": 6,
+      "evaNumber": "8006062"
+     },
+     {
+      "displayPriority": 7,
+      "evaNumber": "8002561"
+     },
+     {
+      "displayPriority": 2,
+      "evaNumber": "8098147"
+     },
+     {
+      "displayPriority": 3,
+      "evaNumber": "8004267"
+     },
+     {
+      "displayPriority": 8,
+      "evaNumber": "8006749"
+     },
+     {
+      "displayPriority": 9,
+      "evaNumber": "8006750"
+     }
+    ]
+   }
+  },
+  {
+   "arrivalId": "8002548_A_1",
+   "evaNumber": "8002548",
+   "journeyId": "20261216-004afe41-9587-368d-a9e3-93f61dc3fada",
+   "journeyInfo": {
+    "destination": {
+     "evaNumber": "8002549"
+    },
+    "headerAdministrationId": "O0",
+    "headerJourneyNumber": 81871,
+    "origin": {
+     "evaNumber": "8006572"
+    },
+    "scheduledStartTime": "2026-12-16T10:53:00+01:00",
+    "transportAtStart": {
+     "administrationId": "O0",
+     "category": "NBE",
+     "categoryInternal": "DRB",
+     "journeyDescription": "RB71",
+     "journeyNumber": 81871,
+     "line": {
+      "name": "RB71"
+     },
+     "operationalJourneyNumber": "81871",
+     "type": "REGIONAL_TRAIN"
+    },
+    "type": "REGULAR"
+   },
+   "platform": {
+    "ifopt": "de:02000:8002548:2:254804",
+    "name": "4"
+   },
+   "platformSchedule": {
+    "ifopt": "de:02000:8002548:2:254804",
+    "name": "4"
+   },
+   "time": "2026-12-16T11:37:00+01:00",
+   "timeSchedule": "2026-12-16T11:37:00+01:00",
+   "timeType": "SCHEDULE",
+   "transport": {
+    "administrationId": "O0",
+    "category": "NBE",
+    "categoryInternal": "DRB",
+    "direction": {
+     "stopPlaces": [
+      {
+       "evaNumber": "8002549"
+      }
+     ]
+    },
+    "journeyDescription": "RB71",
+    "journeyNumber": 81871,
+    "line": {
+     "name": "RB71"
+    },
+    "operationalJourneyNumber": "81871",
+    "type": "REGIONAL_TRAIN",
+    "via": [
+     {
+      "displayPriority": 1,
+      "evaNumber": "8004819"
+     },
+     {
+      "displayPriority": 3,
+      "evaNumber": "8004888"
+     },
+     {
+      "displayPriority": 4,
+      "evaNumber": "8005887"
+     },
+     {
+      "displayPriority": 2,
+      "evaNumber": "8000092"
+     },
+     {
+      "displayPriority": 5,
+      "evaNumber": "8003003"
+     },
+     {
+      "displayPriority": 6,
+      "evaNumber": "8001387"
+     }
+    ]
+   }
+  },
+  {
+   "arrivalId": "8002548_A_1",
+   "continuationBy": [
+    {
+     "administrationId": "0S",
+     "category": "S",
+     "categoryInternal": "DBS",
+     "destination": {
+      "evaNumber": "8001315"
+     },
+     "journeyDescription": "S5",
+     "journeyID": "20261216-36b1c6d1-f07e-3a08-be8c-4b5aeb86f891",
+     "journeyNumber": 9105,
+     "line": {
+      "name": "S5"
+     },
+     "operationalJourneyNumber": "9105",
+     "type": "CITY_TRAIN"
+    }
+   ],
+   "evaNumber": "8002548",
+   "journeyId": "20261216-069f5395-9fb9-3a94-bfca-1b2b3e7c728b",
+   "journeyInfo": {
+    "destination": {
+     "evaNumber": "8002557"
+    },
+    "headerAdministrationId": "0S",
+    "headerJourneyNumber": 45105,
+    "origin": {
+     "evaNumber": "8001739"
+    },
+    "scheduledStartTime": "2026-12-16T11:23:00+01:00",
+    "transportAtStart": {
+     "administrationId": "0S",
+     "category": "S",
+     "categoryInternal": "DBS",
+     "journeyDescription": "S5",
+     "journeyNumber": 45105,
+     "line": {
+      "name": "S5"
+     },
+     "operationalJourneyNumber": "45105",
+     "type": "CITY_TRAIN"
+    },
+    "type": "REGULAR"
+   },
+   "platform": {
+    "ifopt": "de:02000:11951:1:119104",
+    "name": "2"
+   },
+   "platformSchedule": {
+    "ifopt": "de:02000:11951:1:119104",
+    "name": "2"
+   },
+   "time": "2026-12-16T11:38:00+01:00",
+   "timeSchedule": "2026-12-16T11:38:00+01:00",
+   "timeType": "SCHEDULE",
+   "transport": {
+    "administrationId": "0S",
+    "category": "S",
+    "categoryInternal": "DBS",
+    "direction": {
+     "stopPlaces": [
+      {
+       "evaNumber": "8002557"
+      }
+     ]
+    },
+    "journeyDescription": "S5",
+    "journeyNumber": 45105,
+    "line": {
+     "name": "S5"
+    },
+    "operationalJourneyNumber": "45105",
+    "type": "CITY_TRAIN",
+    "via": [
+     {
+      "displayPriority": 1,
+      "evaNumber": "8070146"
+     },
+     {
+      "displayPriority": 3,
+      "evaNumber": "8002550"
+     },
+     {
+      "displayPriority": 6,
+      "evaNumber": "8001438"
+     },
+     {
+      "displayPriority": 4,
+      "evaNumber": "8003541"
+     },
+     {
+      "displayPriority": 5,
+      "evaNumber": "8002559"
+     },
+     {
+      "displayPriority": 2,
+      "evaNumber": "8002555"
+     }
+    ]
+   }
+  },
+  {
+   "arrivalId": "8002548_A_1",
+   "evaNumber": "8002548",
+   "journeyId": "20261216-82187732-f0a7-3cd7-8ba5-f54fc94038b6",
+   "journeyInfo": {
+    "destination": {
+     "evaNumber": "8098553"
+    },
+    "headerAdministrationId": "0S",
+    "headerJourneyNumber": 42104,
+    "origin": {
+     "evaNumber": "8000669"
+    },
+    "scheduledStartTime": "2026-12-16T11:06:00+01:00",
+    "transportAtStart": {
+     "administrationId": "0S",
+     "category": "S",
+     "categoryInternal": "DBS",
+     "journeyDescription": "S2",
+     "journeyNumber": 42104,
+     "line": {
+      "name": "S2"
+     },
+     "operationalJourneyNumber": "42104",
+     "type": "CITY_TRAIN"
+    },
+    "type": "REGULAR"
+   },
+   "pastDisruptions": true,
+   "platform": {
+    "ifopt": "de:02000:11951:1:119105",
+    "name": "1"
+   },
+   "platformSchedule": {
+    "ifopt": "de:02000:11951:1:119105",
+    "name": "1"
+   },
+   "time": "2026-12-16T11:40:00+01:00",
+   "timeSchedule": "2026-12-16T11:40:00+01:00",
+   "timeType": "SCHEDULE",
+   "transport": {
+    "administrationId": "0S",
+    "category": "S",
+    "categoryInternal": "DBS",
+    "direction": {
+     "stopPlaces": [
+      {
+       "evaNumber": "8098553"
+      }
+     ]
+    },
+    "journeyDescription": "S2",
+    "journeyNumber": 42104,
+    "line": {
+     "name": "S2"
+    },
+    "operationalJourneyNumber": "42104",
+    "type": "CITY_TRAIN",
+    "via": [
+     {
+      "displayPriority": 1,
+      "evaNumber": "8098549"
+     },
+     {
+      "displayPriority": 2,
+      "evaNumber": "8000908"
+     },
+     {
+      "displayPriority": 4,
+      "evaNumber": "8005191"
+     },
+     {
+      "displayPriority": 8,
+      "evaNumber": "8005870"
+     },
+     {
+      "displayPriority": 9,
+      "evaNumber": "8000971"
+     },
+     {
+      "displayPriority": 5,
+      "evaNumber": "8004048"
+     },
+     {
+      "displayPriority": 6,
+      "evaNumber": "8000779"
+     },
+     {
+      "displayPriority": 7,
+      "evaNumber": "8004241"
+     },
+     {
+      "displayPriority": 3,
+      "evaNumber": "8002554"
+     },
+     {
+      "displayPriority": 10,
+      "evaNumber": "8005016"
+     },
+     {
+      "displayPriority": 11,
+      "evaNumber": "8006541"
+     }
+    ]
+   }
+  },
+  {
+   "arrivalId": "8002548_A_1",
+   "evaNumber": "8002548",
+   "journeyId": "20261216-c1bcb8fa-a9d2-3c64-8c0a-27accb3f34c7",
+   "journeyInfo": {
+    "destination": {
+     "evaNumber": "8000669"
+    },
+    "headerAdministrationId": "0S",
+    "headerJourneyNumber": 42105,
+    "origin": {
+     "evaNumber": "8098553"
+    },
+    "scheduledStartTime": "2026-12-16T11:32:00+01:00",
+    "transportAtStart": {
+     "administrationId": "0S",
+     "category": "S",
+     "categoryInternal": "DBS",
+     "journeyDescription": "S2",
+     "journeyNumber": 42105,
+     "line": {
+      "name": "S2"
+     },
+     "operationalJourneyNumber": "42105",
+     "type": "CITY_TRAIN"
+    },
+    "type": "REGULAR"
+   },
+   "platform": {
+    "ifopt": "de:02000:11951:1:119104",
+    "name": "2"
+   },
+   "platformSchedule": {
+    "ifopt": "de:02000:11951:1:119104",
+    "name": "2"
+   },
+   "time": "2026-12-16T11:40:00+01:00",
+   "timeSchedule": "2026-12-16T11:40:00+01:00",
+   "timeType": "SCHEDULE",
+   "transport": {
+    "administrationId": "0S",
+    "category": "S",
+    "categoryInternal": "DBS",
+    "direction": {
+     "stopPlaces": [
+      {
+       "evaNumber": "8000669"
+      }
+     ]
+    },
+    "journeyDescription": "S2",
+    "journeyNumber": 42105,
+    "line": {
+     "name": "S2"
+    },
+    "operationalJourneyNumber": "42105",
+    "type": "CITY_TRAIN",
+    "via": [
+     {
+      "displayPriority": 1,
+      "evaNumber": "8070146"
+     },
+     {
+      "displayPriority": 2,
+      "evaNumber": "8002550"
+     }
+    ]
+   }
+  },
+  {
+   "arrivalId": "8002548_A_1",
+   "evaNumber": "8002548",
+   "journeyId": "20261216-f93bef19-6f4a-3257-b604-437a69d69f5e",
+   "journeyInfo": {
+    "destination": {
+     "evaNumber": "8001739"
+    },
+    "headerAdministrationId": "0S",
+    "headerJourneyNumber": 45106,
+    "origin": {
+     "evaNumber": "8002557"
+    },
+    "scheduledStartTime": "2026-12-16T11:12:00+01:00",
+    "transportAtStart": {
+     "administrationId": "0S",
+     "category": "S",
+     "categoryInternal": "DBS",
+     "journeyDescription": "S5",
+     "journeyNumber": 45106,
+     "line": {
+      "name": "S5"
+     },
+     "operationalJourneyNumber": "45106",
+     "type": "CITY_TRAIN"
+    },
+    "type": "REGULAR"
+   },
+   "platform": {
+    "ifopt": "de:02000:11951:1:119105",
+    "name": "1"
+   },
+   "platformSchedule": {
+    "ifopt": "de:02000:11951:1:119105",
+    "name": "1"
+   },
+   "time": "2026-12-16T11:42:00+01:00",
+   "timeSchedule": "2026-12-16T11:42:00+01:00",
+   "timeType": "SCHEDULE",
+   "transport": {
+    "administrationId": "0S",
+    "category": "S",
+    "categoryInternal": "DBS",
+    "direction": {
+     "stopPlaces": [
+      {
+       "evaNumber": "8001739"
+      }
+     ]
+    },
+    "journeyDescription": "S5",
+    "journeyNumber": 45106,
+    "line": {
+     "name": "S5"
+    },
+    "operationalJourneyNumber": "45106",
+    "type": "CITY_TRAIN",
+    "via": [
+     {
+      "displayPriority": 1,
+      "evaNumber": "8098549"
+     },
+     {
+      "displayPriority": 4,
+      "evaNumber": "8004266"
+     },
+     {
+      "displayPriority": 5,
+      "evaNumber": "8002551"
+     },
+     {
+      "displayPriority": 6,
+      "evaNumber": "8006062"
+     },
+     {
+      "displayPriority": 7,
+      "evaNumber": "8002561"
+     },
+     {
+      "displayPriority": 2,
+      "evaNumber": "8098147"
+     },
+     {
+      "displayPriority": 3,
+      "evaNumber": "8004267"
+     },
+     {
+      "displayPriority": 8,
+      "evaNumber": "8006749"
+     },
+     {
+      "displayPriority": 9,
+      "evaNumber": "8006750"
+     }
+    ]
+   }
+  },
+  {
+   "arrivalId": "8002548_A_1",
+   "evaNumber": "8002548",
+   "journeyId": "20261216-ad8f4fd4-ca07-3ceb-9bb5-593523129005",
+   "journeyInfo": {
+    "destination": {
+     "evaNumber": "8002549"
+    },
+    "headerAdministrationId": "800201",
+    "headerJourneyNumber": 11215,
+    "origin": {
+     "evaNumber": "8000199"
+    },
+    "scheduledStartTime": "2026-12-16T10:37:00+01:00",
+    "transportAtStart": {
+     "administrationId": "800201",
+     "category": "RE",
+     "categoryInternal": "NRE",
+     "dfid": "de:hvv:RE70::11215|1037",
+     "dtid": "de:hvv:RE70:",
+     "journeyDescription": "RE70",
+     "journeyNumber": 11215,
+     "line": {
+      "name": "RE70"
+     },
+     "operationalJourneyNumber": "11215",
+     "type": "REGIONAL_TRAIN"
+    },
+    "type": "REGULAR"
+   },
+   "platform": {
+    "ifopt": "de:02000:8002548:2:254804",
+    "name": "4"
+   },
+   "platformSchedule": {
+    "ifopt": "de:02000:8002548:2:254804",
+    "name": "4"
+   },
+   "time": "2026-12-16T11:48:00+01:00",
+   "timeSchedule": "2026-12-16T11:48:00+01:00",
+   "timeType": "SCHEDULE",
+   "transport": {
+    "administrationId": "800201",
+    "category": "RE",
+    "categoryInternal": "NRE",
+    "dfid": "de:hvv:RE70::11215|1037",
+    "direction": {
+     "stopPlaces": [
+      {
+       "evaNumber": "8002549"
+      }
+     ]
+    },
+    "dtid": "de:hvv:RE70:",
+    "journeyDescription": "RE70",
+    "journeyNumber": 11215,
+    "line": {
+     "name": "RE70"
+    },
+    "operationalJourneyNumber": "11215",
+    "type": "REGIONAL_TRAIN",
+    "via": [
+     {
+      "displayPriority": 2,
+      "evaNumber": "8000092"
+     },
+     {
+      "displayPriority": 3,
+      "evaNumber": "8006572"
+     },
+     {
+      "displayPriority": 5,
+      "evaNumber": "8001190"
+     },
+     {
+      "displayPriority": 1,
+      "evaNumber": "8000271"
+     },
+     {
+      "displayPriority": 4,
+      "evaNumber": "8001092"
+     }
+    ]
+   }
+  },
+  {
+   "arrivalId": "8002548_A_1",
+   "evaNumber": "8002548",
+   "journeyId": "20261216-9513befd-857e-343e-81b8-3752925fe8da",
+   "journeyInfo": {
+    "destination": {
+     "evaNumber": "8002557"
+    },
+    "headerAdministrationId": "0S",
+    "headerJourneyNumber": 45107,
+    "origin": {
+     "evaNumber": "8001739"
+    },
+    "scheduledStartTime": "2026-12-16T11:33:00+01:00",
+    "transportAtStart": {
+     "administrationId": "0S",
+     "category": "S",
+     "categoryInternal": "DBS",
+     "journeyDescription": "S5",
+     "journeyNumber": 45107,
+     "line": {
+      "name": "S5"
+     },
+     "operationalJourneyNumber": "45107",
+     "type": "CITY_TRAIN"
+    },
+    "type": "REGULAR"
+   },
+   "platform": {
+    "ifopt": "de:02000:11951:1:119104",
+    "name": "2"
+   },
+   "platformSchedule": {
+    "ifopt": "de:02000:11951:1:119104",
+    "name": "2"
+   },
+   "time": "2026-12-16T11:48:00+01:00",
+   "timeSchedule": "2026-12-16T11:48:00+01:00",
+   "timeType": "SCHEDULE",
+   "transport": {
+    "administrationId": "0S",
+    "category": "S",
+    "categoryInternal": "DBS",
+    "direction": {
+     "stopPlaces": [
+      {
+       "evaNumber": "8002557"
+      }
+     ]
+    },
+    "journeyDescription": "S5",
+    "journeyNumber": 45107,
+    "line": {
+     "name": "S5"
+    },
+    "operationalJourneyNumber": "45107",
+    "type": "CITY_TRAIN",
+    "via": [
+     {
+      "displayPriority": 1,
+      "evaNumber": "8070146"
+     },
+     {
+      "displayPriority": 3,
+      "evaNumber": "8002550"
+     },
+     {
+      "displayPriority": 6,
+      "evaNumber": "8001438"
+     },
+     {
+      "displayPriority": 4,
+      "evaNumber": "8003541"
+     },
+     {
+      "displayPriority": 5,
+      "evaNumber": "8002559"
+     },
+     {
+      "displayPriority": 2,
+      "evaNumber": "8002555"
+     }
+    ]
+   }
+  },
+  {
+   "arrivalId": "8002548_A_1",
+   "evaNumber": "8002548",
+   "journeyId": "20261216-f08793d0-9788-3355-83bc-8ac6738bdd65",
+   "journeyInfo": {
+    "destination": {
+     "evaNumber": "8002554"
+    },
+    "headerAdministrationId": "0S",
+    "headerJourneyNumber": 42107,
+    "origin": {
+     "evaNumber": "8098553"
+    },
+    "scheduledStartTime": "2026-12-16T11:42:00+01:00",
+    "transportAtStart": {
+     "administrationId": "0S",
+     "category": "S",
+     "categoryInternal": "DBS",
+     "journeyDescription": "S2",
+     "journeyNumber": 42107,
+     "line": {
+      "name": "S2"
+     },
+     "operationalJourneyNumber": "42107",
+     "type": "CITY_TRAIN"
+    },
+    "type": "REGULAR"
+   },
+   "platform": {
+    "ifopt": "de:02000:11951:1:119104",
+    "name": "2"
+   },
+   "platformSchedule": {
+    "ifopt": "de:02000:11951:1:119104",
+    "name": "2"
+   },
+   "time": "2026-12-16T11:50:00+01:00",
+   "timeSchedule": "2026-12-16T11:50:00+01:00",
+   "timeType": "SCHEDULE",
+   "transport": {
+    "administrationId": "0S",
+    "category": "S",
+    "categoryInternal": "DBS",
+    "direction": {
+     "stopPlaces": [
+      {
+       "evaNumber": "8002554"
+      }
+     ]
+    },
+    "journeyDescription": "S2",
+    "journeyNumber": 42107,
+    "line": {
+     "name": "S2"
+    },
+    "operationalJourneyNumber": "42107",
+    "type": "CITY_TRAIN",
+    "via": [
+     {
+      "displayPriority": 1,
+      "evaNumber": "8070146"
+     },
+     {
+      "displayPriority": 2,
+      "evaNumber": "8002550"
+     }
+    ]
+   }
+  },
+  {
+   "arrivalId": "8002548_A_1",
+   "evaNumber": "8002548",
+   "journeyId": "20261216-d0ad2dc6-a245-33fd-82ba-2c2478305961",
+   "journeyInfo": {
+    "destination": {
+     "evaNumber": "8098553"
+    },
+    "headerAdministrationId": "0S",
+    "headerJourneyNumber": 42106,
+    "origin": {
+     "evaNumber": "8002554"
+    },
+    "scheduledStartTime": "2026-12-16T11:26:00+01:00",
+    "transportAtStart": {
+     "administrationId": "0S",
+     "category": "S",
+     "categoryInternal": "DBS",
+     "journeyDescription": "S2",
+     "journeyNumber": 42106,
+     "line": {
+      "name": "S2"
+     },
+     "operationalJourneyNumber": "42106",
+     "type": "CITY_TRAIN"
+    },
+    "type": "REGULAR"
+   },
+   "pastDisruptions": true,
+   "platform": {
+    "ifopt": "de:02000:11951:1:119105",
+    "name": "1"
+   },
+   "platformSchedule": {
+    "ifopt": "de:02000:11951:1:119105",
+    "name": "1"
+   },
+   "time": "2026-12-16T11:50:00+01:00",
+   "timeSchedule": "2026-12-16T11:50:00+01:00",
+   "timeType": "SCHEDULE",
+   "transport": {
+    "administrationId": "0S",
+    "category": "S",
+    "categoryInternal": "DBS",
+    "direction": {
+     "stopPlaces": [
+      {
+       "evaNumber": "8098553"
+      }
+     ]
+    },
+    "journeyDescription": "S2",
+    "journeyNumber": 42106,
+    "line": {
+     "name": "S2"
+    },
+    "operationalJourneyNumber": "42106",
+    "type": "CITY_TRAIN",
+    "via": [
+     {
+      "displayPriority": 1,
+      "evaNumber": "8098549"
+     },
+     {
+      "displayPriority": 2,
+      "evaNumber": "8000908"
+     },
+     {
+      "displayPriority": 3,
+      "evaNumber": "8005191"
+     },
+     {
+      "displayPriority": 7,
+      "evaNumber": "8005870"
+     },
+     {
+      "displayPriority": 8,
+      "evaNumber": "8000971"
+     },
+     {
+      "displayPriority": 4,
+      "evaNumber": "8004048"
+     },
+     {
+      "displayPriority": 5,
+      "evaNumber": "8000779"
+     },
+     {
+      "displayPriority": 6,
+      "evaNumber": "8004241"
+     }
+    ]
+   }
+  },
+  {
+   "arrivalId": "8002548_A_1",
+   "evaNumber": "8002548",
+   "journeyId": "20261216-667cd0ea-2349-3a1b-8b3b-c2105d755462",
+   "journeyInfo": {
+    "destination": {
+     "evaNumber": "8001739"
+    },
+    "headerAdministrationId": "0S",
+    "headerJourneyNumber": 45108,
+    "origin": {
+     "evaNumber": "8002557"
+    },
+    "scheduledStartTime": "2026-12-16T11:22:00+01:00",
+    "transportAtStart": {
+     "administrationId": "0S",
+     "category": "S",
+     "categoryInternal": "DBS",
+     "journeyDescription": "S5",
+     "journeyNumber": 45108,
+     "line": {
+      "name": "S5"
+     },
+     "operationalJourneyNumber": "45108",
+     "type": "CITY_TRAIN"
+    },
+    "type": "REGULAR"
+   },
+   "platform": {
+    "ifopt": "de:02000:11951:1:119105",
+    "name": "1"
+   },
+   "platformSchedule": {
+    "ifopt": "de:02000:11951:1:119105",
+    "name": "1"
+   },
+   "time": "2026-12-16T11:52:00+01:00",
+   "timeSchedule": "2026-12-16T11:52:00+01:00",
+   "timeType": "SCHEDULE",
+   "transport": {
+    "administrationId": "0S",
+    "category": "S",
+    "categoryInternal": "DBS",
+    "direction": {
+     "stopPlaces": [
+      {
+       "evaNumber": "8001739"
+      }
+     ]
+    },
+    "journeyDescription": "S5",
+    "journeyNumber": 45108,
+    "line": {
+     "name": "S5"
+    },
+    "operationalJourneyNumber": "45108",
+    "type": "CITY_TRAIN",
+    "via": [
+     {
+      "displayPriority": 1,
+      "evaNumber": "8098549"
+     },
+     {
+      "displayPriority": 4,
+      "evaNumber": "8004266"
+     },
+     {
+      "displayPriority": 5,
+      "evaNumber": "8002551"
+     },
+     {
+      "displayPriority": 6,
+      "evaNumber": "8006062"
+     },
+     {
+      "displayPriority": 7,
+      "evaNumber": "8002561"
+     },
+     {
+      "displayPriority": 2,
+      "evaNumber": "8098147"
+     },
+     {
+      "displayPriority": 3,
+      "evaNumber": "8004267"
+     },
+     {
+      "displayPriority": 8,
+      "evaNumber": "8006749"
+     },
+     {
+      "displayPriority": 9,
+      "evaNumber": "8006750"
+     }
+    ]
+   }
+  },
+  {
+   "arrivalId": "8002548_A_1",
+   "continuationBy": [
+    {
+     "administrationId": "0S",
+     "category": "S",
+     "categoryInternal": "DBS",
+     "destination": {
+      "evaNumber": "8001315"
+     },
+     "journeyDescription": "S5",
+     "journeyID": "20261216-bc537756-30f8-3e02-ac78-7291a65f39c8",
+     "journeyNumber": 9109,
+     "line": {
+      "name": "S5"
+     },
+     "operationalJourneyNumber": "9109",
+     "type": "CITY_TRAIN"
+    }
+   ],
+   "evaNumber": "8002548",
+   "journeyId": "20261216-f17ec71b-9368-3c29-959e-72d6dd301faf",
+   "journeyInfo": {
+    "destination": {
+     "evaNumber": "8002557"
+    },
+    "headerAdministrationId": "0S",
+    "headerJourneyNumber": 45109,
+    "origin": {
+     "evaNumber": "8001739"
+    },
+    "scheduledStartTime": "2026-12-16T11:43:00+01:00",
+    "transportAtStart": {
+     "administrationId": "0S",
+     "category": "S",
+     "categoryInternal": "DBS",
+     "journeyDescription": "S5",
+     "journeyNumber": 45109,
+     "line": {
+      "name": "S5"
+     },
+     "operationalJourneyNumber": "45109",
+     "type": "CITY_TRAIN"
+    },
+    "type": "REGULAR"
+   },
+   "platform": {
+    "ifopt": "de:02000:11951:1:119104",
+    "name": "2"
+   },
+   "platformSchedule": {
+    "ifopt": "de:02000:11951:1:119104",
+    "name": "2"
+   },
+   "time": "2026-12-16T11:58:00+01:00",
+   "timeSchedule": "2026-12-16T11:58:00+01:00",
+   "timeType": "SCHEDULE",
+   "transport": {
+    "administrationId": "0S",
+    "category": "S",
+    "categoryInternal": "DBS",
+    "direction": {
+     "stopPlaces": [
+      {
+       "evaNumber": "8002557"
+      }
+     ]
+    },
+    "journeyDescription": "S5",
+    "journeyNumber": 45109,
+    "line": {
+     "name": "S5"
+    },
+    "operationalJourneyNumber": "45109",
+    "type": "CITY_TRAIN",
+    "via": [
+     {
+      "displayPriority": 1,
+      "evaNumber": "8070146"
+     },
+     {
+      "displayPriority": 3,
+      "evaNumber": "8002550"
+     },
+     {
+      "displayPriority": 6,
+      "evaNumber": "8001438"
+     },
+     {
+      "displayPriority": 4,
+      "evaNumber": "8003541"
+     },
+     {
+      "displayPriority": 5,
+      "evaNumber": "8002559"
+     },
+     {
+      "displayPriority": 2,
+      "evaNumber": "8002555"
+     }
+    ]
+   }
+  },
+  {
+   "arrivalId": "8002548_A_1",
+   "evaNumber": "8002548",
+   "journeyId": "20261216-7289b7fe-37bf-3a61-9e7e-96a1edf18dd0",
+   "journeyInfo": {
+    "destination": {
+     "evaNumber": "8003102"
+    },
+    "headerAdministrationId": "O0",
+    "headerJourneyNumber": 75516,
+    "origin": {
+     "evaNumber": "8002549"
+    },
+    "scheduledStartTime": "2026-12-16T11:56:00+01:00",
+    "transportAtStart": {
+     "administrationId": "O0",
+     "category": "NBE",
+     "categoryInternal": "DRB",
+     "journeyDescription": "RB61",
+     "journeyNumber": 75516,
+     "line": {
+      "name": "RB61"
+     },
+     "operationalJourneyNumber": "75516",
+     "type": "REGIONAL_TRAIN"
+    },
+    "type": "REGULAR"
+   },
+   "platform": {
+    "ifopt": "de:02000:8002548:2:254803",
+    "name": "3"
+   },
+   "platformSchedule": {
+    "ifopt": "de:02000:8002548:2:254803",
+    "name": "3"
+   },
+   "time": "2026-12-16T11:58:00+01:00",
+   "timeSchedule": "2026-12-16T11:58:00+01:00",
+   "timeType": "SCHEDULE",
+   "transport": {
+    "administrationId": "O0",
+    "category": "NBE",
+    "categoryInternal": "DRB",
+    "direction": {
+     "stopPlaces": [
+      {
+       "evaNumber": "8003102"
+      }
+     ]
+    },
+    "journeyDescription": "RB61",
+    "journeyNumber": 75516,
+    "line": {
+     "name": "RB61"
+    },
+    "operationalJourneyNumber": "75516",
+    "type": "REGIONAL_TRAIN"
+   }
+  },
+  {
+   "arrivalId": "8002548_A_1",
+   "evaNumber": "8002548",
+   "journeyId": "20261216-cbc0ef3d-56e1-33f4-a755-54f90a06bf70",
+   "journeyInfo": {
+    "destination": {
+     "evaNumber": "8098553"
+    },
+    "headerAdministrationId": "0S",
+    "headerJourneyNumber": 42108,
+    "origin": {
+     "evaNumber": "8000669"
+    },
+    "scheduledStartTime": "2026-12-16T11:26:00+01:00",
+    "transportAtStart": {
+     "administrationId": "0S",
+     "category": "S",
+     "categoryInternal": "DBS",
+     "journeyDescription": "S2",
+     "journeyNumber": 42108,
+     "line": {
+      "name": "S2"
+     },
+     "operationalJourneyNumber": "42108",
+     "type": "CITY_TRAIN"
+    },
+    "type": "REGULAR"
+   },
+   "pastDisruptions": true,
+   "platform": {
+    "ifopt": "de:02000:11951:1:119105",
+    "name": "1"
+   },
+   "platformSchedule": {
+    "ifopt": "de:02000:11951:1:119105",
+    "name": "1"
+   },
+   "time": "2026-12-16T12:00:00+01:00",
+   "timeSchedule": "2026-12-16T12:00:00+01:00",
+   "timeType": "SCHEDULE",
+   "transport": {
+    "administrationId": "0S",
+    "category": "S",
+    "categoryInternal": "DBS",
+    "direction": {
+     "stopPlaces": [
+      {
+       "evaNumber": "8098553"
+      }
+     ]
+    },
+    "journeyDescription": "S2",
+    "journeyNumber": 42108,
+    "line": {
+     "name": "S2"
+    },
+    "operationalJourneyNumber": "42108",
+    "type": "CITY_TRAIN",
+    "via": [
+     {
+      "displayPriority": 1,
+      "evaNumber": "8098549"
+     },
+     {
+      "displayPriority": 2,
+      "evaNumber": "8000908"
+     },
+     {
+      "displayPriority": 4,
+      "evaNumber": "8005191"
+     },
+     {
+      "displayPriority": 8,
+      "evaNumber": "8005870"
+     },
+     {
+      "displayPriority": 9,
+      "evaNumber": "8000971"
+     },
+     {
+      "displayPriority": 5,
+      "evaNumber": "8004048"
+     },
+     {
+      "displayPriority": 6,
+      "evaNumber": "8000779"
+     },
+     {
+      "displayPriority": 7,
+      "evaNumber": "8004241"
+     },
+     {
+      "displayPriority": 3,
+      "evaNumber": "8002554"
+     },
+     {
+      "displayPriority": 10,
+      "evaNumber": "8005016"
+     },
+     {
+      "displayPriority": 11,
+      "evaNumber": "8006541"
+     }
+    ]
+   }
+  },
+  {
+   "arrivalId": "8002548_A_1",
+   "evaNumber": "8002548",
+   "journeyId": "20261216-56010f01-3d91-3d27-b7c4-594b301103c7",
+   "journeyInfo": {
+    "destination": {
+     "evaNumber": "8000669"
+    },
+    "headerAdministrationId": "0S",
+    "headerJourneyNumber": 42109,
+    "origin": {
+     "evaNumber": "8098553"
+    },
+    "scheduledStartTime": "2026-12-16T11:52:00+01:00",
+    "transportAtStart": {
+     "administrationId": "0S",
+     "category": "S",
+     "categoryInternal": "DBS",
+     "journeyDescription": "S2",
+     "journeyNumber": 42109,
+     "line": {
+      "name": "S2"
+     },
+     "operationalJourneyNumber": "42109",
+     "type": "CITY_TRAIN"
+    },
+    "type": "REGULAR"
+   },
+   "platform": {
+    "ifopt": "de:02000:11951:1:119104",
+    "name": "2"
+   },
+   "platformSchedule": {
+    "ifopt": "de:02000:11951:1:119104",
+    "name": "2"
+   },
+   "time": "2026-12-16T12:00:00+01:00",
+   "timeSchedule": "2026-12-16T12:00:00+01:00",
+   "timeType": "SCHEDULE",
+   "transport": {
+    "administrationId": "0S",
+    "category": "S",
+    "categoryInternal": "DBS",
+    "direction": {
+     "stopPlaces": [
+      {
+       "evaNumber": "8000669"
+      }
+     ]
+    },
+    "journeyDescription": "S2",
+    "journeyNumber": 42109,
+    "line": {
+     "name": "S2"
+    },
+    "operationalJourneyNumber": "42109",
+    "type": "CITY_TRAIN",
+    "via": [
+     {
+      "displayPriority": 1,
+      "evaNumber": "8070146"
+     },
+     {
+      "displayPriority": 2,
+      "evaNumber": "8002550"
+     }
+    ]
+   }
+  }
+ ],
+ "messages": {
+  "attributes": [
+   {
+    "code": "CK",
+    "descriptions": [
+     {
+      "language": "deu",
+      "text": "Komfort Check-in verfügbar - wenn möglich bitte einchecken"
+     }
+    ],
+    "messageID": 1
+   },
+   {
+    "code": "FK",
+    "descriptions": [
+     {
+      "language": "deu",
+      "text": "Fahrradmitnahme begrenzt möglich"
+     }
+    ],
+    "messageID": 2
+   },
+   {
+    "code": "EH",
+    "descriptions": [
+     {
+      "language": "deu",
+      "text": "Rollstuhl: Einstieg mit Bahnhofs-/Zugpersonal - Anmeldung empfohlen"
+     }
+    ],
+    "messageID": 3
+   },
+   {
+    "code": "FR",
+    "descriptions": [
+     {
+      "language": "deu",
+      "text": "Fahrradmitnahme reservierungspflichtig"
+     }
+    ],
+    "messageID": 4
+   }
+  ]
+ },
+ "meta": {
+  "consideredStopPlaces": [
+   "8002548"
+  ]
+ },
+ "stations": [
+  {
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Hamburg Dammtor"
+    }
+   ],
+   "stada": "2513"
+  }
+ ],
+ "stopPlaces": [
+  {
+   "evaNumber": "8002548",
+   "ifopt": "de:02000:8002548",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Hamburg Dammtor"
+    }
+   ],
+   "stada": "2513"
+  },
+  {
+   "evaNumber": "8000669",
+   "ifopt": "de:01053:25953",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Aumühle"
+    }
+   ],
+   "stada": "229"
+  },
+  {
+   "evaNumber": "8098553",
+   "ifopt": "de:02000:80953",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Hamburg-Altona(S)"
+    }
+   ],
+   "stada": "2517"
+  },
+  {
+   "evaNumber": "8098549",
+   "ifopt": "de:02000:10950",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Hamburg Hbf (S-Bahn)"
+    }
+   ],
+   "stada": "2514"
+  },
+  {
+   "evaNumber": "8000908",
+   "ifopt": "de:02000:10952",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Hamburg Berliner Tor"
+    }
+   ],
+   "stada": "569"
+  },
+  {
+   "evaNumber": "8005191",
+   "ifopt": "de:02000:10954",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Hamburg-Rothenburgsort"
+    }
+   ],
+   "stada": "5394"
+  },
+  {
+   "evaNumber": "8005870",
+   "ifopt": "de:02000:61950",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Hamburg-Tiefstack"
+    }
+   ],
+   "stada": "6215"
+  },
+  {
+   "evaNumber": "8000971",
+   "ifopt": "de:02000:21950",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Hamburg Billwerder-Moorfleet"
+    }
+   ],
+   "stada": "644"
+  },
+  {
+   "evaNumber": "8004048",
+   "ifopt": "de:02000:21951",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Hamburg Mittlerer Landweg"
+    }
+   ],
+   "stada": "4139"
+  },
+  {
+   "evaNumber": "8000779",
+   "ifopt": "de:02000:21953",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Hamburg-Allermöhe"
+    }
+   ],
+   "stada": "7979"
+  },
+  {
+   "evaNumber": "8004241",
+   "ifopt": "de:02000:21952",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Hamburg-Nettelnburg"
+    }
+   ],
+   "stada": "4345"
+  },
+  {
+   "evaNumber": "8002554",
+   "ifopt": "de:02000:25950",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Hamburg-Bergedorf"
+    }
+   ],
+   "stada": "2518"
+  },
+  {
+   "evaNumber": "8005016",
+   "ifopt": "de:01062:25951",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Reinbek"
+    }
+   ],
+   "stada": "5200"
+  },
+  {
+   "evaNumber": "8006541",
+   "ifopt": "de:01053:25952",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Wohltorf"
+    }
+   ],
+   "stada": "6845"
+  },
+  {
+   "evaNumber": "8070146",
+   "ifopt": "de:02000:84950",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Hamburg-Sternschanze"
+    }
+   ],
+   "stada": "2516"
+  },
+  {
+   "evaNumber": "8002550",
+   "ifopt": "de:02000:84951",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Hamburg Holstenstraße"
+    }
+   ],
+   "stada": "2515"
+  },
+  {
+   "evaNumber": "8002557",
+   "ifopt": "de:02000:41951",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Hamburg-Neugraben"
+    }
+   ],
+   "stada": "2520"
+  },
+  {
+   "evaNumber": "8001739",
+   "ifopt": "de:02000:82950",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Hamburg Elbgaustraße"
+    }
+   ],
+   "stada": "1542"
+  },
+  {
+   "evaNumber": "8004266",
+   "ifopt": "de:02000:10951",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Hamburg-Hammerbrook"
+    }
+   ],
+   "stada": "2533"
+  },
+  {
+   "evaNumber": "8002551",
+   "ifopt": "de:02000:11943",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Hamburg Elbbrücken"
+    }
+   ],
+   "stada": "8314"
+  },
+  {
+   "evaNumber": "8006062",
+   "ifopt": "de:02000:54950",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Hamburg-Veddel"
+    }
+   ],
+   "stada": "6399"
+  },
+  {
+   "evaNumber": "8002561",
+   "ifopt": "de:02000:54951",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Hamburg-Wilhelmsburg"
+    }
+   ],
+   "stada": "2523"
+  },
+  {
+   "evaNumber": "8098147",
+   "ifopt": "de:02000:49950",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Hamburg-Harburg(S)"
+    }
+   ],
+   "stada": "2519"
+  },
+  {
+   "evaNumber": "8004267",
+   "ifopt": "de:02000:40950",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Hamburg-Harburg Rathaus"
+    }
+   ],
+   "stada": "2556"
+  },
+  {
+   "evaNumber": "8006749",
+   "ifopt": "de:02000:42018",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Hamburg-Heimfeld"
+    }
+   ],
+   "stada": "2662"
+  },
+  {
+   "evaNumber": "8006750",
+   "ifopt": "de:02000:41950",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Hamburg Neuwiedenthal"
+    }
+   ],
+   "stada": "4465"
+  },
+  {
+   "evaNumber": "8001438",
+   "ifopt": "de:02000:80958",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Hamburg Diebsteich"
+    }
+   ],
+   "stada": "1193"
+  },
+  {
+   "evaNumber": "8003541",
+   "ifopt": "de:02000:84952",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Hamburg-Langenfelde"
+    }
+   ],
+   "stada": "3537"
+  },
+  {
+   "evaNumber": "8002559",
+   "ifopt": "de:02000:84953",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Hamburg-Stellingen"
+    }
+   ],
+   "stada": "2797"
+  },
+  {
+   "evaNumber": "8002555",
+   "ifopt": "de:02000:84960",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Hamburg-Eidelstedt"
+    }
+   ],
+   "stada": "1511"
+  },
+  {
+   "evaNumber": "8000199",
+   "ifopt": "de:01002:49079",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Kiel Hbf"
+    }
+   ],
+   "stada": "3174"
+  },
+  {
+   "evaNumber": "8002549",
+   "ifopt": "de:02000:10950",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Hamburg Hbf"
+    }
+   ],
+   "stada": "2514"
+  },
+  {
+   "evaNumber": "8000092",
+   "ifopt": "de:01056:97960",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Elmshorn"
+    }
+   ],
+   "stada": "1558"
+  },
+  {
+   "evaNumber": "8000271",
+   "ifopt": "de:01004:66023",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Neumünster"
+    }
+   ],
+   "stada": "4420"
+  },
+  {
+   "evaNumber": "8001718",
+   "ifopt": "de:01004:23309",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Einfeld"
+    }
+   ],
+   "stada": "1521"
+  },
+  {
+   "evaNumber": "8001092",
+   "ifopt": "de:01058:11755",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Bordesholm"
+    }
+   ],
+   "stada": "778"
+  },
+  {
+   "evaNumber": "8002011",
+   "ifopt": "de:01058:27479",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Flintbek"
+    }
+   ],
+   "stada": "1813"
+  },
+  {
+   "evaNumber": "8000103",
+   "ifopt": "de:01001:27253",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Flensburg"
+    }
+   ],
+   "stada": "1810"
+  },
+  {
+   "evaNumber": "8004466",
+   "ifopt": "de:01058:68811",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Nortorf"
+    }
+   ],
+   "stada": "4588"
+  },
+  {
+   "evaNumber": "8000312",
+   "ifopt": "de:01058:76697",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Rendsburg"
+    }
+   ],
+   "stada": "5223"
+  },
+  {
+   "evaNumber": "8004741",
+   "ifopt": "de:01058:72711",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Owschlag"
+    }
+   ],
+   "stada": "4843"
+  },
+  {
+   "evaNumber": "8005362",
+   "ifopt": "de:01059:81683",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Schleswig"
+    }
+   ],
+   "stada": "5588"
+  },
+  {
+   "evaNumber": "8000334",
+   "ifopt": "de:01059:47298",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Jübek"
+    }
+   ],
+   "stada": "3064"
+  },
+  {
+   "evaNumber": "8005825",
+   "ifopt": "de:01059:90046",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Tarp"
+    }
+   ],
+   "stada": "6148"
+  },
+  {
+   "evaNumber": "8000089",
+   "ifopt": "de:03359:8000089",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Stade"
+    }
+   ],
+   "stada": "5950"
+  },
+  {
+   "evaNumber": "8006572",
+   "ifopt": "de:01061:101825",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Wrist"
+    }
+   ],
+   "stada": "6897"
+  },
+  {
+   "evaNumber": "8000207",
+   "ifopt": "de:05315:11201",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Köln Hbf"
+    }
+   ],
+   "stada": "3320"
+  },
+  {
+   "evaNumber": "8002553",
+   "ifopt": "de:02000:8002553",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Hamburg-Altona"
+    }
+   ],
+   "stada": "2517"
+  },
+  {
+   "evaNumber": "8000050",
+   "ifopt": "de:04011:13927",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Bremen Hbf"
+    }
+   ],
+   "stada": "855"
+  },
+  {
+   "evaNumber": "8000294",
+   "ifopt": "de:03404:71612",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Osnabrück Hbf"
+    }
+   ],
+   "stada": "4787"
+  },
+  {
+   "evaNumber": "8000263",
+   "ifopt": "de:05515:41000",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Münster(Westf)Hbf"
+    }
+   ],
+   "stada": "4280"
+  },
+  {
+   "evaNumber": "8000080",
+   "ifopt": "de:05913:131",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Dortmund Hbf"
+    }
+   ],
+   "stada": "1289"
+  },
+  {
+   "evaNumber": "8000041",
+   "ifopt": "de:05911:5194",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Bochum Hbf"
+    }
+   ],
+   "stada": "724"
+  },
+  {
+   "evaNumber": "8000098",
+   "ifopt": "de:05113:9289",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Essen Hbf"
+    }
+   ],
+   "stada": "1690"
+  },
+  {
+   "evaNumber": "8000086",
+   "ifopt": "de:05112:16032",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Duisburg Hbf"
+    }
+   ],
+   "stada": "1374"
+  },
+  {
+   "evaNumber": "8000085",
+   "ifopt": "de:05111:18235",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Düsseldorf Hbf"
+    }
+   ],
+   "stada": "1401"
+  },
+  {
+   "evaNumber": "8000284",
+   "ifopt": "de:09564:510",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Nürnberg Hbf"
+    }
+   ],
+   "stada": "4593"
+  },
+  {
+   "evaNumber": "8010404",
+   "ifopt": "de:11000:900029101",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Berlin-Spandau"
+    }
+   ],
+   "stada": "561"
+  },
+  {
+   "evaNumber": "8098160",
+   "ifopt": "de:11000:900003200",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Berlin Hbf"
+    }
+   ],
+   "stada": "1071"
+  },
+  {
+   "evaNumber": "8011113",
+   "ifopt": "de:11000:900058101",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Berlin Südkreuz"
+    }
+   ],
+   "stada": "4859"
+  },
+  {
+   "evaNumber": "8010222",
+   "ifopt": "de:15091:8010222",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Lutherstadt Wittenberg Hbf"
+    }
+   ],
+   "stada": "3863"
+  },
+  {
+   "evaNumber": "8010050",
+   "ifopt": "de:15082:8010050",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Bitterfeld"
+    }
+   ],
+   "stada": "680"
+  },
+  {
+   "evaNumber": "8010205",
+   "ifopt": "de:14713:8010205",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Leipzig Hbf"
+    }
+   ],
+   "stada": "3631"
+  },
+  {
+   "evaNumber": "8010101",
+   "ifopt": "de:16051:8010101",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Erfurt Hbf"
+    }
+   ],
+   "stada": "1634"
+  },
+  {
+   "evaNumber": "8001338",
+   "ifopt": "de:09463:72000",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Coburg"
+    }
+   ],
+   "stada": "1059"
+  },
+  {
+   "evaNumber": "8000025",
+   "ifopt": "de:09461:20010",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Bamberg"
+    }
+   ],
+   "stada": "393"
+  },
+  {
+   "evaNumber": "8001844",
+   "ifopt": "de:09562:3110",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Erlangen"
+    }
+   ],
+   "stada": "1650"
+  },
+  {
+   "evaNumber": "8004819",
+   "ifopt": "de:01056:99951",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Pinneberg"
+    }
+   ],
+   "stada": "4935"
+  },
+  {
+   "evaNumber": "8004888",
+   "ifopt": "de:01056:8004888",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Prisdorf"
+    }
+   ],
+   "stada": "5039"
+  },
+  {
+   "evaNumber": "8005887",
+   "ifopt": "de:01056:8005887",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Tornesch"
+    }
+   ],
+   "stada": "6230"
+  },
+  {
+   "evaNumber": "8003003",
+   "ifopt": "de:01061:44297",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Horst(Holst)"
+    }
+   ],
+   "stada": "7249"
+  },
+  {
+   "evaNumber": "8001387",
+   "ifopt": "de:01056:8001387",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Dauenhof"
+    }
+   ],
+   "stada": "1136"
+  },
+  {
+   "evaNumber": "8001315",
+   "ifopt": "de:03359:51989",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Buxtehude"
+    }
+   ],
+   "stada": "1015"
+  },
+  {
+   "evaNumber": "8001190",
+   "ifopt": "de:01061:15148",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Brokstedt"
+    }
+   ],
+   "stada": "895"
+  },
+  {
+   "evaNumber": "8003102",
+   "ifopt": "de:01061:46671",
+   "localizedNames": [
+    {
+     "language": "deu",
+     "name": "Itzehoe"
+    }
+   ],
+   "stada": "3016"
+  }
+ ]
+}
