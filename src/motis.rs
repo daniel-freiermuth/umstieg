@@ -167,6 +167,10 @@ pub struct Leg {
     pub agency_name: Option<String>,
     #[serde(default)]
     pub intermediate_stops: Vec<Place>,
+    /// Where the trip starts (plan answers' `tripFrom`); `None` where the
+    /// source doesn't say (stop times' rides, EFA, SJ).
+    #[serde(default)]
+    pub trip_from: Option<Place>,
 }
 
 impl Leg {
@@ -329,6 +333,7 @@ impl StopTime {
             headsign: self.headsign,
             agency_name: self.agency_name,
             intermediate_stops: stops,
+            trip_from: None,
         })
     }
 }

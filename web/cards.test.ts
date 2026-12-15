@@ -20,6 +20,7 @@ import { decodeData, load } from "./data";
 import { Fallbacks, arrive } from "./fallback";
 import { parseJson } from "./decode";
 import { type Connection, type Need, type Step, alightAt, boardAt } from "./model";
+import { connectionOdds } from "./odds";
 import { bestConnections } from "./raptor";
 import { clockIn } from "./search";
 
@@ -81,6 +82,7 @@ function transcribed(
       trip: index(trips, trip),
       passes: [],
       setdowns: [],
+      starts: false,
       calls: [
         { station: index(names, board.slice(6)), arr: null, dep: at(board.slice(0, 5)) },
         { station: index(names, alight.slice(6)), arr: at(alight.slice(0, 5)), dep: null },
@@ -93,7 +95,14 @@ function transcribed(
     return end ? alightAt(s) : boardAt(s);
   };
   const rides = out.filter((s) => s.kind === "ride").length;
-  return { steps: out, departure: edge(out[0], false), arrival: edge(out.at(-1), true), changes: rides - 1, slack };
+  return {
+    steps: out,
+    departure: edge(out[0], false),
+    arrival: edge(out.at(-1), true),
+    changes: rides - 1,
+    slack,
+    odds: connectionOdds({ steps: out }, 5 * M),
+  };
 }
 const transcribedCard = (c: Connection): Card => cardOf(c, names, trips, 5 * M, cet);
 const transcribedTimeline = (c: Connection): Entry[] => timelineOf(c, names, trips, 5 * M, cet);
@@ -259,7 +268,7 @@ describe("types of service", () => {
 // Origin: feature — the best connections as cards (this commit, PR #159), on
 // the recorded connections above.
 describe("a card", () => {
-  test("its times, duration, changes, worst buffer and change stations; the bar on the connection's time", () => {
+  test("its times, duration, changes, worst buffer, chance, change stations; the bar on the connection's time", () => {
     const cd = transcribedCard(fiveChanges);
     expect({ ...cd, bar: undefined }).toEqual({
       departure: { time: "06:39", zone: "CET" },
@@ -267,6 +276,8 @@ describe("a card", () => {
       duration: "15h38",
       changes: "5 changes",
       worst: { text: "min 1m ⚠", level: "tight" },
+      // Five changes, the tightest of a minute, 5 needed to change.
+      odds: "≈ 12 %",
       bar: undefined,
       via: ["Malmö C", "Koebenhavn H", "Hamburg Hbf", "Mannheim, Hauptbahnhof", "Freiburg Hauptbahnhof"],
     });
@@ -399,6 +410,7 @@ describe("a card", () => {
       duration: "11m",
       changes: "direct",
       worst: null,
+      odds: null,
       bar: [expect.objectContaining({ kind: "ride", left: 0, width: 1, labels: ["IC 2348", "IC"] })],
       via: [],
     });
@@ -512,6 +524,7 @@ describe("a selected connection's timeline", () => {
           trip: index(trips, "NJ 403 → Zürich HB"),
           passes: [],
           setdowns: [],
+          starts: false,
           calls: [
             { station: index(names, "Frankfurt (M) Hbf"), arr: null, dep: at("00:45") },
             { station: index(names, "Mannheim Hbf"), arr: at("01:29"), dep: null },
@@ -522,6 +535,7 @@ describe("a selected connection's timeline", () => {
       arrival: at("01:29"),
       changes: 0,
       slack: null,
+      odds: 1,
     };
     expect(lines(transcribedTimeline(nj403))).toEqual([
       "02:45 CEST Frankfurt (M) Hbf | NJ 403 → Zürich HB (NJ 403 → Zürich HB) long 44m | 02:29 Mannheim Hbf",
@@ -579,7 +593,7 @@ describe("a change's fallbacks as rows", () => {
       "2: 23:29 +1h09 very | via Osterburken, Bahnhof",
     ]);
     expect(fallbacks[0]?.text).toBe(
-      "19:55 CET S1 (38139) → 21:23 CET Osterburken, Bahnhof ‖4m⚠‖ 21:27 CET RE8 (19084) (back on plan) · arrive 22:20 CET (+0m)",
+      "19:55 CET S1 (38139) → 21:23 CET Osterburken, Bahnhof ‖4m⚠‖ 21:27 CET RE8 (19084) (back on plan) · arrive 22:20 CET (+0m) · ≈ 49 %",
     );
   });
 

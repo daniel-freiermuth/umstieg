@@ -4,6 +4,36 @@ What changed and why, newest first. How things work now is in
 [ARCHITECTURE.md](ARCHITECTURE.md); this file keeps what they replaced and
 what that cost. Numbers are as measured at the time.
 
+## Unreleased: the chance that every change works
+
+December 2026.
+
+### Before
+
+- The list compared connections by departure, arrival, changes and the
+  worst buffer only: two connections alike in those, one with two tight
+  changes and one with a tight and a long one, tied, and either could be
+  the one listed.
+
+### Now
+
+- Each connection's chance that every change works ("≈ 64 %" on its card
+  and in its text) is a fifth criterion of the list, the picks' lists and
+  the fallbacks, from one fixed spread of delays (README, *The list*). The
+  worst buffer stays a criterion and a chip.
+- The time needed to change trains (the panel's setting) is what the
+  chance counts from; changing it finds the lists again with it.
+- A train counts as starting at the change station only where its source
+  says so (a station board, Transitous' trip origin, a restart after a
+  short turn); else it passes through.
+- On the recorded plots (made before they said where trains start: every
+  train passes through) the list holds 64 connections instead of 58
+  (Worms Hbf → Heidelberg Hbf), 35 instead of 32 (Mannheim Hbf → Würzburg
+  Hbf), 30 instead of 28 (Hamburg-Altona → Harburg); it takes 8–33 ms in
+  Node, was 6–28 ms. On live searches (15 Dec 2026, for 16 Dec) it costs
+  more: Frankfurt (Main) Süd → Hamburg Hbf 110 → 199 connections, 0.6 →
+  1.7 s; Göteborg C → Freiburg-Littenweiler 18 → 28, 0.9 → 1.0 s.
+
 ## Unreleased: the time needed to change trains is the panel's
 
 December 2026.

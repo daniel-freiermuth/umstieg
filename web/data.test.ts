@@ -59,7 +59,34 @@ describe("decodeData", () => {
       no_board: [],
       no_alight: [],
       span: [0, 2],
+      starts: false,
     });
+  });
+
+  // Origin: mutant — the plot data's `starts` (where a board says a train starts, PR #174) went undecoded in every test: the recorded samples predate it; data: the real sample, the third piece's flag added
+  test("a ride says whether its train starts at its first call; plots made before say nothing", () => {
+    const withFlag = (starts: Json): Json =>
+      patched(["pieces", 2], {
+        kind: "ride",
+        info: "U1 (10001) → Frankfurt (Main) Ginnheim Mitte",
+        warn: false,
+        trip: 3,
+        pts: [
+          [29881990, 2],
+          [29881991, 8],
+          [29881991, 8],
+          [29881992, 9],
+        ],
+        skips: [],
+        setdowns: [],
+        no_board: [],
+        no_alight: [],
+        span: [0, 2],
+        starts,
+      });
+    const d = decodeData(withFlag(true), "data");
+    expect([d.pieces[2]?.starts, d.pieces[3]?.starts]).toEqual([true, false]);
+    expect(() => decodeData(withFlag("yes"), "data")).toThrow("data.pieces[2].starts: expected a boolean");
   });
 
   // Origin: recorded — Mannheim Hbf → Frankfurt (Main) Hauptbahnhof, Transitous, 25 Oct 2026 (testdata/web/plot.json); single values replaced to make it malformed; asserted by feature aac781a (no PR)

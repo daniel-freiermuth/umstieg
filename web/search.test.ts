@@ -20,7 +20,7 @@ const plot = load({
 });
 /** The ground as plot.ts sends it to the worker, through a message's copy (structured clone). */
 const ground: Ground = structuredClone({
-  pieces: plot.pieces.map(({ kind, trip, raw, skips, setdowns, noBoard, noAlight, span }) => ({
+  pieces: plot.pieces.map(({ kind, trip, raw, skips, setdowns, noBoard, noAlight, span, starts }) => ({
     kind,
     trip,
     raw,
@@ -29,6 +29,7 @@ const ground: Ground = structuredClone({
     noBoard,
     noAlight,
     span,
+    starts,
   })),
   network: plot.network,
   limits: plot.limits,
@@ -101,7 +102,7 @@ test("each request keeps to the restrictions or not, as it says", () => {
     const a = searches.answer({ kind: "best", needs: [], restricted, minTransfer: plot.limits.minTransfer });
     return a.kind === "best" ? a.found.length : -1;
   };
-  expect([count(true), count(false), count(true)]).toEqual([28, 49, 28]);
+  expect([count(true), count(false), count(true)]).toEqual([30, 49, 30]);
   // A connection changing to the RE3 (82131) at Hamburg Hbf.
   const listed = searches.answer({ kind: "best", needs: [], restricted: true, minTransfer: plot.limits.minTransfer });
   const plan = (listed.kind === "best" ? listed.found : []).find((c) =>

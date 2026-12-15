@@ -270,6 +270,7 @@ fn itinerary(journey: &Journey) -> Option<Itinerary> {
         let inner = stops.get(1..stops.len().saturating_sub(1)).unwrap_or_default();
         let intermediate = inner.iter().map(place).collect();
         legs.push(Leg {
+            trip_from: None,
             mode,
             from,
             to,
@@ -301,6 +302,7 @@ fn category(transport: &Transportation) -> Option<&str> {
 
 const fn walk(from: Place, to: Place, start: Timestamp, end: Timestamp) -> Leg {
     Leg {
+        trip_from: None,
         mode: Mode::Walk,
         from,
         to,

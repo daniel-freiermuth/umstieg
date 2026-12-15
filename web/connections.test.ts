@@ -30,6 +30,7 @@ const trip: Connection = {
       trip: 0,
       passes: [],
       setdowns: [],
+      starts: false,
       calls: [
         { station: 1, arr: null, dep: 540 * M },
         { station: 4, arr: 600 * M, dep: 602 * M },
@@ -42,6 +43,7 @@ const trip: Connection = {
       trip: 1,
       passes: [],
       setdowns: [],
+      starts: false,
       calls: [
         { station: 3, arr: null, dep: 670 * M },
         { station: 4, arr: 840 * M, dep: null },
@@ -53,6 +55,7 @@ const trip: Connection = {
   arrival: 843 * M,
   changes: 1,
   slack: 8 * M,
+  odds: 0.5,
 };
 
 const firstRide = trip.steps[1] ?? trip.steps[0] ?? { kind: "walk", from: 0, to: 0, start: 0, end: 0 };
@@ -77,8 +80,8 @@ describe("words", () => {
   });
 
   // Origin: feature — connection words and pieces, b83b6dc (no PR); data invented
-  test("header: leaving, arriving, duration, changes, worst buffer", () => {
-    expect(header(trip, 5 * M, clock)).toBe("08:55 → 14:03  5h08  1×  min 8m");
+  test("header: leaving, arriving, duration, changes, worst buffer, the chance that every change works", () => {
+    expect(header(trip, 5 * M, clock)).toBe("08:55 → 14:03  5h08  1×  min 8m  ≈ 50 %");
     expect(header({ ...trip, changes: 0, slack: null }, 5 * M, clock)).toBe("08:55 → 14:03  5h08  0×  direct");
   });
 
@@ -97,6 +100,7 @@ describe("words", () => {
           trip: 1,
           passes: [],
           setdowns: [],
+          starts: false,
           calls: [
             { station: 2, arr: null, dep: 663 * M },
             { station: 4, arr: 840 * M, dep: null },
@@ -139,6 +143,7 @@ describe("words", () => {
       trip,
       passes: [],
       setdowns: [],
+      starts: false,
       calls: [
         { station: from, arr: null, dep: dep * M },
         { station: to, arr: arr * M, dep: null },
@@ -150,6 +155,7 @@ describe("words", () => {
       arrival: 840 * M,
       changes: 3,
       slack: -4 * M,
+      odds: 0.1,
     };
     expect(header(loop, 5 * M, clock)).toContain("min missed 4m✗");
     expect(route(loop, names, trips, 5 * M, clock)).toBe(
@@ -172,6 +178,7 @@ describe("words", () => {
       trip,
       passes: [],
       setdowns: [],
+      starts: false,
       calls: [
         { station: from, arr: null, dep: dep * M },
         { station: to, arr: arr * M, dep: null },
@@ -188,6 +195,7 @@ describe("words", () => {
       arrival: 650 * M,
       changes: 2,
       slack: -5 * M,
+      odds: 0.1,
     };
     expect(header(walked, 3 * M, clock)).toContain("min missed 5m✗");
     expect(route(walked, names, trips, 3 * M, clock)).toBe(
@@ -283,6 +291,7 @@ describe("pieces", () => {
           trip: 0,
           passes: [],
           setdowns: [],
+          starts: false,
           calls: [
             { station: 4, arr: 600 * M, dep: 602 * M },
             { station: 2, arr: 660 * M, dep: 665 * M },
@@ -293,6 +302,7 @@ describe("pieces", () => {
           trip: 1,
           passes: [],
           setdowns: [],
+          starts: false,
           calls: [
             { station: 2, arr: null, dep: 665 * M },
             { station: 5, arr: 700 * M, dep: null },
@@ -319,6 +329,7 @@ describe("pieces", () => {
           trip: 1,
           passes: [],
           setdowns: [],
+          starts: false,
           calls: [
             { station: 2, arr: null, dep: 657 * M },
             { station: 4, arr: 840 * M, dep: null },

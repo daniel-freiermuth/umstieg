@@ -11,6 +11,7 @@ import {
   boardAt,
   callsOf,
 } from "./model";
+import { connectionOdds, oddsOfRisk, riskOf } from "./odds";
 import { beats, bestConnections, strengths } from "./raptor";
 import { item } from "./util";
 
@@ -43,6 +44,8 @@ function ride(
     noBoard: (rules.noBoard ?? []).map(first),
     noAlight: (rules.noAlight ?? []).map(first),
     span: [from, from + calls.length - 1],
+    // Where its first call is the train's first, it starts there.
+    starts: from === 0,
   };
 }
 /** A walk as the network has it: walked at some time (`at`), `minutes` long. */
@@ -58,6 +61,7 @@ const walk = (a: number, b: number, minutes: number, at = 0): Stretch => ({
   noBoard: [],
   noAlight: [],
   span: null,
+  starts: false,
 });
 /** A box from 0 to 600 minutes. */
 const limits = (over: Partial<Limits> = {}): Limits => ({
@@ -130,6 +134,103 @@ describe("bestConnections: the rules", () => {
     expect(search(net, [], { end: 95 * M })).toEqual(["2:0>9@90"]);
     // Leaving before the start doesn't count.
     expect(search(net, [], { start: 91 * M })).toEqual([]);
+  });
+
+  // Origin: feature — the chance that all changes work as a criterion (the user, 15 Dec 2026):
+  // two tight changes are worse than one tight and one long, which the worst buffer can't tell;
+  // data invented
+  test("of connections alike but for their changes, the one likelier to make them is listed", () => {
+    // Train 1 reaches 1 at 20; on by train 2 (23) to 2 and train 3 (43) to 9, or by train 4
+    // (23) to 3 and train 5 (55) to 9: both arrive at 60, with two changes, the worst of 3.
+    const net = [
+      ride(1, [
+        [0, 10],
+        [1, 20],
+      ]),
+      ride(2, [
+        [1, 23],
+        [2, 40],
+      ]),
+      ride(3, [
+        [2, 43],
+        [9, 60],
+      ]),
+      ride(4, [
+        [1, 23],
+        [3, 25],
+      ]),
+      ride(5, [
+        [3, 55],
+        [9, 60],
+      ]),
+    ];
+    expect(search(net)).toEqual(["1:0>1@10 4:1>3@23 5:3>9@55"]);
+    // Trains 2 and 3 a minute later (4 to change at 1 and at 2): the worst buffer is the bigger
+    // that way, the chance the smaller (1 to spare twice, against 0 and 27): both listed.
+    const later = [
+      ...net.filter((p) => p.trip !== 2 && p.trip !== 3),
+      ride(2, [
+        [1, 24],
+        [2, 40],
+      ]),
+      ride(3, [
+        [2, 44],
+        [9, 60],
+      ]),
+    ];
+    expect(search(later)).toEqual(["1:0>1@10 4:1>3@23 5:3>9@55", "1:0>1@10 2:1>2@24 3:2>9@44"]);
+  });
+
+  // Origin: feature — the time needed to change trains is the page's setting (the user, 15 Dec
+  // 2026), the chance counted from it; data invented
+  test("the time needed to change trains: the chance counts from it, or from a walk's end if later", () => {
+    // Train 1 reaches 1 at 20; train 2 leaves 1 at 26, train 3 leaves 2, a 4-minute walk away,
+    // at 27; both reach 9 at 40. With 3 minutes to change: 3 to spare onto train 2, 3 onto
+    // train 3 (from the walk's end), whose buffer is the worse (3 after the walk, 6 at 1):
+    // train 2 alone. With 6 minutes: none to spare onto train 2, 1 onto train 3: both.
+    const net = [
+      ride(1, [
+        [0, 10],
+        [1, 20],
+      ]),
+      ride(2, [
+        [1, 26],
+        [9, 40],
+      ]),
+      walk(1, 2, 4),
+      ride(3, [
+        [2, 27],
+        [9, 40],
+      ]),
+    ];
+    expect(search(net)).toEqual(["1:0>1@10 2:1>9@26"]);
+    expect(search(net, [], { minTransfer: 6 * M })).toEqual(["1:0>1@10 2:1>9@26", "1:0>1@10 walk 1>2@20 3:2>9@27"]);
+  });
+
+  // Origin: mutant — kills `Math.max(a.now, arr)` → `Math.min` where a label's readiness is set on
+  // arrival (Stryker on PR #174); data invented: no recorded search has a missed change onto a train
+  // arriving before the latest time reached. Point: the time to spare counts from the latest time
+  // reached, not from such an arrival.
+  test("after a missed change onto a train arriving before the latest time reached, the next change counts from that time", () => {
+    // Train 1 reaches 1 at 20; train 2 left there at 18 (missed by 2) and reaches 2 at 19, before
+    // 20; train 3 leaves 2 at 21. No time needed to change: 2 short onto train 2, 1 to spare onto 3.
+    const net = [
+      ride(1, [
+        [0, 10],
+        [1, 20],
+      ]),
+      ride(2, [
+        [1, 18],
+        [2, 19],
+      ]),
+      ride(3, [
+        [2, 21],
+        [9, 30],
+      ]),
+    ];
+    const list = found(net, [], { minTransfer: 0 });
+    expect(list.map(show)).toEqual(["1:0>1@10 2:1>2@18 3:2>9@21"]);
+    expect(list[0]?.odds).toBe(oddsOfRisk(riskOf(-2 * M, true) + riskOf(1 * M, true)));
   });
 
   // Origin: feature — the page's search within a time box, not a window, 027e6bb (PR #148); data invented
@@ -338,6 +439,7 @@ describe("bestConnections: the rules", () => {
       calls: callsOf(item(net, k === 1 ? 0 : 1).raw),
       passes: [],
       setdowns: [],
+      starts: false,
     });
     const back = bestConnections(
       net,
@@ -372,6 +474,7 @@ describe("bestConnections: the rules", () => {
     calls: callsOf(piece.raw).slice(from, to + 1),
     passes: [],
     setdowns: [],
+    starts: false,
   });
 
   test("back on plan: the plan's calls are told apart by station and time", () => {
@@ -436,11 +539,14 @@ describe("bestConnections: the rules", () => {
         [9, 40],
       ]),
     ];
-    // Changing to train 5 at 2 is back on it since train 8 is there (19).
+    // Changing to train 5 at 2 is back on it since train 8 is there (19). Train 8 itself from
+    // 2, never back on the plan, stays: passing through, it may be late too, so the change onto
+    // it works more likely than onto train 5, which starts there.
     expect(withPlan(net, [legOf(one, 0, 1), legOf(five, 0, 1)])).toEqual([
       ["6:0>3@12 8:3>9@18", undefined],
       ["6:0>3@12 8:3>2@18 5:2>9@20", [19, 2]],
       ["1:0>2@10 5:2>9@20", [10, 0]],
+      ["1:0>2@10 8:2>9@20", undefined],
     ]);
   });
 
@@ -1056,15 +1162,17 @@ describe("bestConnections: picks", () => {
 
   // Origin: bug — McRAPTOR pruning while a picked stay/walk is to come (slow hovers seen on Göteborg → Freiburg-Littenweiler), 091fc77 (PR #142); data invented
   test("a stay picked where a walk leads: the later arrival walked there stands there then", () => {
-    // Trains 1 and 2 reach 1 at 20 and 24, a 2-minute walk leads to 2, train 3 leaves
+    // Trains 1 and 2 reach 1 at 21 and 24, a 2-minute walk leads to 2, train 3 leaves
     // there at 24: walked from train 2 it is missed by 2 (a train waits), standing at 2
-    // from 24 to 26; walked from train 1 one stands there from 22 to 24. The walks back
+    // from 24 to 26; walked from train 1 one stands there from 23 to 24. The walks back
     // and to 3 make loops among the stations walked to 2 from (3 too far away to lead to
-    // anything): finding them ends.
+    // anything): finding them ends. (With train 1 at 20, walking to 2, back and to 2 again
+    // by 26 would miss train 3 by as much, but ready a minute earlier, 3 to change after
+    // train 2: the likelier change.)
     const net = [
       ride(1, [
         [0, 10],
-        [1, 20],
+        [1, 21],
       ]),
       ride(2, [
         [0, 10],
@@ -1079,7 +1187,7 @@ describe("bestConnections: picks", () => {
         [9, 40],
       ]),
     ];
-    expect(search(net)).toEqual(["1:0>1@10 walk 1>2@20 3:2>9@24"]);
+    expect(search(net)).toEqual(["1:0>1@10 walk 1>2@21 3:2>9@24"]);
     expect(search(net, [{ kind: "stay", station: 2, at: 25 * M }])).toEqual(["2:0>1@10 walk 1>2@24 3:2>9@24"]);
   });
 
@@ -1233,6 +1341,23 @@ test("a tie of a listed connection, found through a pick, is beaten by no listed
   expect(beaten !== undefined && listed.some((l) => beats(l, beaten))).toBe(true);
 });
 
+// Origin: mutant — kills each criterion's comparison replaced by `true` and `odds >=` by `>` in `beats` (Stryker on PR #174, when the chance joined it); data invented: only keys matter, one criterion worse at a time
+test("beats: better in one criterion and worse in none; worse in any one, not", () => {
+  const base: Connection = { steps: [], departure: 10 * M, arrival: 60 * M, changes: 1, slack: 5 * M, odds: 0.5 };
+  // Better by the chance alone: beats; equal odds and better elsewhere too.
+  expect(beats({ ...base, odds: 0.6 }, base)).toBe(true);
+  expect(beats({ ...base, arrival: 59 * M }, base)).toBe(true);
+  // Better by the chance, worse by one other: no.
+  const better = { ...base, odds: 0.6 };
+  expect([
+    beats({ ...better, departure: 9 * M }, base),
+    beats({ ...better, arrival: 61 * M }, base),
+    beats({ ...better, changes: 2 }, base),
+    beats({ ...better, slack: 4 * M }, base),
+    beats({ ...base, arrival: 59 * M, odds: 0.4 }, base),
+  ]).toEqual([false, false, false, false, false]);
+});
+
 describe("callsOf", () => {
   // Origin: feature — picks list the best connections through them, found in the page, b83b6dc0 (pre-PR, main); data invented
   test("a run's points become stops: departure only first, arrival only last", () => {
@@ -1315,6 +1440,7 @@ describe("meets", () => {
       trip: 7,
       passes: [],
       setdowns: [],
+      starts: false,
       calls: [
         { station: 5, arr: null, dep: 10 },
         { station: 6, arr: 20, dep: 22 },
@@ -1375,6 +1501,7 @@ describe("meets", () => {
         trip: 7,
         passes: [],
         setdowns: [],
+        starts: false,
         calls: [
           { station: 5, arr: null, dep: 10 },
           { station: 6, arr: 20, dep: 22 },
@@ -1422,6 +1549,9 @@ function randomNet(rnd: (n: number) => number, footpaths = 4): Stretch[] {
         calls.map(([s, a, d], k): [number, number] | [number, number, number] =>
           k === 0 ? [s, d] : k === calls.length - 1 ? [s, a] : [s, a, d],
         ),
+        [],
+        // Starting there or passing through: a change onto it counts the one or the other way.
+        rnd(2),
       ),
     );
   }
@@ -1446,7 +1576,7 @@ function randomNet(rnd: (n: number) => number, footpaths = 4): Stretch[] {
  */
 function allConnections(pieces: Stretch[], l: Limits, backToOrigin = false, steps = 10): Step[][] {
   const runs = pieces.flatMap((p) =>
-    p.kind === "ride" && p.trip !== null ? [{ trip: p.trip, calls: callsOf(p.raw) }] : [],
+    p.kind === "ride" && p.trip !== null ? [{ trip: p.trip, starts: p.starts, calls: callsOf(p.raw) }] : [],
   );
   const walks = pieces.flatMap((p) => {
     const a = p.raw[0],
@@ -1469,7 +1599,17 @@ function allConnections(pieces: Stretch[], l: Limits, backToOrigin = false, step
           const a = run.calls[j];
           if (a === undefined || a.arr === null || a.arr > l.end) break;
           grow(
-            [...path, { kind: "ride", trip: run.trip, calls: run.calls.slice(i, j + 1), passes: [], setdowns: [] }],
+            [
+              ...path,
+              {
+                kind: "ride",
+                trip: run.trip,
+                calls: run.calls.slice(i, j + 1),
+                passes: [],
+                setdowns: [],
+                starts: run.starts && i === 0,
+              },
+            ],
             a.station,
             a.arr,
           );
@@ -1583,14 +1723,15 @@ interface Key {
   changes: number;
   slack: number;
   back: number;
+  odds: number;
 }
 
 /**
  * A whole path's departure (a walk before the first train counts), arrival, changes and buffer,
- * the buffer from the latest time reached (as McRAPTOR counts it), and since when it is back
- * on `plan`.
+ * the buffer from the latest time reached (as McRAPTOR counts it), since when it is back on
+ * `plan`, and the chance that its changes work, `minTransfer` needed to change trains.
  */
-function keyOfPath(p: Step[], plan: Step[] = []): Key {
+function keyOfPath(p: Step[], minTransfer: number, plan: Step[] = []): Key {
   const firstRide = p.findIndex((s) => s.kind === "ride");
   const r0 = p[firstRide];
   const lead = p.slice(0, firstRide).reduce((d, s) => d + (s.kind === "walk" ? s.end - s.start : 0), 0);
@@ -1601,6 +1742,7 @@ function keyOfPath(p: Step[], plan: Step[] = []): Key {
     changes: rides - 1,
     slack: rides > 1 ? Math.min(0 - behindOf(p), ENOUGH_BUFFER) : ENOUGH_BUFFER,
     back: backOf(p, plan),
+    odds: connectionOdds({ steps: p }, minTransfer),
   };
 }
 const beaten = (a: Key, b: Key): boolean =>
@@ -1609,7 +1751,8 @@ const beaten = (a: Key, b: Key): boolean =>
   a.arr <= b.arr &&
   a.changes <= b.changes &&
   a.slack >= b.slack &&
-  a.back <= b.back;
+  a.back <= b.back &&
+  a.odds >= b.odds;
 
 /** Picks from a random connection of `all`, so that some pass them. */
 function randomNeeds(rnd: (n: number) => number, all: Step[][]): Need[] {
@@ -1722,7 +1865,7 @@ describe("bestConnections on random networks", () => {
         const passing = all
           .filter((p) => (!rideFirst || p[0]?.kind === "ride") && needs.every((n) => meets(p, n)))
           .filter((p) => !(withPlan && catches(p)))
-          .map((p) => keyOfPath(p, steps));
+          .map((p) => keyOfPath(p, lim.minTransfer, steps));
         if (withPlan && all.some((p) => catches(p) && needs.every((n) => meets(p, n)))) caught++;
         const best = passing.filter((p) => !passing.some((q) => beaten(q, p)));
         const expected = [...new Set(best.map((k) => JSON.stringify(k)))].sort();
@@ -1735,7 +1878,7 @@ describe("bestConnections on random networks", () => {
         );
         if (got.some((c) => c.back)) back++;
         // Ties may come as one of them: the keys are what must match.
-        const keys = [...new Set(got.map((c) => JSON.stringify(keyOfPath(c.steps, steps))))].sort();
+        const keys = [...new Set(got.map((c) => JSON.stringify(keyOfPath(c.steps, lim.minTransfer, steps))))].sort();
         const variant = [seed, rideFirst, withPlan];
         expect([...variant, keys]).toEqual([...variant, expected]);
         // Each is a whole connection by the rules, passing the picks, and says what it is.
@@ -1747,15 +1890,16 @@ describe("bestConnections on random networks", () => {
             withPlan && catches(c.steps),
           ]).toEqual([...variant, true, true, false]);
           expect([...variant, !rideFirst || c.steps[0]?.kind === "ride"]).toEqual([...variant, true]);
-          const k = keyOfPath(c.steps, steps);
+          const k = keyOfPath(c.steps, lim.minTransfer, steps);
           const slack = c.slack === null ? ENOUGH_BUFFER : Math.min(c.slack, ENOUGH_BUFFER);
-          expect([...variant, c.departure, c.arrival, c.changes, slack, c.back?.since ?? Infinity]).toEqual([
+          expect([...variant, c.departure, c.arrival, c.changes, slack, c.back?.since ?? Infinity, c.odds]).toEqual([
             ...variant,
             k.dep,
             k.arr,
             k.changes,
             k.slack,
             k.back,
+            k.odds,
           ]);
         }
       }
@@ -1769,9 +1913,9 @@ describe("bestConnections on random networks", () => {
   // Never back to the origin is not pruning only: a missed change back at the origin catches a
   // train that left it before the box's start (below); and walks only from the origin on, after
   // a train out and back, would be a connection (`looseValid` keeps that out with the rule off).
-  const bestKeys = (paths: Step[][]): string[] => {
-    const best = paths.filter((p) => !paths.some((q) => beaten(keyOfPath(q), keyOfPath(p))));
-    return [...new Set(best.map((p) => JSON.stringify(keyOfPath(p))))].sort();
+  const bestKeys = (paths: Step[][], minTransfer: number): string[] => {
+    const best = paths.filter((p) => !paths.some((q) => beaten(keyOfPath(q, minTransfer), keyOfPath(p, minTransfer))));
+    return [...new Set(best.map((p) => JSON.stringify(keyOfPath(p, minTransfer))))].sort();
   };
 
   // Origin: feature — the page searches the time box (no change missed, never back to the origin), 027e6bb (PR #148); data invented
@@ -1780,7 +1924,10 @@ describe("bestConnections on random networks", () => {
       const rnd = random(seed);
       const pieces = randomNet(rnd, 8);
       const l = { ...randomBox(rnd), missedBy: 0 };
-      expect([seed, bestKeys(allConnections(pieces, l, true))]).toEqual([seed, bestKeys(allConnections(pieces, l))]);
+      expect([seed, bestKeys(allConnections(pieces, l, true), l.minTransfer)]).toEqual([
+        seed,
+        bestKeys(allConnections(pieces, l), l.minTransfer),
+      ]);
     }
   });
 
@@ -1801,21 +1948,30 @@ describe("bestConnections on random networks", () => {
     ];
     const l = limits({ start: 10 * M });
     expect(search(net, [], l)).toEqual([]);
-    // Without the rule it would be the one connection.
-    expect(bestKeys(allConnections(net, l, true))).toEqual([
-      JSON.stringify({ dep: 10 * M, arr: 30 * M, changes: 1, slack: -4 * M, back: Infinity }),
+    // Without the rule it would be the one connection: ready at 1 by 14 (11 and 3 to change; the
+    // walk back ends at 12), so 6 short of train 2, which starts at 0.
+    expect(bestKeys(allConnections(net, l, true), l.minTransfer)).toEqual([
+      JSON.stringify({
+        dep: 10 * M,
+        arr: 30 * M,
+        changes: 1,
+        slack: -4 * M,
+        back: Infinity,
+        odds: oddsOfRisk(riskOf(-6 * M, true)),
+      }),
     ]);
   });
 });
 
 describe("strengths: what one of the best connections is kept for", () => {
-  // A connection by its times (minutes), changes and worst buffer (minutes; null: direct).
-  const conn = (dep: number, arr: number, changes: number, slack: number | null): Connection => ({
+  // A connection by its times (minutes), changes, worst buffer (minutes; null: direct) and chance.
+  const conn = (dep: number, arr: number, changes: number, slack: number | null, odds = 0.5): Connection => ({
     steps: [],
     departure: dep * M,
     arrival: arr * M,
     changes,
     slack: slack === null ? null : slack * M,
+    odds,
   });
   const h = (hh: number, mm: number): number => hh * 60 + mm;
 
@@ -1837,11 +1993,11 @@ describe("strengths: what one of the best connections is kept for", () => {
     const long = conn(h(9, 18), h(11, 4), 1, 62);
     best.push(long);
     // Nothing leaves at 09:20 or later and is there by 10:32.
-    expect(strengths(fast, best)).toEqual({ times: true, changes: false, buffer: false });
+    expect(strengths(fast, best)).toEqual({ times: true, changes: false, buffer: false, odds: false });
     // The 09:20 is there sooner, but with 5m to change; this one has 33m.
-    expect(strengths(early, best)).toEqual({ times: false, changes: false, buffer: true });
+    expect(strengths(early, best)).toEqual({ times: false, changes: false, buffer: true, odds: false });
     // Everything faster gives at most 43m; this one 1h02.
-    expect(strengths(long, best)).toEqual({ times: false, changes: false, buffer: true });
+    expect(strengths(long, best)).toEqual({ times: false, changes: false, buffer: true, odds: false });
   });
 
   // Origin: recorded — Hamburg-Altona → Hamburg-Harburg, 6 Dec 2026 16:30, the box an hour long
@@ -1852,12 +2008,13 @@ describe("strengths: what one of the best connections is kept for", () => {
     const one = conn(h(16, 53), h(17, 17), 1, -3);
     const two = conn(h(16, 53), h(17, 17), 2, -1);
     const best = [one, two, conn(h(16, 53), h(17, 17), 1, -3)];
-    expect(strengths(one, best)).toEqual({ times: false, changes: true, buffer: false });
-    expect(strengths(two, best)).toEqual({ times: false, changes: false, buffer: true });
+    expect(strengths(one, best)).toEqual({ times: false, changes: true, buffer: false, odds: false });
+    expect(strengths(two, best)).toEqual({ times: false, changes: false, buffer: true, odds: false });
     expect(strengths(one, [one, conn(h(16, 53), h(17, 17), 1, -3)])).toEqual({
       times: true,
       changes: false,
       buffer: false,
+      odds: false,
     });
   });
 
@@ -1868,7 +2025,7 @@ describe("strengths: what one of the best connections is kept for", () => {
   test("more than enough buffer is no strength over enough", () => {
     const faster = conn(h(9, 55), h(12, 0), 1, 94);
     const slower = conn(h(9, 49), h(12, 8), 1, 103);
-    expect(strengths(slower, [faster, slower])).toEqual({ times: false, changes: false, buffer: false });
-    expect(strengths(faster, [faster, slower])).toEqual({ times: true, changes: false, buffer: false });
+    expect(strengths(slower, [faster, slower])).toEqual({ times: false, changes: false, buffer: false, odds: false });
+    expect(strengths(faster, [faster, slower])).toEqual({ times: true, changes: false, buffer: false, odds: false });
   });
 });

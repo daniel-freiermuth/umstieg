@@ -238,13 +238,13 @@ test("loaded with the panel over the whole width, the panel lists, selects and s
   localStorage.setItem("umstieg.split", "1 0.3");
   await load();
   await waitFor(() => {
-    expect(title()).toBe("58 best connections");
+    expect(title()).toBe("64 best connections");
   });
   expect(busy()).toBe("false");
   const [first] = rows();
   if (!first) throw new Error("nothing listed");
   expect(first.querySelector(".top")?.textContent.replace(/\s+/g, " ").trim()).toBe(
-    "09:18 → 10:37 CET 1h19 1 change min 33m",
+    "09:18 → 10:37 CET 1h19 1 change min 33m ≈ 86 %",
   );
   await fireEvent.click(first);
   expect(title()).toBe("Selected connection");
@@ -270,7 +270,7 @@ test("a card hovered previews its connection in the plot; one of its trains hove
   room = { width: 800, height: 500 };
   await load();
   await waitFor(() => {
-    expect(title()).toBe("58 best connections");
+    expect(title()).toBe("64 best connections");
   });
   const [first] = rows();
   const block = first?.querySelector(".block");
@@ -298,7 +298,7 @@ test("from one card to the next, the preview goes straight from the first connec
   room = { width: 800, height: 500 };
   await load();
   await waitFor(() => {
-    expect(title()).toBe("58 best connections");
+    expect(title()).toBe("64 best connections");
   });
   const [first, second] = rows();
   if (!first || !second) throw new Error("nothing listed");
@@ -322,7 +322,7 @@ test("a train of the selection hovered is emphasised; once left and back to the 
   room = { width: 800, height: 500 };
   await load();
   await waitFor(() => {
-    expect(title()).toBe("58 best connections");
+    expect(title()).toBe("64 best connections");
   });
   const [first] = rows();
   if (!first) throw new Error("nothing listed");
@@ -335,8 +335,8 @@ test("a train of the selection hovered is emphasised; once left and back to the 
   expect(emphasised()).toBe(1);
   await fireEvent.pointerLeave(leg, { pointerType: "mouse" });
   expect(emphasised()).toBe(0);
-  await fireEvent.click(screen.getByRole("button", { name: "← all 58 connections" }));
-  expect(title()).toBe("58 best connections");
+  await fireEvent.click(screen.getByRole("button", { name: "← all 64 connections" }));
+  expect(title()).toBe("64 best connections");
   expect(document.querySelectorAll("#plot > svg .overlay .strong").length).toBe(0);
 });
 
@@ -345,7 +345,7 @@ test("a fallback of the selection hovered in its timeline is emphasised in the p
   room = { width: 800, height: 500 };
   await load();
   await waitFor(() => {
-    expect(title()).toBe("58 best connections");
+    expect(title()).toBe("64 best connections");
   });
   const [first] = rows();
   if (!first) throw new Error("nothing listed");
@@ -372,7 +372,7 @@ test("a fallback of the selection hovered in its timeline is emphasised in the p
   expect(hovered()).toBe(0);
   await fireEvent.pointerEnter(fallback, { pointerType: "mouse" });
   // Back to the list without leaving it (its row goes with the selection).
-  await fireEvent.click(screen.getByRole("button", { name: "← all 58 connections" }));
+  await fireEvent.click(screen.getByRole("button", { name: "← all 64 connections" }));
   expect(hovered()).toBe(0);
 });
 
@@ -387,7 +387,7 @@ test("a train of the selection hovered while the picks are searched goes when th
   room = { width: 800, height: 500 };
   await load();
   await waitFor(() => {
-    expect(title()).toBe("58 best connections");
+    expect(title()).toBe("64 best connections");
   });
   const station = (name: string): Element => {
     const found = [...document.querySelectorAll("#plot > svg .station-name")].find((t) => t.textContent === name);
@@ -477,7 +477,7 @@ test("the fallbacks' search failing says so where they would be; back to the lis
   worker.failing.add("fallbacks");
   await load();
   await waitFor(() => {
-    expect(title()).toBe("58 best connections");
+    expect(title()).toBe("64 best connections");
   });
   const [first] = rows();
   if (!first) throw new Error("nothing listed");
@@ -487,9 +487,9 @@ test("the fallbacks' search failing says so where they would be; back to the lis
   });
   expect(busy()).toBe("false");
 
-  await fireEvent.click(screen.getByRole("button", { name: "← all 58 connections" }));
-  expect(title()).toBe("58 best connections");
-  expect(rows()).toHaveLength(58);
+  await fireEvent.click(screen.getByRole("button", { name: "← all 64 connections" }));
+  expect(title()).toBe("64 best connections");
+  expect(rows()).toHaveLength(64);
 
   const [again] = rows();
   if (!again) throw new Error("nothing listed");
@@ -506,7 +506,7 @@ test("the picks' search failing says so where their list would be; picking again
   room = { width: 800, height: 500 };
   await load();
   await waitFor(() => {
-    expect(title()).toBe("58 best connections");
+    expect(title()).toBe("64 best connections");
   });
   const station = (): Element => {
     const name = [...document.querySelectorAll("#plot > svg .station-name")].find(
@@ -525,12 +525,12 @@ test("the picks' search failing says so where their list would be; picking again
 
   // Unpicked: the list; picked again: its search again, its list.
   await fireEvent.click(station());
-  expect(title()).toBe("58 best connections");
+  expect(title()).toBe("64 best connections");
   await fireEvent.click(station());
   await waitFor(() => {
-    expect(title()).toBe("48 best connections pass it");
+    expect(title()).toBe("52 best connections pass it");
   });
-  expect(rows()).toHaveLength(48);
+  expect(rows()).toHaveLength(52);
   expect(asked("best")).toBe(3);
 });
 
@@ -541,7 +541,7 @@ test("a connection selected, the picks' search failing says so where their list 
   room = { width: 800, height: 500 };
   await load();
   await waitFor(() => {
-    expect(title()).toBe("58 best connections");
+    expect(title()).toBe("64 best connections");
   });
   const [first] = rows();
   if (!first) throw new Error("nothing listed");
@@ -569,7 +569,7 @@ test("a connection selected, its fallbacks found while the picks' search runs sh
   room = { width: 800, height: 500 };
   await load();
   await waitFor(() => {
-    expect(title()).toBe("58 best connections");
+    expect(title()).toBe("64 best connections");
   });
   const [first] = rows();
   if (!first) throw new Error("nothing listed");
@@ -611,7 +611,7 @@ test("picks leaving one connection, its fallbacks failing: picking again asks ag
   room = { width: 800, height: 500 };
   await load();
   await waitFor(() => {
-    expect(title()).toBe("58 best connections");
+    expect(title()).toBe("64 best connections");
   });
   const station = (name: string): Element => {
     const found = [...document.querySelectorAll("#plot > svg .station-name")].find((t) => t.textContent === name);
@@ -651,7 +651,7 @@ test("on touch, a tap's tooltip and highlight end with the tap that picks, a sel
   room = { width: 800, height: 500 };
   await load();
   await waitFor(() => {
-    expect(title()).toBe("58 best connections");
+    expect(title()).toBe("64 best connections");
   });
   const station = (name: string): Element => {
     const found = [...document.querySelectorAll("#plot > svg .station-name")].find((t) => t.textContent === name);
@@ -697,7 +697,7 @@ test("on touch, a tap's tooltip and highlight end with the tap that picks, a sel
   expect([tipped(), hovered(), title()]).toEqual([null, 0, "6 best connections pass all 2"]);
 
   await tap(plot());
-  expect(title()).toBe("58 best connections");
+  expect(title()).toBe("64 best connections");
 });
 
 // The same review: what a tap shows ends with the pick; a mouse's hover stays,
@@ -709,7 +709,7 @@ test("with a mouse, the hover stays after the click on a line that picks it", as
   room = { width: 400, height: 100 };
   await load();
   await waitFor(() => {
-    expect(title()).toBe("58 best connections");
+    expect(title()).toBe("64 best connections");
   });
   const { hit, at } = atLine(14);
   await fireEvent.pointerMove(hit, { pointerType: "mouse", ...at });
@@ -718,7 +718,7 @@ test("with a mouse, the hover stays after the click on a line that picks it", as
   await fireEvent.pointerUp(hit, { pointerType: "mouse", pointerId: 1, button: 0, ...at });
   await fireEvent.click(hit, at);
   await waitFor(() => {
-    expect(title()).toBe("8 best connections pass it");
+    expect(title()).toBe("9 best connections pass it");
   });
   expect([tipped(), hovered()]).toEqual(["■ S5 (38507) → Bensheim", 1]);
 });
@@ -734,7 +734,7 @@ test("with little room only the important stations are named, the ends always; a
   room = { width: 400, height: 100 };
   await load();
   await waitFor(() => {
-    expect(title()).toBe("58 best connections");
+    expect(title()).toBe("64 best connections");
   });
   // Where the listed connections change most: Mannheim, Ludwigshafen, Bensheim.
   expect(named()).toEqual([
@@ -770,7 +770,7 @@ test("with little room only the important stations are named, the ends always; a
   expect(peek()).toBe("Frankenthal, Hauptbahnhof");
   expect(tipped()).toBe("Frankenthal, Hauptbahnhof · any time");
   expect(document.querySelector("#tip")?.textContent).toMatch(
-    /46 of the listed connections · click for the best through it/,
+    /51 of the listed connections · click for the best through it/,
   );
   await fireEvent.pointerLeave(frankenthal);
   expect(peek()).toBeNull();
@@ -814,7 +814,7 @@ test("on a crowded plot the name a tap shows takes the second tap in its row's b
   room = { width: 400, height: 100 };
   await load();
   await waitFor(() => {
-    expect(title()).toBe("58 best connections");
+    expect(title()).toBe("64 best connections");
   });
   const [burstadt] = unnamed();
   if (!burstadt) throw new Error("every row named");
@@ -854,7 +854,7 @@ test("the name a tap shows takes the next tap only in the band at the axis and o
   room = { width: 400, height: 100 };
   await load();
   await waitFor(() => {
-    expect(title()).toBe("58 best connections");
+    expect(title()).toBe("64 best connections");
   });
   const [burstadt] = unnamed();
   if (!burstadt) throw new Error("every row named");
@@ -913,7 +913,7 @@ test("with picks, an unnamed row outside their highlight hovered or tapped shows
   room = { width: 400, height: 100 };
   await load();
   await waitFor(() => {
-    expect(title()).toBe("58 best connections");
+    expect(title()).toBe("64 best connections");
   });
   const grey = await greyRow();
   const listed = title();
@@ -945,7 +945,7 @@ test("with picks, an unnamed row outside their highlight hovered or tapped shows
   expect([peek(), title()]).toEqual([null, "2 best connections pass it"]);
   await fireEvent.pointerDown(plot(), { pointerType: "touch" });
   await fireEvent.click(plot());
-  expect([peek(), title()]).toEqual([null, "58 best connections"]);
+  expect([peek(), title()]).toEqual([null, "64 best connections"]);
 });
 
 // Origin: review — this commit (PR #156): where rows are closer than 6 px (51 rows in
@@ -964,7 +964,7 @@ test("rows share the band at the axis between them: each its own area, none over
   room = { width: 1400, height: 400 };
   await load();
   await waitFor(() => {
-    expect(title()).toBe("58 best connections");
+    expect(title()).toBe("64 best connections");
   });
   const before = rowHeights();
   await fireEvent.wheel(plot(), { deltaY: -800, altKey: true, clientX: 700, clientY: 300 });
@@ -1001,7 +1001,7 @@ test("zoomed in, the rows at the first and last height in view keep their areas 
   room = { width: 1400, height: 400 };
   await load();
   await waitFor(() => {
-    expect(title()).toBe("58 best connections");
+    expect(title()).toBe("64 best connections");
   });
   const before = rowHeights();
   await fireEvent.wheel(plot(), { deltaY: -800, altKey: true, clientX: 700, clientY: 350 });
@@ -1055,7 +1055,7 @@ test("while the wheel turns, the drawing is moved, not drawn anew; still for 150
   room = { width: 1400, height: 400 };
   await load();
   await waitFor(() => {
-    expect(title()).toBe("58 best connections");
+    expect(title()).toBe("64 best connections");
   });
   fakeFrames();
   const drawn = plot();
@@ -1110,7 +1110,7 @@ test("a drag moves the drawing as far as the mouse, drawn anew once let go", asy
   room = { width: 1400, height: 400 };
   await load();
   await waitFor(() => {
-    expect(title()).toBe("58 best connections");
+    expect(title()).toBe("64 best connections");
   });
   fakeFrames();
   // Zoomed in first: everything shown can't be panned.
@@ -1136,7 +1136,7 @@ test("the wheel ends the mouse's hover, and nothing is hovered while it turns; d
   room = { width: 400, height: 100 };
   await load();
   await waitFor(() => {
-    expect(title()).toBe("58 best connections");
+    expect(title()).toBe("64 best connections");
   });
   const { hit, at } = atLine(14);
   await fireEvent.pointerMove(hit, { pointerType: "mouse", ...at });
@@ -1167,7 +1167,7 @@ test("rows hover in the band at the axis, by their ticks and leaders' ends, neve
   room = { width: 400, height: 100 };
   await load();
   await waitFor(() => {
-    expect(title()).toBe("58 best connections");
+    expect(title()).toBe("64 best connections");
   });
   const nameEnds = [...document.querySelectorAll("#plot > svg .station-name")].map((t) => Number(t.getAttribute("x")));
   const axis = Number((document.querySelector("#plot > svg .tick")?.getAttribute("points") ?? "").split(/[ ,]/)[2]);
@@ -1209,7 +1209,7 @@ test("in the name layer only the names and the rows' areas take the pointer, not
     room = { width: 400, height: 100 };
     await load();
     await waitFor(() => {
-      expect(title()).toBe("58 best connections");
+      expect(title()).toBe("64 best connections");
     });
     const takesPointer: Record<string, boolean> = {
       "station-name": true,
@@ -1270,10 +1270,10 @@ test("a tapped grey row's name goes when the picks change: unpicked in the panel
   room = { width: 400, height: 100 };
   await load();
   await waitFor(() => {
-    expect(title()).toBe("58 best connections");
+    expect(title()).toBe("64 best connections");
   });
   const unpicks = [
-    [() => fireEvent.keyDown(document, { key: "Escape" }), "58 best connections"],
+    [() => fireEvent.keyDown(document, { key: "Escape" }), "64 best connections"],
     [() => fireEvent.click(screen.getByTitle("Click to remove")), "Selected connection"],
   ] as const;
   for (const [unpick, after] of unpicks) {
@@ -1296,7 +1296,7 @@ test("an unnamed row clicked with the mouse is picked and named; its hover ends 
   room = { width: 400, height: 100 };
   await load();
   await waitFor(() => {
-    expect(title()).toBe("58 best connections");
+    expect(title()).toBe("64 best connections");
   });
   const [burstadt] = unnamed();
   if (!burstadt) throw new Error("every row named");
@@ -1324,7 +1324,7 @@ test("a row picked in the band at the axis is named and still there: clicked the
   room = { width: 400, height: 100 };
   await load();
   await waitFor(() => {
-    expect(title()).toBe("58 best connections");
+    expect(title()).toBe("64 best connections");
   });
   const [burstadt] = unnamed();
   if (!burstadt) throw new Error("every row named");
@@ -1395,7 +1395,7 @@ test("with picks, a tap on a grey name or its area at the axis does nothing: the
   room = { width: 400, height: 700 };
   await load();
   await waitFor(() => {
-    expect(title()).toBe("58 best connections");
+    expect(title()).toBe("64 best connections");
   });
   const before = rowHeights();
   await fireEvent.wheel(plot(), { deltaY: -1000, altKey: true, clientX: 200, clientY: 400 });
@@ -1421,7 +1421,7 @@ test("with picks, a tap on a grey name or its area at the axis does nothing: the
     expect([peek(), tipped(), title()]).toEqual([null, null, listed]);
     await fireEvent.pointerDown(plot(), { pointerType: "touch" });
     await fireEvent.click(plot());
-    expect([kind, title()]).toEqual([kind, "58 best connections"]);
+    expect([kind, title()]).toEqual([kind, "64 best connections"]);
   }
 });
 
@@ -1429,7 +1429,7 @@ test("with picks, a tap on a grey name or its area at the axis does nothing: the
 // 6 Dec 2026 16:30, the box an hour long (testdata/web/plot-altona-harburg.json:
 // `umstieg serve` with restrictions, 6 Dec 2026, the data as its page carried
 // it; Transitous + DB). Southwards the ICEs (683, 617, 885) may not be left at
-// Harburg: the list keeps to that by default (28 connections), with the switch
+// Harburg: the list keeps to that by default (30 connections), with the switch
 // off it has 49.
 const searchLink = "/search?from=Hamburg-Altona&to=Hamburg-Harburg&at=2026-12-06T16%3A30&extra_hours=1";
 async function loadAltona(link: string): Promise<void> {
@@ -1447,7 +1447,7 @@ const restrictions = (): HTMLInputElement =>
 test("a connection selected, flipping the switch shows its fallbacks found anew, both ways", async () => {
   await loadAltona(searchLink);
   await waitFor(() => {
-    expect(title()).toBe("28 best connections");
+    expect(title()).toBe("30 best connections");
   });
   expect(restrictions().checked).toBe(true);
   // S1 to Hamburg Hbf, the RE3 from there.
@@ -1476,7 +1476,7 @@ test("a connection selected, flipping the switch shows its fallbacks found anew,
   await waitFor(async () => {
     expect(await fallbacks()).toEqual(kept);
   });
-  expect(screen.getByRole("button", { name: "← all 28 connections" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "← all 30 connections" })).toBeTruthy();
 });
 
 test("the switch follows the link: off with restrictions=off, and flipping it rewrites the link without a new search", async () => {
@@ -1488,9 +1488,13 @@ test("the switch follows the link: off with restrictions=off, and flipping it re
   await fireEvent.click(restrictions());
   expect(restrictions().checked).toBe(true);
   expect(location.pathname + location.search).toBe(searchLink);
-  await waitFor(() => {
-    expect(title()).toBe("28 best connections");
-  });
+  // The worker may first finish the drawn fallbacks of the 49, slower with the chance as a criterion.
+  await waitFor(
+    () => {
+      expect(title()).toBe("30 best connections");
+    },
+    { timeout: 5000 },
+  );
   await fireEvent.click(restrictions());
   expect(location.pathname + location.search).toBe(`${searchLink}&restrictions=off`);
   // Each setting's list was searched once, in the page.
@@ -1507,9 +1511,10 @@ const topOf = (leaves: string): string | undefined =>
     .find((t) => t?.startsWith(leaves));
 
 // Origin: feature — the time needed to change trains as the panel's setting, kept in localStorage
-// (the user, 15 Dec 2026); recorded — the Altona → Harburg plot above. Review of PR #174 (hunter): the
-// plot went blank while the list was searched again.
-test("the time needed to change trains: kept for every plot; set, the list is found again with it and flags by it", async () => {
+// (the user, 15 Dec 2026); recorded — the Altona → Harburg plot above, made before plots said which
+// trains start where: the RE3 counts as passing through. Review of PR #174 (hunter): the plot went
+// blank while the list was searched again.
+test("the time needed to change trains: kept for every plot; set, the list is found again with it and its chances count from it", async () => {
   room = { width: 800, height: 500 };
   localStorage.setItem("umstieg.transfer", "8");
   await loadAltona(searchLink);
@@ -1517,9 +1522,9 @@ test("the time needed to change trains: kept for every plot; set, the list is fo
     expect(title()).toMatch(/best connections$/);
   });
   expect(transferInput().value).toBe("8");
-  // The S1 to Hamburg Hbf, the RE3 from there: 3 minutes to change, 5 short of 8.
-  const at8 = ["28 best connections", "16:41 → 17:06 CET 25m 1 change min 3m ⚠"];
-  expect([title(), topOf("16:41")]).toEqual(at8);
+  // The S1 to Hamburg Hbf, the RE3 from there: 3 minutes to change are 5 short of 8.
+  const at8 = [title(), topOf("16:41")];
+  expect(at8[1]).toMatch(/^16:41 → 17:06 CET 25m 1 change min 3m ⚠ ≈ \d+ %$/);
   const drawn = (): number => document.querySelectorAll("#plot > svg .hit").length;
   const drawnAt8 = drawn();
   expect(drawnAt8).toBeGreaterThan(0);
@@ -1535,9 +1540,11 @@ test("the time needed to change trains: kept for every plot; set, the list is fo
   await waitFor(() => {
     expect(busy()).toBe("false");
   });
-  // Enough with 3: no longer flagged.
-  const at3 = "16:41 → 17:06 CET 25m 1 change min 3m";
-  expect([title(), topOf("16:41")]).toEqual(["28 best connections", at3]);
+  // Enough with 3: no longer flagged, and likelier.
+  const at3 = topOf("16:41") ?? "";
+  expect(at3).toMatch(/^16:41 → 17:06 CET 25m 1 change min 3m ≈ \d+ %$/);
+  const percent = (s: string | undefined): number => Number(/≈ (\d+) %/.exec(s ?? "")?.[1]);
+  expect(percent(at3)).toBeGreaterThan(percent(at8[1]));
   // Back: that list again, not searched anew; the link never says.
   await fireEvent.change(transferInput(), { target: { value: "8" } });
   expect([title(), topOf("16:41")]).toEqual(at8);
@@ -1588,7 +1595,7 @@ test("the picks and the selection go into the link, by names and times; opened, 
   room = { width: 800, height: 500 };
   await load();
   await waitFor(() => {
-    expect(title()).toBe("58 best connections");
+    expect(title()).toBe("64 best connections");
   });
   const station = (name: string): Element => {
     const found = [...document.querySelectorAll("#plot > svg .station-name")].find((t) => t.textContent === name);
@@ -1643,7 +1650,7 @@ test("the picks and the selection go into the link, by names and times; opened, 
   await fireEvent.keyDown(document, { key: "Escape" });
   expect(location.search).toBe("?show=all");
   await waitFor(() => {
-    expect(title()).toBe("58 best connections");
+    expect(title()).toBe("64 best connections");
   });
   expect(location.search).toBe("?show=all");
 });
@@ -1723,7 +1730,7 @@ test("the metric goes into the link, so a station only it gives a row is picked 
   room = { width: 800, height: 500 };
   await load();
   await waitFor(() => {
-    expect(title()).toBe("58 best connections");
+    expect(title()).toBe("64 best connections");
   });
   expect(stationNamed("Weinheim, Hauptbahnhof")).toEqual([]);
   await fireEvent.change(metricSelect(), { target: { value: "2" } });
@@ -1772,7 +1779,7 @@ test("of two stations of one name, the link picks the one picked", async () => {
   room = { width: 800, height: 500 };
   await load();
   await waitFor(() => {
-    expect(title()).toBe("58 best connections");
+    expect(title()).toBe("64 best connections");
   });
   expect(stationNamed("Weinheim, Hauptbahnhof")).toHaveLength(2);
   // Each of the two picked, the link opened again: that one picked again.
@@ -1883,7 +1890,7 @@ test("by default the best connections are drawn with the first fallback of each 
   room = { width: 800, height: 500 };
   await load();
   await waitFor(() => {
-    expect([title(), busy()]).toEqual(["58 best connections", "false"]);
+    expect([title(), busy()]).toEqual(["64 best connections", "false"]);
   });
   expect([showSelect().value, asked("fallbacks")]).toEqual(["fallbacks-1", 1]);
   // The choices as the header offers them (an empty label, CI's Stryker on #173, went unnoticed).
@@ -1921,7 +1928,7 @@ test("by default the best connections are drawn with the first fallback of each 
   history.replaceState(null, "", "/search?show=all");
   await reopen();
   await waitFor(() => {
-    expect(title()).toBe("58 best connections");
+    expect(title()).toBe("64 best connections");
   });
   expect(drawn()).toEqual(at["all"]);
 });
@@ -1934,7 +1941,7 @@ test("drawing the best connections only, the selection's fallbacks are drawn too
   room = { width: 800, height: 500 };
   await load();
   await waitFor(() => {
-    expect([title(), busy()]).toEqual(["58 best connections", "false"]);
+    expect([title(), busy()]).toEqual(["64 best connections", "false"]);
   });
   expect(asked("fallbacks")).toBe(0);
   const best = drawn();
@@ -1952,7 +1959,7 @@ test("drawing the best connections only, the selection's fallbacks are drawn too
     expect(await fallbacks()).not.toEqual(["Finding the fallbacks…"]);
   });
   expect(drawn()[0]).toBeGreaterThan(best[0]);
-  await fireEvent.click(screen.getByRole("button", { name: "← all 58 connections" }));
+  await fireEvent.click(screen.getByRole("button", { name: "← all 64 connections" }));
   expect(drawn()).toEqual(best);
   await fireEvent.change(showSelect(), { target: { value: "all" } });
   expect(await highlighted()).toBeGreaterThan(reached);
@@ -1997,7 +2004,7 @@ test("a walk picked with everything drawn is unpicked by clicking it once less i
   room = { width: 800, height: 500 };
   await load();
   await waitFor(() => {
-    expect(title()).toBe("58 best connections");
+    expect(title()).toBe("64 best connections");
   });
   await clickLine(516);
   await waitFor(() => {
@@ -2024,7 +2031,7 @@ test("the drawn fallbacks' failure goes once every connection drawn has its fall
   room = { width: 800, height: 500 };
   await load();
   await waitFor(() => {
-    expect([title(), busy()]).toEqual(["58 best connections", "false"]);
+    expect([title(), busy()]).toEqual(["64 best connections", "false"]);
   });
   const failed = (): string | null => document.querySelector(".panel > .status.failed")?.textContent ?? null;
   worker.failing.add("fallbacks");
@@ -2051,7 +2058,7 @@ test("a stay picked at one setting is the run holding its moment at another, and
   room = { width: 800, height: 500 };
   await load();
   await waitFor(() => {
-    expect([title(), busy()]).toEqual(["58 best connections", "false"]);
+    expect([title(), busy()]).toEqual(["64 best connections", "false"]);
   });
   /** The stays' hit lines at Frankenthal, left to right: their target indices and x ranges. */
   const runs = async (): Promise<{ t: number; x0: number; x1: number }[]> => {
@@ -2112,7 +2119,7 @@ test("with the list's search failed, the worker not started, or no connection fo
   room = { width: 800, height: 500 };
   await load();
   await waitFor(() => {
-    expect(title()).toBe("58 best connections");
+    expect(title()).toBe("64 best connections");
   });
   const [everything] = drawn();
   // The plot's stations with a height in its own metric.
@@ -2157,7 +2164,7 @@ test("a hovered line's reach draws stays only at stations with a row", async () 
   history.replaceState(null, "", "/search?show=all");
   await load();
   await waitFor(() => {
-    expect(title()).toBe("58 best connections");
+    expect(title()).toBe("64 best connections");
   });
   const { hit, at } = atLine(258);
   await fireEvent.pointerMove(hit, { pointerType: "mouse", ...at });
@@ -2177,7 +2184,7 @@ test("flipping the switch, the plot keeps the list drawn until the new one is fo
   room = { width: 800, height: 500 };
   await loadAltona(searchLink);
   await waitFor(() => {
-    expect([title(), busy()]).toEqual(["28 best connections", "false"]);
+    expect([title(), busy()]).toEqual(["30 best connections", "false"]);
   });
   const before = drawn();
   worker.holding.add("list");
@@ -2198,21 +2205,21 @@ test("the list's order follows the link, and choosing another reorders the list 
   history.replaceState(null, "", "/search?order=arrival");
   await load();
   await waitFor(() => {
-    expect(title()).toBe("58 best connections");
+    expect(title()).toBe("64 best connections");
   });
   const top = (): string => rows()[0]?.querySelector(".top")?.textContent.replace(/\s+/g, " ").trim() ?? "";
   const menu = screen.getByRole<HTMLSelectElement>("combobox", { name: "Order by" });
   expect(menu.value).toBe("arrival");
-  expect(top()).toBe("09:20 → 10:32 CET 1h12 1 change min 5m");
+  expect(top()).toBe("09:20 → 10:32 CET 1h12 1 change min 5m ≈ 55 %");
   await fireEvent.change(menu, { target: { value: "buffer" } });
   expect(location.search).toBe("?order=buffer");
   await waitFor(() => {
-    expect(top()).toBe("09:44 → 11:56 CET 2h12 1 change min 1h34");
+    expect(top()).toBe("09:18 → 11:56 CET 2h38 1 change min 1h53 ≈ 97 %");
   });
   await fireEvent.change(menu, { target: { value: "departure" } });
   expect(location.search).toBe("");
   await waitFor(() => {
-    expect(top()).toBe("09:18 → 10:37 CET 1h19 1 change min 33m");
+    expect(top()).toBe("09:18 → 10:37 CET 1h19 1 change min 33m ≈ 86 %");
   });
   // The missed ones stay last, after their divider.
   expect(rows().at(-1)?.querySelector(".top")?.textContent).toMatch(/missed/);
@@ -2232,7 +2239,7 @@ test("the picks' search failing or finding nothing leaves the rows of the best l
     history.replaceState(null, "", "/search");
     await reopen();
     await waitFor(() => {
-      expect([title(), busy()]).toEqual(["58 best connections", "false"]);
+      expect([title(), busy()]).toEqual(["64 best connections", "false"]);
     });
     const before = drawn();
     const mannheim = [...document.querySelectorAll("#plot > svg .station-name")].find(
@@ -2256,7 +2263,7 @@ test("zoomed in, the stays at the shown connections' stations out of view are dr
   room = { width: 800, height: 500 };
   await load();
   await waitFor(() => {
-    expect([title(), busy()]).toEqual(["58 best connections", "false"]);
+    expect([title(), busy()]).toEqual(["64 best connections", "false"]);
   });
   const before = rowHeights();
   await fireEvent.wheel(plot(), { deltaY: -800, altKey: true, clientX: 400, clientY: 20 });

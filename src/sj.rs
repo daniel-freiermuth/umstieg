@@ -275,6 +275,7 @@ fn ride(leg: &SjLeg, stations: &[trafikverket::Station]) -> Leg {
         format!("{}:{}", leg.service_name, leg.service_schedule_date.as_deref().unwrap_or_default())
     });
     Leg {
+        trip_from: None,
         mode,
         from,
         to,
@@ -294,6 +295,7 @@ fn ride(leg: &SjLeg, stations: &[trafikverket::Station]) -> Leg {
 
 fn walk(from: Place, to: Place, start: Timestamp, end: Timestamp) -> Leg {
     Leg {
+        trip_from: None,
         mode: Mode::Walk,
         from,
         to,

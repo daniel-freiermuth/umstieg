@@ -22,9 +22,10 @@ then splits the work in two:
   connections and compares none. A step is either on such a connection or
   not; the passes decide that exactly, with no effort cap.
 - **The page finds the best connections over that network**
-  (`web/raptor.ts`): those no other beats on departure, arrival, changes and
+  (`web/raptor.ts`): those no other beats on departure, arrival, changes,
   worst buffer at a change (a buffer above 90 minutes counts as 90: more is
-  enough). This is the list when the plot opens, again on each click of a
+  enough) and the chance that every change works (`web/odds.ts`). This is
+  the list when the plot opens, again on each click of a
   line or station (a *pick*: the connections must pass it), and a selected
   connection's fallbacks (`web/fallback.ts`).
 
@@ -109,6 +110,29 @@ its smallest; the page compares it capped at 90 minutes
 (`model.ts::ENOUGH_BUFFER`). The page counts a buffer from the latest time
 reached (below), not from the last arrival (`raptor.ts`, boarding:
 `slack = boarded - l.now`).
+
+**Chance.** How likely every change of a connection works (`web/odds.ts`),
+from one fixed spread of delays for all trains, given by the user (15 Dec
+2026): how late a train arrives (3 % up to 5 minutes early, 40 % up to 3
+late, 20 % 3–6, 10 % 6–10, 6 % each 10–20, 20–35, 35–60, 60–100, 3 %
+later: as good as never), and how late it leaves the stop it starts at
+(50 % on time, 30 % up to a minute late, 15 % 1–5, 5 % 5–10). The next
+train leaves that late if it starts at the change station, as its source
+says (`timetable::Call::starts`): DB Timetables lists no arrival there,
+OpenBoards names it the origin, Trafikverket announces nothing before it,
+Rejseplanen's run begins there, a Transitous leg is boarded at its trip's
+`tripFrom`, or a train turned short starts again there (where a board's
+gap ends, or past the last board of one cancelled at all of them); sent as
+a ride piece's `starts`. Else, and for every train only EFA knows, it passes
+through: as late as it arrives there, never early, plus that. A change works if the arriving
+train's delay less the next train's is no more than the *time to spare*:
+the next departure less when one is ready, the arrival plus the time
+needed to change trains (`Limits.minTransfer`, the panel's setting), or the
+end of a walk taking longer, or the latest time reached if later still
+(`odds.ts::readyAfterRide`). The changes count as independent: the
+chance is the product, kept as a sum of whole units of −ln (millionths,
+`riskOf`) so that the search compares it exactly. The delays are worked
+out on a 6-second grid (`STEP`) once per page and worker.
 
 **Missed change.** A change the times (planned or live) miss by up to
 `missed_by` (default 5 minutes, 0 = off) counts too: a train may still
@@ -536,7 +560,8 @@ through a stop filled in, is not completed. There is no warning for either.
   for calls without departure, `no_board` and `no_alight` for calls
   passengers may not board or leave the train at, `span`: the run's first
   and last call in its
-  train), waits and walks, each once. Times are whole unix minutes.
+  train, `starts`: a board says the train starts at the first), waits and
+  walks, each once. Times are whole unix minutes.
 - `network`: the indexes of the pieces on the network (connections and
   fallbacks alike; the page can't tell them apart and needn't).
 - `limits`: origin, destination, the box as `start` and `end` (unix
@@ -565,8 +590,11 @@ A **label** (`Label`) holds:
 - `arr`: when it is here, ready to go on (before the first train: the walks'
   length so far, as the departure isn't fixed yet);
 - `now`: the latest time reached;
+- `ready`: from when the next change's time to spare counts (the latest
+  time reached, or later: an arrival plus the time needed to change trains);
 - `rides`: trains so far;
 - `slack`: worst buffer so far (`null` before a change);
+- `risk`: the changes' chance so far, in units of −ln (less is likelier);
 - `met`: the needs met so far, a bit each;
 - `cues`: before the first train, which picked walks and stays the walks
   meet for which departure;
@@ -585,8 +613,8 @@ Walks follow (`walkOn`), chains included. Labels at the destination go to
 `arrived` and go no further.
 
 **Dominance** (`dominates(a, b)`): `a` leaves no earlier, has no later
-`now`, no more rides, no smaller capped buffer, meets every need `b` meets,
-and has the same `cues`. On arrival:
+`now` and `ready`, no more rides, no smaller capped buffer, no more risk,
+meets every need `b` meets, and has the same `cues`. On arrival:
 
 - before the first train, only the same `arr` (walk length) will do: the
   times are open until the first train fixes them;
@@ -615,8 +643,8 @@ departure. The same `Cues` instance means the same cues, so dominance
 compares them by identity.
 
 **Final filter.** Of the labels at the destination meeting every need,
-those whose key (departure, arrival, changes, capped buffer; with a plan,
-since when back on it, below) no other beats.
+those whose key (departure, arrival, changes, capped buffer, risk; with a
+plan, since when back on it, below) no other beats.
 Results are sorted latest departure first, then earliest arrival; the panel
 shows feasible ones first, each group by departure (`plot.ts::inListOrder`),
 at most 200 (`MAX_LISTED`).
@@ -751,8 +779,8 @@ as they were when asked (the switch, the time needed to change trains;
 lists and fallbacks are kept per setting); answers are plain data
 (`Connection`s, `Alternative`s), which `plot.ts` turns into drawn pieces
 and texts (`chainOf`, `addPiece`) as before. A new time needed to change
-trains also flags the connections found already anew (`setTransfer`).
-Requests go in lanes
+trains also counts the connections found already anew (`setTransfer`: their
+chances, flags and texts). Requests go in lanes
 (`lanes.ts`): "list", "picks", "detail", "fill" (the fallbacks drawn, see
 *What is drawn*). Per lane only the latest request
 counts: the worker skips one replaced before it started (`Desk`: one
@@ -801,8 +829,8 @@ changes (the criteria prefer fewer; the server's network has them all,
 list's (shown as the list shows them, ✗); also when the main search
 arrives by a time, as who missed a train leaves after it. With none, the
 panel says "no other connection from there". So each place gives
-the connections no other from there beats on departure, arrival, changes
-and worst buffer, as the list, and on when they are back on the plan
+the connections no other from there beats on departure, arrival, changes,
+worst buffer and chance, as the list, and on when they are back on the plan
 (`bestConnections(…, { plan })`, above), all counted to the destination:
 the next good train and the latest that still works, not only variants of
 the best one, which a traveller who just missed a train easily misses too,
@@ -1329,6 +1357,20 @@ scripts in a browser; `web/*.test.ts` test the modules without the DOM.
 
 ## 6. Known gaps and open questions
 
+- **The chance is a model, not a forecast.** One spread of delays for every
+  train (it fits long-distance trains; regional ones are on time more
+  often), the same for planned and live times (with a live time known, the
+  spread counts on top of it), and the changes taken as independent (one
+  late train may break two changes, or the next train may wait for it). It
+  ranks connections; its percentages claim more than the model holds.
+- **EFA's trains count as passing through.** EFA gives legs, not where a
+  train starts: one starting at the change station there gets the arriving
+  train's delay too, a chance too high.
+- **A walk in place of the time to change.** After a walk longer than the
+  time needed to change trains, the time to spare counts from its end:
+  walking out and back can make a change likelier than arriving later and
+  changing (`raptor.test.ts` "a stay picked where a walk leads" had to move
+  a train to keep its point).
 - **Fallbacks are best per place, not overall.** After a change with a
   walk, the fallbacks from where the train arrived and from where the next
   train leaves are each the best from there, joined; one may beat another
@@ -1427,6 +1469,18 @@ came after; not measured yet).
   searches (90 changes): 0.16–1.4 s by McRAPTOR, 0.5–3.6 s by the
   depth-first search before (commit "feat(web,serve): fallbacks are the
   best connections from the change, by McRAPTOR").
+- **The chance as a criterion** (15 Dec 2026, Node, mean of 5 runs, the
+  list keeping to the restrictions). On the recorded plots, made before
+  plots said where trains start (every train passes through): Worms Hbf →
+  Heidelberg Hbf 58 → 64 connections, 12.6 → 14.0 ms; Mannheim Hbf →
+  Würzburg Hbf 32 → 35, 27.9 → 32.7 ms; Hamburg-Altona → Harburg 28 → 30,
+  5.9 → 7.6 ms; with the switch off 49 → 49. Live searches cost more (for
+  16 Dec, starts from the boards: 334 of Frankfurt's 1098 ride stretches):
+  Frankfurt (Main) Süd → Hamburg Hbf 110 → 199 connections, 0.6 → 1.7 s;
+  Göteborg C → Freiburg-Littenweiler 18 → 28, 0.9 → 1.0 s. Rounding each
+  change's −ln chance to ~5 % steps instead of millionths (measured before
+  the boards said where trains start) kept 153 of 176 on Frankfurt, no
+  faster.
 
 ## 8. Every rule and where it came from
 
@@ -1469,7 +1523,9 @@ server (`src/reach.rs`), P page (`web/raptor.ts`).
 | An earlier arrival beats a later one, except where a picked stay or walk still to come starts or is stood, or is walked to from there | P | a missed change's wait reaches back from the arrival: there a later arrival can meet a pick an earlier can't; elsewhere it can't | bug: picked stays on missed waits found nothing (first fixed by asking the same arrival everywhere; that pruned nothing, 3–34 s per search, then per station), all in `091fc77` | `raptor.test.ts` "a stay picked on a missed change's wait", "a stay picked where a walk leads" |
 | Before the first train, walks are compared only at the same length, with their "cues" | P | the departure isn't fixed yet: a longer walk leaves earlier, and which picked walk or stay it meets depends on the departure | implementer's choice with walk chains, `4c64e88` | `raptor.test.ts` walk tests; mutation tests (same commit) |
 | Worst buffer capped at 90 minutes | P | more is enough: a 3-hour wait isn't better than a 90-minute one | kept from before (`ENOUGH_BUFFER`) | `raptor.test.ts` reference |
-| The time needed to change trains is the panel's setting (5 minutes), kept in localStorage, no search value | P | one traveller's pace, for every plot; changing it never searches the server again | the user's decision, 15 Dec 2026 (it was the search's Min transfer) | `plot.test.ts` "the time needed to change trains: …"; `Panel.test.ts` |
+| The chance that every change works is a criterion; the worst buffer stays one | P | two tight changes are worse than one, which the worst buffer can't tell; the worst buffer is what travellers look at, and a long wait on a likely change is not the same as several fair ones | the user's idea and decisions, 15 Dec 2026 (p25, median or average buffer rejected: they break McRAPTOR's pruning and let one long wait make up for a tight change) | `raptor.test.ts` "of connections alike but for their changes …", random networks (brute force with `connectionOdds`); `odds.test.ts` |
+| The delays: one fixed spread for arriving, one for leaving a train's first stop; a train passing through leaves as late as it arrives (never early) plus leaving's delay; a train starts at a station only where its source says so (a board, Transitous' `tripFrom`, a restart after a short turn) | P | a first model to rank by; a train passing through brings its delay with it; the server's trains are partial (planners' legs, the boards fetched), so their first known call is mostly not where they start | the user's numbers and choices, 15 Dec 2026; boards: review of PR #174 (hunter: 30 of 65 changes on the Worms list were classed as starting, ICE 211 at Bensheim among them) | `odds.test.ts`; `db_tests.rs` plan board, `openboards_tests.rs` ICE 7 / ICE 1291, `rejseplanen_tests.rs` Lokaltog 960R, `timetable_tests.rs` Trafikverket 3943, the short-turn tests, RNV X and RNV 7 from Transitous (hunter's later rounds) |
+| The time needed to change trains is the panel's setting (5 minutes), kept in localStorage, no search value; after a walk longer than it, the time to spare counts from the walk's end | P | one traveller's pace, for every plot; changing it finds the page's lists again without a new search; a walk is the change's own time | the user's decision, 15 Dec 2026 (it was the search's Min transfer, which only flagged short changes) | `raptor.test.ts` "the time needed to change trains …"; `odds.test.ts`; `plot.test.ts` "the time needed to change trains: …"; `Panel.test.ts` |
 | Ties are kept where the search can tell (the final filter keeps equals; a label equal in everything is spared), not where a label only equal in the four criteria is dropped on the way | P | a tie is as good as the one listed; keeping every tie at every station would keep labels no criterion asks for | decided in discussion at #142; the page dropped one of every tie that walked to its first train until the first-boarding-station field went (`4c64e88`) | `raptor.test.ts` "a tie of a listed connection, found through a pick, is beaten by no listed connection; a worse one is" |
 | Hover counts the listed connections passing a line, those a click just found too; no search on hover | P | one behaviour with and without picks; a search per hover was most of its cost | decided in discussion, `5490702`; counting the click's finds at once: bug found in review of #145 (the handlers kept the model drawn before the click until the next zoom) | browser check (no DOM tests) |
 | Zooming and panning move the drawing; it is drawn anew once the wheel has been still for 150 ms, the drag or pinch ends, or everything is shown again; no hover meanwhile, a mouse's hover ends as the move starts | P | drawing the plot anew per wheel step cost ~100 ms on long trips; the hover's highlight drawn anew each step ~16 ms more | the user's request of 6 Dec 2026 (design discussed and approved); this commit | `plot.test.ts` "while the wheel turns, the drawing is moved, not drawn anew; …", "a drag moves the drawing …", "the wheel ends the mouse's hover …"; `geometry.test.ts` `reframe` |

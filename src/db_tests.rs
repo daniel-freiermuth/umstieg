@@ -190,6 +190,8 @@ fn plan_board_parses_trains_times_and_paths() {
     assert!(ending.arrival.is_some() && ending.departure.is_none());
     let starting = labels["S3 (38314)"];
     assert!(starting.arrival.is_none() && starting.departure.is_some());
+    // Only a train without arrival starts its run here: a board's word for it.
+    assert_eq!((starting.starts, ending.starts, ice.starts), (true, false, false));
 
     // Foreign trains may lack the product class: long-distance categories give it.
     let ece = labels["ECE 151"];
@@ -309,6 +311,7 @@ fn hour_slots_are_berlin_local_hours() {
 #[test]
 fn merging_a_change_keeps_the_plan_and_applies_live_data() {
     let mut plan = Visit {
+        starts: false,
         trip: "1-2610240529".to_owned(),
         seq: 5,
         number: Some(591),
@@ -319,6 +322,7 @@ fn merging_a_change_keeps_the_plan_and_applies_live_data() {
         departure: None,
     };
     let change = Visit {
+        starts: false,
         trip: "1-2610240529".to_owned(),
         seq: 5,
         number: Some(1),

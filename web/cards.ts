@@ -11,6 +11,7 @@
 
 import { type Change, type Clock, type Level, buffer, changesOf, duration, levelOf, trainName } from "./connections";
 import { type Connection, alightAt, boardAt } from "./model";
+import { oddsText } from "./odds";
 import { item } from "./util";
 
 /**
@@ -251,6 +252,8 @@ export interface Card {
   changes: string;
   /** The worst buffer's chip ("min 7m", "min 3m ⚠", "missed 3m ✗"); null without a change. */
   worst: { text: string; level: Level } | null;
+  /** The chance that every change works ("≈ 64 %"); null without a change. */
+  odds: string | null;
   bar: Segment[];
   /** The change stations, in order: where a train arrives, and where the next leaves if elsewhere. */
   via: string[];
@@ -286,6 +289,7 @@ export function cardOf(
     duration: duration(c.arrival - c.departure),
     changes: c.changes === 0 ? "direct" : `${String(c.changes)} change${c.changes === 1 ? "" : "s"}`,
     worst,
+    odds: c.slack === null ? null : oddsText(c.odds),
     bar: barOf(c, names, trips, minTransfer, clock),
     via: viaOf(c, names),
   };
@@ -413,6 +417,8 @@ export interface FallbackRow {
   delay: { text: string; level: Lateness };
   /** Back on the plan: from there it goes as planned. */
   back: boolean;
+  /** The chance that its changes work ("≈ 64 %"), a criterion it may be kept for; null without a change. */
+  odds: string | null;
   /**
    * Under the bar: back on the plan, its trains up to the plan's it catches
    * ("Öresundståg 1045 · DSB 27 (385)"); else its change stations ("via
@@ -475,9 +481,10 @@ export function fallbackRowsOf(
           ? { text: "+0", level: "ok" }
           : { text: `+${duration(late)}`, level: late < VERY_LATE ? "late" : "very" },
       back: back !== null,
+      odds: c.changes === 0 ? null : oddsText(c.odds),
       // Back on the plan: its trains up to the plan's; else where it changes; without a change, its train.
       foot: back !== null ? trains(back + 1) : via.length > 0 ? `via ${via.join(" · ")}` : trains(),
-      text: `${f.line} · arrive ${f.arrive}`,
+      text: `${f.line} · arrive ${f.arrive}${c.changes === 0 ? "" : ` · ${oddsText(c.odds)}`}`,
     };
   });
   const missed = (k: number): boolean => item(found, k).missed;

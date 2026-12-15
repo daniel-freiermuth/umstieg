@@ -115,6 +115,9 @@ pub struct Visit {
     pub line: Option<String>,
     pub arrival: Option<Event>,
     pub departure: Option<Event>,
+    /// The board says the train starts its run here. A change document's
+    /// visit amends the plan's and never sets it (`merge`).
+    pub starts: bool,
 }
 
 impl Visit {
@@ -911,6 +914,8 @@ fn parse_visits(xml: &str) -> Result<Vec<(String, Visit)>> {
                     _ => {}
                 }
             }
+            // Timetables lists an arrival wherever the train comes from somewhere.
+            visit.starts = visit.departure.is_some() && visit.arrival.is_none();
             // A change without train data (no number) keeps its run: it only
             // amends the plan's visit of the same id.
             visit.trip = match (visit.number, run_start.rsplit_once('-')) {

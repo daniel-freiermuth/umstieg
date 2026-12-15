@@ -35,6 +35,7 @@ import { type ListKey, type Order, duration, header, inListOrder, piecesOf, rout
 import { type Alternative, arrive, fallbackLines, transfers } from "./fallback";
 import { orderIn, restrictedIn, withOrder, withRestrictions } from "./fields";
 import { Lanes, type Reply } from "./lanes";
+import { connectionOdds } from "./odds";
 import { type Narrowed, type Picked, atHeights, narrow, pinAfter, reachedOver, toggle } from "./picks";
 import { connectionKey, metricIn, pickKey, picksIn, placeOf, selectedIn, withView } from "./permalink";
 import { beats, strengths } from "./raptor";
@@ -212,7 +213,7 @@ worker.addEventListener("error", (e: Event) => {
 worker.postMessage({
   kind: "ground",
   ground: {
-    pieces: D.pieces.map(({ kind, trip, raw, skips, setdowns, noBoard, noAlight, span }) => ({
+    pieces: D.pieces.map(({ kind, trip, raw, skips, setdowns, noBoard, noAlight, span, starts }) => ({
       kind,
       trip,
       raw,
@@ -221,6 +222,7 @@ worker.postMessage({
       noBoard,
       noAlight,
       span,
+      starts,
     })),
     network: D.network,
     limits: D.limits,
@@ -653,7 +655,7 @@ function storedTransfer(): string | null {
 /**
  * The time needed to change trains set in the panel, kept for every plot: the list, the picks'
  * connections and the fallbacks found again with it (each setting's kept), and those found
- * already flag their changes and write their texts by it.
+ * already count their changes' chances, flags and texts from it.
  */
 function setTransfer(minutes: number): void {
   const minTransfer = minutes * 60e3;
@@ -666,10 +668,12 @@ function setTransfer(minutes: number): void {
     // Kept for the visit only.
   }
   found.forEach((c, i) => {
+    const now = { ...c, odds: connectionOdds(c, minTransfer) };
+    found[i] = now;
     const chain = item(D.chains, i);
-    chain.header = header(c, minTransfer, clock);
+    chain.header = header(now, minTransfer, clock);
     // The same pieces as drawn when found (chainOf), in order.
-    piecesOf(c, D.names, D.trips, minTransfer, clock).forEach((p, k) => {
+    piecesOf(now, D.names, D.trips, minTransfer, clock).forEach((p, k) => {
       Object.assign(item(D.pieces, item(chain.pieces, k)), { info: p.info, warn: p.warn });
     });
   });

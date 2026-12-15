@@ -4,6 +4,7 @@
 import { type Connection, type Step, alightAt, boardAt } from "./model";
 import { capped } from "./raptor";
 import type { Kind } from "./data";
+import { oddsText } from "./odds";
 import { item } from "./util";
 
 /** A piece to draw: points as (ms, station). */
@@ -64,9 +65,9 @@ export function signatureOfPieces(pieces: readonly Drawn[]): string {
     .join(" ");
 }
 
-/** "09:21 CET → 12:41 CET  3h20  1×  min 14m" */
+/** "09:21 CET → 12:41 CET  3h20  1×  min 14m  ≈ 83 %" (the chance that every change works). */
 export function header(c: Connection, minTransfer: number, clock: Clock): string {
-  const min = c.slack === null ? "direct" : `min ${buffer(c.slack, minTransfer)}`;
+  const min = c.slack === null ? "direct" : `min ${buffer(c.slack, minTransfer)}  ${oddsText(c.odds)}`;
   return `${clock(c.departure)} → ${clock(c.arrival)}  ${duration(c.arrival - c.departure)}  ${String(c.changes)}×  ${min}`;
 }
 

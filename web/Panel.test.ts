@@ -124,9 +124,15 @@ test("the list: the picks under the title, each removed by a click; cards; the m
   // What a card shows: times, duration and chips; the trains' blocks with the labels that fit and the
   // changes' minutes under them; the change stations; the note on one found only through the picks.
   expect(cards.map((c) => texts(c, ".top, .block, .wait-label, .foot"))).toEqual([
-    ["17:03 → 20:25 CET 3h22 1 change min 55m", "ECE 4", "FlixBus N161", "55m", "via Frankfurt (Main) Hauptbahnhof"],
     [
-      "17:07 → 19:37 CET 2h30 2 changes missed 1m ✗",
+      "17:03 → 20:25 CET 3h22 1 change min 55m ≈ 91 %",
+      "ECE 4",
+      "FlixBus N161",
+      "55m",
+      "via Frankfurt (Main) Hauptbahnhof",
+    ],
+    [
+      "17:07 → 19:37 CET 2h30 2 changes missed 1m ✗ ≈ 19 %",
       "ICE 224",
       "S9",
       "ICE 725",
@@ -134,18 +140,20 @@ test("the list: the picks under the title, each removed by a click; cards; the m
       "via Frankfurt Flughafen Fernb · Frankfurt (Main) Hauptbahnhof beaten overall",
     ],
   ]);
-  // The worst buffer's chip as it looks; a train colour under each block.
+  // The worst buffer's chip as it looks, the chance's after it; a train colour under each block.
   expect([...container.querySelectorAll(".chip")].map((c) => c.className.replace(/ ?svelte-\w+/g, ""))).toEqual([
     "chip best",
     "chip ok best",
+    "chip odds best",
     "chip",
     "chip missed",
+    "chip odds",
   ]);
   // Tinted, what each is among the best for: the 17:03 against those faster (the 17:23 → 20:20 with
-  // two changes, the 17:38 → 20:20 with 4m to change): fewer changes, more buffer; the 17:07, nothing
+  // two changes, the 17:38 → 20:20 with 4m to change): fewer changes, more buffer, likelier changes; the 17:07, nothing
   // leaves later and is there by 19:37: its times.
   expect(cards.map((c) => texts(c, ".best"))).toEqual([
-    ["1 change", "min 55m"],
+    ["1 change", "min 55m", "≈ 91 %"],
     ["17:07", "19:37"],
   ]);
   expect(cards.map((c) => c.querySelectorAll(".colours > span").length)).toEqual([2, 3]);
@@ -269,7 +277,7 @@ test("a selection: back to the list, its card, a timeline of its rides and chang
   const { container } = render(Panel, { props: { panel: selected, actions: a } });
   await fireEvent.click(screen.getByRole("button", { name: "← all 28 connections" }));
   expect(a.back).toHaveBeenCalled();
-  expect(texts(container, ".selected .top")).toEqual(["17:03 → 19:37 CET 2h34 1 change min 17m"]);
+  expect(texts(container, ".selected .top")).toEqual(["17:03 → 19:37 CET 2h34 1 change min 17m ≈ 80 %"]);
   // The rides and the change between them, in order; behind it, its fallbacks.
   expect(texts(container, ".timeline > li > :first-child")).toEqual([
     "17:03 Mannheim Hbf",
@@ -332,13 +340,13 @@ test("a change's fallbacks missing a change come last, under the label, as the m
     "If missed:",
     "18:35 CET FlixBus N161 → 20:25 CET Würzburg Hbf · arrive 20:25 CET (+48m)",
     "18:58 CET ICE 727 → 20:37 CET Würzburg Hbf · arrive 20:37 CET (+1h00)",
-    "19:24 CET RE50 (4534) → 20:48 CET Fulda Bahnhof ‖8m‖ 20:56 CET ICE 885 → 21:28 CET Würzburg Hbf · arrive 21:28 CET (+1h51)",
+    "19:24 CET RE50 (4534) → 20:48 CET Fulda Bahnhof ‖8m‖ 20:56 CET ICE 885 → 21:28 CET Würzburg Hbf · arrive 21:28 CET (+1h51) · ≈ 69 %",
     "19:57 CET ICE 729 → 21:35 CET Würzburg Hbf · arrive 21:35 CET (+1h58)",
     // Leaving more than 2 h after the missed ICE 725 (17:57), within the time box from there.
     "20:15 CET FlixBus N261 → 21:45 CET Würzburg Hbf · arrive 21:45 CET (+2h08)",
-    "20:24 CET RE50 (4536) → 21:48 CET Fulda Bahnhof ‖8m‖ 21:56 CET ICE 685 → 22:28 CET Würzburg Hbf · arrive 22:28 CET (+2h51)",
+    "20:24 CET RE50 (4536) → 21:48 CET Fulda Bahnhof ‖8m‖ 21:56 CET ICE 685 → 22:28 CET Würzburg Hbf · arrive 22:28 CET (+2h51) · ≈ 69 %",
     "Only if a train waits: a change missed by up to 5m ✗",
-    "19:25 CET U4 (40006) → 19:26 CET Frankfurt (Main) Willy-Brandt-Platz ‖2m⚠‖ 19:28 CET U3 (30009) → 19:32 CET Frankfurt (Main) Südbahnhof ‖missed 1m✗‖ 19:31 CET RE50 (4534) → 20:48 CET Fulda Bahnhof ‖8m‖ 20:56 CET ICE 885 → 21:28 CET Würzburg Hbf · arrive 21:28 CET (+1h51)",
+    "19:25 CET U4 (40006) → 19:26 CET Frankfurt (Main) Willy-Brandt-Platz ‖2m⚠‖ 19:28 CET U3 (30009) → 19:32 CET Frankfurt (Main) Südbahnhof ‖missed 1m✗‖ 19:31 CET RE50 (4534) → 20:48 CET Fulda Bahnhof ‖8m‖ 20:56 CET ICE 885 → 21:28 CET Würzburg Hbf · arrive 21:28 CET (+1h51) · ≈ 8 %",
   ]);
 });
 
@@ -357,11 +365,11 @@ test("a fallback as a small bar: its trains by type of service on the change's t
   expect(rows.map((r) => texts(r, ".arrival, .foot").join(" | "))).toEqual([
     "20:25 +48m | FlixBus N161",
     "20:37 +1h00 | ICE 727",
-    "21:28 +1h51 | via Fulda Bahnhof",
+    "21:28 +1h51 ≈ 69 % | via Fulda Bahnhof",
     "21:35 +1h58 | ICE 729",
     "21:45 +2h08 | FlixBus N261",
-    "22:28 +2h51 | via Fulda Bahnhof",
-    "21:28 +1h51 | via Frankfurt (Main) Willy-Brandt-Platz · Frankfurt (Main) Südbahnhof · Fulda Bahnhof",
+    "22:28 +2h51 ≈ 69 % | via Fulda Bahnhof",
+    "21:28 +1h51 ≈ 8 % | via Frankfurt (Main) Willy-Brandt-Platz · Frankfurt (Main) Südbahnhof · Fulda Bahnhof",
   ]);
   // Under an hour late amber, from an hour red.
   expect(rows.slice(0, 2).map((r) => classes(r.querySelector(".delay") ?? r))).toEqual(["delay late", "delay very"]);
@@ -383,7 +391,7 @@ test("a fallback as a small bar: its trains by type of service on the change's t
   ]);
   // Its text is its tooltip, and shows under it while opened.
   const text =
-    "19:24 CET RE50 (4534) → 20:48 CET Fulda Bahnhof ‖8m‖ 20:56 CET ICE 885 → 21:28 CET Würzburg Hbf · arrive 21:28 CET (+1h51)";
+    "19:24 CET RE50 (4534) → 20:48 CET Fulda Bahnhof ‖8m‖ 20:56 CET ICE 885 → 21:28 CET Würzburg Hbf · arrive 21:28 CET (+1h51) · ≈ 69 %";
   expect(re50.title).toBe(text);
   const full = (): HTMLElement | null =>
     container.querySelector<HTMLElement>(`#${re50.getAttribute("aria-controls") ?? ""}`);
@@ -434,7 +442,11 @@ test("a fallback back on the plan says so under its arrival, the plan's train fa
   await openAll(container);
   const back = container.querySelector(".change .row");
   if (!back) throw new Error("no fallback");
-  expect(texts(back, ".arrival, .foot, .back")).toEqual(["22:20 +0", "S1 (38139) · RE8 (19084)", "back on plan"]);
+  expect(texts(back, ".arrival, .foot, .back")).toEqual([
+    "22:20 +0 ≈ 49 %",
+    "S1 (38139) · RE8 (19084)",
+    "back on plan",
+  ]);
   expect(classes(back.querySelector(".delay") ?? back)).toBe("delay ok");
   expect([...back.querySelectorAll(".bar > span")].map(classes)).toEqual([
     "block metro",

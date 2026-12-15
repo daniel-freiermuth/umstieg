@@ -1421,7 +1421,11 @@ describe("picked moments and stations are met on board, whatever the train allow
     calls: ([number, number] | [number, number, number])[],
     rules: { noBoard?: number[]; noAlight?: number[] },
     from = 0,
-  ): Line & Stretch => ({ ...ride(trip, calls, [], [], rules), span: [from, from + calls.length - 1] });
+  ): Line & Stretch => ({
+    ...ride(trip, calls, [], [], rules),
+    span: [from, from + calls.length - 1],
+    starts: from === 0,
+  });
   /**
    * The connections the page's search lists through `needs` from `origin` to `destination`
    * (switch on), and whether the highlight from `src` covers every stop-to-stop stretch they ride
