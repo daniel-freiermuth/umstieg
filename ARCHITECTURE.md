@@ -958,7 +958,8 @@ and keeps, of the network's rides, only the stretches they ride (with the
 network's own boarding and alighting rules), their waits and walks in
 place of the network's (each once), so the hover targets, stays and reach
 are of what is drawn: the highlight never runs over lines not drawn. The
-rows are the stations those pieces pass (`rowsShown`), the zoom's bounds
+rows are the stations those pieces pass (`rowsShown`), of which those of
+the section "Rows" below get one, the zoom's bounds
 their extent (`plot.ts::fit`: fitted when the setting or the metric
 changes, else widened as more is found, so the view stays). The model is
 built again whenever what it is built on changes (`shownKey`, checked in
@@ -1114,6 +1115,50 @@ a tap's highlight stays, moved with the plot. The highlights drawn while
 moving (`view.x`, `view.y`) are drawn for `view.dom`, as the layer they are
 in, and a click while moving is taken back to it (`byDistance`).
 
+### Rows (`web/labels.ts::rowStations`, `withRoom`)
+
+The plot data lists every station a drawn piece starts or ends at
+(`src/plot.rs::network_pieces`). The network holds every connection in the
+box, so that includes getting off at any stop to take the next train of the
+same line: nearly every stop had a stay (merged per station, two hours long
+at each S-Bahn stop between Hamburg-Altona and Harburg) and so a row, 51 on
+the Worms → Heidelberg plot, where the best connections board, change and
+alight at 5. The page gives a row only to:
+
+1. origin, destination and the picks' stations;
+2. where the connections the panel shows board, change and alight, and both
+   ends of their walks: the selection and all its fallbacks, else the
+   picks' list once found (failed or empty, the best ones, which stay
+   drawn), else the best ones (after a flip of the switch
+   the other setting's until the new one is found), each with as many
+   fallbacks per change as `Show` draws, none at "everything"
+   (`plot.ts::shownConnections`). Worms → Heidelberg: 9 rows with the
+   best and with one fallback per change, 12 with two or three, 14 with
+   all, 9 at "everything";
+3. along their rides, where two such stations lie more than `rowGap` apart
+   (from leaving one to reaching the next), a stop between: the one most of
+   their rides stop at, of those the nearest the middle; again until none
+   are. `rowGap` is a quarter of the fastest listed connection's duration,
+   at least 15 minutes (Worms → Heidelberg: 38 min, 15 min, 9 rows;
+   Mannheim → Würzburg: 2h16, 34 min, 17 rows instead of 126), so a short
+   trip keeps its stops close and a long one only its main stations.
+
+Zoomed in on the heights `z` times, other stations get rows as room allows:
+`ROW_ROOM`·z/(z−1) px each (none at the full span, towards 24 px), the
+weightiest first (as names: changes, calls, stretches). A station without a
+row is found by zooming in on it; picked, it keeps its row. Stays at
+stations without a row are neither drawn nor hovered, in the highlights
+(a hovered line's reach, the picks') neither (review of PR #175: they came
+back there as bars where no row is). Those at the shown stations are drawn
+in view or not, since a pan or zoom moves the drawing before it is drawn
+anew (review of PR #175); the rides through
+them still bend at their heights, and the network and searches are
+unchanged. Of the stations the drawn pieces pass (`rowsShown`) only these
+get rows. Without a list (not found yet, failed, none found) the whole
+network is drawn and every station has a row, at every `Show` setting. The plot is
+drawn anew when what decides the rows changes (`refresh` compares
+`rowsShownKey`), not on hovers or previews.
+
 ### Station names (`web/labels.ts`)
 
 The names on the left axis are 11 px, `LABEL_GAP` (12 px) apart, pushed
@@ -1186,8 +1231,8 @@ nothing of it catches the pointer, which would end the row's hover. Shown by
 a tap (`tappedRow`, set in `clicked`), a transparent box (`.band`) over the
 row's band at the axis at the name's height, tick included, and the name's
 background (`.back`) take the second tap as the row's (`.tap`): on a crowded
-plot the row's own area is a pixel or two (51 rows in 58 px in the tests,
-112 in 269 px on a phone), and the 16 px name the finger sees, or the tick it
+plot the row's own area is a pixel or two (51 rows in 58 px on the Worms
+plot while every station had a row, 112 in 269 px on a phone), and the 16 px name the finger sees, or the tick it
 tapped first, would let the tap fall on a neighbour's, showing that row
 instead of picking. Not the rest of the margin: a box across it lay over the
 neighbours' names, and a tap on one still showing left of the shown name

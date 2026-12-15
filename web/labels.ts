@@ -49,6 +49,69 @@ export function weigh(listed: readonly Connection[], stretches: Iterable<readonl
   return weights;
 }
 
+/** Fill-ins keep stations at most this far apart along a ride, however fast the fastest connection. */
+export const MIN_ROW_GAP = 15 * 60e3;
+
+/**
+ * How far apart along a ride the stations with a row may be before a stop
+ * between gets one: a quarter of the fastest connection's duration (`fastest`,
+ * ms), at least `MIN_ROW_GAP`. A short trip keeps its stops close, a long one
+ * only every hour or so.
+ */
+export const rowGap = (fastest: number): number => Math.max(MIN_ROW_GAP, fastest / 4);
+
+/**
+ * The stations given a row: `always` (origin, destination, the picks'), and
+ * where the `shown` connections board, change and alight (a walk's both ends);
+ * then along each of their rides, where two such stations are more than `gap`
+ * apart (from leaving one to reaching the next), a stop between: the one most
+ * of their rides stop at, of those the nearest to the middle; again until no
+ * two are. A stop the ride only passes (cancelled) never gets one.
+ */
+export function rowStations(shown: readonly Connection[], always: Iterable<number>, gap: number): Set<number> {
+  const keep = new Set(always);
+  const rides: { station: number; arr: number; dep: number }[][] = [];
+  const stopping = new Map<number, number>();
+  for (const c of shown)
+    for (const step of c.steps) {
+      if (step.kind === "walk") {
+        keep.add(step.from).add(step.to);
+        continue;
+      }
+      keep.add(item(step.calls, 0).station).add(item(step.calls, step.calls.length - 1).station);
+      const stops = step.calls.flatMap((call, j) => {
+        const [arr, dep] = [call.arr ?? call.dep, call.dep ?? call.arr];
+        return step.passes.includes(j) || arr === null || dep === null ? [] : [{ station: call.station, arr, dep }];
+      });
+      for (const { station } of stops) stopping.set(station, (stopping.get(station) ?? 0) + 1);
+      rides.push(stops);
+    }
+  for (let filled = true; filled;) {
+    filled = false;
+    for (const stops of rides) {
+      let last = 0;
+      for (let k = 1; k < stops.length; k++) {
+        if (!keep.has(item(stops, k).station)) continue;
+        const [a, b] = [item(stops, last), item(stops, k)];
+        if (b.arr - a.dep > gap && k - last > 1) {
+          const middle = (a.dep + b.arr) / 2;
+          const [best] = stops
+            .slice(last + 1, k)
+            .sort(
+              (x, y) =>
+                (stopping.get(y.station) ?? 0) - (stopping.get(x.station) ?? 0) ||
+                Math.abs(x.arr - middle) - Math.abs(y.arr - middle),
+            );
+          if (best) keep.add(best.station);
+          filled = true;
+        }
+        last = k;
+      }
+    }
+  }
+  return keep;
+}
+
 /** The gap between `count` names spread over `height` px: `LABEL_GAP`, less only if more must show than fit. */
 export function labelGap(count: number, height: number): number {
   return count > 1 ? Math.min(LABEL_GAP, height / (count - 1)) : LABEL_GAP;
@@ -88,9 +151,41 @@ export function chooseLabels(
     .filter((s) => !named(s))
     .map((s) => [s, Number(passed.has(s)), weights.get(s) ?? none] as const)
     // Stable: equal ones keep the rows' order.
-    .sort(([, pa, a], [, pb, b]) => pb - pa || b.changes - a.changes || b.calls - a.calls || b.stretches - a.stretches)
+    .sort(([, pa, a], [, pb, b]) => pb - pa || heavier(a, b))
     .map(([s]) => s);
   // Names from the first one's row to the last one's, `LABEL_GAP` apart.
   const fit = Math.floor(height / LABEL_GAP) + 1;
   return new Set([...must, ...rest.slice(0, Math.max(0, fit - must.length))]);
+}
+
+/** Weightier first: more changes, then calls, then stretches. */
+const heavier = (a: Weight, b: Weight): number =>
+  b.changes - a.changes || b.calls - a.calls || b.stretches - a.stretches;
+
+/** The room (px) other stations' rows get, zoomed in on the heights at least that far. */
+export const ROW_ROOM = 2 * LABEL_GAP;
+
+/**
+ * The room (px) a row gets zoomed in `z` times on the heights (the full span over the one in view):
+ * none at the full span (Infinity), `ROW_ROOM`·z/(z−1) zoomed in, down towards `ROW_ROOM`.
+ */
+export const rowRoom = (z: number): number => (z > 1 ? (ROW_ROOM * z) / (z - 1) : Infinity);
+
+/**
+ * Of the stations in view (`inView`, top to bottom), those with a row: the
+ * `shown` ones (`rowStations`), and others, the weightiest first, until there
+ * are `budget` in all. Equal ones top to bottom.
+ */
+export function withRoom(
+  inView: readonly number[],
+  shown: ReadonlySet<number>,
+  budget: number,
+  weights: ReadonlyMap<number, Weight>,
+): Set<number> {
+  const none: Weight = { changes: 0, calls: 0, stretches: 0 };
+  const kept = inView.filter((s) => shown.has(s));
+  const others = inView
+    .filter((s) => !shown.has(s))
+    .sort((a, b) => heavier(weights.get(a) ?? none, weights.get(b) ?? none));
+  return new Set([...kept, ...others.slice(0, Math.max(0, budget - kept.length))]);
 }

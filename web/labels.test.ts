@@ -6,8 +6,25 @@
 // plot (testdata/web/plot-worms-heidelberg.json); connections and weights
 // invented. Applies to every test in this file without an Origin of its own.
 import { describe, expect, test } from "vitest";
-import { LABEL_GAP, type Weight, chooseLabels, labelGap, weigh } from "./labels";
+import data from "../testdata/web/plot-worms-heidelberg.json?raw";
+import { decodeData, load } from "./data";
+import { parseJson } from "./decode";
+import {
+  LABEL_GAP,
+  MIN_ROW_GAP,
+  ROW_ROOM,
+  type Weight,
+  chooseLabels,
+  labelGap,
+  rowGap,
+  rowRoom,
+  rowStations,
+  weigh,
+  withRoom,
+} from "./labels";
 import type { Call, Connection, Step } from "./model";
+import { bestConnections } from "./raptor";
+import { item } from "./util";
 
 const [WORMS, HEIDELBERG, FRANKENTHAL, LUDWIGSHAFEN, MANNHEIM, LU_MITTE] = [0, 1, 2, 3, 4, 5];
 const M = 60e3;
@@ -176,5 +193,94 @@ describe("labelGap", () => {
       LABEL_GAP,
       6,
     ]);
+  });
+});
+
+describe("rowStations: the stations given a row", () => {
+  // Origin: recorded — Worms Hbf → Heidelberg Hbf, Sat 5 Dec 2026 09:00, Transitous + EFA + DB, searched
+  // 5 Dec 2026 (testdata/web/plot-worms-heidelberg.json): its 58 best connections (restricted) board,
+  // change and alight at 5 of the plot's 51 rows' stations; its fastest (38m) makes the gap 15m, so the
+  // rides' stops between get 4 more. Feature: rows only for what is shown, the user's request of 15 Dec 2026.
+  test("on the recorded plot: where the best connections board, change and alight, and stops between every 15 minutes", () => {
+    const plot = load(decodeData(parseJson(data), "data"));
+    const best = bestConnections(plot.pieces, plot.network, plot.limits, []);
+    const fastest = Math.min(...best.map((c) => c.arrival - c.departure));
+    expect([fastest / M, rowGap(fastest) / M]).toEqual([38, 15]);
+    const ends = [plot.limits.origin, plot.limits.destination];
+    const names = (s: Set<number>): string[] => [...s].map((i) => item(plot.names, i)).sort();
+    const where = [
+      "Bensheim, Bahnhof",
+      "Heidelberg Hbf",
+      "Ludwigshafen, Hauptbahnhof",
+      "Mannheim, Hauptbahnhof",
+      "Worms Hbf",
+    ];
+    expect(names(rowStations(best, ends, Infinity))).toEqual(where);
+    expect(names(rowStations(best, ends, rowGap(fastest)))).toEqual(
+      [
+        ...where,
+        "Bürstadt, Bahnhof",
+        "Frankenthal, Hauptbahnhof",
+        "Ladenburg, Bahnhof",
+        "Weinheim, Hauptbahnhof",
+      ].sort(),
+    );
+  });
+
+  // Origin: data invented — the recorded plots don't separate the rules (the most stopped at
+  // first, then the nearest the middle, never a stop passed only, again until close enough);
+  // stations named after the Worms plot's. Feature as above.
+  test("between two kept stations too far apart: the stop most rides stop at, then the nearest the middle, again until close enough", () => {
+    const [BOBENHEIM, OGGERSHEIM] = [6, 7];
+    // Worms 0' – Bobenheim 1' – Frankenthal 2' – Oggersheim 3' – Ludwigshafen 4' – Mannheim 5'.
+    const line = ride(0, [WORMS, BOBENHEIM, FRANKENTHAL, OGGERSHEIM, LUDWIGSHAFEN, MANNHEIM]);
+    // A second ride stops at Oggersheim: most stopped at, it comes first.
+    const other = ride(100, [OGGERSHEIM, LUDWIGSHAFEN]);
+    const both = [connection(line), connection(other)];
+    expect([...rowStations(both, [], 4 * M)].sort()).toEqual([WORMS, LUDWIGSHAFEN, MANNHEIM, OGGERSHEIM].sort());
+    // Closer: Worms to Oggersheim (3') too far, Frankenthal nearest its middle; then Worms – Frankenthal (2'), Bobenheim.
+    expect([...rowStations(both, [], 1.5 * M)].sort()).toEqual(
+      [WORMS, BOBENHEIM, FRANKENTHAL, OGGERSHEIM, LUDWIGSHAFEN, MANNHEIM].sort(),
+    );
+    // Frankenthal passed only (cancelled): Bobenheim instead, the only stop between.
+    const passing = [connection(ride(0, [WORMS, BOBENHEIM, FRANKENTHAL, OGGERSHEIM, LUDWIGSHAFEN], [2]))];
+    expect([...rowStations(passing, [MANNHEIM], 3 * M)].sort()).toEqual(
+      [WORMS, BOBENHEIM, LUDWIGSHAFEN, MANNHEIM].sort(),
+    );
+    // A walk's both ends.
+    const walk: Step = { kind: "walk", from: LUDWIGSHAFEN, to: LU_MITTE, start: 0, end: M };
+    expect([...rowStations([connection(walk)], [], Infinity)].sort()).toEqual([LUDWIGSHAFEN, LU_MITTE].sort());
+  });
+
+  // Origin: feature as above; data invented.
+  test("the gap: a quarter of the fastest connection, at least MIN_ROW_GAP", () => {
+    expect([rowGap(38 * M), rowGap(72 * M), rowGap(150 * M)]).toEqual([MIN_ROW_GAP, 18 * M, 37.5 * M]);
+  });
+});
+
+// Origin: feature — zoomed in, other stations get rows as room allows (the user's choice of 15 Dec 2026); data invented.
+describe("withRoom: others' rows zoomed in", () => {
+  test("none at the full span, ROW_ROOM·z/(z−1) px each zoomed in z times, towards ROW_ROOM", () => {
+    expect([rowRoom(1), rowRoom(0.5), rowRoom(2), rowRoom(4)]).toEqual([
+      Infinity,
+      Infinity,
+      2 * ROW_ROOM,
+      (4 / 3) * ROW_ROOM,
+    ]);
+  });
+  test("the shown ones, then the weightiest others up to the budget, equal ones top to bottom", () => {
+    const w = (changes: number, calls = 0, stretches = 0): Weight => ({ changes, calls, stretches });
+    const weights = new Map([
+      [FRANKENTHAL, w(0, 3)],
+      [LUDWIGSHAFEN, w(2)],
+      [LU_MITTE, w(0, 3)],
+    ]);
+    const inView = [WORMS, FRANKENTHAL, LUDWIGSHAFEN, LU_MITTE, MANNHEIM, HEIDELBERG];
+    const shown = new Set([WORMS, HEIDELBERG]);
+    expect(withRoom(inView, shown, 1, weights)).toEqual(new Set([WORMS, HEIDELBERG]));
+    expect(withRoom(inView, shown, 3, weights)).toEqual(new Set([WORMS, HEIDELBERG, LUDWIGSHAFEN]));
+    expect(withRoom(inView, shown, 4, weights)).toEqual(new Set([WORMS, HEIDELBERG, LUDWIGSHAFEN, FRANKENTHAL]));
+    // Out of view, a shown one takes no room.
+    expect(withRoom([FRANKENTHAL, LU_MITTE], shown, 1, weights)).toEqual(new Set([FRANKENTHAL]));
   });
 });
