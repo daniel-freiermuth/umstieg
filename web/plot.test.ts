@@ -2042,3 +2042,32 @@ test("flipping the switch, the plot keeps the list drawn until the new one is fo
   });
   expect(drawn()[0]).toBeGreaterThan(before[0]);
 });
+
+// Origin: recorded — Worms Hbf → Heidelberg Hbf, Sat 5 Dec 2026 09:00, Transitous + EFA + DB, searched 5 Dec 2026
+// (testdata/web/plot-worms-heidelberg.json); feature — the list's order chosen, in the link (the user's request of
+// 15 Dec 2026). By arrival the 09:20 → 10:32 comes first; by most buffer the 09:44 → 11:56 (1h34: 1h30 or more
+// is enough, and of those it leaves first).
+test("the list's order follows the link, and choosing another reorders the list and rewrites the link without a new search", async () => {
+  history.replaceState(null, "", "/search?order=arrival");
+  await load();
+  await waitFor(() => {
+    expect(title()).toBe("58 best connections");
+  });
+  const top = (): string => rows()[0]?.querySelector(".top")?.textContent.replace(/\s+/g, " ").trim() ?? "";
+  const menu = screen.getByRole<HTMLSelectElement>("combobox", { name: "Order by" });
+  expect(menu.value).toBe("arrival");
+  expect(top()).toBe("09:20 → 10:32 CET 1h12 1 change min 5m");
+  await fireEvent.change(menu, { target: { value: "buffer" } });
+  expect(location.search).toBe("?order=buffer");
+  await waitFor(() => {
+    expect(top()).toBe("09:44 → 11:56 CET 2h12 1 change min 1h34");
+  });
+  await fireEvent.change(menu, { target: { value: "departure" } });
+  expect(location.search).toBe("");
+  await waitFor(() => {
+    expect(top()).toBe("09:18 → 10:37 CET 1h19 1 change min 33m");
+  });
+  // The missed ones stay last, after their divider.
+  expect(rows().at(-1)?.querySelector(".top")?.textContent).toMatch(/missed/);
+  expect(asked("best")).toBe(1);
+});

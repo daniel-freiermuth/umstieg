@@ -4,6 +4,7 @@ import {
   buffer,
   duration,
   header,
+  type Order,
   inListOrder,
   piecesOf,
   route,
@@ -11,6 +12,7 @@ import {
   signatureOfPieces,
   trainName,
 } from "./connections";
+import { item } from "./util";
 
 const M = 60e3;
 const clock = (ms: number): string =>
@@ -349,13 +351,44 @@ test("the list orders feasible connections first, then those missing a change, e
     { missed: true, departure: 8 * 60 * M, arrival: 9 * 60 * M },
     { missed: false, departure: 9 * 60 * M, arrival: 10 * 60 * M }, // found through a pick, 09:00 → 10:00
     { missed: false, departure: 8.5 * 60 * M, arrival: 11 * 60 * M },
-  ];
-  const none = { missed: true, departure: Infinity, arrival: Infinity };
-  expect(inListOrder([0, 1, 2, 3], (i) => keys[i] ?? none)).toEqual([3, 2, 0, 1]);
+  ].map((k) => ({ ...k, changes: 1, slack: 10 * M }));
+  const none = { missed: true, departure: Infinity, arrival: Infinity, changes: 0, slack: null };
+  expect(inListOrder([0, 1, 2, 3], (i) => keys[i] ?? none, "departure")).toEqual([3, 2, 0, 1]);
 });
 
 // Origin: mutant — kills `i - j → i + j` in inListOrder (Stryker on PR #137), 3cc2954; data invented
 test("connections alike in all of that keep the server's order, their index, whatever order they come in", () => {
-  const alike = { missed: false, departure: 9 * 60 * M, arrival: 10 * 60 * M };
-  expect(inListOrder([5, 2, 7], () => alike)).toEqual([2, 5, 7]);
+  const alike = { missed: false, departure: 9 * 60 * M, arrival: 10 * 60 * M, changes: 1, slack: 10 * M };
+  expect(inListOrder([5, 2, 7], () => alike, "departure")).toEqual([2, 5, 7]);
+});
+
+// Origin: recorded — Mannheim Hbf → Würzburg Hbf, Sun 6 Dec 2026 17:00, Transitous + EFA + DB,
+// searched 5 Dec 2026 (testdata/web/plot-mannheim-wuerzburg.json): six of its best connections
+// (restricted), by index as listed here. Feature: the list's order chosen (the user's request of
+// 15 Dec 2026).
+describe("the list in each order: feasible ones first, then those missing a change; ties by departure, then arrival", () => {
+  const t = (h: number, m: number): number => (h * 60 + m) * M;
+  const keys = [
+    { missed: false, departure: t(17, 3), arrival: t(19, 37), changes: 1, slack: 17 * M },
+    { missed: true, departure: t(17, 7), arrival: t(19, 37), changes: 2, slack: -1 * M },
+    { missed: false, departure: t(17, 29), arrival: t(20, 25), changes: 1, slack: 26 * M },
+    { missed: false, departure: t(18, 0), arrival: t(21, 45), changes: 1, slack: 91 * M },
+    { missed: false, departure: t(18, 3), arrival: t(20, 37), changes: 2, slack: 6 * M },
+    { missed: false, departure: t(19, 29), arrival: t(21, 45), changes: 1, slack: 6 * M },
+    // Invented: as much buffer as the 18:00 within more than enough (1h30), to show the cap.
+    { missed: false, departure: t(17, 29), arrival: t(21, 35), changes: 1, slack: 108 * M },
+  ];
+  const order = (o: Order): number[] => inListOrder([0, 1, 2, 3, 4, 5, 6], (i) => item(keys, i), o);
+  test.each<[Order, number[]]>([
+    ["departure", [0, 2, 6, 3, 4, 5, 1]],
+    // 20:25 before 20:37; 21:35 before 21:45; the 21:45s by departure.
+    ["arrival", [0, 2, 4, 6, 3, 5, 1]],
+    // 2h16, 2h34, 2h34 (the 17:03 leaving first), 2h56, 3h45, 4h06.
+    ["duration", [5, 0, 4, 2, 3, 6, 1]],
+    ["changes", [0, 2, 6, 3, 5, 4, 1]],
+    // 1h48 and 1h31 both enough, the 17:29 leaving first; then 26m, 17m, 6m (18:03 leaving first).
+    ["buffer", [6, 3, 2, 0, 4, 5, 1]],
+  ])("by %s", (o, want) => {
+    expect(order(o)).toEqual(want);
+  });
 });

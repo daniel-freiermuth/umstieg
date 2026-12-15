@@ -34,6 +34,7 @@ const actions = (): PanelActions => ({
   select: vi.fn(),
   back: vi.fn(),
   restrict: vi.fn(),
+  reorder: vi.fn(),
 });
 
 const plot = load(decodeData(parseJson(data), "data"));
@@ -100,6 +101,7 @@ const picked: PanelState = {
   more: 0,
   selection: null,
   restricted: true,
+  order: "departure",
 };
 const texts = (root: ParentNode, selector: string): string[] =>
   [...root.querySelectorAll(selector)].map((e) => e.textContent.replace(/\s+/g, " ").trim());
@@ -576,4 +578,25 @@ test("a change whose fallbacks all miss a change says they work only if a train 
     "Only if a train waits: a change missed by up to 5m ✗",
   ]);
   expect(container.querySelectorAll(".change .row")).toHaveLength(1);
+});
+
+// Origin: feature — the list's order chosen (the user's request of 15 Dec 2026); recorded — the plot above,
+// Mannheim Hbf → Würzburg Hbf, Sun 6 Dec 2026 17:00, Transitous + EFA + DB, searched 5 Dec 2026
+test("the list's order: chosen above the list, as the panel says; not with a selection", async () => {
+  const a = actions();
+  const { unmount } = render(Panel, { props: { panel: { ...picked, order: "arrival" }, actions: a } });
+  const menu = screen.getByRole<HTMLSelectElement>("combobox", { name: "Order by" });
+  expect(menu.value).toBe("arrival");
+  expect([...menu.options].map((o) => [o.value, o.text])).toEqual([
+    ["departure", "departure"],
+    ["arrival", "arrival"],
+    ["duration", "duration"],
+    ["changes", "fewest changes"],
+    ["buffer", "most buffer"],
+  ]);
+  await fireEvent.change(menu, { target: { value: "buffer" } });
+  expect(a.reorder).toHaveBeenCalledWith("buffer");
+  unmount();
+  render(Panel, { props: { panel: selected, actions: actions() } });
+  expect(screen.queryByRole("combobox", { name: "Order by" })).toBeNull();
 });

@@ -2,6 +2,7 @@
 // describes its listed ones: header, route line, and pieces to draw.
 
 import { type Connection, type Step, alightAt, boardAt } from "./model";
+import { capped } from "./raptor";
 import type { Kind } from "./data";
 import { item } from "./util";
 
@@ -69,20 +70,54 @@ export function header(c: Connection, minTransfer: number, clock: Clock): string
   return `${clock(c.departure)} → ${clock(c.arrival)}  ${duration(c.arrival - c.departure)}  ${String(c.changes)}×  ${min}`;
 }
 
-/** Where a connection stands in the list: whether it misses a change, when it leaves and arrives. */
+/**
+ * What the list can be ordered by: when it leaves (the default), when it arrives, how long it
+ * takes, how many changes, how much worst buffer (most first; more than enough counting as
+ * enough, as the search counts it).
+ */
+export const ORDERS = ["departure", "arrival", "duration", "changes", "buffer"] as const;
+export type Order = (typeof ORDERS)[number];
+
+/** Where a connection stands in the list: whether it misses a change, its times, changes and worst buffer. */
 export interface ListKey {
   missed: boolean;
   departure: number;
   arrival: number;
+  changes: number;
+  /** Worst buffer in ms, null without a change. */
+  slack: number | null;
 }
 
-/** Feasible connections first, then those missing a change, each by departure, then arrival: the server's order. */
-export const inListOrder = (chains: readonly number[], keyOf: (i: number) => ListKey): number[] =>
+/** A key's value in `order`, smaller first. */
+function rank(k: ListKey, order: Order): number {
+  switch (order) {
+    case "departure":
+      return k.departure;
+    case "arrival":
+      return k.arrival;
+    case "duration":
+      return k.arrival - k.departure;
+    case "changes":
+      return k.changes;
+    case "buffer":
+      return -capped(k.slack);
+  }
+}
+
+/**
+ * Feasible connections first, then those missing a change, each by `order`, then departure,
+ * then arrival: by departure, the server's order.
+ */
+export const inListOrder = (chains: readonly number[], keyOf: (i: number) => ListKey, order: Order): number[] =>
   chains
     .map((i) => [keyOf(i), i] as const)
     .sort(
       ([a, i], [b, j]) =>
-        Number(a.missed) - Number(b.missed) || a.departure - b.departure || a.arrival - b.arrival || i - j,
+        Number(a.missed) - Number(b.missed) ||
+        rank(a, order) - rank(b, order) ||
+        a.departure - b.departure ||
+        a.arrival - b.arrival ||
+        i - j,
     )
     .map(([, i]) => i);
 /** A change between two trains: where the first arrives and the next leaves, the buffer, the walk between. */
