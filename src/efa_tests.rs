@@ -339,20 +339,20 @@ async fn trams_half_a_minute_apart_in_efa_and_transitous_are_one_trip_each() {
     assert_eq!(leaving, [(false, two.clone()), (true, two)], "(DB asked, trips' first departures)");
 }
 
-/// Karlsruhe-Durlach → Karlsruhe Marktplatz on 3 Dec 2026 from 07:12, asked
-/// on 2 Dec 2026 of EFA (vrn.de, `XML_TRIP_REQUEST2`), Transitous
-/// (`/api/v5/plan`, 20 minutes) and DB (Timetables, as `build` asks it: the
-/// station lookups, Karlsruhe-Durlach's plan for 06 and 07 and its changes).
+/// Karlsruhe-Durlach → Karlsruhe Marktplatz on 16 Dec 2026 from 07:12, asked
+/// on 15 Dec 2026 of EFA (vrn.de, `XML_TRIP_REQUEST2`), Transitous
+/// (`/api/v5/plan`, 20 minutes) and DB as `build` asks it (the station
+/// lookups on Timetables, Karlsruhe-Durlach's boards on OpenBoards).
 /// Two S5 tram-trains leave Durlach a minute apart, 84708 at 07:16 to
 /// Kaiserstraße and 85040 at 07:17 to the Pyramide, and pass the same stops a
 /// minute or two apart (Tullastraße 07:21 and 07:22, Gottesauer Platz 07:22
 /// and 07:24, Durlacher Tor 07:24 and 07:25). Each is in all three: EFA's
-/// copy from DB's data (`ddb:920S5:D:H:j26`, S-Bahn, with the train number),
+/// copy from DB's data (`ddb:920S5:D:H:j27`, S-Bahn, with the train number),
 /// Transitous's from KVV's (`REGIONAL_RAIL`, numbered as well), and DB's
-/// board (AVG, `f="D"`: no product class, numbered).
+/// board (`CITY_TRAIN`, numbered).
 #[tokio::test]
 async fn s5_runs_a_minute_apart_are_one_trip_each() {
-    // Origin: recorded — Karlsruhe-Durlach → Karlsruhe Marktplatz, 3 Dec 2026 from 07:12, EFA (vrn.de), Transitous and DB Timetables, queried 2 Dec 2026; test added 3e9c1ab (PR #150).
+    // Origin: recorded — Karlsruhe-Durlach → Karlsruhe Marktplatz, 16 Dec 2026 from 07:12, EFA (vrn.de), Transitous, DB OpenBoards (boards) and Timetables (station lookups), queried 15 Dec 2026 (first recorded for 3 Dec with Timetables' boards, test added 3e9c1ab, PR #150; re-recorded when German boards came from OpenBoards alone).
     let built = timetables(
         include_str!("../testdata/efa/trips_durlach_marktplatz.json"),
         include_str!("../testdata/motis/plan_durlach_marktplatz.json"),
@@ -364,9 +364,11 @@ async fn s5_runs_a_minute_apart_are_one_trip_each() {
     let runs: Vec<_> = built
         .iter()
         .map(|(db, trips)| {
-            // (label, numbers, whether DB's board is in it)
+            // (label, numbers, whether DB's board is in it) of the two S5
+            // runs; the recording holds other trains too.
             let mut runs: Vec<(String, Vec<u32>, bool)> = trips
                 .iter()
+                .filter(|t| t.label.contains("84708") || t.label.contains("85040"))
                 .map(|t| (t.label.clone(), t.numbers.clone(), t.calls.iter().any(|c| c.from_board)))
                 .collect();
             runs.sort_unstable();
@@ -483,8 +485,8 @@ fn line_58_six() -> Vec<(bool, Vec<Run>)> {
 
 /// EFA's journeys `efa` and Transitous's `plan` from `from` to `to` (stop id,
 /// name) through `timetable::build`: the trips without DB, and with DB asked.
-/// DB answers as `recorded`: a JSON object from request path to `{"status",
-/// "body"}`; what it lacks is 404.
+/// DB answers as `recorded`: a JSON object from request (`recorded_key`) to
+/// `{"status", "body"}`; what it lacks is 404.
 async fn timetables(
     efa: &str,
     plan: &str,
@@ -500,11 +502,13 @@ async fn timetables(
     let (from, to) = (end(from), end(to));
     let recorded: HashMap<String, serde_json::Value> = serde_json::from_str(recorded).unwrap();
     let recorded = Arc::new(recorded);
-    let answer = move |uri: axum::http::Uri| {
+    let answer = move |request: axum::extract::Request| {
         let recorded = Arc::clone(&recorded);
         async move {
-            let key = uri.path_and_query().map_or_else(|| uri.path().to_owned(), ToString::to_string);
-            recorded.get(&key).map_or((StatusCode::NOT_FOUND, String::new()), |a| {
+            let uri = request.uri().clone();
+            let path = uri.path_and_query().map_or_else(|| uri.path().to_owned(), ToString::to_string);
+            let body = axum::body::to_bytes(request.into_body(), usize::MAX).await.unwrap();
+            recorded.get(&recorded_key(&path, &body)).map_or((StatusCode::NOT_FOUND, String::new()), |a| {
                 let status = a["status"].as_u64().and_then(|s| u16::try_from(s).ok()).unwrap();
                 (StatusCode::from_u16(status).unwrap(), a["body"].as_str().unwrap().to_owned())
             })
@@ -531,6 +535,23 @@ async fn timetables(
         built.push((db.is_some(), trips));
     }
     built
+}
+
+/// A recorded DB request's key: Timetables' path and query without
+/// "/timetables/v1" ("/station/Durlach"); an OpenBoards board as "/ob/" and its
+/// path, then the window asked ("/ob/departures 2026-12-16T07:00:00+01:00
+/// 2026-12-16T08:00:00+01:00").
+fn recorded_key(path: &str, body: &[u8]) -> String {
+    if let Some(board) = path.strip_prefix("/open-boards/v1/") {
+        let request: serde_json::Value = serde_json::from_slice(body).unwrap();
+        let window = &request["timeWindow"];
+        return format!(
+            "/ob/{board} {} {}",
+            window["timeStart"].as_str().unwrap(),
+            window["timeEnd"].as_str().unwrap()
+        );
+    }
+    path.strip_prefix("/timetables/v1").unwrap_or(path).to_owned()
 }
 
 /// A journey of `legs`, each (class, departure, arrival, extra leg fields).

@@ -386,9 +386,8 @@ Missed by goes up to a week in minutes, Extra hours up to a week in hours.
 
 The server's own options: `--addr`, `--parallel`, `--contact`, and the
 services: `--api` (MOTIS, default Transitous), `--efa` (default the VRN's;
-empty: none), `--sj` (empty: none), `--rejseplanen` (empty: none), `--db-api`,
-`--openboards-api` (empty: Timetables for German stations too),
-`--trafikverket-api`.
+empty: none), `--sj` (empty: none), `--rejseplanen` (empty: none), `--db-api`
+(DB API Marketplace: OpenBoards and Timetables under it), `--trafikverket-api`.
 
 ## Data sources
 
