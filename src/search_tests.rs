@@ -147,10 +147,9 @@ fn out_of_range_options_are_rejected_instead_of_overflowing() {
         ("--extra-hours", "NaN"),
         ("--extra-hours", "inf"),
         ("--extra-hours", "-1"),
-        ("--min-transfer", "99999999999999"),
-        ("--min-transfer", "-5"),
-        ("--min-transfer", "10081"),
         ("--missed-by", "99999999999999"),
+        ("--missed-by", "-5"),
+        ("--missed-by", "10081"),
     ];
     for (option, value) in cases {
         let Err(error) = parsed(&["A", "B", &format!("{option}={value}")]) else {
@@ -158,9 +157,9 @@ fn out_of_range_options_are_rejected_instead_of_overflowing() {
         };
         assert_eq!(error.kind(), clap::error::ErrorKind::ValueValidation, "{option} {value}: {error}");
     }
-    let extremes = ["--min-transfer=10080", "--extra-hours=168", "--missed-by=0"];
+    let extremes = ["--extra-hours=168", "--missed-by=10080"];
     let search = search_args(&["A", "B"].into_iter().chain(extremes).collect::<Vec<_>>());
-    assert_eq!((search.min_transfer, search.extra_hours, search.missed_by), (10080, 168.0, 0));
+    assert_eq!((search.extra_hours, search.missed_by), (168.0, 10080));
 }
 
 // Origin: feature — --time-zone takes IANA zone names only, 46dc9e0 (PR #1); data real (tzdb names)
@@ -412,7 +411,6 @@ fn report_with(tt: crate::timetable::Timetable, at: At, planner_first: Option<(T
         with_db: false,
         with_sj: false,
         zone: TimeZone::UTC,
-        min_transfer: SignedDuration::ZERO,
         plot: PlotPage { back: None, sketch: crate::sketch::Sketch::default() },
     };
     let (stages, _) = tokio::sync::mpsc::unbounded_channel();

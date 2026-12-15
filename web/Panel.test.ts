@@ -35,6 +35,7 @@ const actions = (): PanelActions => ({
   back: vi.fn(),
   restrict: vi.fn(),
   reorder: vi.fn(),
+  transfer: vi.fn(),
 });
 
 const plot = load(decodeData(parseJson(data), "data"));
@@ -102,6 +103,7 @@ const picked: PanelState = {
   selection: null,
   restricted: true,
   order: "departure",
+  transfer: 5,
 };
 const texts = (root: ParentNode, selector: string): string[] =>
   [...root.querySelectorAll(selector)].map((e) => e.textContent.replace(/\s+/g, " ").trim());
@@ -209,6 +211,22 @@ test("the switch shows whether the searches keep to the restrictions, and a clic
   expect(a.restrict).toHaveBeenCalledExactlyOnceWith(false);
   await rerender({ panel: { ...picked, restricted: false }, actions: a });
   expect(box).toHaveProperty("checked", false);
+});
+
+// Origin: feature — the time needed to change trains as the panel's setting (the user, 15 Dec 2026); data invented
+test("the time needed to change trains: whole minutes up to an hour are set, anything else goes back", async () => {
+  const a = actions();
+  render(Panel, { props: { panel: picked, actions: a } });
+  const input = screen.getByRole("spinbutton", { name: /Time to change trains/ });
+  if (!(input instanceof HTMLInputElement)) throw new Error("no input");
+  expect(input.value).toBe("5");
+  await fireEvent.change(input, { target: { value: "8" } });
+  expect(a.transfer).toHaveBeenCalledExactlyOnceWith(8);
+  for (const wrong of ["2.5", "-1", "61", ""]) {
+    await fireEvent.change(input, { target: { value: wrong } });
+    expect([wrong, input.value]).toEqual([wrong, "5"]);
+  }
+  expect(a.transfer).toHaveBeenCalledTimes(1);
 });
 
 const first = connection("17:03 CET ECE 4 → 17:40 CET Frankfurt (Main) Hauptbahnhof ‖17m‖");

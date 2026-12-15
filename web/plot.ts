@@ -66,6 +66,7 @@ import {
   withRoom,
 } from "./labels";
 import { SHOWS, piecesShown, rowsShown, showIn, withShow } from "./show";
+import { DEFAULT_TRANSFER, TRANSFER_KEY, transferIn } from "./transfer";
 import { entry, item } from "./util";
 import { type Note, type PanelActions, legend, panel, tip } from "./ui.svelte";
 
@@ -152,8 +153,13 @@ interface View {
 
 const D = load(decodeData(parseJson(byId("data", HTMLScriptElement).text), "data"));
 // The list, the picks' searches and highlight and the fallbacks keep to boarding and alighting
-// restrictions while the panel's switch says so: as the link says, on unless it says off.
-D.limits = { ...D.limits, restricted: restrictedIn(location.search) };
+// restrictions while the panel's switch says so: as the link says, on unless it says off. They
+// count changes with the time needed to change trains the panel holds (transfer.ts).
+D.limits = {
+  ...D.limits,
+  restricted: restrictedIn(location.search),
+  minTransfer: (transferIn(storedTransfer()) ?? DEFAULT_TRANSFER) * 60e3,
+};
 const clock = clockIn(D.tz);
 /** When connection `i` leaves: the earliest point of its pieces. */
 const departureOf = (i: number): number =>
@@ -234,9 +240,13 @@ const bySignature = new Map<string, number>();
  * picks too.
  */
 let listed: number[] | null = null;
-const lists = new Map<boolean, number[]>();
+const lists = new Map<string, number[]>();
+/** The panel's settings the searches run with, with the switch `restricted`, as a key. */
+const settingsKey = (restricted: boolean): string => JSON.stringify([restricted, D.limits.minTransfer]);
 /** Why the list's search failed, if it did. */
 let listFailed: string | null = null;
+/** The list shown before the time to change trains was set anew: drawn while that setting's is searched. */
+let before: number[] | null = null;
 
 /** Connections listed in the panel at most. */
 const MAX_LISTED = 200;
@@ -258,7 +268,7 @@ function detailOf(i: number): Detail | null {
   detailFailed = null;
   lanes.ask(
     "detail",
-    { kind: "fallbacks", plans: [item(found, i)], restricted: D.limits.restricted },
+    { kind: "fallbacks", plans: [item(found, i)], restricted: D.limits.restricted, minTransfer: D.limits.minTransfer },
     (answer) => {
       if (answer.kind !== "fallbacks") return;
       keepDetail(i, answer.fallbacks[0] ?? []);
@@ -308,7 +318,12 @@ function fill(chains: readonly number[]): void {
   fillFailed = null;
   lanes.ask(
     "fill",
-    { kind: "fallbacks", plans: missing.map((i) => item(found, i)), restricted: D.limits.restricted },
+    {
+      kind: "fallbacks",
+      plans: missing.map((i) => item(found, i)),
+      restricted: D.limits.restricted,
+      minTransfer: D.limits.minTransfer,
+    },
     (answer) => {
       if (answer.kind !== "fallbacks") return;
       missing.forEach((i, k) => {
@@ -367,9 +382,11 @@ const actions: PanelActions = {
     history.replaceState(history.state, "", withOrder(location.href, o));
     refresh();
   },
+  transfer: setTransfer,
 };
 panel.restricted = D.limits.restricted;
 panel.order = order;
+panel.transfer = D.limits.minTransfer / 60e3;
 mount(Shell, { target: byId("shell", HTMLElement), props: { actions } });
 flushSync();
 const plotEl = byId("plot", HTMLDivElement);
@@ -493,13 +510,14 @@ let show = showIn(location.search);
  * The connections the panel shows and the fallbacks drawn of them: the
  * selection and all its fallbacks, else the list (the picks' once found, else
  * the best overall; after a flip of the switch, the other setting's until
- * the new one is found, as drawn), each with as many of its changes'
+ * the new one is found, as drawn; after the time to change trains was set,
+ * the list before), each with as many of its changes'
  * fallbacks as the setting draws (show.ts; none while everything is drawn).
  * Null without a list (not found yet, failed, none found): the whole network
  * is drawn then, every station has a row.
  */
 function shownConnections(): Connection[] | null {
-  const best = listed ?? lists.get(!D.limits.restricted) ?? null;
+  const best = listed ?? lists.get(settingsKey(!D.limits.restricted)) ?? before ?? null;
   // No list (its search failed, or it found none), at every setting: as drawsAll.
   const none = listed === null ? listFailed !== null : listed.length === 0;
   if (best === null || none) return null;
@@ -623,12 +641,60 @@ function restrict(on: boolean): void {
   render();
 }
 
+// Storage may be refused (private windows, policies): the setting then lasts the visit.
+function storedTransfer(): string | null {
+  try {
+    return localStorage.getItem(TRANSFER_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The time needed to change trains set in the panel, kept for every plot: the list, the picks'
+ * connections and the fallbacks found again with it (each setting's kept), and those found
+ * already flag their changes and write their texts by it.
+ */
+function setTransfer(minutes: number): void {
+  const minTransfer = minutes * 60e3;
+  if (minTransfer === D.limits.minTransfer) return;
+  D.limits = { ...D.limits, minTransfer };
+  panel.transfer = minutes;
+  try {
+    localStorage.setItem(TRANSFER_KEY, String(minutes));
+  } catch {
+    // Kept for the visit only.
+  }
+  found.forEach((c, i) => {
+    const chain = item(D.chains, i);
+    chain.header = header(c, minTransfer, clock);
+    // The same pieces as drawn when found (chainOf), in order.
+    piecesOf(c, D.names, D.trips, minTransfer, clock).forEach((p, k) => {
+      Object.assign(item(D.pieces, item(chain.pieces, k)), { info: p.info, warn: p.warn });
+    });
+  });
+  D.details.clear();
+  previewFallback = null;
+  detailAsked = null;
+  detailFailed = null;
+  lanes.drop("detail");
+  fillAsked = null;
+  fillFailed = null;
+  lanes.drop("fill");
+  before = listed ?? before;
+  askList();
+  buildModel();
+  applyPicks();
+  render();
+}
+
 /**
  * The connections drawn but at the setting "everything": the best overall, those through the picks, the selection.
- * While the list is searched after a flip of the switch, the other setting's, so the plot doesn't go blank meanwhile.
+ * While the list is searched after a flip of the switch, the other setting's, or after the time to change trains
+ * was set, the list before, so the plot doesn't go blank meanwhile.
  */
 function shownChains(): number[] {
-  const best = listed ?? lists.get(!D.limits.restricted) ?? [];
+  const best = listed ?? lists.get(settingsKey(!D.limits.restricted)) ?? before ?? [];
   const chains = new Set([...best, ...(candidates?.chains ?? [])]);
   if (pinned !== null) chains.add(pinned);
   return [...chains];
@@ -1585,8 +1651,8 @@ function withBest(n: Narrowed | null): Candidates | null {
     lanes.drop("picks");
     return null;
   }
-  // Found per switch setting: the same picks list otherwise with it off.
-  const key = JSON.stringify([D.limits.restricted, n.needs]);
+  // Found per setting of the panel's: the same picks list otherwise with the switch off.
+  const key = JSON.stringify([D.limits.restricted, D.limits.minTransfer, n.needs]);
   const chains = searched.get(key);
   if (chains !== undefined) {
     lanes.drop("picks");
@@ -1596,7 +1662,7 @@ function withBest(n: Narrowed | null): Candidates | null {
     picksAsked = key;
     lanes.ask(
       "picks",
-      { kind: "best", needs: n.needs, restricted: D.limits.restricted },
+      { kind: "best", needs: n.needs, restricted: D.limits.restricted, minTransfer: D.limits.minTransfer },
       (answer) => {
         if (answer.kind !== "best") return;
         const known = D.chains.length;
@@ -1967,6 +2033,8 @@ function renderPanel(): void {
     fbFailed,
     drawFailed,
     order,
+    // The cards' chances and ⚠ flags count from it, whether or not a list comes with it.
+    D.limits.minTransfer,
     // The selection's fallbacks found: on their own, as they may come while the list is searched.
     pinned !== null && D.details.has(pinned),
   ]);
@@ -2042,19 +2110,20 @@ document.addEventListener("keydown", (e) => {
 /** The best connections as the switch now says: known, or asked of the worker. */
 function askList(): void {
   const restricted = D.limits.restricted;
+  const key = settingsKey(restricted);
   listFailed = null;
-  listed = lists.get(restricted) ?? null;
+  listed = lists.get(key) ?? null;
   if (listed !== null) {
     lanes.drop("list");
     return;
   }
   lanes.ask(
     "list",
-    { kind: "best", needs: [], restricted },
+    { kind: "best", needs: [], restricted, minTransfer: D.limits.minTransfer },
     (answer) => {
       if (answer.kind !== "best") return;
       listed = answer.found.map(chainOf);
-      lists.set(restricted, listed);
+      lists.set(key, listed);
       // A selection from the list goes with it (with picks, theirs decide); the link's is selected if listed.
       if (!candidates) pinListed(listed);
       foundMore();

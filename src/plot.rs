@@ -170,7 +170,6 @@ struct LimitsOut {
     /// The tolerance the box was built with, which the page's fallbacks use too.
     extra: i64,
     missed_by: i64,
-    min_transfer: i64,
 }
 
 #[derive(Serialize)]
@@ -258,7 +257,6 @@ pub struct Plot<'a> {
     /// What was searched and where the data comes from, line by line.
     pub about: Vec<String>,
     pub metric: Metric,
-    pub min_transfer: SignedDuration,
     /// Where every time is shown in.
     pub zone: TimeZone,
     /// Link back to the search form that produced the plot.
@@ -425,7 +423,6 @@ pub fn render(net: &Network<'_>, plot: &Plot<'_>) -> Result<String> {
             end: plot.bounds.time_box.end.as_second().div_euclid(60),
             extra: plot.bounds.extra.as_mins(),
             missed_by: plot.bounds.missed_by.as_mins(),
-            min_transfer: plot.min_transfer.as_mins(),
         },
     };
     page::PLOT.render(&data)

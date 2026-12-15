@@ -49,7 +49,6 @@ fn form_fields_are_the_search_options_minus_text_only_ones() {
             "arrive_by",
             "time_zone",
             "extra_hours",
-            "min_transfer",
             "missed_by",
             "via",
             "hubs",
@@ -138,7 +137,7 @@ fn parse_builds_the_search_from_form_values() {
     assert_eq!(args.at.as_deref(), Some("2026-10-24T06:30"));
     assert_eq!(args.extra_hours, 1.5);
     assert!(args.arrive_by && !args.all_stops && !args.planned);
-    assert_eq!((args.hubs, args.missed_by, args.min_transfer), (6, 5, 5));
+    assert_eq!((args.hubs, args.missed_by), (6, 5));
 }
 
 // Origin: feature — picked stations searched by Transitous id, 8c732f6 (no PR); data invented
@@ -189,11 +188,7 @@ fn parse_ignores_options_the_form_does_not_offer() {
 // Origin: bug — form errors named the command-line option, not the field, 13e5952 (PR #145); data invented
 #[test]
 fn parse_reports_invalid_values_in_one_paragraph_naming_the_field() {
-    let cases = [
-        ("min_transfer", "abc", "Min transfer"),
-        ("missed_by", "-1", "Missed by"),
-        ("extra_hours", "lots", "Extra hours"),
-    ];
+    let cases = [("hubs", "abc", "Hubs"), ("missed_by", "-1", "Missed by"), ("extra_hours", "lots", "Extra hours")];
     for (name, value, label) in cases {
         let Err(err) = parse(&params(&[("from", "A"), ("to", "B"), (name, value)])) else { panic!("{name} accepted") };
         assert!(err.contains(&format!("\"{label}\"")) && err.contains(value), "{name}: {err}");
@@ -333,11 +328,9 @@ async fn invalid_search_shows_the_form_again_with_the_error() {
 async fn out_of_range_values_show_the_form_again_with_the_error() {
     let (api, transitous) = stand_in(json!([])).await;
     let app = app(&api);
-    for (name, value, label) in [
-        ("missed_by", "99999999999999", "Missed by"),
-        ("extra_hours", "1e300", "Extra hours"),
-        ("min_transfer", "-1", "Min transfer"),
-    ] {
+    for (name, value, label) in
+        [("missed_by", "99999999999999", "Missed by"), ("extra_hours", "1e300", "Extra hours"), ("hubs", "-1", "Hubs")]
+    {
         let (status, _, html) = get_page(&app, &format!("/search?from=A&to=B&{name}={value}")).await;
         assert_eq!(status, StatusCode::OK);
         let spec = embedded_json(&html, "spec");

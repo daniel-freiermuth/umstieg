@@ -3,6 +3,7 @@
 import type { Connection, Limits } from "./model";
 import { type Decoder, array, boolean, field, nullable, number, object, oneOf, pair, string } from "./decode";
 import type { Domain, Pt } from "./geometry";
+import { DEFAULT_TRANSFER } from "./transfer";
 import { item } from "./util";
 
 export interface Data {
@@ -31,7 +32,6 @@ interface LimitsData {
   end: number;
   extra: number;
   missed_by: number;
-  min_transfer: number;
 }
 export interface Metric {
   id: string;
@@ -107,7 +107,6 @@ export const decodeData: Decoder<Data> = (v, path) => {
           end: n("end"),
           extra: n("extra"),
           missed_by: n("missed_by"),
-          min_transfer: n("min_transfer"),
         };
       },
       path,
@@ -177,7 +176,8 @@ export function load(data: Data): Plot {
     end: l.end * 60e3,
     extra: l.extra * 60e3,
     missedBy: l.missed_by * 60e3,
-    minTransfer: l.min_transfer * 60e3,
+    // The panel's settings, as plot.ts reads them: the defaults until then.
+    minTransfer: DEFAULT_TRANSFER * 60e3,
     restricted: true,
   };
   const pieces = rawPieces.map(

@@ -104,8 +104,8 @@ settings.
 x is time, y a fixed height per station with the goal at the bottom (a
 Marey chart generalised to a network). Each stretch is drawn once: riding
 in one colour per train (follow a train across all connections), waiting
-as a thin horizontal line (merged per station; red where a change is below
-Min transfer or missed), walking dotted.
+as a thin horizontal line (merged per station; red where a change is shorter
+than the time needed to change trains, or missed), walking dotted.
 
 What is drawn is chosen in the page (`Show`): by default the best
 connections (those listed, those found through picks, the selection) and
@@ -169,8 +169,9 @@ The panel lists the best connections as cards, feasible ones first, each by
 departure; hovering a card previews the connection in the plot, hovering one
 of its trains emphasises that train too, clicking selects it. A card shows
 departure → arrival, the duration, the number of changes ("direct" without
-one) and the worst buffer ("min 14m"; amber with ⚠ below Min transfer, red
-"missed 2m ✗" for a change the times, planned or live, miss by that much).
+one) and the worst buffer ("min 14m"; amber with ⚠ below the time needed to
+change trains, red "missed 2m ✗" for a change the times, planned or live,
+miss by that much).
 Under that, a bar of the journey from departure to arrival: each train a
 block coloured by its type of service (long-distance, regional, S-Bahn and
 U-Bahn, tram and bus; from the train's name) and labelled with its name or
@@ -184,6 +185,10 @@ connection as text:
 09:21 CET → 12:41 CET  3h20  1×  min 14m
 09:21 CET ICE 1067 → 11:03 CET Stuttgart Hbf ‖14m‖ 11:17 CET ICE 593 → 12:41 CET Augsburg Hbf
 ```
+
+The time needed to change trains (5 minutes unless set) is set in the panel
+("Time to change trains"), kept in the browser for every plot; changing it
+flags the changes anew, no new search of the server's.
 
 Missed by lists connections with missed changes too, since a train may still
 wait or delays shift. They come after all feasible ones, below a thin divider
@@ -355,7 +360,6 @@ messages use the form's names.
 | Arrive by (`arrive_by`) | off | arrive by the time instead of leaving after it |
 | Extra hours (`extra_hours`) | 3 | arrive at most this much later than the earliest possible arrival (arriving by a time: leave at most this much earlier than the latest possible departure) |
 | Missed by (`missed_by`) | 5 | also list changes missed by up to this many minutes; 0: only feasible ones |
-| Min transfer (`min_transfer`) | 5 | shorter changes are flagged `⚠` (one global value: the APIs give none per station) |
 | Via (`via`) | | stations to route the rough search through, several separated by `;` |
 | Planned (`planned`) | off | planned times only; DB's latest schedule (cancellations, diversions, extra trains) still applies |
 | Time zone (`time_zone`) | the browser's | zone of the time given and of every time shown |
@@ -363,8 +367,7 @@ messages use the form's names.
 | All stops (`all_stops`) | off | DB boards for every stop of the rough routes' trains, not only where they are boarded or left: more change points, about three times the DB requests (Advanced) |
 | No db, No trafikverket (`no_db`, `no_trafikverket`) | off | skip DB or Trafikverket even with a key (Advanced) |
 
-Missed by and Min transfer go up to a week in minutes, Extra hours up to a
-week in hours.
+Missed by goes up to a week in minutes, Extra hours up to a week in hours.
 
 The server's own options: `--addr`, `--parallel`, `--contact`, and the
 services: `--api` (MOTIS, default Transitous), `--efa` (default the VRN's;

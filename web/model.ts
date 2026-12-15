@@ -45,7 +45,7 @@ export interface Limits {
   extra: number;
   /** Changes missed by up to this much count (delays may still shift). */
   missedBy: number;
-  /** Changes shorter than this are flagged. */
+  /** The time needed to change trains (the panel's setting): changes shorter are flagged. */
   minTransfer: number;
   /**
    * Trains are boarded and left only where passengers may (`Stretch.noBoard`, `noAlight`): the

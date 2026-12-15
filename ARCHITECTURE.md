@@ -541,7 +541,8 @@ through a stop filled in, is not completed. There is no warning for either.
   fallbacks alike; the page can't tell them apart and needn't).
 - `limits`: origin, destination, the box as `start` and `end` (unix
   minutes; a start within a minute rounded up, an end down, so the page
-  never counts what the server didn't), `missed_by`, `min_transfer`. The
+  never counts what the server didn't), `missed_by`. The time needed to
+  change trains is the page's own setting. The
   page's fallbacks keep limits of their own (section 4).
 - `metrics`: station heights per metric; `names`, `trips`, `stations`.
 
@@ -745,9 +746,13 @@ load, the best through the picks, and a selection's fallbacks
 (`search.ts::Searches`, which calls
 `bestConnections` and `Fallbacks.forChange` as the page did). `plot.ts`
 sends the worker the network once (the pieces as the search reads them,
-the limits, names and zone), then requests; answers are plain data
+the limits, names and zone), then requests, each with the panel's settings
+as they were when asked (the switch, the time needed to change trains;
+lists and fallbacks are kept per setting); answers are plain data
 (`Connection`s, `Alternative`s), which `plot.ts` turns into drawn pieces
-and texts (`chainOf`, `addPiece`) as before. Requests go in lanes
+and texts (`chainOf`, `addPiece`) as before. A new time needed to change
+trains also flags the connections found already anew (`setTransfer`).
+Requests go in lanes
 (`lanes.ts`): "list", "picks", "detail", "fill" (the fallbacks drawn, see
 *What is drawn*). Per lane only the latest request
 counts: the worker skips one replaced before it started (`Desk`: one
@@ -1464,6 +1469,7 @@ server (`src/reach.rs`), P page (`web/raptor.ts`).
 | An earlier arrival beats a later one, except where a picked stay or walk still to come starts or is stood, or is walked to from there | P | a missed change's wait reaches back from the arrival: there a later arrival can meet a pick an earlier can't; elsewhere it can't | bug: picked stays on missed waits found nothing (first fixed by asking the same arrival everywhere; that pruned nothing, 3–34 s per search, then per station), all in `091fc77` | `raptor.test.ts` "a stay picked on a missed change's wait", "a stay picked where a walk leads" |
 | Before the first train, walks are compared only at the same length, with their "cues" | P | the departure isn't fixed yet: a longer walk leaves earlier, and which picked walk or stay it meets depends on the departure | implementer's choice with walk chains, `4c64e88` | `raptor.test.ts` walk tests; mutation tests (same commit) |
 | Worst buffer capped at 90 minutes | P | more is enough: a 3-hour wait isn't better than a 90-minute one | kept from before (`ENOUGH_BUFFER`) | `raptor.test.ts` reference |
+| The time needed to change trains is the panel's setting (5 minutes), kept in localStorage, no search value | P | one traveller's pace, for every plot; changing it never searches the server again | the user's decision, 15 Dec 2026 (it was the search's Min transfer) | `plot.test.ts` "the time needed to change trains: …"; `Panel.test.ts` |
 | Ties are kept where the search can tell (the final filter keeps equals; a label equal in everything is spared), not where a label only equal in the four criteria is dropped on the way | P | a tie is as good as the one listed; keeping every tie at every station would keep labels no criterion asks for | decided in discussion at #142; the page dropped one of every tie that walked to its first train until the first-boarding-station field went (`4c64e88`) | `raptor.test.ts` "a tie of a listed connection, found through a pick, is beaten by no listed connection; a worse one is" |
 | Hover counts the listed connections passing a line, those a click just found too; no search on hover | P | one behaviour with and without picks; a search per hover was most of its cost | decided in discussion, `5490702`; counting the click's finds at once: bug found in review of #145 (the handlers kept the model drawn before the click until the next zoom) | browser check (no DOM tests) |
 | Zooming and panning move the drawing; it is drawn anew once the wheel has been still for 150 ms, the drag or pinch ends, or everything is shown again; no hover meanwhile, a mouse's hover ends as the move starts | P | drawing the plot anew per wheel step cost ~100 ms on long trips; the hover's highlight drawn anew each step ~16 ms more | the user's request of 6 Dec 2026 (design discussed and approved); this commit | `plot.test.ts` "while the wheel turns, the drawing is moved, not drawn anew; …", "a drag moves the drawing …", "the wheel ends the mouse's hover …"; `geometry.test.ts` `reframe` |
