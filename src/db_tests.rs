@@ -630,6 +630,26 @@ async fn resolve_prefers_the_exact_name() {
     assert_eq!(fake.log(), ["/station/Fulda"]);
 }
 
+// Origin: feature — DB places are rail stops in Germany plus the ends, aac781a (direct commit, no PR), moved into DB's `identify`; data invented. A planner's stop in another time zone isn't DB's and isn't looked up; one DB lacks is no warning, a name on a train's route DB lacks is.
+#[tokio::test]
+async fn db_identifies_stops_in_germany_and_names_on_routes() {
+    use crate::timetable::{BoardSource, Spot};
+    let fake = Arc::new(Fake::default());
+    fake.on("/station/Fulda", 200, &stations_xml(&[("Fulda", "8000115")]));
+    let db = client(&fake).await;
+    let stop = |name, tz| Spot { stop_id: Some("x"), tz, ..Spot::named(name) };
+    let found = Identified::Found(Ident { source: SOURCE, id: "8000115".to_owned(), name: Some("Fulda".to_owned()) });
+    assert_eq!(db.identify(stop("Fulda", Some("Europe/Berlin"))).await, found);
+    assert_eq!(db.identify(stop("Fulda", None)).await, found);
+    assert_eq!(db.identify(stop("København H", Some("Europe/Copenhagen"))).await, Identified::Not);
+    assert_eq!(db.identify(stop("Testheim", Some("Europe/Berlin"))).await, Identified::Not);
+    assert_eq!(
+        db.identify(Spot::named("Testheim")).await,
+        Identified::Missing("DB has no station named Testheim".to_owned())
+    );
+    assert!(fake.log().iter().all(|path| !path.contains("K%C3%B8benhavn")), "{:?}", fake.log());
+}
+
 // Origin: feature — same-place resolve fallback, aac781a; data invented
 #[tokio::test]
 async fn resolve_falls_back_to_the_same_place_skipping_bus_stops_and_other_places() {

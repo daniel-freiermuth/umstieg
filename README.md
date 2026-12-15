@@ -499,10 +499,16 @@ A search goes through these steps:
 1. **Rough routes** (Transitous, EFA, SJ): the planners' answers, plus
    origin → hub and hub → destination halves for the stations where those
    answers change trains (Hubs). They pick the corridor.
-2. **Timetable**: DB's hourly boards for every station where a rough route
-   boards or leaves a train (All stops: every stop of those trains), plus
-   stations where DB long-distance trains call before the next corridor
-   station (this finds Frankfurt Süd). Trains are joined across boards by
+2. **Timetable**: hourly station boards (DB's; Rejseplanen's for Danish
+   stations) for every station where a rough route boards or leaves a train
+   (All stops: every stop of those trains), plus stations where
+   long-distance trains call before the next corridor station, by the names
+   their routes give them: the source whose route names a station says
+   which station it is, then the others by what it found; a name it doesn't
+   know is asked of the others at MOTIS's stop of that name (Rejseplanen's
+   routes name Schleswig as DB does). DB finds Frankfurt Süd; Rejseplanen
+   finds Vojens St. on IC 5765 from Kolding, by that very name. Trains are
+   joined across boards by
    number and the start of their run, which both DB APIs name alike, live
    changes applied. Live times that contradict each other
    are put right: a stop without live data gets the last known delay, and a
@@ -530,16 +536,24 @@ A search goes through these steps:
    runs count like DB's: their times win, Transitous's copies are merged into
    them, German stops are left to DB.
 
-   Stations from different feeds are one by EVA number, Trafikverket
-   signature, name or distance (< 300 m from any of its platforms, so
-   Heidelberg Hbf's coach stop out front joins it); names compare without
-   words for "station" ("Landskrona St.", "Landskrona station") and with
-   "Central" as "C". DB's EVA number is the one the stop id carries, else
-   DB's station of the same name ("Padborg st" for Transitous's "Padborg
-   St."), not a bus stop of the place ("Padborg St. (togbus)", whose board
-   has no trains). A station goes by the name of the first train stop seen
-   there, and in Sweden by Trafikverket's ("Malmö C"). Nearby stations kept
-   apart get a 5-minute walk between them.
+   Stations from different feeds are one by a board source's id (DB's EVA
+   number, Trafikverket's signature, Rejseplanen's number), name or distance
+   (< 300 m from any of its platforms, so Heidelberg Hbf's coach stop out
+   front joins it); names compare without words for "station" ("Landskrona
+   St.", "Landskrona station") and with "Central" as "C". Each board source
+   says which of the planners' stops are its stations: DB's EVA number is
+   the one the stop id carries, else DB's station of the same name ("Padborg
+   st" for Transitous's "Padborg St."), not a bus stop of the place
+   ("Padborg St. (togbus)", whose board has no trains), for stops in Germany
+   or of no time zone; Rejseplanen's is the number in a Danish stop's id, or
+   its station of the same name near it. A station's board is the first
+   source's that has it: Rejseplanen's for stations DB's number or the stop's
+   id shows Danish (its own numbers don't: its Flensburg St. is DB's
+   Flensburg), else DB's. A station goes by the
+   name of the first train stop seen there, by its board source's where
+   that name doesn't say the place ("Hauptbahnhof"), and in Sweden by
+   Trafikverket's ("Malmö C"). Nearby stations kept apart get a 5-minute
+   walk between them.
 
    Where DB has no data (past days, abroad, no key), copies of a train from
    Transitous and EFA become one by number; EFA's

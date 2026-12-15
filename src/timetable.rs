@@ -3,16 +3,15 @@
 //! Trafikverket's train runs in Sweden where available.
 
 use std::cmp::Reverse;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::marker::PhantomData;
 
-use futures::future::join_all;
+use futures::future::{BoxFuture, join_all};
 use jiff::{RoundMode, SignedDuration, Timestamp, TimestampRound, Unit};
 
 use crate::checked;
-use crate::db::{self, Coverage, Db, Event, Visit};
+use crate::db::{self, Coverage, Event, Visit};
 use crate::motis::{Itinerary, Leg, Motis, Place, Stop};
-use crate::rejseplanen::{self, Rejseplanen};
 use crate::sketch::{self, Sketch};
 use crate::trafikverket::{self, Trafikverket};
 
@@ -36,8 +35,6 @@ const SAME_STATION_METERS: f64 = 300.0;
 /// Walk between nearby stations without a MOTIS footpath: `SAME_STATION_METERS`
 /// at walking pace (1 m/s) is at most this long.
 const NEARBY_WALK: SignedDuration = SignedDuration::from_mins(5);
-/// DB boards cover German stations; elsewhere they are empty.
-const DB_TIME_ZONE: &str = "Europe/Berlin";
 /// A stop of another feed this close to a Trafikverket station is that station.
 const TV_SAME_STATION_METERS: f64 = 600.0;
 /// Stations Trafikverket's runs share (junctions such as Alvesta) whose boards
@@ -346,22 +343,60 @@ fn split_visits(calls: &mut Vec<Call>, copy: &[Call]) {
     }
 }
 
+/// What a source knows a station as: DB's EVA number and name, Trafikverket's
+/// signature and name, Rejseplanen's number and name. Its trains' routes name
+/// the station by `name`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Ident {
+    /// The source, as `BoardSource::name` ("DB").
+    pub source: &'static str,
+    pub id: String,
+    /// The source's name for the station, if it gave one.
+    pub name: Option<String>,
+}
+
+impl Ident {
+    /// The key a station is found by in `Stations`: one id of one source.
+    fn key(&self) -> String {
+        format!("{}:{}", self.source, self.id)
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct Station {
     pub name: String,
-    pub eva: Option<String>,
-    /// Trafikverket's station signature ("G" for Göteborg C).
-    pub tv: Option<String>,
-    /// Name in the board feed's data (DB's, or Trafikverket's in Sweden), as
-    /// used in train routes.
-    pub board_name: Option<String>,
+    /// What the sources know it as, at most one per source: stops two
+    /// sources' ids tell apart are different stations.
+    pub idents: Vec<Ident>,
     pub position: Option<(f64, f64)>,
     /// Where the stops it is known by (its platforms) are, `position` first:
-    /// stops joining by EVA number, signature or name. One joining only by
+    /// stops joining by a source's id or by name. One joining only by
     /// proximity adds none, so the reach doesn't chain along a tram line.
     pub stops: Vec<(f64, f64)>,
     /// Transitous (MOTIS) station id, for asking about trains there.
     pub motis_id: Option<String>,
+}
+
+impl Station {
+    /// Its id at `source`.
+    pub fn id(&self, source: &str) -> Option<&str> {
+        self.idents.iter().find(|i| i.source == source).map(|i| i.id.as_str())
+    }
+
+    /// The names sources give it, as their trains' routes name it.
+    fn source_names(&self) -> impl Iterator<Item = &str> {
+        self.idents.iter().filter_map(|i| i.name.as_deref())
+    }
+
+    /// Whether a train's `route` names it: by a source's name for it or,
+    /// none giving one, by its own.
+    fn named_on(&self, route: &HashSet<String>) -> bool {
+        let mut names = self.source_names().peekable();
+        if names.peek().is_none() {
+            return named_on(route, &self.name);
+        }
+        names.any(|n| named_on(route, n))
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -439,9 +474,7 @@ pub struct Build {
 #[derive(Default, Clone, Copy)]
 struct Sighting<'a> {
     name: &'a str,
-    eva: Option<&'a str>,
-    tv: Option<&'a str>,
-    board_name: Option<&'a str>,
+    idents: &'a [Ident],
     position: Option<(f64, f64)>,
     motis_id: Option<&'a str>,
     /// Seen as a stop of a bus, not a train.
@@ -467,47 +500,47 @@ impl Stations {
         let mut by_key = HashMap::new();
         for (i, s) in list.iter().enumerate() {
             let i = StationIdx(i);
-            by_key.insert(format!("name:{}", db::station_key(&s.name)), i);
-            if let Some(name) = &s.board_name {
+            for name in std::iter::once(s.name.as_str()).chain(s.source_names()) {
                 by_key.insert(format!("name:{}", db::station_key(name)), i);
             }
-            if let Some(eva) = &s.eva {
-                by_key.insert(format!("eva:{eva}"), i);
-            }
-            if let Some(tv) = &s.tv {
-                by_key.insert(format!("tv:{tv}"), i);
+            for ident in &s.idents {
+                by_key.insert(ident.key(), i);
             }
         }
         Self { list, by_key, bus_named: HashSet::new(), near_keys: HashSet::new() }
     }
 
-    /// Station `idx` is Trafikverket's `station`: its trains from there on.
-    fn claim(&mut self, idx: StationIdx, station: &trafikverket::Station) {
+    /// Station `idx` is `ident`'s station at `position`: that source's trains
+    /// from there on.
+    fn claim(&mut self, idx: StationIdx, ident: Ident, position: Option<(f64, f64)>) {
         let Some(st) = self.list.get_mut(idx.0) else { return };
-        st.tv = Some(station.signature.clone());
-        if st.board_name.is_none() {
-            st.board_name = Some(station.name.clone());
+        if let Some(name) = &ident.name {
+            self.by_key.insert(format!("name:{}", db::station_key(name)), idx);
         }
+        self.by_key.insert(ident.key(), idx);
+        st.idents.retain(|i| i.source != ident.source);
+        st.idents.push(ident);
         if st.position.is_none() {
-            st.position = station.position;
-            st.stops.extend(station.position);
+            st.position = position;
+            st.stops.extend(position);
         }
-        self.by_key.insert(format!("tv:{}", station.signature), idx);
-        self.by_key.insert(format!("name:{}", db::station_key(&station.name)), idx);
     }
 
     /// Stations whose name doesn't say where they are ("Hauptbahnhof": a
-    /// local feed's name for Stuttgart Hbf) go by DB's name; not `ends`,
-    /// named as asked for. Names that do ("Mannheim, Hauptbahnhof") stay.
-    fn name_by_db(&mut self, ends: (StationIdx, StationIdx)) {
+    /// local feed's name for Stuttgart Hbf) go by their board source's name
+    /// for them (`board_of`: DB's); not `ends`, named as asked for. Names
+    /// that do ("Mannheim, Hauptbahnhof") stay.
+    fn name_by(&mut self, board_of: impl Fn(&Station) -> Option<&'static str>, ends: (StationIdx, StationIdx)) {
         for (idx, st) in self.list.iter_mut().enumerate() {
             let idx = StationIdx(idx);
-            if idx == ends.0 || idx == ends.1 || st.eva.is_none() {
+            if idx == ends.0 || idx == ends.1 {
                 continue;
             }
-            if let Some(db) = st.board_name.as_ref().filter(|db| !db::same_place(db, &st.name)) {
-                st.name.clone_from(db);
-                self.by_key.insert(format!("name:{}", db::station_key(db)), idx);
+            let Some(source) = board_of(st) else { continue };
+            let known = st.idents.iter().find(|i| i.source == source).and_then(|i| i.name.clone());
+            if let Some(name) = known.filter(|n| !db::same_place(n, &st.name)) {
+                self.by_key.insert(format!("name:{}", db::station_key(&name)), idx);
+                st.name = name;
             }
         }
     }
@@ -523,7 +556,7 @@ impl Stations {
             if idx == ends.0 || idx == ends.1 || self.bus_named.contains(&idx) {
                 continue;
             }
-            let known = match st.tv.as_deref() {
+            let known = match st.id(trafikverket::SOURCE) {
                 Some(sig) => by_sig.get(sig).copied(),
                 None => tv_station(list, st.position, &st.name),
             };
@@ -534,18 +567,16 @@ impl Stations {
         }
     }
 
-    /// One index per physical station, unified by EVA number, Trafikverket
-    /// signature, folded name or proximity. Stations with different EVA
-    /// numbers or signatures stay separate: nearby (S-Bahn vs. long-distance
-    /// station) they get a footpath instead; alike named (two local feeds'
+    /// One index per physical station, unified by a source's id, folded name
+    /// or proximity. Stations a source's ids tell apart (EVA numbers,
+    /// signatures) stay separate: nearby (S-Bahn vs. long-distance station)
+    /// they get a footpath instead; alike named (two local feeds'
     /// "Hauptbahnhof") they are different places.
     fn intern(&mut self, s: Sighting<'_>) -> StationIdx {
         let name_key = format!("name:{}", db::station_key(s.name));
-        let eva_key = s.eva.map(|e| format!("eva:{e}"));
-        let tv_key = s.tv.map(|t| format!("tv:{t}"));
-        let differ = |a: Option<&String>, b: Option<&str>| matches!((a, b), (Some(a), Some(b)) if a != b);
-        let compatible = |st: &Station| !differ(st.eva.as_ref(), s.eva) && !differ(st.tv.as_ref(), s.tv);
-        let by_id = [&eva_key, &tv_key].into_iter().flatten().find_map(|k| Some((k.clone(), *self.by_key.get(k)?)));
+        let id_keys: Vec<String> = s.idents.iter().map(Ident::key).collect();
+        let compatible = |st: &Station| s.idents.iter().all(|i| st.id(i.source).is_none_or(|id| id == i.id));
+        let by_id = id_keys.iter().find_map(|k| Some((k.clone(), *self.by_key.get(k)?)));
         let by_name = || self.by_key.get(&name_key).filter(|&&i| self.list.get(i.0).is_some_and(compatible)).copied();
         let known = by_id.as_ref().map(|&(_, i)| i).or_else(by_name);
         let found = known.or_else(|| {
@@ -553,10 +584,10 @@ impl Stations {
             let near = |st: &Station| st.stops.iter().any(|&p| meters(p, here) <= SAME_STATION_METERS);
             self.list.iter().position(|st| compatible(st) && near(st)).map(StationIdx)
         });
-        // A platform: a stop known by EVA number, signature or a name of its
-        // own, near the platforms known (a bus stop named like the station
-        // 1 km off, which `build` gives the station's EVA number by its name,
-        // is the station but no platform), or a new station's first stop.
+        // A platform: a stop known by a source's id or a name of its own,
+        // near the platforms known (a bus stop named like the station 1 km
+        // off, which `build` gives the station's EVA number by its name, is
+        // the station but no platform), or a new station's first stop.
         let near_platforms = |idx: StationIdx| {
             let stops = self.list.get(idx.0).map(|st| st.stops.as_slice()).unwrap_or_default();
             stops.is_empty()
@@ -567,7 +598,7 @@ impl Stations {
             (Some((key, idx)), ..) => !self.near_keys.contains(&key) && near_platforms(idx),
             (None, Some(idx), _) => !self.near_keys.contains(&name_key) && near_platforms(idx),
             (None, None, Some(_)) => {
-                for key in [Some(&name_key), eva_key.as_ref(), tv_key.as_ref()].into_iter().flatten() {
+                for key in std::iter::once(&name_key).chain(&id_keys) {
                     if !self.by_key.contains_key(key) {
                         self.near_keys.insert(key.clone());
                     }
@@ -586,9 +617,7 @@ impl Stations {
             }
             self.list.push(Station {
                 name: s.name.to_owned(),
-                eva: None,
-                tv: None,
-                board_name: None,
+                idents: Vec::new(),
                 position: None,
                 stops: Vec::new(),
                 motis_id: None,
@@ -596,19 +625,15 @@ impl Stations {
             StationIdx(self.list.len().saturating_sub(1))
         });
         self.by_key.insert(name_key, idx);
-        for k in [eva_key, tv_key].into_iter().flatten() {
+        for k in id_keys {
             self.by_key.insert(k, idx);
         }
         // `idx` came from the list itself, so the station is always there.
         let Some(station) = self.list.get_mut(idx.0) else { return idx };
-        if station.eva.is_none() {
-            station.eva = s.eva.map(str::to_owned);
-        }
-        if station.tv.is_none() {
-            station.tv = s.tv.map(str::to_owned);
-        }
-        if station.board_name.is_none() {
-            station.board_name = s.board_name.map(str::to_owned);
+        for ident in s.idents {
+            if station.id(ident.source).is_none() {
+                station.idents.push(ident.clone());
+            }
         }
         if station.position.is_none() {
             station.position = s.position;
@@ -623,23 +648,15 @@ impl Stations {
     }
 }
 
-/// A MOTIS station, with its DB identity if known.
+/// A planner's station, with what the sources identified it as (`identify`).
 fn sighting<'a>(
-    resolved: &'a HashMap<String, db::Station>,
+    identified: &'a HashMap<String, Vec<Ident>>,
     name: &'a str,
     position: Option<(f64, f64)>,
     motis_id: Option<&'a str>,
 ) -> Sighting<'a> {
-    let db = resolved.get(name);
-    Sighting {
-        name,
-        eva: db.map(|s| s.eva.as_str()),
-        tv: None,
-        board_name: db.map(|s| s.name.as_str()),
-        position,
-        motis_id,
-        bus: false,
-    }
+    let idents = identified.get(name).map_or(&[][..], Vec::as_slice);
+    Sighting { name, idents, position, motis_id, bus: false }
 }
 
 /// Great-circle distance between (lat, lon) pairs.
@@ -663,35 +680,43 @@ pub async fn build(
     destination: &Stop,
     all_stops: bool,
 ) -> Build {
-    let Boarders { db, rejseplanen } = boarders;
     let mut warnings = Vec::new();
 
-    let mut resolved: HashMap<String, db::Station> = HashMap::new();
-    if let Some(db) = db {
-        let places = db_places(itineraries, origin, destination);
-        let lookups = places.iter().map(|(name, (id, at))| async move { (*name, db.resolve(name, *id, *at).await) });
-        for (name, result) in join_all(lookups).await {
-            match result {
-                Ok(Some(station)) => {
-                    resolved.insert(name.to_owned(), station);
-                }
-                Ok(None) => {}
-                Err(e) => warnings.push(format!("DB station lookup for {name}: {e:#}")),
+    let places = places(itineraries, origin, destination);
+    let boarders = &boarders;
+    let lookups = places.into_iter().map(|place| async move { (place.name, boarders.identify(place).await) });
+    // One name's places (one per time zone, `places`) are one station's:
+    // each source's first ident for it counts. A source lacking a stop is
+    // said only for the corridor's stations, whose boards are asked for, not
+    // for each stop a train passes (below); a lookup failing always is.
+    let mut identified: HashMap<String, Vec<Ident>> = HashMap::new();
+    let mut said_of: HashMap<&str, Said> = HashMap::new();
+    for (name, (idents, said)) in join_all(lookups).await {
+        warnings.extend(said.failed);
+        let of = said_of.entry(name).or_default();
+        of.missing.extend(said.missing);
+        of.later.extend(said.later);
+        let known = identified.entry(name.to_owned()).or_default();
+        for ident in idents {
+            if known.iter().all(|k| k.source != ident.source) {
+                known.push(ident);
             }
         }
     }
+    identified.retain(|_, idents| !idents.is_empty());
 
     let mut stations = Stations::default();
-    let origin_idx = stations.intern(sighting(&resolved, &origin.name, origin.position, Some(&origin.id)));
+    let origin_idx = stations.intern(sighting(&identified, &origin.name, origin.position, Some(&origin.id)));
     let destination_idx =
-        stations.intern(sighting(&resolved, &destination.name, destination.position, Some(&destination.id)));
-    let mut rough = from_motis(itineraries, &resolved, &mut stations, (origin_idx, destination_idx), all_stops);
+        stations.intern(sighting(&identified, &destination.name, destination.position, Some(&destination.id)));
+    let mut rough = from_motis(itineraries, &identified, &mut stations, (origin_idx, destination_idx), all_stops);
+    corridor_idents(boarders, &mut stations, &rough.corridor, said_of, &mut warnings).await;
 
     let mut discovered = Vec::new();
-    let mut boards = if db.is_some() || rejseplanen.is_some() {
-        fetch_boards(motis, boarders, &mut stations, &rough.corridor, &mut discovered, &mut warnings).await
-    } else {
+    let mut boards = if boarders.sources.is_empty() {
         Boards::new()
+    } else {
+        fetch_boards(motis, boarders, &mut stations, &rough.corridor, &mut discovered, &mut warnings).await
     };
     let mut sweden_from_transitous = false;
     let swedish = match tv {
@@ -701,7 +726,7 @@ pub async fn build(
             for (idx, coverage) in found.coverage {
                 boards.entry(idx).or_insert((Vec::new(), coverage));
             }
-            add_departures(&mut rough, &found.departures, &resolved, &mut stations);
+            add_departures(&mut rough, &found.departures, &identified, &mut stations);
             sweden_from_transitous = found.from_transitous;
             // The list is fetched (and kept) by now, if there is one; where
             // `swedish` needs it, a failure is already a warning, so here
@@ -716,17 +741,16 @@ pub async fn build(
     };
     // Every leg is in: the planners' and Transitous's departures in Sweden.
     join_legs(&mut rough.trips);
-    stations.name_by_db((origin_idx, destination_idx));
+    let board_of = |s: &Station| boarders.source(s, 0).and_then(|b| boarders.sources.get(b.at)).map(|b| b.name());
+    stations.name_by(board_of, (origin_idx, destination_idx));
     let from_trafikverket = !swedish.is_empty() && !sweden_from_transitous;
-    // Without DB or Trafikverket every train comes from the planners, and two
-    // of them sharing times at stations are as often different runs (a split
+    // Without boards that settle which copies are one train (DB's,
+    // Trafikverket's) every train comes from the planners, and two of them
+    // sharing times at stations are as often different runs (a split
     // train's halves, a trunk's lines, a line's runs passing) as copies: they
     // are matched by train number only, and merged only where nothing is lost.
-    // So with DB asked where no board came (`Db::boarded`): OpenBoards or
-    // Timetables refusing the credentials, no train station on the way
-    // (hunter's reviews of PR #177). Rejseplanen, asked without a key,
-    // doesn't change that for trains it has no board of (`merge`).
-    let planners_only = db.is_none_or(|db| !db.boarded()) && tv.is_none();
+    // So with no board come that settles them (`BoardSource::settles_copies`).
+    let planners_only = !boarders.sources.iter().any(|s| s.settles_copies()) && tv.is_none();
     let trips = merge(&stations.list, &boards, rough.trips, swedish, planners_only);
 
     Build {
@@ -745,26 +769,84 @@ pub async fn build(
     }
 }
 
-/// A stop's id and position, as MOTIS gives them.
-type PlaceOf<'a> = (Option<&'a str>, Option<(f64, f64)>);
-
-/// Every German rail station MOTIS mentions (no time zone or DB's), by name
-/// with its stop id and position: these are looked up as DB stations.
-fn db_places<'a>(
-    itineraries: &'a [Itinerary],
-    origin: &'a Stop,
-    destination: &'a Stop,
-) -> HashMap<&'a str, PlaceOf<'a>> {
-    let mut places: HashMap<&str, PlaceOf<'_>> = HashMap::new();
-    places.insert(&origin.name, (Some(&origin.id), origin.position));
-    places.insert(&destination.name, (Some(&destination.id), destination.position));
-    for leg in itineraries.iter().flat_map(|i| &i.legs).filter(|l| l.class().is_some()) {
-        for p in leg_places(leg) {
-            if p.tz.as_deref().is_none_or(|tz| tz == DB_TIME_ZONE) {
-                places.insert(&p.name, (p.stop_id.as_deref(), p.lat.zip(p.lon)));
+/// What the sources lack of the corridor's stations, whose boards are asked
+/// for, as `said_of` each name; and those stations looked up by the sources
+/// that wait for a station's board to be asked for (`Identified::Later`).
+async fn corridor_idents(
+    boarders: &Boarders<'_>,
+    stations: &mut Stations,
+    corridor: &HashMap<StationIdx, (Timestamp, Timestamp)>,
+    said_of: HashMap<&str, Said>,
+    warnings: &mut Vec<String>,
+) {
+    let mut said_of: Vec<(&str, Said)> = said_of.into_iter().collect();
+    said_of.sort_unstable_by_key(|(name, _)| *name);
+    // Each station once, by its first name, with the sources waiting.
+    let mut later: BTreeMap<StationIdx, (&str, Vec<&'static str>)> = BTreeMap::new();
+    for (name, said) in said_of {
+        let Some(&idx) = stations.by_key.get(&format!("name:{}", db::station_key(name))) else { continue };
+        if !corridor.contains_key(&idx) {
+            continue;
+        }
+        warnings.extend(said.missing.into_iter().map(|(_, w)| w));
+        later.entry(idx).or_insert((name, Vec::new())).1.extend(said.later);
+    }
+    let asks =
+        later.iter().filter(|(_, (_, sources))| !sources.is_empty()).filter_map(|(&idx, &(name, ref sources))| {
+            let station = stations.list.get(idx.0)?;
+            let asked = Boarders {
+                sources: boarders.sources.iter().copied().filter(|s| sources.contains(&s.name())).collect(),
+            };
+            Some(async move {
+                let spot = Spot {
+                    station_id: station.motis_id.as_deref(),
+                    position: station.position,
+                    idents: &station.idents,
+                    ..Spot::named(name)
+                };
+                (idx, asked.identify(spot).await)
+            })
+        });
+    for (idx, (idents, said)) in join_all(asks).await {
+        warnings.extend(said.missing.into_iter().map(|(_, w)| w).chain(said.failed));
+        for ident in idents {
+            if stations.list.get(idx.0).is_some_and(|s| s.id(ident.source).is_none()) {
+                stations.claim(idx, ident, None);
             }
         }
     }
+}
+
+/// Every rail stop a planner mentions, by name, once per time zone its legs
+/// give it (Transitous gives a stop its feed's: a German station named by a
+/// foreign feed's leg too keeps the mention in Berlin's, which DB is asked
+/// about), and the ends, as asked for, in place of the legs' stops of their
+/// names (København H stays an end DB is asked about; Fulda, the origin and
+/// an ICE's first stop, is looked up once, hunter on #180): for the sources
+/// to identify.
+fn places<'a>(itineraries: &'a [Itinerary], origin: &'a Stop, destination: &'a Stop) -> Vec<Spot<'a>> {
+    let mut places: HashMap<(&str, Option<&str>), Spot<'_>> = HashMap::new();
+    for leg in itineraries.iter().flat_map(|i| &i.legs).filter(|l| l.class().is_some()) {
+        for p in leg_places(leg) {
+            let place = Spot {
+                stop_id: p.stop_id.as_deref(),
+                station_id: p.station_id(),
+                position: p.lat.zip(p.lon),
+                tz: p.tz.as_deref(),
+                board: false,
+                ..Spot::named(&p.name)
+            };
+            places.insert((&p.name, place.tz), place);
+        }
+    }
+    for end in [origin, destination] {
+        let id = Some(end.id.as_str());
+        let place = Spot { stop_id: id, station_id: id, position: end.position, ..Spot::named(&end.name) };
+        places.retain(|(name, _), _| *name != end.name);
+        places.insert((&end.name, None), place);
+    }
+    let mut places: Vec<Spot<'_>> = places.into_values().collect();
+    places.sort_by_key(|p| (p.name, p.tz));
     places
 }
 
@@ -795,7 +877,7 @@ fn add_walk(
 /// (origin, destination) station indices.
 fn from_motis(
     itineraries: &[Itinerary],
-    resolved: &HashMap<String, db::Station>,
+    resolved: &HashMap<String, Vec<Ident>>,
     stations: &mut Stations,
     ends: (StationIdx, StationIdx),
     all_stops: bool,
@@ -865,7 +947,7 @@ fn from_motis(
 fn add_departures(
     rough: &mut Rough,
     departures: &[Leg],
-    resolved: &HashMap<String, db::Station>,
+    resolved: &HashMap<String, Vec<Ident>>,
     stations: &mut Stations,
 ) {
     for leg in departures {
@@ -1088,7 +1170,7 @@ fn leg_places(leg: &Leg) -> Vec<&Place> {
 /// no-pickup at the first doesn't bar boarding where another answer boards at
 /// the second. A station only boarded before it may be left (no recorded
 /// answer has one) keeps the first stop's times.
-fn leg_calls(leg: &Leg, resolved: &HashMap<String, db::Station>, stations: &mut Stations) -> Vec<Call> {
+fn leg_calls(leg: &Leg, resolved: &HashMap<String, Vec<Ident>>, stations: &mut Stations) -> Vec<Call> {
     let places = leg_places(leg);
     let last = places.len().saturating_sub(1);
     // Ids of rail stops only: departures at a bus stop named "Berlin Hbf" lack the trains.
@@ -1238,53 +1320,178 @@ fn hours(lo: Timestamp, hi: Timestamp) -> Vec<Timestamp> {
     out
 }
 
-/// The board services asked, each `None` when off.
-#[derive(Clone, Copy, Default)]
-pub struct Boarders<'a> {
-    pub db: Option<&'a Db>,
-    pub rejseplanen: Option<&'a Rejseplanen>,
+/// A stop as a planner gives it, or a name on a board's train's route (only
+/// the name), for the sources to identify (`BoardSource::identify`).
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Spot<'a> {
+    pub name: &'a str,
+    /// The planner's id for the stop.
+    pub stop_id: Option<&'a str>,
+    /// The planner's id for the stop's station.
+    pub station_id: Option<&'a str>,
+    pub position: Option<(f64, f64)>,
+    /// The planner's time zone for the stop, if it gives one.
+    pub tz: Option<&'a str>,
+    /// What other sources identified it as.
+    pub idents: &'a [Ident],
+    /// Whether its board is asked for (a corridor's station, one on a
+    /// board's train's route): worth a request to find it, unlike each stop
+    /// a train passes.
+    pub board: bool,
 }
 
-/// Where a station's board comes from, with the service asked for it.
-enum Source<'a> {
-    /// DB, by EVA number.
-    Db(&'a Db, String),
-    /// Rejseplanen, by its station number: Danish stations, all of whose
-    /// trains it has, where DB has only its own.
-    Rejseplanen(&'a Rejseplanen, String),
-}
+impl<'a> Spot<'a> {
+    /// A station known only by `name`, whose board is asked for, as a train's
+    /// route names it.
+    pub fn named(name: &'a str) -> Self {
+        Self { name, board: true, ..Self::default() }
+    }
 
-impl<'a> Boarders<'a> {
-    /// Where `station`'s board comes from: Rejseplanen for a Danish station,
-    /// by the number in its Transitous id or, under another feed's id
-    /// (DELFI's "de-DELFI_000008601318", DB's number for Kolding st), found
-    /// by name near it; else DB, by EVA number. Also a warning if the lookup
-    /// failed: DB's board then, if any.
-    async fn source(self, station: &Station) -> (Option<Source<'a>>, Option<String>) {
-        let db = || Some(Source::Db(self.db?, station.eva.clone()?));
-        let Some(rp) = self.rejseplanen else { return (db(), None) };
-        let stop_id = station.motis_id.as_deref();
-        if let Some(id) = stop_id.and_then(rejseplanen::station_id) {
-            return (Some(Source::Rejseplanen(rp, id)), None);
-        }
-        if !rejseplanen::danish(station.eva.as_deref(), stop_id) {
-            return (db(), None);
-        }
-        match rp.station(&station.name, station.position).await {
-            Ok(Some(id)) => (Some(Source::Rejseplanen(rp, id)), None),
-            Ok(None) => (db(), Some(format!("Rejseplanen has no rail station {} there", station.name))),
-            Err(e) => (db(), Some(format!("Rejseplanen station lookup for {}: {e:#}", station.name))),
-        }
+    /// Whether only its name is known: a name on a route, which could be
+    /// any source's station.
+    pub const fn name_only(&self) -> bool {
+        self.stop_id.is_none() && self.station_id.is_none() && self.position.is_none() && self.idents.is_empty()
     }
 }
 
+/// What a source makes of a place (`BoardSource::identify`).
+#[derive(Debug, PartialEq, Eq)]
+pub enum Identified {
+    /// Not one of its stations.
+    Not,
+    /// One of its stations.
+    Found(Ident),
+    /// One of its stations as far as it can tell, but not found among them:
+    /// this warning.
+    Missing(String),
+    /// Its lookup failed: this warning. Whether the place is one of its
+    /// stations is unknown.
+    Failed(String),
+    /// Perhaps one of its stations, but finding out takes a request, worth
+    /// making only where the station's board is asked for (`Spot::board`).
+    Later,
+}
+
+/// A service listing stations' trains by the hour (DB, Rejseplanen): which
+/// stations it has, and their boards. Its trains join other sources' by
+/// `Visit::trip`, "number@start"; its trains' routes name stations as its
+/// `Ident::name`s do.
+pub trait BoardSource: Sync {
+    /// Its name: its `Ident`s' source, and as warnings call it ("DB board
+    /// 8000105: …").
+    fn name(&self) -> &'static str;
+    /// Whether its boards, asked, settle which of the planners' trains are
+    /// copies of one train, so `merge` matches them by shared times, not
+    /// only by number (`planners_only`): DB's do, all of Germany's trains.
+    /// Rejseplanen's, asked without a key and only in Denmark, don't: a
+    /// German search merges as without it.
+    fn settles_copies(&self) -> bool;
+    /// Which of its stations `place` is, if any.
+    fn identify<'a>(&'a self, place: Spot<'a>) -> BoxFuture<'a, Identified>;
+    /// Its id for `station` if it has the station's board: one listing all of
+    /// the station's trains of the classes it covers. Every station it knows,
+    /// unless it lists only some operators' trains there.
+    fn board_id<'a>(&self, station: &'a Station) -> Option<&'a str> {
+        station.id(self.name())
+    }
+    /// Trains at its station `id` during `hours`, and which product classes
+    /// the board covers per hour: all of a covered hour's trains of a class
+    /// are on it. `seen` gets each hour's trains as its board comes.
+    fn board<'a>(
+        &'a self,
+        id: &'a str,
+        hours: &'a [Timestamp],
+        seen: &'a (dyn Fn(Timestamp, &[Visit]) + Sync),
+    ) -> BoxFuture<'a, anyhow::Result<(Vec<Visit>, Coverage)>>;
+    /// The warning when its board of `id` fails with `e`; one alike for every
+    /// station is said once.
+    fn failure(&self, id: &str, e: &anyhow::Error) -> String {
+        format!("{} board {id}: {e:#}", self.name())
+    }
+}
+
+/// The board sources asked, by precedence: a station's board is that of the
+/// first that knows it, or the next's if that board fails.
+#[derive(Default)]
+pub struct Boarders<'a> {
+    sources: Vec<&'a dyn BoardSource>,
+}
+
+impl<'a> Boarders<'a> {
+    /// `source`, if asked, after those so far.
+    #[must_use]
+    pub fn then<S: BoardSource>(mut self, source: Option<&'a S>) -> Self {
+        if let Some(source) = source {
+            self.sources.push(source);
+        }
+        self
+    }
+
+    /// What the sources identify `place` as, by precedence, and what they
+    /// said: that they lack it, that they failed to look, that they would
+    /// look only where its board is asked for. A source finding nothing is
+    /// asked again with what the others found, if they found anything (DB's
+    /// EVA number shows a station Danish): at most once per source, as each
+    /// round but the last finds one more.
+    async fn identify(&self, place: Spot<'_>) -> (Vec<Ident>, Said) {
+        let mut idents = place.idents.to_vec();
+        let mut said = Said::default();
+        let mut asking: Vec<&dyn BoardSource> =
+            self.sources.iter().copied().filter(|s| idents.iter().all(|i| i.source != s.name())).collect();
+        for _ in 0..self.sources.len() {
+            let known = idents.len();
+            let mut again = Vec::new();
+            for source in asking {
+                match source.identify(Spot { idents: &idents, ..place }).await {
+                    Identified::Not => again.push(source),
+                    Identified::Later => {
+                        said.later.push(source.name());
+                        again.push(source);
+                    }
+                    Identified::Found(ident) => idents.push(ident),
+                    Identified::Missing(warning) => said.missing.push((source.name(), warning)),
+                    Identified::Failed(warning) => {
+                        said.failed.push(warning);
+                        said.failed_by.push(source.name());
+                    }
+                }
+            }
+            if idents.len() == known {
+                break;
+            }
+            asking = again;
+        }
+        (idents, said)
+    }
+
+    /// Where `station`'s board comes from, of the sources from the `from`th
+    /// on: the first that has it (`BoardSource::board_id`).
+    fn source(&self, station: &Station, from: usize) -> Option<Source> {
+        self.sources
+            .iter()
+            .enumerate()
+            .skip(from)
+            .find_map(|(at, s)| Some(Source { at, id: s.board_id(station)?.to_owned() }))
+    }
+}
+
+/// Where a station's board comes from: the source `at` in `Boarders`, by
+/// its `id` for the station.
+struct Source {
+    at: usize,
+    id: String,
+}
+
 /// The boards of `wanted` (station index, source, hours); each hour is drawn
-/// as its board comes, at the station in `stations`.
+/// as its board comes, at the station in `stations`. A board failing, the
+/// next source knowing the station gives it: DB's own trains at least, where
+/// Rejseplanen's fails. Into `by`: each board's source.
 async fn load_boards(
-    boarders: Boarders<'_>,
+    boarders: &Boarders<'_>,
     stations: &[Station],
-    wanted: Vec<(StationIdx, Source<'_>, Vec<Timestamp>)>,
+    wanted: Vec<(StationIdx, Source, Vec<Timestamp>)>,
     sketch: &Sketch,
+    by: &mut HashMap<StationIdx, usize>,
     warnings: &mut Vec<String>,
 ) -> Boards {
     let fetches = wanted.into_iter().map(|(idx, source, hours)| async move {
@@ -1294,99 +1501,67 @@ async fn load_boards(
             }
         };
         let mut said = Vec::new();
-        let db_board = async |db: &Db, eva: &str| {
-            db.visits(eva, &hours, &seen).await.map_err(|e| {
-                if e.downcast_ref::<db::OpenBoardsRefused>().is_some() {
-                    OPENBOARDS_REFUSED.to_owned()
-                } else {
-                    format!("DB board {eva}: {e:#}")
-                }
-            })
-        };
-        let result = match source {
-            Source::Db(db, eva) => db_board(db, &eva).await,
-            Source::Rejseplanen(rp, id) => match rp.visits(&id, &hours, &seen).await {
-                Ok(board) => Ok(board),
-                // DB's board then, if DB knows the station: its own trains at least.
-                Err(e) => {
-                    let failed = format!("Rejseplanen board {id}: {e:#}");
-                    match boarders.db.zip(stations.get(idx.0).and_then(|s| s.eva.as_deref())) {
-                        Some((db, eva)) => {
-                            said.push(failed);
-                            db_board(db, eva).await
-                        }
-                        None => Err(failed),
-                    }
-                }
-            },
-        };
-        (idx, result, said)
+        let mut next = Some(source);
+        while let Some(Source { at, id }) = next.take() {
+            let Some(source) = boarders.sources.get(at) else { break };
+            match source.board(&id, &hours, &seen).await {
+                Ok(board) => return (idx, Some((board, at)), said),
+                Err(e) => said.push(source.failure(&id, &e)),
+            }
+            next = stations.get(idx.0).and_then(|s| boarders.source(s, at.saturating_add(1)));
+        }
+        (idx, None, said)
     });
     let mut boards = Boards::new();
-    for (idx, result, said) in join_all(fetches).await {
-        warnings.extend(said);
-        match result {
-            Ok(board) => {
-                boards.insert(idx, board);
+    for (idx, board, said) in join_all(fetches).await {
+        for warning in said {
+            if !warnings.contains(&warning) {
+                warnings.push(warning);
             }
-            // Said once, not for each German station.
-            Err(warning) if !warnings.contains(&warning) => warnings.push(warning),
-            Err(_) => {}
+        }
+        if let Some((board, at)) = board {
+            boards.insert(idx, board);
+            by.insert(idx, at);
         }
     }
     boards
 }
 
-/// The warning when DB's OpenBoards refuses the credentials: German stations
-/// then have no DB boards (`db::Db::visits`).
-const OPENBOARDS_REFUSED: &str = "DB OpenBoards refused the credentials (is the application subscribed to it?): \
-    German stations get no DB boards, so there are no DB live times or cancellations there, and trains only DB \
-    lists are missing";
-
-/// Boards for corridor stations, plus stations where DB long-distance trains
+/// Boards for corridor stations, plus stations where long-distance trains
 /// call before reaching the next corridor station (e.g. Frankfurt Süd when
-/// MOTIS routes the train via Frankfurt Hbf).
+/// MOTIS routes the train via Frankfurt Hbf), as their routes name them.
 async fn fetch_boards(
     motis: &Motis,
-    boarders: Boarders<'_>,
+    boarders: &Boarders<'_>,
     stations: &mut Stations,
     corridor: &HashMap<StationIdx, (Timestamp, Timestamp)>,
     discovered: &mut Vec<String>,
     warnings: &mut Vec<String>,
 ) -> Boards {
-    let lookups = corridor.iter().filter_map(|(&idx, &(lo, hi))| {
-        let station = stations.list.get(idx.0)?;
-        Some(async move { (idx, boarders.source(station).await, hours(lo, hi)) })
-    });
-    let mut wanted = Vec::new();
-    for (idx, (source, warning), hours) in join_all(lookups).await {
-        warnings.extend(warning);
-        wanted.extend(source.map(|source| (idx, source, hours)));
-    }
-    // Stations along DB's routes are found by DB's names for them; along
-    // Rejseplanen's by its names, which DB may not know ("Rødekro St."):
-    // those are no stations to warn about.
-    let from_db: HashSet<StationIdx> =
-        wanted.iter().filter(|(_, source, _)| matches!(source, Source::Db(..))).map(|(idx, _, _)| *idx).collect();
-    let mut boards = load_boards(boarders, &stations.list, wanted, motis.sketch(), warnings).await;
-    let Some(db) = boarders.db else { return boards };
+    let wanted = corridor
+        .iter()
+        .filter_map(|(&idx, &(lo, hi))| Some((idx, boarders.source(stations.list.get(idx.0)?, 0)?, hours(lo, hi))))
+        .collect();
+    let mut by = HashMap::new();
+    let mut boards = load_boards(boarders, &stations.list, wanted, motis.sketch(), &mut by, warnings).await;
 
-    // A corridor station under DB's name or, on Rejseplanen's routes, its own
+    // A boarded station under any source's name for it, or its own
     // (Transitous names Danish stations as Rejseplanen does).
-    let by_db_name: HashMap<String, StationIdx> = boards
+    let by_name: HashMap<&str, StationIdx> = boards
         .keys()
         .filter_map(|&idx| stations.list.get(idx.0).map(|s| (s, idx)))
-        .flat_map(|(s, idx)| s.board_name.iter().chain([&s.name]).map(move |n| (n.clone(), idx)))
+        .flat_map(|(s, idx)| s.source_names().chain([s.name.as_str()]).map(move |n| (n, idx)))
         .collect();
-    let mut between: HashMap<String, (usize, Timestamp, Timestamp, bool)> = HashMap::new();
+    // A route's names are its source's: (source, name).
+    let mut between: HashMap<(usize, String), (usize, Timestamp, Timestamp)> = HashMap::new();
     for (idx, (visits, _)) in &boards {
-        let db_named = from_db.contains(idx);
+        let Some(&at) = by.get(idx) else { continue };
         for visit in visits.iter().filter(|v| v.class == Some(ProductClass::LongDistance)) {
             let Some(departure) = &visit.departure else { continue };
             let Some(t_from) = departure.planned else { continue };
             let path = departure.path();
             let Some((next, next_idx)) =
-                path.iter().enumerate().find_map(|(i, name)| Some((i, *by_db_name.get(name)?)))
+                path.iter().enumerate().find_map(|(i, name)| Some((i, *by_name.get(name.as_str())?)))
             else {
                 continue;
             };
@@ -1397,8 +1572,8 @@ async fn fetch_boards(
                 // Only a range to fetch boards for; past representable time it is open-ended.
                 .unwrap_or_else(|| checked::later_or_max(t_from, SignedDuration::from_hours(1)));
             for name in path.iter().take(next) {
-                let entry = between.entry(name.clone()).or_insert((0, t_from, t_to, false));
-                *entry = (entry.0.saturating_add(1), entry.1.min(t_from), entry.2.max(t_to), entry.3 || db_named);
+                let entry = between.entry((at, name.clone())).or_insert((0, t_from, t_to));
+                *entry = (entry.0.saturating_add(1), entry.1.min(t_from), entry.2.max(t_to));
             }
         }
     }
@@ -1406,61 +1581,92 @@ async fn fetch_boards(
     between.sort_by(|a, b| b.1.0.cmp(&a.1.0).then(a.0.cmp(&b.0)));
     between.truncate(MAX_DISCOVERED);
 
-    // DB station plus position and id from MOTIS, so feeds naming it differently
-    // unify, and trains there can be looked up. A stop MOTIS lacks is no error;
-    // failing to ask is, as the station then has no position or id.
-    let lookups = between.iter().map(|(name, _)| async move {
-        let station = db.resolve(name, None, None).await;
+    // Each name's station (`route_station`) at the stop MOTIS has under it,
+    // so feeds naming it differently unify, and trains there can be looked
+    // up; discovered if a source has its board. A stop MOTIS lacks is no
+    // error; failing to ask is, as the station then has no position or id.
+    let lookups = between.iter().map(|((at, name), _)| async move {
         let stop = motis.find_stop(name).await.map(|(stop, _)| stop.filter(|s| db::same_place(&s.name, name)));
-        (station, stop)
+        let at_stop = stop.as_ref().ok().and_then(Option::as_ref);
+        (route_station(boarders, *at, name, at_stop).await, stop)
     });
-    let mut wanted = Vec::new();
-    for ((name, (_, lo, hi, db_named)), (result, stop)) in between.iter().zip(join_all(lookups).await) {
+    // Per station: its first name, the span of all its names' mentions (a
+    // station named on DB's and Rejseplanen's routes alike, as Schleswig)
+    // and what the routes' sources said of them; its source once all its
+    // names have added their idents (DB's "Tinglev" and Rejseplanen's
+    // "Tinglev St.", hunter on #180).
+    let mut found: Vec<(StationIdx, &str, Timestamp, Timestamp, Vec<Lacking>)> = Vec::new();
+    for (((at, name), (_, lo, hi)), ((idents, said), stop)) in between.iter().zip(join_all(lookups).await) {
         let stop = stop.unwrap_or_else(|e| {
             warnings.push(format!("MOTIS stop lookup for {name}: {e:#}"));
             None
         });
-        match result {
-            Ok(Some(station)) => {
-                let idx = stations.intern(Sighting {
-                    name: &station.name,
-                    eva: Some(&station.eva),
-                    tv: None,
-                    board_name: Some(&station.name),
-                    position: stop.as_ref().and_then(|s| s.position),
-                    motis_id: stop.as_ref().map(|s| s.id.as_str()),
-                    bus: false,
-                });
-                let (source, warning) = match stations.list.get(idx.0) {
-                    Some(s) => boarders.source(s).await,
-                    None => (None, None),
-                };
-                warnings.extend(warning);
-                if let Some(source) = source.filter(|_| !boards.contains_key(&idx)) {
-                    discovered.push(station.name.clone());
-                    wanted.push((idx, source, hours(*lo, *hi)));
-                }
-            }
-            Ok(None) if !db_named => {}
-            Ok(None) => warnings.push(format!("DB has no station named {name}")),
-            Err(e) => warnings.push(format!("DB station lookup for {name}: {e:#}")),
+        warnings.extend(said.failed);
+        if idents.is_empty() {
+            warnings.extend(said.missing.into_iter().map(|(_, w)| w));
+            continue;
+        }
+        let named = idents.iter().find_map(|i| i.name.as_deref()).unwrap_or(name);
+        let idx = stations.intern(Sighting {
+            name: named,
+            idents: &idents,
+            position: stop.as_ref().and_then(|s| s.position),
+            motis_id: stop.as_ref().map(|s| s.id.as_str()),
+            bus: false,
+        });
+        // The route's source lacking its own name is worth saying only if no
+        // board is found for it (Schleswig on Rejseplanen's routes, DB's).
+        let own = boarders.sources.get(*at).map(|s| s.name());
+        let said = said.missing.into_iter().map(|(by, w)| (if Some(by) == own { "" } else { by }, w));
+        if let Some((_, _, from, until, missing)) = found.iter_mut().find(|(i, ..)| *i == idx) {
+            (*from, *until) = ((*from).min(*lo), (*until).max(*hi));
+            missing.extend(said);
+        } else {
+            found.push((idx, name, *lo, *hi, said.collect()));
         }
     }
-    boards.extend(load_boards(boarders, &stations.list, wanted, motis.sketch(), warnings).await);
-    one_board_per_stop(&mut boards, &stations.list);
+    let mut wanted = Vec::new();
+    for (idx, name, lo, hi, missing) in found {
+        // What the routes' sources said they lack, of a station no board is
+        // found for, and the other sources' of one whose board falls to a
+        // source after them (Rejseplanen has no rail station of a Danish one
+        // DB found; but its "Tinglev St." gives DB's "Tinglev" its number and
+        // board, and DB lacking Rejseplanen's names says nothing then). A
+        // route's own source's is tagged "".
+        let source = stations.list.get(idx.0).and_then(|s| boarders.source(s, 0));
+        let before =
+            |by: &str| source.as_ref().is_none_or(|s| boarders.sources.iter().take(s.at).any(|b| b.name() == by));
+        warnings.extend(missing.into_iter().filter(|(by, _)| before(by)).map(|(_, w)| w));
+        let Some(source) = source else { continue };
+        if !boards.contains_key(&idx) {
+            let named = stations.list.get(idx.0).map_or(name, |s| s.name.as_str());
+            discovered.push(named.to_owned());
+            wanted.push((idx, source, hours(lo, hi)));
+        }
+    }
+    boards.extend(load_boards(boarders, &stations.list, wanted, motis.sketch(), &mut by, warnings).await);
+    one_board_per_stop(&mut boards, &stations.list, |i| {
+        by.get(&i).and_then(|&at| boarders.sources.get(at)).map(|s| s.name())
+    });
     boards
 }
 
-/// Each DB station's trains on one board. OpenBoards' boards are of an
-/// interchange area, so two of its stations boarded (Köln Messe/Deutz and
-/// "Köln Messe/Deutz Gl.11-12", which ICE paths name) would each list the
-/// other's trains, calling at both at once. A train goes on the board of the
-/// station it calls at if that lists it, else on the first board listing it:
-/// the boards of an area may cover different hours. A board keeps covering
-/// only the classes it still lists.
-fn one_board_per_stop(boards: &mut Boards, stations: &[Station]) {
+/// Each station's trains on one board. A board may list the trains of other
+/// stations too, naming the stop by its source's id (`Visit::stop`):
+/// OpenBoards' boards are of an interchange area, so two of its stations
+/// boarded (Köln Messe/Deutz and "Köln Messe/Deutz Gl.11-12", which ICE paths
+/// name) would each list the other's trains, calling at both at once. A
+/// train goes on the board of the station it calls at if that lists it, else
+/// on the first board listing it: the boards of an area may cover different
+/// hours. A board keeps covering only the classes it still lists. `source_of`
+/// gives each board's source.
+fn one_board_per_stop(
+    boards: &mut Boards,
+    stations: &[Station],
+    source_of: impl Fn(StationIdx) -> Option<&'static str>,
+) {
     let boarded: HashMap<&str, StationIdx> =
-        boards.keys().filter_map(|&i| Some((stations.get(i.0)?.eva.as_deref()?, i))).collect();
+        boards.keys().filter_map(|&i| Some((stations.get(i.0)?.id(source_of(i)?)?, i))).collect();
     let mut order: Vec<StationIdx> = boards.keys().copied().collect();
     order.sort_unstable();
     // By (stop, trip): a train at a stop.
@@ -1481,6 +1687,84 @@ fn one_board_per_stop(boards: &mut Boards, stations: &[Station]) {
             .collect();
         coverage.drop_moved(&moved, visits);
     }
+}
+
+/// The station a name on the route of the `at`th source's train is: that
+/// source's, then the others' by what it found and by MOTIS's `stop` there
+/// (DB's 86 EVA number makes Padborg Rejseplanen's). A name it doesn't know
+/// may be another source's station under that source's name (Rejseplanen's
+/// routes name Schleswig as DB does): the others are asked about MOTIS's
+/// stop of that name, if MOTIS has one. Asked about the bare name, another
+/// source could take a namesake (Rejseplanen's "Husum St." in Copenhagen for
+/// DB's Husum), fail and block the name, and cost a request for every name
+/// DB lacks in a German search. The idents, and what was said: `missing`
+/// (the route's source lacking the name) worth saying only if no board is
+/// found for it, `failed` (and the others lacking a station found) always.
+async fn route_station(boarders: &Boarders<'_>, at: usize, name: &str, stop: Option<&Stop>) -> (Vec<Ident>, Said) {
+    let spot = |idents| Spot {
+        station_id: stop.map(|s| s.id.as_str()),
+        position: stop.and_then(|s| s.position),
+        idents,
+        ..Spot::named(name)
+    };
+    let Some(own) = boarders.sources.get(at) else { return (Vec::new(), Said::default()) };
+    let mut said = Said::default();
+    match own.identify(Spot::named(name)).await {
+        Identified::Found(ident) => {
+            let found = [ident];
+            let (idents, others) = boarders.identify(spot(&found)).await;
+            // A source after the route's failing to look, the station may be
+            // that one's, the general one the earlier fall back on: the
+            // route's source's board there could be a partial one
+            // (Rejseplanen's Flensburg St., where DB has all trains, hunter
+            // on #180). Not boarded, as when the route's source fails. A
+            // source before it failing leaves the route's board, as a
+            // corridor station gets DB's when Rejseplanen fails (Padborg on
+            // DB's route).
+            let after = |name: &&str| boarders.sources.iter().skip(at).skip(1).any(|s| s.name() == *name);
+            let failed = others.failed_by.iter().any(after);
+            // Another source lacking a station the route's found is worth
+            // saying, unless another name gives the station its number
+            // (`fetch_boards`).
+            said.missing.extend(others.missing);
+            said.failed.extend(others.failed);
+            return (if failed { Vec::new() } else { idents }, said);
+        }
+        Identified::Missing(warning) => said.missing.push((own.name(), warning)),
+        // Whether the route's source has it is unknown: another source's
+        // station there could be a partial board of its (Rejseplanen's
+        // Flensburg St. for DB's Flensburg, hunter on #180).
+        Identified::Failed(warning) => {
+            said.failed.push(warning);
+            return (Vec::new(), said);
+        }
+        Identified::Not | Identified::Later => {}
+    }
+    if stop.is_none() {
+        return (Vec::new(), said);
+    }
+    let others = Boarders { sources: boarders.sources.iter().copied().filter(|s| s.name() != own.name()).collect() };
+    let (idents, others_said) = others.identify(spot(&[])).await;
+    // The others lacking it says nothing the route's source didn't.
+    said.failed.extend(others_said.failed);
+    (idents, said)
+}
+
+/// A source and its warning that it lacks a place.
+type Lacking = (&'static str, String);
+
+/// What the sources said looking a place up.
+#[derive(Debug, Default)]
+struct Said {
+    /// That they lack it, by source.
+    missing: Vec<Lacking>,
+    /// That their lookup failed.
+    failed: Vec<String>,
+    /// The sources whose lookup failed.
+    failed_by: Vec<&'static str>,
+    /// The sources that would look it up only where its board is asked for
+    /// (`Identified::Later`).
+    later: Vec<&'static str>,
 }
 
 /// A train known in full from a board feed, with its route's station names,
@@ -1652,7 +1936,7 @@ async fn swedish(
     for (&idx, &(lo, hi)) in corridor {
         let Some(st) = stations.list.get(idx.0) else { continue };
         let Some(found) = tv_station(&list, st.position, &st.name) else { continue };
-        stations.claim(idx, found);
+        stations.claim(idx, found.ident(), found.position);
         boarded.insert(found.signature.clone(), idx);
         let span = first.entry(found.signature.clone()).or_insert((lo, hi));
         *span = (span.0.min(lo), span.1.max(hi));
@@ -1731,7 +2015,11 @@ async fn from_trafikverket(
     let trips = runs.iter().map(|run| fed_trip(run, by_sig, stations)).collect();
     let mut coverage = Vec::new();
     for (sig, seen) in &listed {
-        let idx = at.boarded.get(sig).copied().or_else(|| stations.by_key.get(&format!("tv:{sig}")).copied());
+        let idx = at
+            .boarded
+            .get(sig)
+            .copied()
+            .or_else(|| stations.by_key.get(&format!("{}:{sig}", trafikverket::SOURCE)).copied());
         if let Some(idx) = idx {
             // Trafikverket announces every train: an hour its board has any
             // covers all classes, whatever class another feed gives a train,
@@ -1988,8 +2276,7 @@ fn fed_trip(run: &trafikverket::Run, by_sig: &HashMap<&str, &trafikverket::Stati
         }
         let idx = stations.intern(Sighting {
             name: &station.name,
-            tv: Some(&station.signature),
-            board_name: Some(&station.name),
+            idents: &[station.ident()],
             position: station.position,
             ..Sighting::default()
         });
@@ -2107,7 +2394,7 @@ fn board_trip(stations: &[Station], mut calls: Vec<(StationIdx, &Visit)>) -> Fed
     });
     let mut route = HashSet::new();
     for &(idx, v) in &calls {
-        route.extend(stations.get(idx.0).and_then(|s| s.board_name.clone()));
+        route.extend(stations.get(idx.0).into_iter().flat_map(Station::source_names).map(str::to_owned));
         for e in [&v.arrival, &v.departure].into_iter().flatten() {
             route.extend(e.path().iter().cloned());
         }
@@ -2531,14 +2818,8 @@ fn merge(
             let into = coupled.map_or_else(|| std::slice::from_ref(&twin), Vec::as_slice);
             let in_copy = |t: &Trip| t.numbers.iter().any(|n| motis.numbers.contains(n));
             let owned = coupled.is_some_and(|c| c.iter().any(|&i| trips.get(i).is_some_and(in_copy)));
-            let on_route = |route: &HashSet<String>, at: StationIdx| {
-                stations.get(at.0).is_some_and(|s| {
-                    s.board_name.as_ref().map_or_else(
-                        || route.iter().any(|n| db::station_key(n) == db::station_key(&s.name)),
-                        |n| named_on(route, n),
-                    )
-                })
-            };
+            let on_route =
+                |route: &HashSet<String>, at: StationIdx| stations.get(at.0).is_some_and(|s| s.named_on(route));
             let span_of = |trip: &Trip| {
                 let db_times = trip.calls.iter().filter(|c| c.from_board).filter_map(Call::planned);
                 db_times.clone().min().zip(db_times.max())
@@ -2595,14 +2876,14 @@ fn merge(
                     t.is_some_and(|t| from.is_none_or(|f| f <= t) && until.is_none_or(|u| t <= u))
                 };
                 for (call, visit) in motis.calls.iter().zip(visits) {
-                    let name = stations.get(call.station.0).and_then(|s| s.board_name.as_ref());
+                    // Known to a board source by a name of its own.
+                    let named = stations.get(call.station.0).is_some_and(|s| s.source_names().next().is_some());
                     let off_route =
-                        known_at(call.planned()) && name.is_some_and(|n| !route.is_empty() && !named_on(route, n));
+                        known_at(call.planned()) && named && !route.is_empty() && !on_route(route, call.station);
                     let inside = within(span, call);
                     // Unless its own name is on the route: Rejseplanen's
                     // routes name Danish stations as Transitous does.
-                    let unknown_inside =
-                        name.is_none() && !route.is_empty() && inside && !on_route(route, call.station);
+                    let unknown_inside = !named && !route.is_empty() && inside && !on_route(route, call.station);
                     let parted = !whole
                         && !inside
                         && (owned || !takes(i, reach, call.station) || !on_route(route, call.station));
@@ -2744,12 +3025,8 @@ fn last_call_on(
 ) -> Timestamp {
     // By key, as `named_on`: Rejseplanen's changed route names "Bramming
     // St.", DB's board "Bramming st".
-    let keys: Vec<String> = path.iter().map(|n| db::station_key(n)).collect();
-    let on_path = |c: &&Call| {
-        stations
-            .get(c.station.0)
-            .is_some_and(|s| keys.contains(&db::station_key(s.board_name.as_ref().unwrap_or(&s.name))))
-    };
+    let path: HashSet<String> = path.iter().cloned().collect();
+    let on_path = |c: &&Call| stations.get(c.station.0).is_some_and(|s| s.named_on(&path));
     calls
         .iter()
         .filter(|c| c.planned() > Some(departed) && c.planned() < Some(start))

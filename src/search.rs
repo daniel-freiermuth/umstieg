@@ -321,7 +321,7 @@ pub async fn run(
     events(Event::Stage("Building the timetable from station boards (DB, Trafikverket, Rejseplanen)"));
     let boards = timetable::build(
         &motis,
-        timetable::Boarders { db, rejseplanen },
+        timetable::Boarders::default().then(rejseplanen).then(db),
         tv,
         &rough.itineraries,
         &query.origin,

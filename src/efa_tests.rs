@@ -620,7 +620,7 @@ async fn timetables(
     for db in [None, Some(&db)] {
         let trips = crate::timetable::build(
             &motis,
-            crate::timetable::Boarders { db, rejseplanen: None },
+            crate::timetable::Boarders::default().then(db),
             None,
             &all,
             &from,

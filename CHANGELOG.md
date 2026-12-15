@@ -4,6 +4,37 @@ What changed and why, newest first. How things work now is in
 [ARCHITECTURE.md](ARCHITECTURE.md); this file keeps what they replaced and
 what that cost. Numbers are as measured at the time.
 
+## Unreleased: board sources identify their own stations
+
+December 2026.
+
+### Before
+
+- The timetable knew each board service by name: `Station` carried DB's
+  EVA number and name, Trafikverket's signature and one "board name";
+  which stations Rejseplanen boards was decided in `timetable.rs`, and DB
+  was asked for every station name on any board's trains' routes, so
+  Danish stations between boards were found only where DB knew them (under
+  DB's names: "Roskilde st", "Valby(Koebenhavn)") and got DB's board,
+  which lists only DB's trains there.
+
+### Now
+
+- DB and Rejseplanen are board sources behind one interface: each says
+  which planner stops and route names are its stations, and whose board a
+  station gets (Rejseplanen's for Danish stations, DB's otherwise). A
+  station keeps every source's id and name for it.
+- A name on a board's train's route is that source's to look up (DB's
+  route names DB's stations, Rejseplanen's Rejseplanen's, by that very
+  name); the others then join by what it found (DB's 86 EVA number makes a
+  station Rejseplanen's). A name the route's source doesn't know is asked
+  of the others at MOTIS's stop of that name (Rejseplanen's routes name
+  Schleswig as DB does). Rejseplanen's board is taken only where DB's number
+  or the stop's id shows the station Danish. Danish stations along
+  Rejseplanen's routes are now found and get Rejseplanen's board: Flensburg
+  → Kolding St. finds Kliplev St. and Rødekro St. too. A name no source
+  finds a board for warns with what its route's source said.
+
 ## Unreleased: the chance that every change works
 
 December 2026.

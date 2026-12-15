@@ -7,9 +7,9 @@ use proptest::prelude::*;
 
 use super::ProductClass::{LongDistance, Regional, SBahn};
 use super::{
-    Access, Boards, Call, Footpath, ProductClass, Sighting, Station, Stations, Time, Trip, add_departures,
-    angle_between, bearing, board_trip, change_points, db_places, fed_trip, finish, footpaths, from_motis, hours,
-    join_legs, merge, meters, one_board_per_stop, propagate_delays, swedish, tv_station, whole_seconds,
+    Access, Boards, Call, Footpath, Ident, ProductClass, Sighting, Station, Stations, Time, Trip, add_departures,
+    angle_between, bearing, board_trip, change_points, fed_trip, finish, footpaths, from_motis, hours, join_legs,
+    merge, meters, one_board_per_stop, places, propagate_delays, swedish, tv_station, whole_seconds,
 };
 use crate::db::{Coverage, Event, Visit};
 use crate::motis::{Itinerary, Leg, Mode, Place, Stop};
@@ -31,13 +31,21 @@ fn minutes(m: i64) -> SignedDuration {
     SignedDuration::from_mins(m)
 }
 
+/// DB's ident for a station: its EVA number and name.
+fn db_id(eva: &str, name: Option<&str>) -> Ident {
+    Ident { source: crate::db::SOURCE, id: eva.to_owned(), name: name.map(str::to_owned) }
+}
+
+/// Trafikverket's ident for a station, by signature.
+fn tv_id(signature: &str) -> Ident {
+    Ident { source: crate::trafikverket::SOURCE, id: signature.to_owned(), name: None }
+}
+
 /// A station known to DB under `board_name` (`None`: only MOTIS knows it).
 fn station(name: &str, board_name: Option<&str>) -> Station {
     Station {
         name: name.to_owned(),
-        eva: None,
-        tv: None,
-        board_name: board_name.map(str::to_owned),
+        idents: board_name.map(|b| db_id(b, Some(b))).into_iter().collect(),
         position: None,
         stops: Vec::new(),
         motis_id: None,
@@ -645,13 +653,13 @@ fn a_stop_joining_far_from_the_station_does_not_widen_it() {
         let mut stations = Stations::default();
         let station = stations.intern(Sighting {
             name: "Mannheim Hbf",
-            eva: Some("8000244"),
+            idents: &[db_id("8000244", None)],
             position: Some(hbf),
             ..Sighting::default()
         });
         let named = stations.intern(Sighting {
             name: "Mannheim Hbf",
-            eva,
+            idents: &eva.map(|e| db_id(e, None)).into_iter().collect::<Vec<_>>(),
             position: Some(north(hbf, 1000.0)),
             bus: true,
             ..Sighting::default()
@@ -671,20 +679,23 @@ fn a_stop_joining_far_from_the_station_does_not_widen_it() {
 #[test]
 fn stations_named_without_their_place_go_by_dbs_name() {
     let mut stations = Stations::default();
-    let db = |name: &'static str, eva: &'static str, board: &'static str| Sighting {
-        name,
-        eva: Some(eva),
-        board_name: Some(board),
-        ..Sighting::default()
-    };
-    let origin = stations.intern(db("Hauptbahnhof", "8000001", "Freiburg(Breisgau) Hbf"));
-    let stuttgart = stations.intern(db("Hauptbahnhof", "8000096", "Stuttgart Hbf"));
-    let mannheim = stations.intern(db("Mannheim, Hauptbahnhof", "8000244", "Mannheim Hbf"));
-    // A name from another board feed, without an EVA number: not DB's to give.
-    let unknown =
-        stations.intern(Sighting { name: "Bahnhof", board_name: Some("Lörrach Hbf"), ..Sighting::default() });
-    let destination = stations.intern(db("Hbf", "8000013", "Augsburg Hbf"));
-    stations.name_by_db((origin, destination));
+    let ids: Vec<Ident> = [
+        ("8000001", "Freiburg(Breisgau) Hbf"),
+        ("8000096", "Stuttgart Hbf"),
+        ("8000244", "Mannheim Hbf"),
+        ("8000013", "Augsburg Hbf"),
+    ]
+    .map(|(eva, name)| db_id(eva, Some(name)))
+    .into();
+    let db = |name: &'static str, k: usize| Sighting { name, idents: &ids[k..=k], ..Sighting::default() };
+    let origin = stations.intern(db("Hauptbahnhof", 0));
+    let stuttgart = stations.intern(db("Hauptbahnhof", 1));
+    let mannheim = stations.intern(db("Mannheim, Hauptbahnhof", 2));
+    // A name from a source whose board it doesn't take: not one to give.
+    let other = [Ident { source: "Other", id: "1".to_owned(), name: Some("Lörrach Hbf".to_owned()) }];
+    let unknown = stations.intern(Sighting { name: "Bahnhof", idents: &other, ..Sighting::default() });
+    let destination = stations.intern(db("Hbf", 3));
+    stations.name_by(|s| s.id(crate::db::SOURCE).map(|_| crate::db::SOURCE), (origin, destination));
     let names: Vec<&str> =
         [origin, stuttgart, mannheim, unknown, destination].iter().map(|&i| stations.list[i.0].name.as_str()).collect();
     assert_eq!(names, ["Hauptbahnhof", "Stuttgart Hbf", "Mannheim, Hauptbahnhof", "Bahnhof", "Hbf"]);
@@ -713,7 +724,8 @@ fn train_stations_go_by_trafikverkets_names_but_not_the_ends_or_bus_stops() {
     let destination =
         stations.intern(Sighting { name: "Karlshamn St.", position: Some(karlshamn), ..Sighting::default() });
     // By signature; by name though placed 2 km off (Rejseplanen's); by position.
-    let lund_idx = stations.intern(Sighting { name: "Lund Centralstation", tv: Some("Lu"), ..Sighting::default() });
+    let lund_idx =
+        stations.intern(Sighting { name: "Lund Centralstation", idents: &[tv_id("Lu")], ..Sighting::default() });
     let landskrona_idx =
         stations.intern(Sighting { name: "Landskrona St.", position: Some((55.867, 12.831)), ..Sighting::default() });
     let near_lund =
@@ -743,20 +755,20 @@ fn stations_unify_by_eva_across_names() {
     let mut stations = Stations::default();
     let motis = stations.intern(Sighting {
         name: "Frankfurt (Main) Flughafen Fernbahnhof",
-        eva: Some("8070003"),
+        idents: &[db_id("8070003", None)],
         ..Sighting::default()
     });
     let db = stations.intern(Sighting {
         name: "Frankfurt(M) Flughafen Fernbf",
-        eva: Some("8070003"),
-        board_name: Some("Frankfurt(M) Flughafen Fernbf"),
+        idents: &[db_id("8070003", Some("Frankfurt(M) Flughafen Fernbf"))],
         ..Sighting::default()
     });
     // DB's name is now known too, even without an EVA number.
     let again = stations.intern(Sighting { name: "Frankfurt(M) Flughafen Fernbf", ..Sighting::default() });
     assert_eq!((db, again), (motis, motis));
     assert_eq!(stations.list.len(), 1);
-    assert_eq!(stations.list[0].board_name.as_deref(), Some("Frankfurt(M) Flughafen Fernbf"));
+    // The first sighting's ident stays: one per source.
+    assert_eq!(stations.list[0].idents, [db_id("8070003", None)]);
 }
 
 // Origin: feature — stations unify by proximity unless their EVA numbers differ, aac781a (direct commit, no PR); data invented
@@ -775,10 +787,13 @@ fn stations_unify_by_proximity_unless_both_have_different_evas() {
     ];
     for (eva_a, eva_b, distance, same) in cases {
         let mut stations = Stations::default();
-        let a = stations.intern(Sighting { name: "Altona", eva: eva_a, position: Some(altona), ..Sighting::default() });
+        let ids = |eva: Option<&str>| eva.map(|e| db_id(e, None)).into_iter().collect::<Vec<_>>();
+        let (ids_a, ids_b) = (ids(eva_a), ids(eva_b));
+        let a =
+            stations.intern(Sighting { name: "Altona", idents: &ids_a, position: Some(altona), ..Sighting::default() });
         let b = stations.intern(Sighting {
             name: "Hamburg-Altona",
-            eva: eva_b,
+            idents: &ids_b,
             position: Some(north(altona, distance)),
             ..Sighting::default()
         });
@@ -829,10 +844,11 @@ fn a_stop_joining_by_proximity_does_not_widen_the_station() {
         let mut stops: Vec<StationIdx> = Vec::new();
         for (m, eva) in [280.0, 560.0, 840.0].into_iter().zip(evas) {
             let name = format!("Stop {m}");
+            let idents: Vec<Ident> = eva.map(|e| db_id(e, None)).into_iter().collect();
             for _ in 0..2 {
                 stops.push(stations.intern(Sighting {
                     name: &name,
-                    eva,
+                    idents: &idents,
                     position: Some(north(hbf, m)),
                     bus: eva.is_none(),
                     ..Sighting::default()
@@ -874,30 +890,26 @@ fn stations_fill_unknown_fields_from_later_sightings_first_wins() {
     let a = stations.intern(Sighting { name: "Fulda", ..Sighting::default() });
     stations.intern(Sighting {
         name: "Fulda",
-        eva: Some("8000115"),
-        tv: None,
-        board_name: Some("Fulda"),
+        idents: &[db_id("8000115", Some("Fulda"))],
         position: Some((50.554, 9.684)),
         motis_id: Some("de-DELFI_de:06631:1234_G"),
         bus: false,
     });
     stations.intern(Sighting {
         name: "Fulda",
-        eva: None,
-        tv: None,
-        board_name: Some("Fulda Bf"),
+        idents: &[tv_id("Fu")],
         position: Some((1.0, 1.0)),
         motis_id: Some("other"),
         bus: false,
     });
     // The same name with another EVA number is another station.
-    let other = stations.intern(Sighting { name: "Fulda", eva: Some("1234567"), ..Sighting::default() });
+    let other = stations.intern(Sighting { name: "Fulda", idents: &[db_id("1234567", None)], ..Sighting::default() });
     assert_ne!(other, a);
     let s = &stations.list[a.0];
     assert_eq!(stations.list.len(), 2);
     assert_eq!(
-        (s.eva.as_deref(), s.board_name.as_deref(), s.position, s.motis_id.as_deref()),
-        (Some("8000115"), Some("Fulda"), Some((50.554, 9.684)), Some("de-DELFI_de:06631:1234_G"))
+        (s.idents.as_slice(), s.position, s.motis_id.as_deref()),
+        (&[db_id("8000115", Some("Fulda")), tv_id("Fu")][..], Some((50.554, 9.684)), Some("de-DELFI_de:06631:1234_G"))
     );
 }
 
@@ -906,7 +918,7 @@ fn stations_fill_unknown_fields_from_later_sightings_first_wins() {
 fn nearby_stations_kept_apart_get_minimum_walks_both_ways() {
     let hbf = (53.552_734, 10.006_909);
     let positioned = |name: &str, eva: &str, position| Station {
-        eva: Some(eva.to_owned()),
+        idents: vec![db_id(eva, Some(name))],
         position: Some(position),
         stops: vec![position],
         ..station(name, Some(name))
@@ -945,9 +957,9 @@ fn nearby_stations_kept_apart_get_minimum_walks_both_ways() {
 
 // ---------------------------------------------------------------- MOTIS legs
 
-// Origin: feature — DB places are rail stops in Germany plus the ends, aac781a (direct commit, no PR); data invented
+// Origin: feature — DB places are rail stops in Germany plus the ends, aac781a (direct commit, no PR); data invented. Which of them DB looks up is DB's (`db_tests`).
 #[test]
-fn db_places_are_rail_stops_in_germany_plus_the_ends() {
+fn places_are_rail_stops_plus_the_ends_with_their_time_zones() {
     let mut copenhagen = stop("København H", "15:38", "");
     copenhagen.tz = Some("Europe/Copenhagen".to_owned());
     let mut hamburg = stop("Hamburg Hbf", "10:28", "10:36");
@@ -964,21 +976,39 @@ fn db_places_are_rail_stops_in_germany_plus_the_ends() {
             ),
             ride("ice", vec![stop("Mannheim Hbf", "", "06:03"), hamburg, stop("Flensburg", "12:00", "")]),
             ride("rj", vec![stop("Flensburg", "", "12:10"), copenhagen]),
+            // A foreign feed's leg naming Hamburg Hbf after DELFI's (hunter
+            // on #180): its mention in Berlin's time zone stays, for DB.
+            ride(
+                "ece",
+                vec![
+                    {
+                        let mut foreign = stop("Hamburg Hbf", "", "16:28");
+                        foreign.tz = Some("Europe/Copenhagen".to_owned());
+                        foreign
+                    },
+                    stop("Flensburg", "18:00", ""),
+                ],
+            ),
         ],
     };
+    // The destination as asked for, København H, in place of the leg's stop
+    // of that name (tz Europe/Copenhagen), so DB is asked about the end as
+    // before; and once only, not also as the leg's stop (hunter on #180).
     let origin = Stop { id: "o-id".to_owned(), name: "Origin".to_owned(), position: None };
-    let destination = Stop { id: "d-id".to_owned(), name: "Destination".to_owned(), position: None };
-    let places: HashMap<&str, Option<&str>> = db_places(std::slice::from_ref(&itinerary), &origin, &destination)
-        .into_iter()
-        .map(|(name, (id, _))| (name, id))
-        .collect();
-    let expected: HashMap<&str, Option<&str>> = HashMap::from([
-        ("Origin", Some("o-id")),
-        ("Destination", Some("d-id")),
-        ("Mannheim Hbf", Some("Mannheim Hbf")),
-        ("Hamburg Hbf", Some("Hamburg Hbf")),
-        ("Flensburg", Some("Flensburg")),
-    ]);
+    let destination = Stop { id: "d-id".to_owned(), name: "København H".to_owned(), position: None };
+    let places: Vec<(&str, Option<&str>, Option<&str>)> =
+        places(std::slice::from_ref(&itinerary), &origin, &destination)
+            .into_iter()
+            .map(|p| (p.name, p.stop_id, p.tz))
+            .collect();
+    let expected = [
+        ("Flensburg", Some("Flensburg"), None),
+        ("Hamburg Hbf", Some("Hamburg Hbf"), Some("Europe/Berlin")),
+        ("Hamburg Hbf", Some("Hamburg Hbf"), Some("Europe/Copenhagen")),
+        ("København H", Some("d-id"), None),
+        ("Mannheim Hbf", Some("Mannheim Hbf"), None),
+        ("Origin", Some("o-id"), None),
+    ];
     assert_eq!(places, expected);
 }
 
@@ -990,15 +1020,17 @@ fn db_places_are_rail_stops_in_germany_plus_the_ends() {
 // Their positions, latitude first, are what tells DB's lookup that Laholm
 // lies outside Germany and Mannheim inside (hunter on #168).
 #[test]
-fn db_places_carry_their_stops_positions() {
+fn places_carry_their_stops_positions() {
     let plan: serde_json::Value =
         serde_json::from_str(include_str!("../testdata/motis/plan_neustadt_goeteborg.json")).unwrap();
     let itineraries: Vec<Itinerary> = serde_json::from_value(plan["itineraries"].clone()).unwrap();
     let end = |name: &str| Stop { id: name.to_owned(), name: name.to_owned(), position: None };
     let (from, to) = (end("Neustadt"), end("Göteborg"));
-    let places = db_places(&itineraries, &from, &to);
-    assert_eq!(places["Laholm station"], (Some("no-Entur_NSR:Quay:109083"), Some((56.502_316_000_000_01, 12.998_937))));
-    assert_eq!(places["Mannheim, Hauptbahnhof"], (Some("de-DELFI_de:08222:2417:4:2"), Some((49.479_23, 8.470_026))));
+    let places: HashMap<&str, super::Spot<'_>> =
+        places(&itineraries, &from, &to).into_iter().map(|p| (p.name, p)).collect();
+    let at = |name: &str| (places[name].stop_id, places[name].position);
+    assert_eq!(at("Laholm station"), (Some("no-Entur_NSR:Quay:109083"), Some((56.502_316_000_000_01, 12.998_937))));
+    assert_eq!(at("Mannheim, Hauptbahnhof"), (Some("de-DELFI_de:08222:2417:4:2"), Some((49.479_23, 8.470_026))));
 }
 
 // Origin: recorded — the fixture itinerary Bad Dürkheim → Hamburg-Altona (RB45, S4, ICE 774, S1), Transitous, 24 Oct 2026 (testdata/timetable/motis-itinerary.json); test added aac781a
@@ -3465,8 +3497,8 @@ fn rides_missing_muenchen_tutzing(muenchen: [&str; 2]) -> Vec<String> {
     let itineraries = serde_json::from_value::<Vec<Itinerary>>(plan["itineraries"].clone()).unwrap();
     let (mut stations, rough) = rough(&itineraries, false);
     let (hbf, tutzing) = (index_of(&stations, "München Hbf"), index_of(&stations, "Tutzing"));
-    stations.list[hbf.0].board_name = Some("München Hbf".to_owned());
-    stations.list[tutzing.0].board_name = Some("Tutzing".to_owned());
+    stations.list[hbf.0].idents = vec![db_id("8000261", Some("München Hbf"))];
+    stations.list[tutzing.0].idents = vec![db_id("8005927", Some("Tutzing"))];
     let tutzing_arrivals = [
         include_str!("../testdata/openboards/arrivals_8005927_261216_08.json"),
         include_str!("../testdata/openboards/arrivals_8005927_261216_09.json"),
@@ -3543,8 +3575,7 @@ fn two_boarded_stations_of_one_interchange_area_list_each_train_once() {
         ("8073368", include_str!("../testdata/openboards/departures_8073368_261216_08.json")),
     ];
     let start: Timestamp = "2026-12-16T08:00:00+01:00".parse().unwrap();
-    let stations: Vec<Station> =
-        answers.iter().map(|&(eva, _)| Station { eva: Some(eva.to_owned()), ..station(eva, Some(eva)) }).collect();
+    let stations: Vec<Station> = answers.iter().map(|&(eva, _)| station(eva, Some(eva))).collect();
     let board_of = |stations: &[Station], boarded: &[usize]| {
         let mut b = Boards::new();
         for &i in boarded {
@@ -3553,7 +3584,7 @@ fn two_boarded_stations_of_one_interchange_area_list_each_train_once() {
             b.entry(StationIdx(i)).or_default().0 = pair(answer.visits);
             cover(&mut b, i, &covered);
         }
-        one_board_per_stop(&mut b, stations);
+        one_board_per_stop(&mut b, stations, |_| Some(crate::db::SOURCE));
         b
     };
     let labels = |b: &Boards, i: usize| -> Vec<String> {
@@ -3590,8 +3621,7 @@ fn a_train_only_another_board_of_its_area_lists_stays_on_it() {
             ],
         ),
     ];
-    let stations: Vec<Station> =
-        boards.iter().map(|(eva, _)| Station { eva: Some((*eva).to_owned()), ..station(eva, Some(eva)) }).collect();
+    let stations: Vec<Station> = boards.iter().map(|(eva, _)| station(eva, Some(eva))).collect();
     let mut b = Boards::new();
     for (i, (_, hours)) in boards.iter().enumerate() {
         let mut visits = Vec::new();
@@ -3601,7 +3631,7 @@ fn a_train_only_another_board_of_its_area_lists_stays_on_it() {
         }
         b.entry(StationIdx(i)).or_default().0 = pair(visits);
     }
-    one_board_per_stop(&mut b, &stations);
+    one_board_per_stop(&mut b, &stations, |_| Some(crate::db::SOURCE));
     let nine: Timestamp = "2026-12-16T09:00:00+01:00".parse().unwrap();
     let at_nine = |i: usize| -> Vec<String> {
         b[&StationIdx(i)]
@@ -3637,8 +3667,7 @@ fn a_board_handing_trains_of_a_class_over_still_covers_the_class_for_its_own() {
         ("8098261", include_str!("../testdata/openboards/departures_8098261_261216_08.json")),
     ];
     let start: Timestamp = "2026-12-16T08:00:00+01:00".parse().unwrap();
-    let stations: Vec<Station> =
-        answers.iter().map(|&(eva, _)| Station { eva: Some(eva.to_owned()), ..station(eva, Some(eva)) }).collect();
+    let stations: Vec<Station> = answers.iter().map(|&(eva, _)| station(eva, Some(eva))).collect();
     let mut b = Boards::new();
     for (i, (_, json)) in answers.iter().enumerate() {
         let answer = parse(json, Board::Departures, hour_window(start).unwrap()).unwrap();
@@ -3646,7 +3675,7 @@ fn a_board_handing_trains_of_a_class_over_still_covers_the_class_for_its_own() {
         b.entry(StationIdx(i)).or_default().0 = pair(answer.visits);
         cover(&mut b, i, &covered);
     }
-    one_board_per_stop(&mut b, &stations);
+    one_board_per_stop(&mut b, &stations, |_| Some(crate::db::SOURCE));
     // The main hall hands Gl.27-36's RBs over and keeps its REs; Gl.27-36
     // hands the main hall's ICEs over and keeps its own ICE.
     let covers = |i: usize, class| b[&StationIdx(i)].1.covers(start, class);
@@ -3781,45 +3810,53 @@ async fn danish_stations_take_rejseplanens_boards_others_dbs() {
     // Kolding as Transitous's Rejseplanen stops name it, and as DELFI's (its
     // number DB's), at the position a search had for it (Odense St. → Kolding
     // St., 6 Dec 2026): 28 m from Rejseplanen's. Flensburg's position is rough.
-    let kolding = Station {
-        eva: Some("8601318".to_owned()),
-        motis_id: Some("dk-rejseplanen_000008600083".to_owned()),
-        ..station("Kolding St.", None)
+    // Each as DB identified it already, at the corridor: boards asked for.
+    let (kolding_eva, flensburg_eva) = ([db_id("8601318", None)], [db_id("8000103", None)]);
+    let kolding = super::Spot {
+        station_id: Some("dk-rejseplanen_000008600083"),
+        idents: &kolding_eva,
+        ..super::Spot::named("Kolding St.")
     };
-    let delfi = Station {
-        eva: Some("8601318".to_owned()),
-        motis_id: Some("de-DELFI_000008601318".to_owned()),
+    let delfi = super::Spot {
+        station_id: Some("de-DELFI_000008601318"),
         position: Some((55.49084, 9.48153)),
-        ..station("Kolding st", None)
+        idents: &kolding_eva,
+        ..super::Spot::named("Kolding st")
     };
-    let flensburg = Station {
-        eva: Some("8000103".to_owned()),
-        motis_id: Some("de-DELFI_de:01001:27253".to_owned()),
+    let flensburg = super::Spot {
+        station_id: Some("de-DELFI_de:01001:27253"),
         position: Some((54.774, 9.437)),
-        ..station("Flensburg", None)
+        idents: &flensburg_eva,
+        ..super::Spot::named("Flensburg")
     };
-    let source = async |boarders: super::Boarders<'_>, s: &Station| {
-        let (source, warning) = boarders.source(s).await;
-        let source = match source {
-            Some(super::Source::Db(_, eva)) => format!("db {eva}"),
-            Some(super::Source::Rejseplanen(_, id)) => format!("rejseplanen {id}"),
-            None => "none".to_owned(),
-        };
-        (source, warning.is_some())
+    let source = async |boarders: &super::Boarders<'_>, spot: super::Spot<'_>| {
+        let (idents, warnings) = boarders.identify(spot).await;
+        let station = Station { idents, ..station(spot.name, None) };
+        let source = boarders
+            .source(&station, 0)
+            .map_or_else(|| "none".to_owned(), |s| format!("{} {}", boarders.sources[s.at].name(), s.id));
+        (source, !warnings.missing.is_empty() || !warnings.failed.is_empty())
     };
-    let both = super::Boarders { db: Some(&db), rejseplanen: Some(&rp) };
-    assert_eq!(source(both, &kolding).await, ("rejseplanen 8600083".to_owned(), false));
-    assert_eq!(source(both, &delfi).await, ("rejseplanen 8600083".to_owned(), false), "found by name, near it");
-    assert_eq!(source(both, &flensburg).await, ("db 8000103".to_owned(), false), "not Danish: not looked up");
+    let both = super::Boarders::default().then(Some(&rp)).then(Some(&db));
+    assert_eq!(source(&both, kolding).await, ("Rejseplanen 8600083".to_owned(), false));
+    assert_eq!(source(&both, delfi).await, ("Rejseplanen 8600083".to_owned(), false), "found by name, near it");
+    assert_eq!(source(&both, flensburg).await, ("DB 8000103".to_owned(), false), "not Danish: not looked up");
     // Invented: DELFI's Kolding st placed at Flensburg. Rejseplanen's Kolding
     // St. is too far away to be it: DB's board, with a warning.
-    let misplaced = Station { position: flensburg.position, ..delfi.clone() };
-    assert_eq!(source(both, &misplaced).await, ("db 8601318".to_owned(), true));
-    let db_only = super::Boarders { db: Some(&db), rejseplanen: None };
-    assert_eq!(source(db_only, &kolding).await.0, "db 8601318", "without Rejseplanen, DB's board as before");
-    let rp_only = super::Boarders { db: None, rejseplanen: Some(&rp) };
-    assert_eq!(source(rp_only, &delfi).await.0, "rejseplanen 8600083");
-    assert_eq!(source(rp_only, &flensburg).await.0, "none");
+    let misplaced = super::Spot { position: flensburg.position, ..delfi };
+    assert_eq!(source(&both, misplaced).await, ("DB 8601318".to_owned(), true));
+    let db_only = super::Boarders::default().then(Some(&db));
+    assert_eq!(source(&db_only, kolding).await.0, "DB 8601318", "without Rejseplanen, DB's board as before");
+    let rp_only = super::Boarders::default().then(Some(&rp));
+    assert_eq!(source(&rp_only, delfi).await.0, "Rejseplanen 8600083");
+    assert_eq!(source(&rp_only, flensburg).await.0, "none");
+    // A stop a train passes, its board not asked for, costs no request: one
+    // each for every Danish stop on the planners' legs would be many, three
+    // each with Rejseplanen down.
+    let asked = rp.request_count();
+    let passed =
+        super::BoardSource::identify(&rp, super::Spot { board: false, name: "Kolding st (passed)", ..delfi }).await;
+    assert_eq!((passed, rp.request_count()), (super::Identified::Later, asked));
 }
 
 #[tokio::test]
@@ -3852,7 +3889,10 @@ async fn a_danish_station_whose_rejseplanen_board_fails_gets_dbs() {
     let mut stations = Stations::default();
     let kolding = stations.intern(Sighting {
         name: "Kolding St.",
-        eva: Some("8601318"),
+        idents: &[
+            db_id("8601318", None),
+            Ident { source: crate::rejseplanen::SOURCE, id: "8600083".to_owned(), name: None },
+        ],
         motis_id: Some("dk-rejseplanen_000008600083"),
         ..Sighting::default()
     });
@@ -3861,72 +3901,175 @@ async fn a_danish_station_whose_rejseplanen_board_fails_gets_dbs() {
     let (mut discovered, mut warnings) = (Vec::new(), Vec::new());
     for rejseplanen in [Some(&rp), None] {
         warnings.clear();
-        let boarders = super::Boarders { db: Some(&db), rejseplanen };
+        let boarders = super::Boarders::default().then(rejseplanen).then(Some(&db));
         let boards =
-            super::fetch_boards(&motis, boarders, &mut stations, &corridor, &mut discovered, &mut warnings).await;
+            super::fetch_boards(&motis, &boarders, &mut stations, &corridor, &mut discovered, &mut warnings).await;
         let mut labels: Vec<String> = boards[&kolding].0.iter().map(Visit::label).collect();
         labels.sort_unstable();
         assert_eq!(labels, ["IC 5755", "RJ 383"], "{warnings:?}");
     }
-    let rp = super::Boarders { db: Some(&db), rejseplanen: Some(&rp) };
+    let rp = super::Boarders::default().then(Some(&rp)).then(Some(&db));
     warnings.clear();
-    super::fetch_boards(&motis, rp, &mut stations, &corridor, &mut discovered, &mut warnings).await;
+    super::fetch_boards(&motis, &rp, &mut stations, &corridor, &mut discovered, &mut warnings).await;
     assert!(warnings.iter().any(|w| w.starts_with("Rejseplanen board 8600083") && w.contains("HAMM")), "{warnings:?}");
 }
 
-#[tokio::test]
-async fn stations_along_rejseplanens_routes_are_found_at_db() {
-    // Kolding St. on Rejseplanen, its answers recorded at Kolding on 6 Dec
-    // 2026, and Flensburg on DB: IC 5765 leaves Kolding 18:43 for Flensburg
-    // by Lunderskov St., Vamdrup St., Vojens St., Rødekro St., Tinglev St.
-    // and Padborg St. (hunter on #165: a DB board at Kolding used to find
-    // them). Invented: DB knows only Padborg (eva 8600140 made up), and
-    // Flensburg's DB board (OpenBoards, a German station) lists one train
-    // (IC 9999 at 19:30) to Kolding by "Tinglev St.", Rejseplanen's spelling
-    // (its eva 8600139 made up, named by the answer's stopPlaces). Names DB
-    // lacks on Rejseplanen's routes are expected and warn nothing; on a DB
-    // board's route, even if Rejseplanen's names it too, DB lacking its own
-    // name is worth a warning.
-    let recorded: serde_json::Value =
-        serde_json::from_str(include_str!("../testdata/rejseplanen/kolding_261206_18.json")).unwrap();
-    let rejseplanen = crate::testkit::serve(axum::Router::new().fallback(move |body: String| {
-        let recorded = recorded.clone();
+/// A fake DB API: station lookups by name, `Some(eva)` found and `None`
+/// refused (400), other names unknown; OpenBoards' departures per EVA number
+/// as given, other boards empty.
+async fn fake_db(
+    lookups: &'static [(&'static str, Option<&'static str>)],
+    departures: Vec<(&'static str, String)>,
+) -> String {
+    use axum::http::StatusCode;
+    let departures = std::sync::Arc::new(departures);
+    let answer = move |uri: axum::http::Uri, body: String| {
+        let departures = departures.clone();
         async move {
-            let body: serde_json::Value = serde_json::from_str(&body).unwrap();
-            let (meth, req) = (&body["svcReqL"][0]["meth"], &body["svcReqL"][0]["req"]);
-            let text = if meth == "StationBoard" {
-                &recorded["boards"][req["type"].as_str().unwrap()]
-            } else {
-                &recorded["journeys"][req["jid"].as_str().unwrap_or_default()]
-            };
-            text.as_str().unwrap_or_default().to_owned()
+            let path = uri.path().replace("%20", " ");
+            if let Some(name) = path.strip_prefix("/timetables/v1/station/") {
+                return match lookups.iter().find(|(n, _)| *n == name) {
+                    Some((_, Some(eva))) => (
+                        StatusCode::OK,
+                        format!(
+                            r#"<stations><station p="" meta="" name="{name}" eva="{eva}" ds100="X" db="true"/></stations>"#
+                        ),
+                    ),
+                    Some((_, None)) => (StatusCode::BAD_REQUEST, "refused".to_owned()),
+                    None => (StatusCode::NOT_FOUND, String::new()),
+                };
+            }
+            match path.as_str() {
+                "/open-boards/v1/departures" => {
+                    let listed = departures.iter().find(|(eva, _)| body.contains(&format!("\"{eva}\"")));
+                    (
+                        StatusCode::OK,
+                        listed.map_or_else(|| openboards_answer("departures", &[], &[]), |(_, a)| a.clone()),
+                    )
+                }
+                "/open-boards/v1/arrivals" => (StatusCode::OK, openboards_answer("arrivals", &[], &[])),
+                _ => (StatusCode::NOT_FOUND, String::new()),
+            }
         }
-    }))
-    .await;
+    };
+    crate::testkit::serve(axum::Router::new().fallback(answer)).await
+}
+
+/// A fake Rejseplanen gate: Kolding St.'s boards and runs recorded on 6 Dec
+/// 2026 (`testdata/rejseplanen/kolding_261206_18.json`) for the stations in
+/// `boarded` (other stations' boards are empty), and the station lookups
+/// recorded on 15 Dec 2026 for every station name in those runs
+/// (`testdata/rejseplanen/locmatch_kolding_routes_261215.json`; each answer
+/// trimmed to its stations' name, number, position and type).
+async fn rejseplanen_at_kolding(boarded: &'static [&'static str]) -> String {
+    rejseplanen_at_kolding_edited(boarded, str::to_owned).await
+}
+
+/// `rejseplanen_at_kolding` with each recorded run's answer passed through
+/// `edit` (to invent a variant of a run).
+async fn rejseplanen_at_kolding_edited(boarded: &'static [&'static str], edit: fn(&str) -> String) -> String {
+    use std::sync::Arc;
+    #[derive(serde::Deserialize)]
+    struct Recorded {
+        boards: HashMap<String, String>,
+        journeys: HashMap<String, String>,
+    }
+    let mut recorded: Recorded =
+        serde_json::from_str(include_str!("../testdata/rejseplanen/kolding_261206_18.json")).unwrap();
+    for run in recorded.journeys.values_mut() {
+        *run = edit(run);
+    }
+    let recorded = Arc::new(recorded);
+    let found: Arc<HashMap<String, String>> = Arc::new(
+        serde_json::from_str(include_str!("../testdata/rejseplanen/locmatch_kolding_routes_261215.json")).unwrap(),
+    );
+    let nothing = r#"{"err":"OK","svcResL":[{"meth":"LocMatch","err":"OK","res":{"match":{"locL":[]}}}]}"#;
+    let empty = r#"{"err":"OK","svcResL":[{"meth":"StationBoard","err":"OK","res":{"common":{},"jnyL":[]}}]}"#;
+    let answer = move |body: String| {
+        let body: serde_json::Value = serde_json::from_str(&body).unwrap();
+        let (meth, req) = (&body["svcReqL"][0]["meth"], &body["svcReqL"][0]["req"]);
+        match meth.as_str().unwrap() {
+            "LocMatch" => found.get(req["input"]["loc"]["name"].as_str().unwrap()).map_or(nothing, String::as_str),
+            "StationBoard" => {
+                let lid = req["stbLoc"]["lid"].as_str().unwrap();
+                if boarded.iter().any(|id| lid.contains(&format!("L={id}@"))) {
+                    &recorded.boards[req["type"].as_str().unwrap()]
+                } else {
+                    empty
+                }
+            }
+            _ => recorded.journeys.get(req["jid"].as_str().unwrap()).map_or("", String::as_str),
+        }
+        .to_owned()
+    };
+    crate::testkit::serve(axum::Router::new().fallback(move |body: String| async move { answer(body) })).await
+}
+
+/// A fake Transitous geocoder knowing the Danish rail stations of
+/// `rejseplanen_at_kolding`'s recorded lookups, each by Rejseplanen's very
+/// name, at Rejseplanen's position. Invented: Transitous's answers, its ids
+/// made after its Rejseplanen feed's ("dk-rejseplanen_000008600083" for
+/// Kolding St.). Other names it doesn't know.
+async fn transitous_at_kolding() -> String {
+    let found: HashMap<String, String> =
+        serde_json::from_str(include_str!("../testdata/rejseplanen/locmatch_kolding_routes_261215.json")).unwrap();
+    let stops: HashMap<String, serde_json::Value> = found
+        .values()
+        .flat_map(|answer| {
+            let answer: serde_json::Value = serde_json::from_str(answer).unwrap();
+            answer["svcResL"][0]["res"]["match"]["locL"].as_array().cloned().unwrap_or_default()
+        })
+        .filter(|loc| loc["extId"].as_str().is_some_and(|id| id.len() == 7 && id.starts_with("860")))
+        .map(|loc| {
+            let (name, id) = (loc["name"].as_str().unwrap().to_owned(), loc["extId"].as_str().unwrap());
+            let stop = serde_json::json!({
+                "type": "STOP",
+                "name": name,
+                "id": format!("dk-rejseplanen_{id:0>12}"),
+                "lat": loc["crd"]["y"].as_f64().unwrap() / 1e6,
+                "lon": loc["crd"]["x"].as_f64().unwrap() / 1e6,
+            });
+            (name, stop)
+        })
+        .collect();
+    let answer = move |axum::extract::Query(q): axum::extract::Query<HashMap<String, String>>| {
+        let stop = q.get("text").and_then(|text| stops.get(text)).cloned();
+        async move { serde_json::Value::Array(stop.into_iter().collect()).to_string() }
+    };
+    crate::testkit::serve(axum::Router::new().fallback(answer)).await
+}
+
+/// Rejseplanen's ident for a station: its number and name.
+fn rp_id(number: &str, name: &str) -> Ident {
+    Ident { source: crate::rejseplanen::SOURCE, id: number.to_owned(), name: Some(name.to_owned()) }
+}
+
+#[tokio::test]
+async fn stations_along_a_boards_routes_are_found_by_the_routes_source() {
+    // Kolding St. on Rejseplanen (recorded, `rejseplanen_at_kolding`), and
+    // Flensburg on DB: IC 5765 leaves Kolding 18:43 for Flensburg by
+    // Lunderskov St., Vamdrup St., Vojens St., Rødekro St., Tinglev St. and
+    // Padborg St. (hunter on #165: a DB board at Kolding used to find them).
+    // Rejseplanen knows each by that very name (recorded lookups), DB none
+    // (invented: it answers no lookup), and Transitous has their stops
+    // (`transitous_at_kolding`). Invented too: Flensburg's DB board lists one
+    // train (IC 9999 at 19:30) to Kolding by "Tinglev St.", Rejseplanen's
+    // spelling, and "Nowhere". A route's names are its source's, then the
+    // others' at MOTIS's stop of that name: Tinglev St. on DB's route is
+    // Rejseplanen's there (hunter on #180: asked about DB's bare names,
+    // Rejseplanen took namesakes, "Husum St." in
+    // Copenhagen for DB's Husum).
+    let rejseplanen = rejseplanen_at_kolding(&["8600083"]).await;
     let departures = openboards_answer(
         "departures",
         &[openboards_entry(
             ("8000103", "2026-12-06T19:30:00+01:00"),
             ("IC", "INTERCITY_TRAIN", 9999, "2026-12-06T19:30:00+01:00"),
-            ("8000103", &["8600139"], "8601318"),
+            ("8000103", &["8600139", "8099999"], "8601318"),
         )],
-        &[("8000103", "Flensburg"), ("8600139", "Tinglev St."), ("8601318", "Kolding St.")],
+        &[("8000103", "Flensburg"), ("8600139", "Tinglev St."), ("8099999", "Nowhere"), ("8601318", "Kolding St.")],
     );
-    let db_base = crate::testkit::serve(axum::Router::new().fallback(move |uri: axum::http::Uri| {
-        let departures = departures.clone();
-        async move {
-            match uri.path() {
-                "/timetables/v1/station/Padborg" => (
-                    axum::http::StatusCode::OK,
-                    r#"<stations><station p="" meta="" name="Padborg" eva="8600140" ds100="X" db="false"/></stations>"#
-                        .to_owned(),
-                ),
-                "/open-boards/v1/departures" => (axum::http::StatusCode::OK, departures),
-                _ => (axum::http::StatusCode::NOT_FOUND, String::new()),
-            }
-        }
-    }))
-    .await;
+    let db_base = fake_db(&[], vec![("8000103", departures)]).await;
     let db = crate::db::Db::new(
         &db_base,
         crate::db::Credentials { client_id: "id".to_owned(), api_key: "key".to_owned() },
@@ -3934,27 +4077,342 @@ async fn stations_along_rejseplanens_routes_are_found_at_db() {
     )
     .unwrap();
     let rp = crate::rejseplanen::Rejseplanen::new(&rejseplanen, "t").unwrap();
-    let motis = crate::motis::Motis::new("http://127.0.0.1:9", "t").unwrap();
+    let geocode = transitous_at_kolding().await;
+    let motis = crate::motis::Motis::new(&geocode, "t").unwrap();
     let mut stations = Stations::default();
     let kolding = stations.intern(Sighting {
         name: "Kolding St.",
+        idents: &[rp_id("8600083", "Kolding St.")],
         motis_id: Some("dk-rejseplanen_000008600083"),
         ..Sighting::default()
     });
     let flensburg = stations.intern(Sighting {
         name: "Flensburg",
-        eva: Some("8000103"),
-        board_name: Some("Flensburg"),
+        idents: &[db_id("8000103", Some("Flensburg"))],
         ..Sighting::default()
     });
     let at = |s: &str| -> Timestamp { format!("2026-12-06T{s}:00+01:00").parse().unwrap() };
     let corridor = HashMap::from([(kolding, (at("18:30"), at("19:00"))), (flensburg, (at("19:30"), at("20:00")))]);
     let (mut discovered, mut warnings) = (Vec::new(), Vec::new());
-    let boarders = super::Boarders { db: Some(&db), rejseplanen: Some(&rp) };
-    super::fetch_boards(&motis, boarders, &mut stations, &corridor, &mut discovered, &mut warnings).await;
-    assert_eq!(discovered, ["Padborg"]);
-    let unknown: Vec<&str> = warnings.iter().filter_map(|w| w.strip_prefix("DB has no station named ")).collect();
-    assert_eq!(unknown, ["Tinglev St."], "{warnings:?}");
+    let boarders = super::Boarders::default().then(Some(&rp)).then(Some(&db));
+    let boards = super::fetch_boards(&motis, &boarders, &mut stations, &corridor, &mut discovered, &mut warnings).await;
+    discovered.sort_unstable();
+    assert_eq!(
+        discovered,
+        ["Lunderskov St.", "Padborg St.", "Rødekro St.", "Tinglev St.", "Vamdrup St.", "Vojens St."],
+        "{warnings:?}"
+    );
+    let tinglev = stations.list.iter().position(|s| s.name == "Tinglev St.").unwrap();
+    assert_eq!(stations.list[tinglev].id(crate::rejseplanen::SOURCE), Some("8600097"));
+    assert!(boards.contains_key(&StationIdx(tinglev)));
+    warnings.sort_unstable();
+    assert_eq!(warnings, ["DB has no station named Nowhere"]);
+    // Rejseplanen's "Flensburg St." (8600313, recorded for "Flensburg") is
+    // DB's Flensburg, but Rejseplanen lists only the Danish operators' trains
+    // there: DB's board, also where Transitous's stop for it comes from
+    // Rejseplanen's feed (invented id after that feed's, whose digits are
+    // Rejseplanen's number: hunter on #180).
+    for motis_id in [None, Some("dk-rejseplanen_000008600313")] {
+        let idents = vec![db_id("8000103", Some("Flensburg")), rp_id("8600313", "Flensburg St.")];
+        let flensburg = Station { idents, motis_id: motis_id.map(str::to_owned), ..station("Flensburg", None) };
+        let at_flensburg = boarders.source(&flensburg, 0).unwrap();
+        assert_eq!((boarders.sources[at_flensburg.at].name(), at_flensburg.id.as_str()), ("DB", "8000103"));
+    }
+}
+
+#[tokio::test]
+async fn a_german_name_on_rejseplanens_routes_boarded_by_db_warns_nothing() {
+    // Hunter on #180. Kolding St.'s Rejseplanen board and runs (recorded 6
+    // Dec 2026, `rejseplanen_at_kolding`). No recorded run names a German
+    // station after Kolding, so invented: the Praha-København EC's run
+    // (Kolding 19:44/19:46) names Odense St., its next stop, "Schleswig",
+    // for which Rejseplanen's recorded lookup has no rail station; MOTIS's
+    // stop for it (DELFI's id, Schleswig's position) and DB's lookup
+    // answering 8005362, DB's number. DB boards it, so Rejseplanen lacking
+    // its own route's name says nothing; with no board found it would.
+    let rejseplanen = rejseplanen_at_kolding_edited(&["8600083"], |run| {
+        if run.contains("Schleswig") { run.replace("Odense St.", "Schleswig") } else { run.to_owned() }
+    })
+    .await;
+    let db_base = fake_db(&[("Schleswig", Some("8005362"))], Vec::new()).await;
+    let db = crate::db::Db::new(
+        &db_base,
+        crate::db::Credentials { client_id: "id".to_owned(), api_key: "key".to_owned() },
+        "t",
+    )
+    .unwrap();
+    let rp = crate::rejseplanen::Rejseplanen::new(&rejseplanen, "t").unwrap();
+    let geocode = crate::testkit::serve(axum::Router::new().fallback(
+        |axum::extract::Query(q): axum::extract::Query<HashMap<String, String>>| async move {
+            let stop = serde_json::json!({
+                "type": "STOP", "name": "Schleswig", "id": "de-DELFI_de:01059:8005362", "lat": 54.509, "lon": 9.543,
+            });
+            serde_json::Value::Array(q.get("text").filter(|t| *t == "Schleswig").map(|_| stop).into_iter().collect())
+                .to_string()
+        },
+    ))
+    .await;
+    let motis = crate::motis::Motis::new(&geocode, "t").unwrap();
+    let mut stations = Stations::default();
+    let kolding = stations.intern(Sighting {
+        name: "Kolding St.",
+        idents: &[rp_id("8600083", "Kolding St.")],
+        motis_id: Some("dk-rejseplanen_000008600083"),
+        ..Sighting::default()
+    });
+    let at = |s: &str| -> Timestamp { format!("2026-12-06T{s}:00+01:00").parse().unwrap() };
+    // København H too, a station the run reaches boarded (its board empty).
+    let copenhagen = stations.intern(Sighting {
+        name: "København H",
+        idents: &[rp_id("8600626", "København H")],
+        motis_id: Some("dk-rejseplanen_000008600626"),
+        ..Sighting::default()
+    });
+    let corridor = HashMap::from([(kolding, (at("19:30"), at("20:00"))), (copenhagen, (at("21:30"), at("22:00")))]);
+    let (mut discovered, mut warnings) = (Vec::new(), Vec::new());
+    let boarders = super::Boarders::default().then(Some(&rp)).then(Some(&db));
+    super::fetch_boards(&motis, &boarders, &mut stations, &corridor, &mut discovered, &mut warnings).await;
+    assert!(discovered.iter().any(|d| d == "Schleswig"), "{discovered:?} {warnings:?}");
+    assert!(!warnings.iter().any(|w| w.contains("Schleswig")), "{warnings:?}");
+}
+
+#[tokio::test]
+async fn a_station_named_on_both_sources_routes_takes_its_board_once_all_its_names_are_known() {
+    // Hunter on #180. Rejseplanen's Kolding St. board (recorded,
+    // `rejseplanen_at_kolding`) names Tinglev St., its 8600097. Invented:
+    // Flensburg's DB board lists 20 trains (IC 9900-9919), more than
+    // Rejseplanen's routes mention Tinglev St., to Kolding by "Tinglev",
+    // DB's 8600139 by its lookup, which Rejseplanen's lookup of
+    // that bare name misses (no recorded answer, no MOTIS stop); and DB's
+    // own Tinglev board is empty, and Rejseplanen's answers Kolding St.'s
+    // recorded board for Tinglev St. too. DB's mentions come first, so its
+    // name is interned first: the station still takes Rejseplanen's board,
+    // as Rejseplanen's name adds its number, not DB's partial one.
+    let rejseplanen = rejseplanen_at_kolding(&["8600083", "8600097"]).await;
+    let train = |number: u32, time: &str| {
+        openboards_entry(
+            ("8000103", time),
+            ("IC", "INTERCITY_TRAIN", number, time),
+            ("8000103", &["8600139"], "8601318"),
+        )
+    };
+    let names = [("8000103", "Flensburg"), ("8600139", "Tinglev"), ("8601318", "Kolding St.")];
+    let times: Vec<String> = (0..20).map(|i| format!("2026-12-06T19:{:02}:00+01:00", i * 3)).collect();
+    let trains: Vec<_> = times.iter().zip(9900..).map(|(time, number)| train(number, time)).collect();
+    let flensburg_departures = openboards_answer("departures", &trains, &names);
+    let db_base = fake_db(&[("Tinglev", Some("8600139"))], vec![("8000103", flensburg_departures)]).await;
+    let db = crate::db::Db::new(
+        &db_base,
+        crate::db::Credentials { client_id: "id".to_owned(), api_key: "key".to_owned() },
+        "t",
+    )
+    .unwrap();
+    let rp = crate::rejseplanen::Rejseplanen::new(&rejseplanen, "t").unwrap();
+    let geocode = transitous_at_kolding().await;
+    let motis = crate::motis::Motis::new(&geocode, "t").unwrap();
+    let mut stations = Stations::default();
+    let kolding = stations.intern(Sighting {
+        name: "Kolding St.",
+        idents: &[rp_id("8600083", "Kolding St.")],
+        motis_id: Some("dk-rejseplanen_000008600083"),
+        ..Sighting::default()
+    });
+    let flensburg = stations.intern(Sighting {
+        name: "Flensburg",
+        idents: &[db_id("8000103", Some("Flensburg"))],
+        ..Sighting::default()
+    });
+    let at = |s: &str| -> Timestamp { format!("2026-12-06T{s}:00+01:00").parse().unwrap() };
+    let corridor = HashMap::from([(kolding, (at("18:30"), at("19:00"))), (flensburg, (at("19:00"), at("20:00")))]);
+    let (mut discovered, mut warnings) = (Vec::new(), Vec::new());
+    let boarders = super::Boarders::default().then(Some(&rp)).then(Some(&db));
+    let boards = super::fetch_boards(&motis, &boarders, &mut stations, &corridor, &mut discovered, &mut warnings).await;
+    let tinglev = stations.list.iter().position(|s| s.id(crate::db::SOURCE) == Some("8600139")).unwrap();
+    assert_eq!(stations.list[tinglev].id(crate::rejseplanen::SOURCE), Some("8600097"), "{warnings:?}");
+    let (visits, _) = &boards[&StationIdx(tinglev)];
+    assert!(!visits.is_empty(), "Rejseplanen's board, not DB's (empty)");
+    // Rejseplanen lacking DB's bare name says nothing then (hunter on #180).
+    assert!(!warnings.iter().any(|w| w.contains("Tinglev")), "{warnings:?}");
+}
+
+#[tokio::test]
+async fn a_route_name_whose_lookup_fails_is_not_boarded_by_another_source() {
+    // Hunter on #180. Kolding St. on Rejseplanen (recorded,
+    // `rejseplanen_at_kolding`), whose lookup finds "Flensburg" as its
+    // Flensburg St. (8600313, recorded), listing only the Danish operators'
+    // trains there. Invented: Schleswig's DB board lists one train (IC 9999
+    // at 19:30) to Kolding by "Flensburg", and DB's lookup of Flensburg
+    // fails (400). Not knowing whether DB has the station, it isn't
+    // discovered, and DB's failure is said.
+    let rejseplanen = rejseplanen_at_kolding(&["8600083"]).await;
+    let departures = openboards_answer(
+        "departures",
+        &[openboards_entry(
+            ("8005362", "2026-12-06T19:30:00+01:00"),
+            ("IC", "INTERCITY_TRAIN", 9999, "2026-12-06T19:30:00+01:00"),
+            ("8005362", &["8000103"], "8601318"),
+        )],
+        &[("8005362", "Schleswig"), ("8000103", "Flensburg"), ("8601318", "Kolding St.")],
+    );
+    let db_base = fake_db(&[("Flensburg", None)], vec![("8005362", departures)]).await;
+    let db = crate::db::Db::new(
+        &db_base,
+        crate::db::Credentials { client_id: "id".to_owned(), api_key: "key".to_owned() },
+        "t",
+    )
+    .unwrap();
+    let rp = crate::rejseplanen::Rejseplanen::new(&rejseplanen, "t").unwrap();
+    let geocode = transitous_at_kolding().await;
+    let motis = crate::motis::Motis::new(&geocode, "t").unwrap();
+    let mut stations = Stations::default();
+    let kolding = stations.intern(Sighting {
+        name: "Kolding St.",
+        idents: &[rp_id("8600083", "Kolding St.")],
+        motis_id: Some("dk-rejseplanen_000008600083"),
+        ..Sighting::default()
+    });
+    let schleswig = stations.intern(Sighting {
+        name: "Schleswig",
+        idents: &[db_id("8005362", Some("Schleswig"))],
+        ..Sighting::default()
+    });
+    let at = |s: &str| -> Timestamp { format!("2026-12-06T{s}:00+01:00").parse().unwrap() };
+    let corridor = HashMap::from([(kolding, (at("18:30"), at("19:00"))), (schleswig, (at("19:30"), at("20:00")))]);
+    let (mut discovered, mut warnings) = (Vec::new(), Vec::new());
+    let boarders = super::Boarders::default().then(Some(&rp)).then(Some(&db));
+    super::fetch_boards(&motis, &boarders, &mut stations, &corridor, &mut discovered, &mut warnings).await;
+    assert_eq!(discovered, Vec::<String>::new(), "{warnings:?}");
+    assert!(warnings.iter().any(|w| w.starts_with("DB station lookup for Flensburg")), "{warnings:?}");
+}
+
+#[tokio::test]
+async fn german_names_on_rejseplanens_routes_are_dbs_and_unknown_ones_get_no_partial_board() {
+    // Hunter on #180. Rejseplanen's routes name German stations as DB does:
+    // its recorded lookup of "Schleswig" (15 Dec 2026) has no rail station
+    // of that name, so DB is asked about MOTIS's stop of that name (invented,
+    // as DB's answer: Schleswig's number 8005362). Its recorded lookup of
+    // "Flensburg" finds its Flensburg St. (8600313), which lists only the
+    // Danish operators' trains: with DB's lookup failing (invented: 400), the
+    // station may be DB's, so it gets no source's board, also where MOTIS's
+    // stop has an id from Rejseplanen's feed (invented after that feed's,
+    // hunter on #180), and DB's failure is said.
+    let rejseplanen = rejseplanen_at_kolding(&[]).await;
+    let db_base = fake_db(&[("Schleswig", Some("8005362")), ("Flensburg", None)], Vec::new()).await;
+    let db = crate::db::Db::new(
+        &db_base,
+        crate::db::Credentials { client_id: "id".to_owned(), api_key: "key".to_owned() },
+        "t",
+    )
+    .unwrap();
+    let rp = crate::rejseplanen::Rejseplanen::new(&rejseplanen, "t").unwrap();
+    let boarders = super::Boarders::default().then(Some(&rp)).then(Some(&db));
+    let board_of = |idents: Vec<Ident>| {
+        let station = Station { idents, ..station("x", None) };
+        boarders.source(&station, 0).map(|s| (boarders.sources[s.at].name(), s.id))
+    };
+
+    let schleswig = Stop {
+        id: "de-DELFI_de:01059:8005362".to_owned(),
+        name: "Schleswig".to_owned(),
+        position: Some((54.509, 9.543)),
+    };
+    let (idents, said) = super::route_station(&boarders, 0, "Schleswig", Some(&schleswig)).await;
+    assert_eq!(said.missing, [("Rejseplanen", "Rejseplanen has no rail station named Schleswig".to_owned())]);
+    assert_eq!(board_of(idents), Some(("DB", "8005362".to_owned())));
+    // Without MOTIS's stop the others aren't asked about the bare name.
+    let (idents, _) = super::route_station(&boarders, 0, "Schleswig", None).await;
+    assert_eq!(idents, Vec::<Ident>::new());
+
+    let flensburg_st = Stop {
+        id: "dk-rejseplanen_000008600313".to_owned(),
+        name: "Flensburg".to_owned(),
+        position: Some((54.774, 9.437)),
+    };
+    for stop in [None, Some(&flensburg_st)] {
+        let (idents, said) = super::route_station(&boarders, 0, "Flensburg", stop).await;
+        assert_eq!(idents, Vec::<Ident>::new(), "{stop:?}");
+        assert!(said.failed.iter().any(|w| w.starts_with("DB station lookup for Flensburg")), "{said:?}");
+    }
+
+    // A name DB lacks on its route is Rejseplanen's at MOTIS's stop, near it:
+    // Kolding St. (recorded lookup) at DELFI's stop for it (its position as
+    // a search had it, Odense St. → Kolding St., 6 Dec 2026). Invented, for
+    // cargo-mutants on #180: the stop placed at Flensburg, where Rejseplanen's
+    // Kolding St. is too far away to be it.
+    for (position, found) in [((55.49084, 9.48153), true), ((54.774, 9.437), false)] {
+        let stop =
+            Stop { id: "de-DELFI_000008601318".to_owned(), name: "Kolding St.".to_owned(), position: Some(position) };
+        let (idents, _) = super::route_station(&boarders, 1, "Kolding St.", Some(&stop)).await;
+        let kolding = found.then(|| rp_id("8600083", "Kolding St."));
+        assert_eq!(idents.into_iter().find(|i| i.source == crate::rejseplanen::SOURCE), kolding, "at {position:?}");
+    }
+
+    // DB failing to look up a name on its route, Rejseplanen isn't asked
+    // about MOTIS's stop of that name either: Rejseplanen's Flensburg St.
+    // (8600313, recorded), under Transitous's Rejseplanen-feed id (invented
+    // after that feed's), lists only the Danish operators' trains (hunter on
+    // #180).
+    let flensburg = Stop {
+        id: "dk-rejseplanen_000008600313".to_owned(),
+        name: "Flensburg St.".to_owned(),
+        position: Some((54.774, 9.437)),
+    };
+    let (idents, said) = super::route_station(&boarders, 1, "Flensburg", Some(&flensburg)).await;
+    assert_eq!(idents, Vec::<Ident>::new());
+    assert!(said.failed.iter().any(|w| w.starts_with("DB station lookup for Flensburg")), "{said:?}");
+}
+
+#[tokio::test]
+async fn rejseplanen_failing_doesnt_keep_db_from_finding_stations_on_its_routes() {
+    // Hunter on #180. Invented: Schleswig's DB board lists one train (IC
+    // 9999 at 19:30) to Flensburg by Rendsburg, which DB knows (8000308,
+    // DB's number), and by "Nowhere", which no one knows; Flensburg's board
+    // is empty, and Rejseplanen refuses every request. A name on DB's route
+    // is DB's to find; Rejseplanen is asked only about what DB found, a
+    // German station, or about MOTIS's stop of a name DB lacks (none here),
+    // so not at all: DB's warning alone.
+    let departures = openboards_answer(
+        "departures",
+        &[openboards_entry(
+            ("8005362", "2026-12-06T19:30:00+01:00"),
+            ("IC", "INTERCITY_TRAIN", 9999, "2026-12-06T19:30:00+01:00"),
+            ("8005362", &["8000308", "8099999"], "8000103"),
+        )],
+        &[("8005362", "Schleswig"), ("8000308", "Rendsburg"), ("8099999", "Nowhere"), ("8000103", "Flensburg")],
+    );
+    let lookups = &[("Rendsburg", Some("8000308")), ("Padborg", Some("8601899"))];
+    let db_base = fake_db(lookups, vec![("8005362", departures)]).await;
+    let db = crate::db::Db::new(
+        &db_base,
+        crate::db::Credentials { client_id: "id".to_owned(), api_key: "key".to_owned() },
+        "t",
+    )
+    .unwrap();
+    let refusing =
+        crate::testkit::serve(axum::Router::new().fallback(|| async { (axum::http::StatusCode::BAD_GATEWAY, "") }))
+            .await;
+    let rp = crate::rejseplanen::Rejseplanen::new(&refusing, "t").unwrap();
+    let geocode = crate::testkit::serve(axum::Router::new().fallback(|| async { "[]" })).await;
+    let motis = crate::motis::Motis::new(&geocode, "t").unwrap();
+    let mut stations = Stations::default();
+    let mut db_station = |name: &'static str, eva: &str| {
+        let ids = [db_id(eva, Some(name))];
+        stations.intern(Sighting { name, idents: &ids, ..Sighting::default() })
+    };
+    let (schleswig, flensburg) = (db_station("Schleswig", "8005362"), db_station("Flensburg", "8000103"));
+    let at = |s: &str| -> Timestamp { format!("2026-12-06T{s}:00+01:00").parse().unwrap() };
+    let corridor = HashMap::from([(schleswig, (at("19:30"), at("20:00"))), (flensburg, (at("20:00"), at("20:30")))]);
+    let (mut discovered, mut warnings) = (Vec::new(), Vec::new());
+    let boarders = super::Boarders::default().then(Some(&rp)).then(Some(&db));
+    super::fetch_boards(&motis, &boarders, &mut stations, &corridor, &mut discovered, &mut warnings).await;
+    assert_eq!(discovered, ["Rendsburg"], "{warnings:?}");
+    assert_eq!(warnings, ["DB has no station named Nowhere"]);
+    // A Danish station DB knows on its route (Padborg, DB's number 8601899,
+    // invented answer) keeps DB's board with Rejseplanen's lookup failing,
+    // as a corridor station does (hunter on #180).
+    let (idents, said) = super::route_station(&boarders, 1, "Padborg", None).await;
+    assert_eq!(idents, [db_id("8601899", Some("Padborg"))]);
+    assert!(said.failed.iter().any(|w| w.starts_with("Rejseplanen station lookup for Padborg")), "{said:?}");
 }
 
 // Origin: review — PR #177 (the user: no silent fallback to Timetables' boards, which lack an interchange area's trains, when OpenBoards refuses the credentials, but a warning; hunter's review: a foreign station's Timetables refusal isn't OpenBoards'); data invented: DB answers 401 to everything, as it did to an application not subscribed to OpenBoards (review of PR #162). The point: two German stations, one warning, no boards; a foreign station's refusal is its own warning.
@@ -3969,7 +4427,7 @@ async fn openboards_refusing_the_credentials_is_said_once_and_boards_nothing() {
     let motis = crate::motis::Motis::new(&geocode, "t").unwrap();
     let mut stations = Stations::default();
     let mut german =
-        |name, eva| stations.intern(Sighting { name, eva: Some(eva), board_name: Some(name), ..Sighting::default() });
+        |name, eva| stations.intern(Sighting { name, idents: &[db_id(eva, Some(name))], ..Sighting::default() });
     let (frankfurt, mannheim) = (german("Frankfurt(Main)Hbf", "8000105"), german("Mannheim Hbf", "8000244"));
     let salzburg = german("Salzburg Hbf", "8100002");
     let corridor = HashMap::from([
@@ -3978,44 +4436,27 @@ async fn openboards_refusing_the_credentials_is_said_once_and_boards_nothing() {
         (salzburg, (at("10:00"), at("10:00"))),
     ]);
     let (mut discovered, mut warnings) = (Vec::new(), Vec::new());
-    let boarders = super::Boarders { db: Some(&db), rejseplanen: None };
-    let boards = super::fetch_boards(&motis, boarders, &mut stations, &corridor, &mut discovered, &mut warnings).await;
+    let boarders = super::Boarders::default().then(Some(&db));
+    let boards = super::fetch_boards(&motis, &boarders, &mut stations, &corridor, &mut discovered, &mut warnings).await;
     assert!(boards.is_empty());
     warnings.sort();
     assert_eq!(warnings.len(), 2, "{warnings:?}");
-    assert_eq!(warnings[0], super::OPENBOARDS_REFUSED);
+    assert_eq!(warnings[0], crate::db::OPENBOARDS_REFUSED);
     assert!(warnings[1].starts_with("DB board 8100002: credentials refused: "), "{warnings:?}");
 }
 
 #[tokio::test]
 async fn rejseplanens_boards_keep_the_stops_they_name_and_names_db_lacks_warn_nothing() {
-    // Kolding St. and Bramming St. on Rejseplanen, its answers recorded at
-    // Kolding on 6 Dec 2026 (18:00 to 20:00; Bramming is given Kolding's
-    // boards, whose runs call there too). IC 863 runs Kolding → Vejen St. →
-    // Bramming St.: DB doesn't know "Vejen St.", Rejseplanen's name (here it
-    // knows no station at all), so a search once warned "DB has no station
-    // named Rødekro St." (Flensburg → Kolding St.). Such a name is no
-    // station to discover, nor to warn about.
+    // Kolding St. and Bramming St. on Rejseplanen (recorded,
+    // `rejseplanen_at_kolding`; Bramming is given Kolding's boards, whose
+    // runs call there too). IC 863 runs Kolding → Vejen St. → Bramming St.:
+    // DB doesn't know "Vejen St.", Rejseplanen's name (invented: DB answers
+    // no lookup), so a search once warned "DB has no station named Rødekro
+    // St." (Flensburg → Kolding St.). Rejseplanen knows it (recorded lookup):
+    // a station between the boards, boarded (its board is empty here), and
+    // no warning.
     use std::sync::{Arc, Mutex};
-    #[derive(serde::Deserialize)]
-    struct Recorded {
-        boards: HashMap<String, String>,
-        journeys: HashMap<String, String>,
-    }
-    let recorded: Arc<Recorded> =
-        Arc::new(serde_json::from_str(include_str!("../testdata/rejseplanen/kolding_261206_18.json")).unwrap());
-    let answer = move |body: String| {
-        let body: serde_json::Value = serde_json::from_str(&body).unwrap();
-        let (meth, req) = (&body["svcReqL"][0]["meth"], &body["svcReqL"][0]["req"]);
-        let text = if meth == "StationBoard" {
-            recorded.boards.get(req["type"].as_str().unwrap())
-        } else {
-            recorded.journeys.get(req["jid"].as_str().unwrap())
-        };
-        text.cloned().unwrap_or_default()
-    };
-    let rejseplanen =
-        crate::testkit::serve(axum::Router::new().fallback(move |body: String| async move { answer(body) })).await;
+    let rejseplanen = rejseplanen_at_kolding(&["8600083", "8600219"]).await;
     let asked_db = Arc::new(Mutex::new(Vec::new()));
     let log = asked_db.clone();
     let db_base = crate::testkit::serve(axum::Router::new().fallback(move |uri: axum::http::Uri| async move {
@@ -4030,13 +4471,13 @@ async fn rejseplanens_boards_keep_the_stops_they_name_and_names_db_lacks_warn_no
     )
     .unwrap();
     let rp = crate::rejseplanen::Rejseplanen::new(&rejseplanen, "t").unwrap();
-    // MOTIS knows none of the names looked up along the routes.
-    let geocode = crate::testkit::serve(axum::Router::new().fallback(|| async { "[]" })).await;
+    let geocode = transitous_at_kolding().await;
     let motis = crate::motis::Motis::new(&geocode, "t").unwrap();
 
     let mut stations = Stations::default();
     let mut danish = |name: &'static str, id: &'static str| {
-        stations.intern(Sighting { name, board_name: Some(name), motis_id: Some(id), ..Sighting::default() })
+        let ident = [rp_id(id.trim_start_matches("dk-rejseplanen_").trim_start_matches('0'), name)];
+        stations.intern(Sighting { name, idents: &ident, motis_id: Some(id), ..Sighting::default() })
     };
     let kolding = danish("Kolding St.", "dk-rejseplanen_000008600083");
     let bramming = danish("Bramming St.", "dk-rejseplanen_000008600219");
@@ -4046,11 +4487,12 @@ async fn rejseplanens_boards_keep_the_stops_they_name_and_names_db_lacks_warn_no
     };
     let corridor = HashMap::from([(kolding, span("18:30", "19:00")), (bramming, span("19:00", "19:30"))]);
     let (mut discovered, mut warnings) = (Vec::new(), Vec::new());
-    let boarders = super::Boarders { db: Some(&db), rejseplanen: Some(&rp) };
-    let boards = super::fetch_boards(&motis, boarders, &mut stations, &corridor, &mut discovered, &mut warnings).await;
+    let boarders = super::Boarders::default().then(Some(&rp)).then(Some(&db));
+    let boards = super::fetch_boards(&motis, &boarders, &mut stations, &corridor, &mut discovered, &mut warnings).await;
     assert!(boards[&kolding].0.iter().any(|v| v.label() == "IC 863"), "{warnings:?}");
     assert!(boards[&bramming].0.iter().any(|v| v.label() == "IC 863"), "{warnings:?}");
-    assert_eq!((discovered, warnings), (Vec::<String>::new(), Vec::<String>::new()));
+    assert!(discovered.contains(&"Vejen St.".to_owned()), "{discovered:?}");
+    assert_eq!(warnings, Vec::<String>::new());
     assert!(asked_db.lock().unwrap().contains(&"/timetables/v1/station/Vejen".to_owned()));
 
     // Transitous's IC 863 (its times Rejseplanen's) also stops at Vejen St.,
@@ -4503,8 +4945,7 @@ fn a_copy_keeps_its_stops_past_where_trafikverket_announces_the_train() {
         let airport = interned.intern(Sighting { name: "Københavns Lufthavn St.", ..Sighting::default() });
         let copenhagen = interned.intern(Sighting {
             name: "København H",
-            eva: Some("8600626"),
-            board_name: Some("Koebenhavn H"),
+            idents: &[db_id("8600626", Some("Koebenhavn H"))],
             ..Sighting::default()
         });
         let at_danish = |name: &str| if name == "Lufthavn" { airport.0 } else { copenhagen.0 };
@@ -4679,14 +5120,15 @@ async fn discover_between_westend_and_osthafen(
 
     let mut stations = Stations::default();
     let mut db_station = |name, eva, position| {
-        stations.intern(Sighting { name, eva: Some(eva), board_name: Some(name), position, ..Sighting::default() })
+        let ids = [db_id(eva, Some(name))];
+        stations.intern(Sighting { name, idents: &ids, position, ..Sighting::default() })
     };
     let (westend, osthafen) = (db_station("Westend", evas[0], Some(WESTEND)), db_station("Osthafen", evas[2], None));
     let corridor = HashMap::from([(westend, (at("08:00"), at("08:00"))), (osthafen, (at("12:00"), at("12:00")))]);
     let (mut discovered, mut warnings) = (Vec::new(), Vec::new());
     let boards = super::fetch_boards(
         &motis,
-        super::Boarders { db: Some(&db), rejseplanen: None },
+        &super::Boarders::default().then(Some(&db)),
         &mut stations,
         &corridor,
         &mut discovered,
@@ -4906,7 +5348,7 @@ async fn sweden_comes_from_trafikverket_runs_and_junction_boards() {
     assert_eq!(log[10], "runs 7200");
     assert_eq!(log.len(), 11);
 
-    let tv_of = |i: StationIdx| stations.list[i.0].tv.clone();
+    let tv_of = |i: StationIdx| stations.list[i.0].id(crate::trafikverket::SOURCE).map(str::to_owned);
     assert_eq!((tv_of(origin), tv_of(destination)), (Some("G".to_owned()), Some("Kh".to_owned())));
     let mut labels: Vec<&str> = found.trips.iter().map(|(t, ..)| t.label.as_str()).collect();
     labels.sort_unstable();
@@ -5353,13 +5795,13 @@ fn stations_with_different_trafikverket_signatures_stay_apart() {
     let mut stations = Stations::default();
     let a = stations.intern(Sighting {
         name: "Stockholm C",
-        tv: Some("Cst"),
+        idents: &[tv_id("Cst")],
         position: Some((59.330, 18.058)),
         ..Sighting::default()
     });
     let b = stations.intern(Sighting {
         name: "Stockholm City",
-        tv: Some("Sci"),
+        idents: &[tv_id("Sci")],
         position: Some(north((59.330, 18.058), 200.0)),
         ..Sighting::default()
     });
@@ -5369,9 +5811,9 @@ fn stations_with_different_trafikverket_signatures_stay_apart() {
         position: Some(north((59.330, 18.058), 20.0)),
         ..Sighting::default()
     });
-    let d = stations.intern(Sighting { name: "Cst", tv: Some("Cst"), ..Sighting::default() });
+    let d = stations.intern(Sighting { name: "Cst", idents: &[tv_id("Cst")], ..Sighting::default() });
     assert_eq!((a == b, c, d), (false, a, a));
-    assert_eq!(stations.list[a.0].tv.as_deref(), Some("Cst"));
+    assert_eq!(stations.list[a.0].id(crate::trafikverket::SOURCE), Some("Cst"));
 }
 
 fn tv_run(ident: &str, class: ProductClass, stops: &[&str]) -> crate::trafikverket::Run {
@@ -6730,7 +7172,7 @@ async fn without_db_or_trafikverket_a_copy_merges_into_the_first_train_of_its_nu
     .await;
     for (base, onward) in [("http://127.0.0.1:9", false), (empty.as_str(), true)] {
         let rp = crate::rejseplanen::Rejseplanen::new(base, "t").unwrap();
-        let boarders = super::Boarders { db: None, rejseplanen: Some(&rp) };
+        let boarders = super::Boarders::default().then(Some(&rp));
         let mut itineraries = itineraries.to_vec();
         if onward {
             let mut ic = ride(
@@ -6746,6 +7188,127 @@ async fn without_db_or_trafikverket_a_copy_merges_into_the_first_train_of_its_nu
         let trips = labels(&built.timetable.trips);
         assert_eq!(trips.iter().filter(|l| l.starts_with("RE")).count(), 2, "with Rejseplanen: {trips:?}");
     }
+}
+
+// Origin: review — hunter on #180: Rejseplanen was asked about every Danish stop the planners' legs pass, three requests each when it is down, each with a warning; base asked about the corridor's stations only. Data: Rejseplanen's lookup of "Kolding st" recorded 6 Dec 2026 (testdata/rejseplanen/locmatch_kolding_st.json), Kolding st's position as a search had it (Odense St. → Kolding St., 6 Dec 2026). Invented: an IC 1 from D through Tinglev St. to Kolding st, both under DELFI ids carrying DB's numbers (as DELFI names Kolding st), and Rejseplanen's empty boards. Invented for cargo-mutants on #180, each a case no recorded search reaches: Kolding st under an id carrying no number, Danish by DB's EVA number alone (DB's lookup answering 8601318, DB's number for it), which Rejseplanen learns only once DB has answered, and which the station keeps; and Kolding st placed at Flensburg, where Rejseplanen's Kolding St. is too far away to be it.
+#[tokio::test]
+async fn rejseplanen_looks_up_the_corridors_danish_stations_not_every_stop_passed() {
+    use std::sync::{Arc, Mutex};
+    let found = include_str!("../testdata/rejseplanen/locmatch_kolding_st.json");
+    let looked_up = Arc::new(Mutex::new(Vec::new()));
+    // A gate of its own for each case: answers are cached by gate and request.
+    let gate = || {
+        let log = looked_up.clone();
+        crate::testkit::serve(axum::Router::new().fallback(move |body: String| {
+            let log = log.clone();
+            async move {
+                let body: serde_json::Value = serde_json::from_str(&body).unwrap();
+                let (meth, req) = (&body["svcReqL"][0]["meth"], &body["svcReqL"][0]["req"]);
+                if meth == "LocMatch" {
+                    log.lock().unwrap().push(req["input"]["loc"]["name"].as_str().unwrap().to_owned());
+                    found.to_owned()
+                } else {
+                    r#"{"err":"OK","svcResL":[{"meth":"StationBoard","err":"OK","res":{"common":{},"jnyL":[]}}]}"#
+                        .to_owned()
+                }
+            }
+        }))
+    };
+    let db_base = fake_db(&[("Kolding st", Some("8601318"))], Vec::new()).await;
+    let db = crate::db::Db::new(
+        &db_base,
+        crate::db::Credentials { client_id: "id".to_owned(), api_key: "key".to_owned() },
+        "t",
+    )
+    .unwrap();
+    let (kolding_at, flensburg_at) = ((55.49084, 9.48153), (54.774, 9.437));
+    // Kolding st's id and position, whether DB is asked too; Rejseplanen's
+    // number for it and the warnings.
+    let cases: [(_, _, _, _, &[&str]); 3] = [
+        ("de-DELFI_000008601318", kolding_at, false, Some("8600083"), &[]),
+        ("xx-Feed_kolding", kolding_at, true, Some("8600083"), &[]),
+        ("de-DELFI_000008601318", flensburg_at, false, None, &["Rejseplanen has no rail station Kolding st there"]),
+    ];
+    for (id, (lat, lon), with_db, rejseplanens, said) in cases {
+        looked_up.lock().unwrap().clear();
+        let rp = crate::rejseplanen::Rejseplanen::new(&gate().await, "t").unwrap();
+        let kolding = Place { lat: Some(lat), lon: Some(lon), ..place("Kolding st", Some(id), "10:40", "") };
+        let mut ic = ride(
+            "20261024_09:20_de-DELFI_1",
+            vec![
+                stop("D", "", "09:20"),
+                place("Tinglev St.", Some("de-DELFI_000008600097"), "10:00", "10:01"),
+                kolding,
+            ],
+        );
+        ic.mode = Mode::LongDistance;
+        ic.display_name = Some("IC 1".to_owned());
+        let boarders = super::Boarders::default().then(Some(&rp)).then(with_db.then_some(&db));
+        let itineraries = [Itinerary { legs: vec![ic] }];
+        let built = super::build(&unused_motis(), boarders, None, &itineraries, &end("O"), &end("D"), false).await;
+        assert_eq!(*looked_up.lock().unwrap(), ["Kolding st"], "{id}: {:?}", built.warnings);
+        assert_eq!(built.warnings, said, "{id}");
+        let kolding = built.timetable.stations.iter().find(|s| s.name == "Kolding st").unwrap();
+        assert_eq!(kolding.id(crate::rejseplanen::SOURCE), rejseplanens, "{id}");
+        assert_eq!(kolding.id(crate::db::SOURCE), with_db.then_some("8601318"), "{id}");
+    }
+}
+
+// Origin: review — cargo-mutants on #180: the queried ends are identified by their ids and positions, as the planners' stops are. Recorded: Rejseplanen's number for Kolding St., 8600083, in Transitous's id from its Rejseplanen feed; Falkenberg station's id from Entur (no-Entur_NSR:Quay:109089), which names no country, as db.rs describes. Invented, as no recorded search has these ends: DB's lookups answering its Kolding St. (8601318) and, for "Falkenberg station", its only Falkenberg, Falkenberg(Elster) (8010103); Rejseplanen finding nothing by name. The point: Kolding St. is Rejseplanen's by its id and DB's by its lookup, both kept; Swedish Falkenberg, outside Germany by its position, isn't DB's German namesake.
+#[tokio::test]
+async fn the_ends_are_identified_by_their_ids_and_positions() {
+    let rejseplanen = crate::testkit::serve(axum::Router::new().fallback(|body: String| async move {
+        if body.contains("LocMatch") {
+            r#"{"err":"OK","svcResL":[{"meth":"LocMatch","err":"OK","res":{"match":{"locL":[]}}}]}"#
+        } else {
+            r#"{"err":"OK","svcResL":[{"meth":"StationBoard","err":"OK","res":{"common":{},"jnyL":[]}}]}"#
+        }
+    }))
+    .await;
+    let rp = crate::rejseplanen::Rejseplanen::new(&rejseplanen, "t").unwrap();
+    // DB's lookups by name: Kolding St.'s, and Falkenberg(Elster) for any
+    // Falkenberg; boards empty.
+    let db_base = crate::testkit::serve(axum::Router::new().fallback(|uri: axum::http::Uri| async move {
+        let station = |name: &str, eva: &str| {
+            format!(r#"<stations><station p="" meta="" name="{name}" eva="{eva}" ds100="X" db="true"/></stations>"#)
+        };
+        let path = uri.path().replace("%20", " ");
+        match path.strip_prefix("/timetables/v1/station/") {
+            Some("Kolding St.") => (axum::http::StatusCode::OK, station("Kolding St.", "8601318")),
+            Some(name) if name.starts_with("Falkenberg") => {
+                (axum::http::StatusCode::OK, station("Falkenberg(Elster)", "8010103"))
+            }
+            Some(_) => (axum::http::StatusCode::NOT_FOUND, String::new()),
+            None if path.contains("departures") => {
+                (axum::http::StatusCode::OK, openboards_answer("departures", &[], &[]))
+            }
+            None => (axum::http::StatusCode::OK, openboards_answer("arrivals", &[], &[])),
+        }
+    }))
+    .await;
+    let db = crate::db::Db::new(
+        &db_base,
+        crate::db::Credentials { client_id: "id".to_owned(), api_key: "key".to_owned() },
+        "t",
+    )
+    .unwrap();
+    let kolding = Stop {
+        id: "dk-rejseplanen_000008600083".to_owned(),
+        name: "Kolding St.".to_owned(),
+        position: Some((55.49084, 9.48153)),
+    };
+    let falkenberg = Stop {
+        id: "no-Entur_NSR:Quay:109089".to_owned(),
+        name: "Falkenberg station".to_owned(),
+        position: Some((56.9055, 12.5048)),
+    };
+    let boarders = super::Boarders::default().then(Some(&rp)).then(Some(&db));
+    let built = super::build(&unused_motis(), boarders, None, &[], &kolding, &falkenberg, false).await;
+    let station = |name| built.timetable.stations.iter().find(|s| s.name == name).unwrap();
+    let kolding = station("Kolding St.");
+    let ids = [crate::rejseplanen::SOURCE, crate::db::SOURCE].map(|source| kolding.id(source));
+    assert_eq!(ids, [Some("8600083"), Some("8601318")], "{:?}", built.warnings);
+    assert_eq!(station("Falkenberg station").id(crate::db::SOURCE), None);
 }
 
 // Origin: review — merge paired copies' calls by the first call at a station, so two feeds' copies of a train calling at a station twice, or a ride on it next to its whole run, stayed two trips; and a feed's answers left at the first M and boarding at the second joined there as one call (M 08:05/08:21), which, as merge's base, kept the second visit's departure at the first once the other feed's copy added the loop, so the train left M at 08:21 for L1 at 08:09 and ran 12 minutes late; data invented: the recorded loops come in one copy each (Pågatåg 1406 from Trafiklab, bus 150 from DELFI). Made up: an RE60 4711 S1, M, L1, L2, M, S2 from de-DELFI and de-VRN: whole runs, rides to the second M and from the first, a layover at the first M longer than the loop back, and rides S1 → first M and second M → S2, each copy as `merge`'s base. Point: the copies are one train, S1 M L1 L2 M S2 at the whole run's times, with and without DB or Trafikverket.
@@ -7240,13 +7803,12 @@ async fn no_swedish_stop_of_a_search_gets_a_german_station() {
         .await;
     let credentials = crate::db::Credentials { client_id: "id".to_owned(), api_key: "key".to_owned() };
     let db = crate::db::Db::new(&base, credentials, "t").unwrap();
-    let mut places: Vec<_> = db_places(&itineraries, &from, &to).into_iter().collect();
-    places.sort_unstable_by_key(|&(name, (id, _))| (name, id));
-    assert!(places.iter().any(|&(name, (id, _))| (name, id) == ("Falkenberg", Some("dk-rejseplanen_000007401579"))));
+    let places = places(&itineraries, &from, &to);
+    assert!(places.iter().any(|p| (p.name, p.stop_id) == ("Falkenberg", Some("dk-rejseplanen_000007401579"))));
     let mut wrong = Vec::new();
-    for (name, (id, at)) in places {
-        if let Some(station) = db.resolve(name, id, at).await.unwrap() {
-            wrong.push(format!("{name} ({id:?}): {} {}", station.name, station.eva));
+    for place in places {
+        if let super::Identified::Found(ident) = super::BoardSource::identify(&db, place).await {
+            wrong.push(format!("{} ({:?}): {ident:?}", place.name, place.stop_id));
         }
     }
     assert_eq!(wrong, Vec::<String>::new());
