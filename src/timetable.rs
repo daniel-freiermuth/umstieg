@@ -2453,11 +2453,21 @@ fn merge(
                 };
                 same && one_run(base, &motis) && (rail || in_step(base, &motis))
             };
+            // A board or fed train takes a copy sharing its times, but one
+            // without a class (a tram's or bus's) only where it keeps the
+            // train's minute (`in_step`): Karlsruhe's trams 1 and 2 run the
+            // S5's and S4's tracks two minutes ahead of them.
+            let board_copy = |base: &Trip| motis.class.is_some() || in_step(base, &motis);
             shared
                 .into_iter()
                 .filter(|&(i, n)| {
+                    let base = trips.get(i);
                     n >= 2
-                        && (i < planned || (!board_only && !same_source(&sources, i) && trips.get(i).is_some_and(copy)))
+                        && if i < planned {
+                            base.is_some_and(board_copy)
+                        } else {
+                            !board_only && !same_source(&sources, i) && base.is_some_and(copy)
+                        }
                 })
                 .max_by_key(|&(i, n)| (n, Reverse(i)))
                 .map(|(i, _)| i)
