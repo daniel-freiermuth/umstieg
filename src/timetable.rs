@@ -722,9 +722,11 @@ pub async fn build(
     // of them sharing times at stations are as often different runs (a split
     // train's halves, a trunk's lines, a line's runs passing) as copies: they
     // are matched by train number only, and merged only where nothing is lost.
-    // Rejseplanen, asked without a key, doesn't change that for trains it
-    // has no board of (`merge`).
-    let planners_only = db.is_none() && tv.is_none();
+    // So with DB asked where no board came (`Db::boarded`): OpenBoards or
+    // Timetables refusing the credentials, no train station on the way
+    // (hunter's reviews of PR #177). Rejseplanen, asked without a key,
+    // doesn't change that for trains it has no board of (`merge`).
+    let planners_only = db.is_none_or(|db| !db.boarded()) && tv.is_none();
     let trips = merge(&stations.list, &boards, rough.trips, swedish, planners_only);
 
     Build {
@@ -1295,7 +1297,7 @@ async fn load_boards(
         let db_board = async |eva: &str| {
             let db = boarders.db.ok_or_else(|| "no service for this board".to_owned())?;
             db.visits(eva, &hours, &seen).await.map_err(|e| {
-                if e.downcast_ref::<db::Refused>().is_some() {
+                if e.downcast_ref::<db::OpenBoardsRefused>().is_some() {
                     OPENBOARDS_REFUSED.to_owned()
                 } else {
                     format!("DB board {eva}: {e:#}")

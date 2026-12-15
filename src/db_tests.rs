@@ -1234,6 +1234,7 @@ async fn windows_openboards_keeps_no_more_have_no_board() {
     let (visits, coverage) = db.visits("8000105", &[hour], &|_, _| {}).await.unwrap();
     assert!(visits.is_empty());
     assert!(!coverage.covers(hour, ProductClass::LongDistance));
+    assert!(!db.boarded(), "no board came (hunter's review of PR #177)");
 }
 
 // Origin: recorded — OpenBoards' München Hbf (8000261) departures 08:00–10:00, 16 Dec 2026, asked for its interchange area and for 8000261 alone (boardConfigurations NONE), queried 15 Dec 2026. A search München Hbf → Tutzing that day found no connection: the board asked for 8000261 alone lacked every train to Tutzing.
@@ -1267,6 +1268,7 @@ async fn a_german_stations_board_is_its_interchange_areas() {
     for number in [5512, 59511, 5415, 6630, 6636] {
         assert!(visits.iter().any(|v| v.number == Some(number)), "{number}");
     }
+    assert!(db.boarded(), "a German station's board came");
 }
 
 #[tokio::test]
@@ -1286,20 +1288,32 @@ async fn credentials_openboards_refuses_leave_german_stations_without_boards() {
     let db = client(&fake).await;
     let hour = berlin_hour(2026, 12, 6, 16);
     let error = db.visits("8000105", &[hour], &|_, _| {}).await.unwrap_err();
-    assert!(error.downcast_ref::<Refused>().is_some(), "{error:#}");
+    assert!(error.downcast_ref::<OpenBoardsRefused>().is_some(), "{error:#}");
     let asked = fake.count("/ob/");
     assert!(asked > 0);
     let error = db.visits("8000244", &[hour], &|_, _| {}).await.unwrap_err();
-    assert!(error.downcast_ref::<Refused>().is_some(), "{error:#}");
+    assert!(error.downcast_ref::<OpenBoardsRefused>().is_some(), "{error:#}");
     assert_eq!(fake.count("/ob/"), asked, "OpenBoards isn't asked again");
     assert_eq!(fake.count("/plan/"), 0, "nor Timetables");
+    assert!(!db.boarded(), "no German station's board came");
+    // A foreign station's board (Kolding st, recorded 7 Dec 2026) still
+    // comes from Timetables, and still leaves German stations without.
+    fake.on("/plan/8601318/261207/08", 200, include_str!("../testdata/db/plan_8601318_261207_08.xml"));
+    let (kolding, _) = db.visits("8601318", &[berlin_hour(2026, 12, 7, 8)], &|_, _| {}).await.unwrap();
+    assert!(!kolding.is_empty());
+    assert!(!db.boarded(), "a foreign board doesn't count");
 
-    // Other failures stay failures: a bad request isn't a missing subscription.
+    // Other failures stay failures: a bad request isn't a missing
+    // subscription, and OpenBoards is asked again for the next station.
     let fake = Arc::new(Fake::default());
     fake.on("/ob/departures", 400, r#"{"title":"INVALID_REQUEST_PARAMETER"}"#);
     fake.on("/plan/8000105/261206/16", 200, FRANKFURT_PLAN_16);
     let db = client(&fake).await;
-    assert!(db.visits("8000105", &[hour], &|_, _| {}).await.is_err());
+    let error = db.visits("8000105", &[hour], &|_, _| {}).await.unwrap_err();
+    assert!(error.downcast_ref::<OpenBoardsRefused>().is_none(), "{error:#}");
+    let asked = fake.count("/ob/");
+    assert!(db.visits("8000244", &[hour], &|_, _| {}).await.is_err());
+    assert!(fake.count("/ob/") > asked, "OpenBoards is asked again");
     assert_eq!(fake.count("/plan/"), 0);
 }
 

@@ -3960,7 +3960,7 @@ async fn stations_along_rejseplanens_routes_are_found_at_db() {
     assert_eq!(unknown, ["Tinglev St."], "{warnings:?}");
 }
 
-// Origin: review — PR #177 (the user: no silent fallback to Timetables' boards, which lack an interchange area's trains, when OpenBoards refuses the credentials, but a warning); data invented: DB answers 401 to everything, as it did to an application not subscribed to OpenBoards (review of PR #162). The point: two German stations, one warning, no boards.
+// Origin: review — PR #177 (the user: no silent fallback to Timetables' boards, which lack an interchange area's trains, when OpenBoards refuses the credentials, but a warning; hunter's review: a foreign station's Timetables refusal isn't OpenBoards'); data invented: DB answers 401 to everything, as it did to an application not subscribed to OpenBoards (review of PR #162). The point: two German stations, one warning, no boards; a foreign station's refusal is its own warning.
 #[tokio::test]
 async fn openboards_refusing_the_credentials_is_said_once_and_boards_nothing() {
     let db_base =
@@ -3974,12 +3974,20 @@ async fn openboards_refusing_the_credentials_is_said_once_and_boards_nothing() {
     let mut german =
         |name, eva| stations.intern(Sighting { name, eva: Some(eva), board_name: Some(name), ..Sighting::default() });
     let (frankfurt, mannheim) = (german("Frankfurt(Main)Hbf", "8000105"), german("Mannheim Hbf", "8000244"));
-    let corridor = HashMap::from([(frankfurt, (at("08:00"), at("08:00"))), (mannheim, (at("09:00"), at("09:00")))]);
+    let salzburg = german("Salzburg Hbf", "8100002");
+    let corridor = HashMap::from([
+        (frankfurt, (at("08:00"), at("08:00"))),
+        (mannheim, (at("09:00"), at("09:00"))),
+        (salzburg, (at("10:00"), at("10:00"))),
+    ]);
     let (mut discovered, mut warnings) = (Vec::new(), Vec::new());
     let boarders = super::Boarders { db: Some(&db), rejseplanen: None };
     let boards = super::fetch_boards(&motis, boarders, &mut stations, &corridor, &mut discovered, &mut warnings).await;
     assert!(boards.is_empty());
-    assert_eq!(warnings, [super::OPENBOARDS_REFUSED]);
+    warnings.sort();
+    assert_eq!(warnings.len(), 2, "{warnings:?}");
+    assert_eq!(warnings[0], super::OPENBOARDS_REFUSED);
+    assert!(warnings[1].starts_with("DB board 8100002: credentials refused: "), "{warnings:?}");
 }
 
 #[tokio::test]
