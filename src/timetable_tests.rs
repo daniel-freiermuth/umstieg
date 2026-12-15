@@ -3276,7 +3276,6 @@ fn feed_copies_without_a_shared_number_merge_by_the_same_times_at_two_stations()
     let three = [(0, "", "08:00"), (1, "08:30", "08:31"), (2, "09:00", "")];
     let ice_76 = [(0, "", "08:00"), (1, "09:00", "09:05"), (2, "10:00", "")];
     let ice_2558 = [(1, "", "09:05"), (2, "10:00", "")];
-    let bus = |o| [(0, "", o), (1, "10:01", "10:01"), (2, "10:05", "10:05"), (3, "10:09", "")];
     let further = |a, b_arr, b_dep, c_arr, c_dep| [(0, "", a), (1, b_arr, b_dep), (2, c_arr, c_dep), (3, "09:30", "")];
     let late_b = [(0, "", "08:00"), (1, "08:31", "08:31"), (2, "09:00", "")];
     let cases = [
@@ -3291,11 +3290,6 @@ fn feed_copies_without_a_shared_number_merge_by_the_same_times_at_two_stations()
             "coupled ICEs",
             trip("ICE 76", Some(LongDistance), &[76], &ice_76),
             trip("ICE 2558", Some(LongDistance), &[2558], &ice_2558),
-        ),
-        (
-            "copies disagreeing at a stop both list",
-            trip("Bus 12", None, &[], &bus("09:57")),
-            trip("Bus 12", None, &[], &bus("10:00")),
         ),
         // Transitous's copy goes on to D; the feeds disagree at C, next to it.
         (
@@ -3338,6 +3332,18 @@ fn feed_copies_without_a_shared_number_merge_by_the_same_times_at_two_stations()
         }
     }
     assert!(apart.is_empty(), "{apart:#?}");
+    // A tram's or bus's copies keep their run's minute at every stop both
+    // list (`in_step`), with DB as without: a copy three minutes off at one
+    // stop is the line's other run, which can share the next stops' minutes
+    // (line 58 at Nürnberg Wacholderweg, hunter on #178). This case expected
+    // one trip from 699f662 on; its data was invented, never observed.
+    let bus = |o| [(0, "", o), (1, "10:01", "10:01"), (2, "10:05", "10:05"), (3, "10:09", "")];
+    let (a, b) = (trip("Bus 12", None, &[], &bus("09:57")), trip("Bus 12", None, &[], &bus("10:00")));
+    for (id_a, id_b) in ids {
+        let trips =
+            merge(&stations, &Boards::new(), raw(vec![(id_a, a.clone()), (id_b, b.clone())]), Vec::new(), false);
+        assert_eq!(labels(&trips), ["Bus 12", "Bus 12"], "copies disagreeing at a stop both list ({id_a})");
+    }
 }
 
 #[test]

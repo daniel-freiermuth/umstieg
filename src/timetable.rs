@@ -2207,7 +2207,12 @@ fn merge(
             // or coupled where the copy runs (`same_times`, at no station of
             // its own); a train numbered one way only, a tram or a bus by its
             // name (`named_alike`), a train also by the very times (Entur's
-            // "Op" Öresundståg against Trafiklab's).
+            // "Op" Öresundståg against Trafiklab's). A copy where either side
+            // has no class (a tram's or bus's; a bare `RAIL` train's too, never
+            // seen in Transitous's answers) keeps its run's minute
+            // (`in_step`), as in `same_run`: a line's next run a minute off
+            // shares as many times within the minute (line 58 at Nürnberg
+            // Wacholderweg, hunter on #178).
             let copy = |base: &Trip| {
                 let rail = motis.class.is_some() && base.class.is_some();
                 let numbered = !base.numbers.is_empty() && !motis.numbers.is_empty();
@@ -2217,7 +2222,7 @@ fn merge(
                 } else {
                     named_alike(base, &motis) || (rail && same_times(base, &motis))
                 };
-                same && one_run(base, &motis)
+                same && one_run(base, &motis) && (rail || in_step(base, &motis))
             };
             shared
                 .into_iter()

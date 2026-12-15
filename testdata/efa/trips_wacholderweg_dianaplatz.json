@@ -1,0 +1,5949 @@
+{
+ "version": "11.0.6.72",
+ "systemMessages": [],
+ "journeys": [
+  {
+   "rating": 0,
+   "isAdditional": false,
+   "interchanges": 0,
+   "legs": [
+    {
+     "duration": 360,
+     "origin": {
+      "isGlobalId": true,
+      "id": "de:09564:1772:13:1",
+      "name": "Nürnberg Wacholderweg",
+      "disassembledName": "1",
+      "type": "platform",
+      "pointType": "PLATFORM",
+      "coord": [
+       49.416678,
+       11.062106
+      ],
+      "niveau": 0,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:09564:1772",
+       "name": "Nürnberg Wacholderweg",
+       "disassembledName": "Wacholderweg",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:9564000:1",
+        "name": "Nürnberg",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "3001772"
+       },
+       "coord": [
+        49.41648,
+        11.06198
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       5
+      ],
+      "departureTimeBaseTimetable": "2026-12-16T06:28:00Z",
+      "departureTimePlanned": "2026-12-16T06:28:00Z",
+      "departureTimeEstimated": "2026-12-16T06:28:00Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B2127BA18_0ORIG_NuernbergWacholderweg.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "stoppingPointPlanned": "1",
+       "areaGid": "de:09564:1772:13",
+       "area": "13",
+       "platform": "1",
+       "platformName": "1",
+       "plannedPlatformName": "1",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "equipment": 0,
+          "maxWeight": 0,
+          "distanceTrack": 0,
+          "lengthAvail": 0,
+          "widthAvail": 0,
+          "attributes": 0,
+          "stepFromStreet": 0
+         }
+        }
+       ]
+      }
+     },
+     "destination": {
+      "isGlobalId": true,
+      "id": "de:09564:539:2:3",
+      "name": "Nürnberg Dianaplatz",
+      "disassembledName": "3",
+      "type": "platform",
+      "pointType": "PLATFORM",
+      "coord": [
+       49.427564,
+       11.06534
+      ],
+      "niveau": 0,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:09564:539",
+       "name": "Nürnberg Dianaplatz",
+       "disassembledName": "Dianaplatz",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:9564000:1",
+        "name": "Nürnberg",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "3000539"
+       },
+       "coord": [
+        49.42816,
+        11.065546
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       4,
+       5
+      ],
+      "arrivalTimeBaseTimetable": "2026-12-16T06:34:00Z",
+      "arrivalTimePlanned": "2026-12-16T06:34:00Z",
+      "arrivalTimeEstimated": "2026-12-16T06:34:00Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B2127BA19_0DEST_NuernbergDianaplatz.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "stoppingPointPlanned": "3",
+       "areaGid": "de:09564:539:2",
+       "area": "2",
+       "platform": "3",
+       "platformName": "3",
+       "plannedPlatformName": "3",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "height": 170,
+          "equipment": 0,
+          "maxWeight": 0,
+          "distanceTrack": 0,
+          "lengthAvail": 28200,
+          "widthAvail": 2700,
+          "attributes": 6,
+          "stepFromStreet": 0
+         }
+        }
+       ]
+      }
+     },
+     "transportation": {
+      "id": "van:02058: :R:j27",
+      "name": "Bus 58",
+      "disassembledName": "58",
+      "number": "58",
+      "description": "Nürnberg Wacholderweg - Nürnberg Dianaplatz",
+      "product": {
+       "id": 3,
+       "class": 5,
+       "name": "Bus",
+       "iconId": 3
+      },
+      "destination": {
+       "id": "3000561",
+       "name": "Frankenstraße ü. Gibitzenhof",
+       "type": "stop"
+      },
+      "properties": {
+       "tripCode": 194,
+       "timetablePeriod": "Jahresfahrplan 2027",
+       "lineDisplay": "LINE",
+       "globalId": "de:vgn:700_58:0"
+      }
+     },
+     "stopSequence": [
+      {
+       "isGlobalId": true,
+       "id": "de:09564:1772:13:1",
+       "name": "Nürnberg Wacholderweg",
+       "disassembledName": "1",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.416678,
+        11.062106
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:09564:1772",
+        "name": "Nürnberg Wacholderweg",
+        "disassembledName": "Wacholderweg",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:9564000:1",
+         "name": "Nürnberg",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "3001772"
+        },
+        "coord": [
+         49.41648,
+         11.06198
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "1",
+        "areaGid": "de:09564:1772:13",
+        "area": "13",
+        "platform": "1",
+        "platformName": "1",
+        "plannedPlatformName": "1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ]
+       },
+       "departureTimePlanned": "2026-12-16T06:28:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:09564:1773:0:1",
+       "name": "Nürnberg Akeleiweg",
+       "disassembledName": "1",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.419092,
+        11.061522
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:09564:1773",
+        "name": "Nürnberg Akeleiweg",
+        "disassembledName": "Akeleiweg",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:9564000:1",
+         "name": "Nürnberg",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "3001773"
+        },
+        "coord": [
+         49.419068,
+         11.061396
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "1",
+        "areaGid": "de:09564:1773",
+        "area": "0",
+        "platform": "1",
+        "platformName": "1",
+        "plannedPlatformName": "1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 120,
+           "equipment": 0,
+           "maxWeight": 0,
+           "lengthAvail": 20000,
+           "widthAvail": 3200,
+           "attributes": 32
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T06:29:00Z",
+       "departureTimePlanned": "2026-12-16T06:29:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:09564:1769:0:2",
+       "name": "Nürnberg Schulcampus Werderau",
+       "disassembledName": "2",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.420664,
+        11.061396
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:09564:1769",
+        "name": "Nürnberg Schulcampus Werderau",
+        "disassembledName": "Schulcampus Werderau",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:9564000:1",
+         "name": "Nürnberg",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "3001769"
+        },
+        "coord": [
+         49.420664,
+         11.061279
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "2",
+        "areaGid": "de:09564:1769",
+        "area": "0",
+        "platform": "2",
+        "platformName": "2",
+        "plannedPlatformName": "2",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 110,
+           "equipment": 0,
+           "maxWeight": 0,
+           "lengthAvail": 20000,
+           "widthAvail": 4000,
+           "attributes": 32,
+           "stepFromStreet": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T06:30:00Z",
+       "departureTimePlanned": "2026-12-16T06:30:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:09564:1768:0:2",
+       "name": "Nürnberg Heistersteg",
+       "disassembledName": "2",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.424503,
+        11.063678
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:09564:1768",
+        "name": "Nürnberg Heistersteg",
+        "disassembledName": "Heistersteg",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:9564000:1",
+         "name": "Nürnberg",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "3001768"
+        },
+        "coord": [
+         49.424491,
+         11.063525
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "2",
+        "areaGid": "de:09564:1768",
+        "area": "0",
+        "platform": "2",
+        "platformName": "2",
+        "plannedPlatformName": "2",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 200,
+           "equipment": 0,
+           "maxWeight": 0,
+           "lengthAvail": -28536,
+           "widthAvail": 4200,
+           "attributes": 6,
+           "stepFromStreet": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T06:31:00Z",
+       "departureTimePlanned": "2026-12-16T06:31:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:09564:660:0:2",
+       "name": "Nürnberg Maybachstr.",
+       "disassembledName": "2",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.42816,
+        11.062887
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:09564:660",
+        "name": "Nürnberg Maybachstr.",
+        "disassembledName": "Maybachstr.",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:9564000:1",
+         "name": "Nürnberg",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "3000660"
+        },
+        "coord": [
+         49.428412,
+         11.061917
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "2",
+        "areaGid": "de:09564:660",
+        "area": "0",
+        "platform": "2",
+        "platformName": "2",
+        "plannedPlatformName": "2",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 160,
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 20000,
+           "widthAvail": 5300,
+           "attributes": 2,
+           "stepFromStreet": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T06:33:00Z",
+       "departureTimePlanned": "2026-12-16T06:33:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:09564:539:2:3",
+       "name": "Nürnberg Dianaplatz",
+       "disassembledName": "3",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.427564,
+        11.06534
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:09564:539",
+        "name": "Nürnberg Dianaplatz",
+        "disassembledName": "Dianaplatz",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:9564000:1",
+         "name": "Nürnberg",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "3000539"
+        },
+        "coord": [
+         49.42816,
+         11.065546
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4,
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "3",
+        "areaGid": "de:09564:539:2",
+        "area": "2",
+        "platform": "3",
+        "platformName": "3",
+        "plannedPlatformName": "3",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 170,
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 28200,
+           "widthAvail": 2700,
+           "attributes": 6,
+           "stepFromStreet": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T06:34:00Z"
+      }
+     ],
+     "infos": [],
+     "coords": [
+      [
+       49.416671,
+       11.062017
+      ],
+      [
+       49.418596,
+       11.06154
+      ],
+      [
+       49.418679,
+       11.061523
+      ],
+      [
+       49.419084,
+       11.061429
+      ],
+      [
+       49.419247,
+       11.061392
+      ],
+      [
+       49.41971,
+       11.06127
+      ],
+      [
+       49.419943,
+       11.061217
+      ],
+      [
+       49.420014,
+       11.061207
+      ],
+      [
+       49.420201,
+       11.061207
+      ],
+      [
+       49.420335,
+       11.06121
+      ],
+      [
+       49.420551,
+       11.061233
+      ],
+      [
+       49.420672,
+       11.061259
+      ],
+      [
+       49.420919,
+       11.061315
+      ],
+      [
+       49.42104,
+       11.061348
+      ],
+      [
+       49.421263,
+       11.061419
+      ],
+      [
+       49.421665,
+       11.061528
+      ],
+      [
+       49.421811,
+       11.061618
+      ],
+      [
+       49.422375,
+       11.061999
+      ],
+      [
+       49.422904,
+       11.062363
+      ],
+      [
+       49.423189,
+       11.062575
+      ],
+      [
+       49.423488,
+       11.062793
+      ],
+      [
+       49.42379,
+       11.063003
+      ],
+      [
+       49.424549,
+       11.063539
+      ],
+      [
+       49.424674,
+       11.063627
+      ],
+      [
+       49.424824,
+       11.063703
+      ],
+      [
+       49.424939,
+       11.063738
+      ],
+      [
+       49.425057,
+       11.063741
+      ],
+      [
+       49.425178,
+       11.063721
+      ],
+      [
+       49.425277,
+       11.063672
+      ],
+      [
+       49.426278,
+       11.063078
+      ],
+      [
+       49.426567,
+       11.062849
+      ],
+      [
+       49.42774,
+       11.061662
+      ],
+      [
+       49.42789,
+       11.061508
+      ],
+      [
+       49.428081,
+       11.061331
+      ],
+      [
+       49.428142,
+       11.061295
+      ],
+      [
+       49.428293,
+       11.061347
+      ],
+      [
+       49.428332,
+       11.061372
+      ],
+      [
+       49.428378,
+       11.061423
+      ],
+      [
+       49.428417,
+       11.061477
+      ],
+      [
+       49.428466,
+       11.061584999999999
+      ],
+      [
+       49.428359,
+       11.062231
+      ],
+      [
+       49.42824,
+       11.062918
+      ],
+      [
+       49.428177,
+       11.063335
+      ],
+      [
+       49.428142,
+       11.063528
+      ],
+      [
+       49.42808,
+       11.063912
+      ],
+      [
+       49.428013,
+       11.064294
+      ],
+      [
+       49.427987,
+       11.064475
+      ],
+      [
+       49.427957,
+       11.064748
+      ],
+      [
+       49.427937,
+       11.064966
+      ],
+      [
+       49.427901,
+       11.065404
+      ],
+      [
+       49.427898,
+       11.06547
+      ],
+      [
+       49.427897,
+       11.065604
+      ],
+      [
+       49.427903,
+       11.065746
+      ],
+      [
+       49.428018,
+       11.065725
+      ],
+      [
+       49.428021,
+       11.065598
+      ],
+      [
+       49.428031,
+       11.065453
+      ],
+      [
+       49.427898,
+       11.06547
+      ],
+      [
+       49.427815,
+       11.065474
+      ],
+      [
+       49.42777,
+       11.065473
+      ],
+      [
+       49.427703,
+       11.065471
+      ],
+      [
+       49.427666,
+       11.065464
+      ],
+      [
+       49.427637,
+       11.065453
+      ],
+      [
+       49.427609,
+       11.065446
+      ],
+      [
+       49.427564,
+       11.065443
+      ]
+     ],
+     "properties": {
+      "vehicleAccess": [
+       {
+        "height": 0,
+        "halfWidth": 0,
+        "doorWidth": 0,
+        "attributes": 536870912,
+        "areaToStay": 0,
+        "areaToMove": 0
+       }
+      ]
+     }
+    }
+   ],
+   "fare": {
+    "tickets": [
+     {
+      "id": "9996",
+      "name": "Deutschland-Semesterticket",
+      "comment": "(bundesweites ÖPNV-Ticket)",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "",
+      "priceLevelUnit": "",
+      "priceBrutto": 0.0,
+      "priceNetto": 0.0,
+      "taxPercent": 7.0,
+      "fromLeg": 0,
+      "toLeg": 0,
+      "net": "vrn",
+      "person": "ADULT",
+      "travellerClass": "SECOND",
+      "timeValidity": "MONTH",
+      "validMinutes": -1,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "YES",
+      "validForOneJourneyOnly": "NO",
+      "validForOneOperatorOnly": "UNKNOWN",
+      "isSupplement": "UNKNOWN",
+      "numberOfChanges": 0,
+      "nameValidityArea": "deutschlandweit",
+      "relationKeys": [
+       {
+        "id": "1",
+        "code": "1",
+        "name": "deutschlandweit"
+       }
+      ],
+      "validFrom": "2026-11-30T23:00:00Z",
+      "validTo": "2027-01-01T02:00:00Z",
+      "properties": {
+       "riderCategoryName": "Adult",
+       "priceTotalFare": "0.00",
+       "productID": "9996",
+       "validity_start_date": "20261201",
+       "validity_start_time": "0000",
+       "validity_end_date": "20270101",
+       "validity_end_time": "0300",
+       "tariffProductDefault": [],
+       "tariffProductOption": [],
+       "validityPeriodType": "CALENDARMONTH",
+       "validityDayType": "ANY",
+       "expiryRules": [
+        {
+         "expiryDayType": "ANY",
+         "expiryTimeAfterMidnight": "03:00:00"
+        }
+       ]
+      }
+     },
+     {
+      "id": "9999",
+      "name": "Deutschlandticket",
+      "comment": "Deutschlandweit Gültig",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "",
+      "priceLevelUnit": "",
+      "priceBrutto": 63.0,
+      "priceNetto": 58.88,
+      "taxPercent": 7.0,
+      "fromLeg": 0,
+      "toLeg": 0,
+      "net": "vrn",
+      "person": "ADULT",
+      "travellerClass": "SECOND",
+      "timeValidity": "MONTH",
+      "validMinutes": -1,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "YES",
+      "validForOneJourneyOnly": "NO",
+      "validForOneOperatorOnly": "UNKNOWN",
+      "isSupplement": "UNKNOWN",
+      "numberOfChanges": 0,
+      "nameValidityArea": "deutschlandweit",
+      "relationKeys": [
+       {
+        "id": "1",
+        "code": "1",
+        "name": "deutschlandweit"
+       }
+      ],
+      "validFrom": "2026-11-30T23:00:00Z",
+      "validTo": "2027-01-01T02:00:00Z",
+      "properties": {
+       "riderCategoryName": "Adult",
+       "priceTotalFare": "63.00",
+       "productID": "9999",
+       "validity_start_date": "20261201",
+       "validity_start_time": "0000",
+       "validity_end_date": "20270101",
+       "validity_end_time": "0300",
+       "tariffProductDefault": [],
+       "tariffProductOption": [],
+       "validityPeriodType": "CALENDARMONTH",
+       "validityDayType": "ANY",
+       "expiryRules": [
+        {
+         "expiryDayType": "ANY",
+         "expiryTimeAfterMidnight": "03:00:00"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "daysOfService": {
+    "rvb": "3E7CC00027CF9F3E3873E7CF1F3E7CD803E7CF9F61E7CF9F3E7CF9F34B9E3E5C000007CF"
+   }
+  },
+  {
+   "rating": 0,
+   "isAdditional": false,
+   "interchanges": 0,
+   "legs": [
+    {
+     "duration": 360,
+     "origin": {
+      "isGlobalId": true,
+      "id": "de:09564:1772:13:1",
+      "name": "Nürnberg Wacholderweg",
+      "disassembledName": "1",
+      "type": "platform",
+      "pointType": "PLATFORM",
+      "coord": [
+       49.416678,
+       11.062106
+      ],
+      "niveau": 0,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:09564:1772",
+       "name": "Nürnberg Wacholderweg",
+       "disassembledName": "Wacholderweg",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:9564000:1",
+        "name": "Nürnberg",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "3001772"
+       },
+       "coord": [
+        49.41648,
+        11.06198
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       5
+      ],
+      "departureTimeBaseTimetable": "2026-12-16T06:47:00Z",
+      "departureTimePlanned": "2026-12-16T06:47:00Z",
+      "departureTimeEstimated": "2026-12-16T06:47:00Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B2127BA21_0ORIG_NuernbergWacholderweg.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "stoppingPointPlanned": "1",
+       "areaGid": "de:09564:1772:13",
+       "area": "13",
+       "platform": "1",
+       "platformName": "1",
+       "plannedPlatformName": "1",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "equipment": 0,
+          "maxWeight": 0,
+          "distanceTrack": 0,
+          "lengthAvail": 0,
+          "widthAvail": 0,
+          "attributes": 0,
+          "stepFromStreet": 0
+         }
+        }
+       ]
+      }
+     },
+     "destination": {
+      "isGlobalId": true,
+      "id": "de:09564:539:2:3",
+      "name": "Nürnberg Dianaplatz",
+      "disassembledName": "3",
+      "type": "platform",
+      "pointType": "PLATFORM",
+      "coord": [
+       49.427564,
+       11.06534
+      ],
+      "niveau": 0,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:09564:539",
+       "name": "Nürnberg Dianaplatz",
+       "disassembledName": "Dianaplatz",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:9564000:1",
+        "name": "Nürnberg",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "3000539"
+       },
+       "coord": [
+        49.42816,
+        11.065546
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       4,
+       5
+      ],
+      "arrivalTimeBaseTimetable": "2026-12-16T06:53:00Z",
+      "arrivalTimePlanned": "2026-12-16T06:53:00Z",
+      "arrivalTimeEstimated": "2026-12-16T06:53:00Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B2127BA22_0DEST_NuernbergDianaplatz.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "stoppingPointPlanned": "3",
+       "areaGid": "de:09564:539:2",
+       "area": "2",
+       "platform": "3",
+       "platformName": "3",
+       "plannedPlatformName": "3",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "height": 170,
+          "equipment": 0,
+          "maxWeight": 0,
+          "distanceTrack": 0,
+          "lengthAvail": 28200,
+          "widthAvail": 2700,
+          "attributes": 6,
+          "stepFromStreet": 0
+         }
+        }
+       ]
+      }
+     },
+     "transportation": {
+      "id": "van:02058: :R:j27",
+      "name": "Bus 58",
+      "disassembledName": "58",
+      "number": "58",
+      "description": "Nürnberg Wacholderweg - Nürnberg Dianaplatz",
+      "product": {
+       "id": 3,
+       "class": 5,
+       "name": "Bus",
+       "iconId": 3
+      },
+      "destination": {
+       "id": "3000539",
+       "name": "Dianaplatz (Langw. Mitte)",
+       "type": "stop"
+      },
+      "properties": {
+       "tripCode": 48,
+       "timetablePeriod": "Jahresfahrplan 2027",
+       "lineDisplay": "LINE",
+       "globalId": "de:vgn:700_58:0"
+      }
+     },
+     "stopSequence": [
+      {
+       "isGlobalId": true,
+       "id": "de:09564:1772:13:1",
+       "name": "Nürnberg Wacholderweg",
+       "disassembledName": "1",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.416678,
+        11.062106
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:09564:1772",
+        "name": "Nürnberg Wacholderweg",
+        "disassembledName": "Wacholderweg",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:9564000:1",
+         "name": "Nürnberg",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "3001772"
+        },
+        "coord": [
+         49.41648,
+         11.06198
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "1",
+        "areaGid": "de:09564:1772:13",
+        "area": "13",
+        "platform": "1",
+        "platformName": "1",
+        "plannedPlatformName": "1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ]
+       },
+       "departureTimePlanned": "2026-12-16T06:47:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:09564:1773:0:1",
+       "name": "Nürnberg Akeleiweg",
+       "disassembledName": "1",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.419092,
+        11.061522
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:09564:1773",
+        "name": "Nürnberg Akeleiweg",
+        "disassembledName": "Akeleiweg",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:9564000:1",
+         "name": "Nürnberg",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "3001773"
+        },
+        "coord": [
+         49.419068,
+         11.061396
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "1",
+        "areaGid": "de:09564:1773",
+        "area": "0",
+        "platform": "1",
+        "platformName": "1",
+        "plannedPlatformName": "1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 120,
+           "equipment": 0,
+           "maxWeight": 0,
+           "lengthAvail": 20000,
+           "widthAvail": 3200,
+           "attributes": 32
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T06:48:00Z",
+       "departureTimePlanned": "2026-12-16T06:48:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:09564:1769:0:2",
+       "name": "Nürnberg Schulcampus Werderau",
+       "disassembledName": "2",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.420664,
+        11.061396
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:09564:1769",
+        "name": "Nürnberg Schulcampus Werderau",
+        "disassembledName": "Schulcampus Werderau",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:9564000:1",
+         "name": "Nürnberg",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "3001769"
+        },
+        "coord": [
+         49.420664,
+         11.061279
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "2",
+        "areaGid": "de:09564:1769",
+        "area": "0",
+        "platform": "2",
+        "platformName": "2",
+        "plannedPlatformName": "2",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 110,
+           "equipment": 0,
+           "maxWeight": 0,
+           "lengthAvail": 20000,
+           "widthAvail": 4000,
+           "attributes": 32,
+           "stepFromStreet": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T06:49:00Z",
+       "departureTimePlanned": "2026-12-16T06:49:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:09564:1768:0:2",
+       "name": "Nürnberg Heistersteg",
+       "disassembledName": "2",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.424503,
+        11.063678
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:09564:1768",
+        "name": "Nürnberg Heistersteg",
+        "disassembledName": "Heistersteg",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:9564000:1",
+         "name": "Nürnberg",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "3001768"
+        },
+        "coord": [
+         49.424491,
+         11.063525
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "2",
+        "areaGid": "de:09564:1768",
+        "area": "0",
+        "platform": "2",
+        "platformName": "2",
+        "plannedPlatformName": "2",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 200,
+           "equipment": 0,
+           "maxWeight": 0,
+           "lengthAvail": -28536,
+           "widthAvail": 4200,
+           "attributes": 6,
+           "stepFromStreet": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T06:50:00Z",
+       "departureTimePlanned": "2026-12-16T06:50:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:09564:660:0:2",
+       "name": "Nürnberg Maybachstr.",
+       "disassembledName": "2",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.42816,
+        11.062887
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:09564:660",
+        "name": "Nürnberg Maybachstr.",
+        "disassembledName": "Maybachstr.",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:9564000:1",
+         "name": "Nürnberg",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "3000660"
+        },
+        "coord": [
+         49.428412,
+         11.061917
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "2",
+        "areaGid": "de:09564:660",
+        "area": "0",
+        "platform": "2",
+        "platformName": "2",
+        "plannedPlatformName": "2",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 160,
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 20000,
+           "widthAvail": 5300,
+           "attributes": 2,
+           "stepFromStreet": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T06:52:00Z",
+       "departureTimePlanned": "2026-12-16T06:52:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:09564:539:2:3",
+       "name": "Nürnberg Dianaplatz",
+       "disassembledName": "3",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.427564,
+        11.06534
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:09564:539",
+        "name": "Nürnberg Dianaplatz",
+        "disassembledName": "Dianaplatz",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:9564000:1",
+         "name": "Nürnberg",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "3000539"
+        },
+        "coord": [
+         49.42816,
+         11.065546
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4,
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "3",
+        "areaGid": "de:09564:539:2",
+        "area": "2",
+        "platform": "3",
+        "platformName": "3",
+        "plannedPlatformName": "3",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 170,
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 28200,
+           "widthAvail": 2700,
+           "attributes": 6,
+           "stepFromStreet": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T06:53:00Z"
+      }
+     ],
+     "infos": [],
+     "coords": [
+      [
+       49.416671,
+       11.062017
+      ],
+      [
+       49.418596,
+       11.06154
+      ],
+      [
+       49.418679,
+       11.061523
+      ],
+      [
+       49.419084,
+       11.061429
+      ],
+      [
+       49.419247,
+       11.061392
+      ],
+      [
+       49.41971,
+       11.06127
+      ],
+      [
+       49.419943,
+       11.061217
+      ],
+      [
+       49.420014,
+       11.061207
+      ],
+      [
+       49.420201,
+       11.061207
+      ],
+      [
+       49.420335,
+       11.06121
+      ],
+      [
+       49.420551,
+       11.061233
+      ],
+      [
+       49.420672,
+       11.061259
+      ],
+      [
+       49.420919,
+       11.061315
+      ],
+      [
+       49.42104,
+       11.061348
+      ],
+      [
+       49.421263,
+       11.061419
+      ],
+      [
+       49.421665,
+       11.061528
+      ],
+      [
+       49.421811,
+       11.061618
+      ],
+      [
+       49.422375,
+       11.061999
+      ],
+      [
+       49.422904,
+       11.062363
+      ],
+      [
+       49.423189,
+       11.062575
+      ],
+      [
+       49.423488,
+       11.062793
+      ],
+      [
+       49.42379,
+       11.063003
+      ],
+      [
+       49.424549,
+       11.063539
+      ],
+      [
+       49.424674,
+       11.063627
+      ],
+      [
+       49.424824,
+       11.063703
+      ],
+      [
+       49.424939,
+       11.063738
+      ],
+      [
+       49.425057,
+       11.063741
+      ],
+      [
+       49.425178,
+       11.063721
+      ],
+      [
+       49.425277,
+       11.063672
+      ],
+      [
+       49.426278,
+       11.063078
+      ],
+      [
+       49.426567,
+       11.062849
+      ],
+      [
+       49.42774,
+       11.061662
+      ],
+      [
+       49.42789,
+       11.061508
+      ],
+      [
+       49.428081,
+       11.061331
+      ],
+      [
+       49.428142,
+       11.061295
+      ],
+      [
+       49.428293,
+       11.061347
+      ],
+      [
+       49.428332,
+       11.061372
+      ],
+      [
+       49.428378,
+       11.061423
+      ],
+      [
+       49.428417,
+       11.061477
+      ],
+      [
+       49.428466,
+       11.061584999999999
+      ],
+      [
+       49.428359,
+       11.062231
+      ],
+      [
+       49.42824,
+       11.062918
+      ],
+      [
+       49.428177,
+       11.063335
+      ],
+      [
+       49.428142,
+       11.063528
+      ],
+      [
+       49.42808,
+       11.063912
+      ],
+      [
+       49.428013,
+       11.064294
+      ],
+      [
+       49.427987,
+       11.064475
+      ],
+      [
+       49.427957,
+       11.064748
+      ],
+      [
+       49.427937,
+       11.064966
+      ],
+      [
+       49.427901,
+       11.065404
+      ],
+      [
+       49.427898,
+       11.06547
+      ],
+      [
+       49.427897,
+       11.065604
+      ],
+      [
+       49.427903,
+       11.065746
+      ],
+      [
+       49.428018,
+       11.065725
+      ],
+      [
+       49.428021,
+       11.065598
+      ],
+      [
+       49.428031,
+       11.065453
+      ],
+      [
+       49.427898,
+       11.06547
+      ],
+      [
+       49.427815,
+       11.065474
+      ],
+      [
+       49.42777,
+       11.065473
+      ],
+      [
+       49.427703,
+       11.065471
+      ],
+      [
+       49.427666,
+       11.065464
+      ],
+      [
+       49.427637,
+       11.065453
+      ],
+      [
+       49.427609,
+       11.065446
+      ],
+      [
+       49.427564,
+       11.065443
+      ]
+     ],
+     "properties": {
+      "vehicleAccess": [
+       {
+        "height": 0,
+        "halfWidth": 0,
+        "doorWidth": 0,
+        "attributes": 536870912,
+        "areaToStay": 0,
+        "areaToMove": 0
+       }
+      ]
+     }
+    }
+   ],
+   "fare": {
+    "tickets": [
+     {
+      "id": "9996",
+      "name": "Deutschland-Semesterticket",
+      "comment": "(bundesweites ÖPNV-Ticket)",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "",
+      "priceLevelUnit": "",
+      "priceBrutto": 0.0,
+      "priceNetto": 0.0,
+      "taxPercent": 7.0,
+      "fromLeg": 0,
+      "toLeg": 0,
+      "net": "vrn",
+      "person": "ADULT",
+      "travellerClass": "SECOND",
+      "timeValidity": "MONTH",
+      "validMinutes": -1,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "YES",
+      "validForOneJourneyOnly": "NO",
+      "validForOneOperatorOnly": "UNKNOWN",
+      "isSupplement": "UNKNOWN",
+      "numberOfChanges": 0,
+      "nameValidityArea": "deutschlandweit",
+      "relationKeys": [
+       {
+        "id": "1",
+        "code": "1",
+        "name": "deutschlandweit"
+       }
+      ],
+      "validFrom": "2026-11-30T23:00:00Z",
+      "validTo": "2027-01-01T02:00:00Z",
+      "properties": {
+       "riderCategoryName": "Adult",
+       "priceTotalFare": "0.00",
+       "productID": "9996",
+       "validity_start_date": "20261201",
+       "validity_start_time": "0000",
+       "validity_end_date": "20270101",
+       "validity_end_time": "0300",
+       "tariffProductDefault": [],
+       "tariffProductOption": [],
+       "validityPeriodType": "CALENDARMONTH",
+       "validityDayType": "ANY",
+       "expiryRules": [
+        {
+         "expiryDayType": "ANY",
+         "expiryTimeAfterMidnight": "03:00:00"
+        }
+       ]
+      }
+     },
+     {
+      "id": "9999",
+      "name": "Deutschlandticket",
+      "comment": "Deutschlandweit Gültig",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "",
+      "priceLevelUnit": "",
+      "priceBrutto": 63.0,
+      "priceNetto": 58.88,
+      "taxPercent": 7.0,
+      "fromLeg": 0,
+      "toLeg": 0,
+      "net": "vrn",
+      "person": "ADULT",
+      "travellerClass": "SECOND",
+      "timeValidity": "MONTH",
+      "validMinutes": -1,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "YES",
+      "validForOneJourneyOnly": "NO",
+      "validForOneOperatorOnly": "UNKNOWN",
+      "isSupplement": "UNKNOWN",
+      "numberOfChanges": 0,
+      "nameValidityArea": "deutschlandweit",
+      "relationKeys": [
+       {
+        "id": "1",
+        "code": "1",
+        "name": "deutschlandweit"
+       }
+      ],
+      "validFrom": "2026-11-30T23:00:00Z",
+      "validTo": "2027-01-01T02:00:00Z",
+      "properties": {
+       "riderCategoryName": "Adult",
+       "priceTotalFare": "63.00",
+       "productID": "9999",
+       "validity_start_date": "20261201",
+       "validity_start_time": "0000",
+       "validity_end_date": "20270101",
+       "validity_end_time": "0300",
+       "tariffProductDefault": [],
+       "tariffProductOption": [],
+       "validityPeriodType": "CALENDARMONTH",
+       "validityDayType": "ANY",
+       "expiryRules": [
+        {
+         "expiryDayType": "ANY",
+         "expiryTimeAfterMidnight": "03:00:00"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "daysOfService": {
+    "rvb": "3E7CC00027CD9F000073E7CF1F3E7C0003E7C01F0007CF9F3E7CF9F040003E5C000007CF"
+   }
+  },
+  {
+   "rating": 0,
+   "isAdditional": false,
+   "interchanges": 0,
+   "legs": [
+    {
+     "duration": 360,
+     "origin": {
+      "isGlobalId": true,
+      "id": "de:09564:1772:13:1",
+      "name": "Nürnberg Wacholderweg",
+      "disassembledName": "1",
+      "type": "platform",
+      "pointType": "PLATFORM",
+      "coord": [
+       49.416678,
+       11.062106
+      ],
+      "niveau": 0,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:09564:1772",
+       "name": "Nürnberg Wacholderweg",
+       "disassembledName": "Wacholderweg",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:9564000:1",
+        "name": "Nürnberg",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "3001772"
+       },
+       "coord": [
+        49.41648,
+        11.06198
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       5
+      ],
+      "departureTimeBaseTimetable": "2026-12-16T06:48:00Z",
+      "departureTimePlanned": "2026-12-16T06:48:00Z",
+      "departureTimeEstimated": "2026-12-16T06:48:00Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B2127BA18_0ORIG_NuernbergWacholderweg.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "stoppingPointPlanned": "1",
+       "areaGid": "de:09564:1772:13",
+       "area": "13",
+       "platform": "1",
+       "platformName": "1",
+       "plannedPlatformName": "1",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "equipment": 0,
+          "maxWeight": 0,
+          "distanceTrack": 0,
+          "lengthAvail": 0,
+          "widthAvail": 0,
+          "attributes": 0,
+          "stepFromStreet": 0
+         }
+        }
+       ]
+      }
+     },
+     "destination": {
+      "isGlobalId": true,
+      "id": "de:09564:539:2:3",
+      "name": "Nürnberg Dianaplatz",
+      "disassembledName": "3",
+      "type": "platform",
+      "pointType": "PLATFORM",
+      "coord": [
+       49.427564,
+       11.06534
+      ],
+      "niveau": 0,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:09564:539",
+       "name": "Nürnberg Dianaplatz",
+       "disassembledName": "Dianaplatz",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:9564000:1",
+        "name": "Nürnberg",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "3000539"
+       },
+       "coord": [
+        49.42816,
+        11.065546
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       4,
+       5
+      ],
+      "arrivalTimeBaseTimetable": "2026-12-16T06:54:00Z",
+      "arrivalTimePlanned": "2026-12-16T06:54:00Z",
+      "arrivalTimeEstimated": "2026-12-16T06:54:00Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B2127BA19_0DEST_NuernbergDianaplatz.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "stoppingPointPlanned": "3",
+       "areaGid": "de:09564:539:2",
+       "area": "2",
+       "platform": "3",
+       "platformName": "3",
+       "plannedPlatformName": "3",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "height": 170,
+          "equipment": 0,
+          "maxWeight": 0,
+          "distanceTrack": 0,
+          "lengthAvail": 28200,
+          "widthAvail": 2700,
+          "attributes": 6,
+          "stepFromStreet": 0
+         }
+        }
+       ]
+      }
+     },
+     "transportation": {
+      "id": "van:02058: :R:j27",
+      "name": "Bus 58",
+      "disassembledName": "58",
+      "number": "58",
+      "description": "Nürnberg Wacholderweg - Nürnberg Dianaplatz",
+      "product": {
+       "id": 3,
+       "class": 5,
+       "name": "Bus",
+       "iconId": 3
+      },
+      "destination": {
+       "id": "3000561",
+       "name": "Frankenstraße ü. Gibitzenhof",
+       "type": "stop"
+      },
+      "properties": {
+       "tripCode": 195,
+       "timetablePeriod": "Jahresfahrplan 2027",
+       "lineDisplay": "LINE",
+       "globalId": "de:vgn:700_58:0"
+      }
+     },
+     "stopSequence": [
+      {
+       "isGlobalId": true,
+       "id": "de:09564:1772:13:1",
+       "name": "Nürnberg Wacholderweg",
+       "disassembledName": "1",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.416678,
+        11.062106
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:09564:1772",
+        "name": "Nürnberg Wacholderweg",
+        "disassembledName": "Wacholderweg",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:9564000:1",
+         "name": "Nürnberg",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "3001772"
+        },
+        "coord": [
+         49.41648,
+         11.06198
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "1",
+        "areaGid": "de:09564:1772:13",
+        "area": "13",
+        "platform": "1",
+        "platformName": "1",
+        "plannedPlatformName": "1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ]
+       },
+       "departureTimePlanned": "2026-12-16T06:48:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:09564:1773:0:1",
+       "name": "Nürnberg Akeleiweg",
+       "disassembledName": "1",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.419092,
+        11.061522
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:09564:1773",
+        "name": "Nürnberg Akeleiweg",
+        "disassembledName": "Akeleiweg",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:9564000:1",
+         "name": "Nürnberg",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "3001773"
+        },
+        "coord": [
+         49.419068,
+         11.061396
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "1",
+        "areaGid": "de:09564:1773",
+        "area": "0",
+        "platform": "1",
+        "platformName": "1",
+        "plannedPlatformName": "1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 120,
+           "equipment": 0,
+           "maxWeight": 0,
+           "lengthAvail": 20000,
+           "widthAvail": 3200,
+           "attributes": 32
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T06:49:00Z",
+       "departureTimePlanned": "2026-12-16T06:49:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:09564:1769:0:2",
+       "name": "Nürnberg Schulcampus Werderau",
+       "disassembledName": "2",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.420664,
+        11.061396
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:09564:1769",
+        "name": "Nürnberg Schulcampus Werderau",
+        "disassembledName": "Schulcampus Werderau",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:9564000:1",
+         "name": "Nürnberg",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "3001769"
+        },
+        "coord": [
+         49.420664,
+         11.061279
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "2",
+        "areaGid": "de:09564:1769",
+        "area": "0",
+        "platform": "2",
+        "platformName": "2",
+        "plannedPlatformName": "2",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 110,
+           "equipment": 0,
+           "maxWeight": 0,
+           "lengthAvail": 20000,
+           "widthAvail": 4000,
+           "attributes": 32,
+           "stepFromStreet": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T06:50:00Z",
+       "departureTimePlanned": "2026-12-16T06:50:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:09564:1768:0:2",
+       "name": "Nürnberg Heistersteg",
+       "disassembledName": "2",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.424503,
+        11.063678
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:09564:1768",
+        "name": "Nürnberg Heistersteg",
+        "disassembledName": "Heistersteg",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:9564000:1",
+         "name": "Nürnberg",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "3001768"
+        },
+        "coord": [
+         49.424491,
+         11.063525
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "2",
+        "areaGid": "de:09564:1768",
+        "area": "0",
+        "platform": "2",
+        "platformName": "2",
+        "plannedPlatformName": "2",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 200,
+           "equipment": 0,
+           "maxWeight": 0,
+           "lengthAvail": -28536,
+           "widthAvail": 4200,
+           "attributes": 6,
+           "stepFromStreet": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T06:51:00Z",
+       "departureTimePlanned": "2026-12-16T06:51:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:09564:660:0:2",
+       "name": "Nürnberg Maybachstr.",
+       "disassembledName": "2",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.42816,
+        11.062887
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:09564:660",
+        "name": "Nürnberg Maybachstr.",
+        "disassembledName": "Maybachstr.",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:9564000:1",
+         "name": "Nürnberg",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "3000660"
+        },
+        "coord": [
+         49.428412,
+         11.061917
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "2",
+        "areaGid": "de:09564:660",
+        "area": "0",
+        "platform": "2",
+        "platformName": "2",
+        "plannedPlatformName": "2",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 160,
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 20000,
+           "widthAvail": 5300,
+           "attributes": 2,
+           "stepFromStreet": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T06:53:00Z",
+       "departureTimePlanned": "2026-12-16T06:53:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:09564:539:2:3",
+       "name": "Nürnberg Dianaplatz",
+       "disassembledName": "3",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.427564,
+        11.06534
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:09564:539",
+        "name": "Nürnberg Dianaplatz",
+        "disassembledName": "Dianaplatz",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:9564000:1",
+         "name": "Nürnberg",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "3000539"
+        },
+        "coord": [
+         49.42816,
+         11.065546
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4,
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "3",
+        "areaGid": "de:09564:539:2",
+        "area": "2",
+        "platform": "3",
+        "platformName": "3",
+        "plannedPlatformName": "3",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 170,
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 28200,
+           "widthAvail": 2700,
+           "attributes": 6,
+           "stepFromStreet": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T06:54:00Z"
+      }
+     ],
+     "infos": [],
+     "coords": [
+      [
+       49.416671,
+       11.062017
+      ],
+      [
+       49.418596,
+       11.06154
+      ],
+      [
+       49.418679,
+       11.061523
+      ],
+      [
+       49.419084,
+       11.061429
+      ],
+      [
+       49.419247,
+       11.061392
+      ],
+      [
+       49.41971,
+       11.06127
+      ],
+      [
+       49.419943,
+       11.061217
+      ],
+      [
+       49.420014,
+       11.061207
+      ],
+      [
+       49.420201,
+       11.061207
+      ],
+      [
+       49.420335,
+       11.06121
+      ],
+      [
+       49.420551,
+       11.061233
+      ],
+      [
+       49.420672,
+       11.061259
+      ],
+      [
+       49.420919,
+       11.061315
+      ],
+      [
+       49.42104,
+       11.061348
+      ],
+      [
+       49.421263,
+       11.061419
+      ],
+      [
+       49.421665,
+       11.061528
+      ],
+      [
+       49.421811,
+       11.061618
+      ],
+      [
+       49.422375,
+       11.061999
+      ],
+      [
+       49.422904,
+       11.062363
+      ],
+      [
+       49.423189,
+       11.062575
+      ],
+      [
+       49.423488,
+       11.062793
+      ],
+      [
+       49.42379,
+       11.063003
+      ],
+      [
+       49.424549,
+       11.063539
+      ],
+      [
+       49.424674,
+       11.063627
+      ],
+      [
+       49.424824,
+       11.063703
+      ],
+      [
+       49.424939,
+       11.063738
+      ],
+      [
+       49.425057,
+       11.063741
+      ],
+      [
+       49.425178,
+       11.063721
+      ],
+      [
+       49.425277,
+       11.063672
+      ],
+      [
+       49.426278,
+       11.063078
+      ],
+      [
+       49.426567,
+       11.062849
+      ],
+      [
+       49.42774,
+       11.061662
+      ],
+      [
+       49.42789,
+       11.061508
+      ],
+      [
+       49.428081,
+       11.061331
+      ],
+      [
+       49.428142,
+       11.061295
+      ],
+      [
+       49.428293,
+       11.061347
+      ],
+      [
+       49.428332,
+       11.061372
+      ],
+      [
+       49.428378,
+       11.061423
+      ],
+      [
+       49.428417,
+       11.061477
+      ],
+      [
+       49.428466,
+       11.061584999999999
+      ],
+      [
+       49.428359,
+       11.062231
+      ],
+      [
+       49.42824,
+       11.062918
+      ],
+      [
+       49.428177,
+       11.063335
+      ],
+      [
+       49.428142,
+       11.063528
+      ],
+      [
+       49.42808,
+       11.063912
+      ],
+      [
+       49.428013,
+       11.064294
+      ],
+      [
+       49.427987,
+       11.064475
+      ],
+      [
+       49.427957,
+       11.064748
+      ],
+      [
+       49.427937,
+       11.064966
+      ],
+      [
+       49.427901,
+       11.065404
+      ],
+      [
+       49.427898,
+       11.06547
+      ],
+      [
+       49.427897,
+       11.065604
+      ],
+      [
+       49.427903,
+       11.065746
+      ],
+      [
+       49.428018,
+       11.065725
+      ],
+      [
+       49.428021,
+       11.065598
+      ],
+      [
+       49.428031,
+       11.065453
+      ],
+      [
+       49.427898,
+       11.06547
+      ],
+      [
+       49.427815,
+       11.065474
+      ],
+      [
+       49.42777,
+       11.065473
+      ],
+      [
+       49.427703,
+       11.065471
+      ],
+      [
+       49.427666,
+       11.065464
+      ],
+      [
+       49.427637,
+       11.065453
+      ],
+      [
+       49.427609,
+       11.065446
+      ],
+      [
+       49.427564,
+       11.065443
+      ]
+     ],
+     "properties": {
+      "vehicleAccess": [
+       {
+        "height": 0,
+        "halfWidth": 0,
+        "doorWidth": 0,
+        "attributes": 536870912,
+        "areaToStay": 0,
+        "areaToMove": 0
+       }
+      ]
+     }
+    }
+   ],
+   "fare": {
+    "tickets": [
+     {
+      "id": "9996",
+      "name": "Deutschland-Semesterticket",
+      "comment": "(bundesweites ÖPNV-Ticket)",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "",
+      "priceLevelUnit": "",
+      "priceBrutto": 0.0,
+      "priceNetto": 0.0,
+      "taxPercent": 7.0,
+      "fromLeg": 0,
+      "toLeg": 0,
+      "net": "vrn",
+      "person": "ADULT",
+      "travellerClass": "SECOND",
+      "timeValidity": "MONTH",
+      "validMinutes": -1,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "YES",
+      "validForOneJourneyOnly": "NO",
+      "validForOneOperatorOnly": "UNKNOWN",
+      "isSupplement": "UNKNOWN",
+      "numberOfChanges": 0,
+      "nameValidityArea": "deutschlandweit",
+      "relationKeys": [
+       {
+        "id": "1",
+        "code": "1",
+        "name": "deutschlandweit"
+       }
+      ],
+      "validFrom": "2026-11-30T23:00:00Z",
+      "validTo": "2027-01-01T02:00:00Z",
+      "properties": {
+       "riderCategoryName": "Adult",
+       "priceTotalFare": "0.00",
+       "productID": "9996",
+       "validity_start_date": "20261201",
+       "validity_start_time": "0000",
+       "validity_end_date": "20270101",
+       "validity_end_time": "0300",
+       "tariffProductDefault": [],
+       "tariffProductOption": [],
+       "validityPeriodType": "CALENDARMONTH",
+       "validityDayType": "ANY",
+       "expiryRules": [
+        {
+         "expiryDayType": "ANY",
+         "expiryTimeAfterMidnight": "03:00:00"
+        }
+       ]
+      }
+     },
+     {
+      "id": "9999",
+      "name": "Deutschlandticket",
+      "comment": "Deutschlandweit Gültig",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "",
+      "priceLevelUnit": "",
+      "priceBrutto": 63.0,
+      "priceNetto": 58.88,
+      "taxPercent": 7.0,
+      "fromLeg": 0,
+      "toLeg": 0,
+      "net": "vrn",
+      "person": "ADULT",
+      "travellerClass": "SECOND",
+      "timeValidity": "MONTH",
+      "validMinutes": -1,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "YES",
+      "validForOneJourneyOnly": "NO",
+      "validForOneOperatorOnly": "UNKNOWN",
+      "isSupplement": "UNKNOWN",
+      "numberOfChanges": 0,
+      "nameValidityArea": "deutschlandweit",
+      "relationKeys": [
+       {
+        "id": "1",
+        "code": "1",
+        "name": "deutschlandweit"
+       }
+      ],
+      "validFrom": "2026-11-30T23:00:00Z",
+      "validTo": "2027-01-01T02:00:00Z",
+      "properties": {
+       "riderCategoryName": "Adult",
+       "priceTotalFare": "63.00",
+       "productID": "9999",
+       "validity_start_date": "20261201",
+       "validity_start_time": "0000",
+       "validity_end_date": "20270101",
+       "validity_end_time": "0300",
+       "tariffProductDefault": [],
+       "tariffProductOption": [],
+       "validityPeriodType": "CALENDARMONTH",
+       "validityDayType": "ANY",
+       "expiryRules": [
+        {
+         "expiryDayType": "ANY",
+         "expiryTimeAfterMidnight": "03:00:00"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "daysOfService": {
+    "rvb": "3E7CC00027CF9F3E3873E7CF1F3E7CD803E7CF9F61E7CF9F3E7CF9F34B9E3E5C000007CF"
+   }
+  },
+  {
+   "rating": 0,
+   "isAdditional": false,
+   "interchanges": 0,
+   "legs": [
+    {
+     "duration": 360,
+     "origin": {
+      "isGlobalId": true,
+      "id": "de:09564:1772:13:1",
+      "name": "Nürnberg Wacholderweg",
+      "disassembledName": "1",
+      "type": "platform",
+      "pointType": "PLATFORM",
+      "coord": [
+       49.416678,
+       11.062106
+      ],
+      "niveau": 0,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:09564:1772",
+       "name": "Nürnberg Wacholderweg",
+       "disassembledName": "Wacholderweg",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:9564000:1",
+        "name": "Nürnberg",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "3001772"
+       },
+       "coord": [
+        49.41648,
+        11.06198
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       5
+      ],
+      "departureTimeBaseTimetable": "2026-12-16T07:08:00Z",
+      "departureTimePlanned": "2026-12-16T07:08:00Z",
+      "departureTimeEstimated": "2026-12-16T07:08:00Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B2127BA18_0ORIG_NuernbergWacholderweg.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "stoppingPointPlanned": "1",
+       "areaGid": "de:09564:1772:13",
+       "area": "13",
+       "platform": "1",
+       "platformName": "1",
+       "plannedPlatformName": "1",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "equipment": 0,
+          "maxWeight": 0,
+          "distanceTrack": 0,
+          "lengthAvail": 0,
+          "widthAvail": 0,
+          "attributes": 0,
+          "stepFromStreet": 0
+         }
+        }
+       ]
+      }
+     },
+     "destination": {
+      "isGlobalId": true,
+      "id": "de:09564:539:2:3",
+      "name": "Nürnberg Dianaplatz",
+      "disassembledName": "3",
+      "type": "platform",
+      "pointType": "PLATFORM",
+      "coord": [
+       49.427564,
+       11.06534
+      ],
+      "niveau": 0,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:09564:539",
+       "name": "Nürnberg Dianaplatz",
+       "disassembledName": "Dianaplatz",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:9564000:1",
+        "name": "Nürnberg",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "3000539"
+       },
+       "coord": [
+        49.42816,
+        11.065546
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       4,
+       5
+      ],
+      "arrivalTimeBaseTimetable": "2026-12-16T07:14:00Z",
+      "arrivalTimePlanned": "2026-12-16T07:14:00Z",
+      "arrivalTimeEstimated": "2026-12-16T07:14:00Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B2127BA19_0DEST_NuernbergDianaplatz.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "stoppingPointPlanned": "3",
+       "areaGid": "de:09564:539:2",
+       "area": "2",
+       "platform": "3",
+       "platformName": "3",
+       "plannedPlatformName": "3",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "height": 170,
+          "equipment": 0,
+          "maxWeight": 0,
+          "distanceTrack": 0,
+          "lengthAvail": 28200,
+          "widthAvail": 2700,
+          "attributes": 6,
+          "stepFromStreet": 0
+         }
+        }
+       ]
+      }
+     },
+     "transportation": {
+      "id": "van:02058: :R:j27",
+      "name": "Bus 58",
+      "disassembledName": "58",
+      "number": "58",
+      "description": "Nürnberg Wacholderweg - Nürnberg Dianaplatz",
+      "product": {
+       "id": 3,
+       "class": 5,
+       "name": "Bus",
+       "iconId": 3
+      },
+      "destination": {
+       "id": "3000561",
+       "name": "Frankenstraße ü. Gibitzenhof",
+       "type": "stop"
+      },
+      "properties": {
+       "tripCode": 196,
+       "timetablePeriod": "Jahresfahrplan 2027",
+       "lineDisplay": "LINE",
+       "globalId": "de:vgn:700_58:0"
+      }
+     },
+     "stopSequence": [
+      {
+       "isGlobalId": true,
+       "id": "de:09564:1772:13:1",
+       "name": "Nürnberg Wacholderweg",
+       "disassembledName": "1",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.416678,
+        11.062106
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:09564:1772",
+        "name": "Nürnberg Wacholderweg",
+        "disassembledName": "Wacholderweg",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:9564000:1",
+         "name": "Nürnberg",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "3001772"
+        },
+        "coord": [
+         49.41648,
+         11.06198
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "1",
+        "areaGid": "de:09564:1772:13",
+        "area": "13",
+        "platform": "1",
+        "platformName": "1",
+        "plannedPlatformName": "1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ]
+       },
+       "departureTimePlanned": "2026-12-16T07:08:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:09564:1773:0:1",
+       "name": "Nürnberg Akeleiweg",
+       "disassembledName": "1",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.419092,
+        11.061522
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:09564:1773",
+        "name": "Nürnberg Akeleiweg",
+        "disassembledName": "Akeleiweg",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:9564000:1",
+         "name": "Nürnberg",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "3001773"
+        },
+        "coord": [
+         49.419068,
+         11.061396
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "1",
+        "areaGid": "de:09564:1773",
+        "area": "0",
+        "platform": "1",
+        "platformName": "1",
+        "plannedPlatformName": "1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 120,
+           "equipment": 0,
+           "maxWeight": 0,
+           "lengthAvail": 20000,
+           "widthAvail": 3200,
+           "attributes": 32
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T07:09:00Z",
+       "departureTimePlanned": "2026-12-16T07:09:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:09564:1769:0:2",
+       "name": "Nürnberg Schulcampus Werderau",
+       "disassembledName": "2",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.420664,
+        11.061396
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:09564:1769",
+        "name": "Nürnberg Schulcampus Werderau",
+        "disassembledName": "Schulcampus Werderau",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:9564000:1",
+         "name": "Nürnberg",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "3001769"
+        },
+        "coord": [
+         49.420664,
+         11.061279
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "2",
+        "areaGid": "de:09564:1769",
+        "area": "0",
+        "platform": "2",
+        "platformName": "2",
+        "plannedPlatformName": "2",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 110,
+           "equipment": 0,
+           "maxWeight": 0,
+           "lengthAvail": 20000,
+           "widthAvail": 4000,
+           "attributes": 32,
+           "stepFromStreet": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T07:10:00Z",
+       "departureTimePlanned": "2026-12-16T07:10:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:09564:1768:0:2",
+       "name": "Nürnberg Heistersteg",
+       "disassembledName": "2",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.424503,
+        11.063678
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:09564:1768",
+        "name": "Nürnberg Heistersteg",
+        "disassembledName": "Heistersteg",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:9564000:1",
+         "name": "Nürnberg",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "3001768"
+        },
+        "coord": [
+         49.424491,
+         11.063525
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "2",
+        "areaGid": "de:09564:1768",
+        "area": "0",
+        "platform": "2",
+        "platformName": "2",
+        "plannedPlatformName": "2",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 200,
+           "equipment": 0,
+           "maxWeight": 0,
+           "lengthAvail": -28536,
+           "widthAvail": 4200,
+           "attributes": 6,
+           "stepFromStreet": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T07:11:00Z",
+       "departureTimePlanned": "2026-12-16T07:11:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:09564:660:0:2",
+       "name": "Nürnberg Maybachstr.",
+       "disassembledName": "2",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.42816,
+        11.062887
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:09564:660",
+        "name": "Nürnberg Maybachstr.",
+        "disassembledName": "Maybachstr.",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:9564000:1",
+         "name": "Nürnberg",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "3000660"
+        },
+        "coord": [
+         49.428412,
+         11.061917
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "2",
+        "areaGid": "de:09564:660",
+        "area": "0",
+        "platform": "2",
+        "platformName": "2",
+        "plannedPlatformName": "2",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 160,
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 20000,
+           "widthAvail": 5300,
+           "attributes": 2,
+           "stepFromStreet": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T07:13:00Z",
+       "departureTimePlanned": "2026-12-16T07:13:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:09564:539:2:3",
+       "name": "Nürnberg Dianaplatz",
+       "disassembledName": "3",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.427564,
+        11.06534
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:09564:539",
+        "name": "Nürnberg Dianaplatz",
+        "disassembledName": "Dianaplatz",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:9564000:1",
+         "name": "Nürnberg",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "3000539"
+        },
+        "coord": [
+         49.42816,
+         11.065546
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4,
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "3",
+        "areaGid": "de:09564:539:2",
+        "area": "2",
+        "platform": "3",
+        "platformName": "3",
+        "plannedPlatformName": "3",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 170,
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 28200,
+           "widthAvail": 2700,
+           "attributes": 6,
+           "stepFromStreet": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T07:14:00Z"
+      }
+     ],
+     "infos": [],
+     "coords": [
+      [
+       49.416671,
+       11.062017
+      ],
+      [
+       49.418596,
+       11.06154
+      ],
+      [
+       49.418679,
+       11.061523
+      ],
+      [
+       49.419084,
+       11.061429
+      ],
+      [
+       49.419247,
+       11.061392
+      ],
+      [
+       49.41971,
+       11.06127
+      ],
+      [
+       49.419943,
+       11.061217
+      ],
+      [
+       49.420014,
+       11.061207
+      ],
+      [
+       49.420201,
+       11.061207
+      ],
+      [
+       49.420335,
+       11.06121
+      ],
+      [
+       49.420551,
+       11.061233
+      ],
+      [
+       49.420672,
+       11.061259
+      ],
+      [
+       49.420919,
+       11.061315
+      ],
+      [
+       49.42104,
+       11.061348
+      ],
+      [
+       49.421263,
+       11.061419
+      ],
+      [
+       49.421665,
+       11.061528
+      ],
+      [
+       49.421811,
+       11.061618
+      ],
+      [
+       49.422375,
+       11.061999
+      ],
+      [
+       49.422904,
+       11.062363
+      ],
+      [
+       49.423189,
+       11.062575
+      ],
+      [
+       49.423488,
+       11.062793
+      ],
+      [
+       49.42379,
+       11.063003
+      ],
+      [
+       49.424549,
+       11.063539
+      ],
+      [
+       49.424674,
+       11.063627
+      ],
+      [
+       49.424824,
+       11.063703
+      ],
+      [
+       49.424939,
+       11.063738
+      ],
+      [
+       49.425057,
+       11.063741
+      ],
+      [
+       49.425178,
+       11.063721
+      ],
+      [
+       49.425277,
+       11.063672
+      ],
+      [
+       49.426278,
+       11.063078
+      ],
+      [
+       49.426567,
+       11.062849
+      ],
+      [
+       49.42774,
+       11.061662
+      ],
+      [
+       49.42789,
+       11.061508
+      ],
+      [
+       49.428081,
+       11.061331
+      ],
+      [
+       49.428142,
+       11.061295
+      ],
+      [
+       49.428293,
+       11.061347
+      ],
+      [
+       49.428332,
+       11.061372
+      ],
+      [
+       49.428378,
+       11.061423
+      ],
+      [
+       49.428417,
+       11.061477
+      ],
+      [
+       49.428466,
+       11.061584999999999
+      ],
+      [
+       49.428359,
+       11.062231
+      ],
+      [
+       49.42824,
+       11.062918
+      ],
+      [
+       49.428177,
+       11.063335
+      ],
+      [
+       49.428142,
+       11.063528
+      ],
+      [
+       49.42808,
+       11.063912
+      ],
+      [
+       49.428013,
+       11.064294
+      ],
+      [
+       49.427987,
+       11.064475
+      ],
+      [
+       49.427957,
+       11.064748
+      ],
+      [
+       49.427937,
+       11.064966
+      ],
+      [
+       49.427901,
+       11.065404
+      ],
+      [
+       49.427898,
+       11.06547
+      ],
+      [
+       49.427897,
+       11.065604
+      ],
+      [
+       49.427903,
+       11.065746
+      ],
+      [
+       49.428018,
+       11.065725
+      ],
+      [
+       49.428021,
+       11.065598
+      ],
+      [
+       49.428031,
+       11.065453
+      ],
+      [
+       49.427898,
+       11.06547
+      ],
+      [
+       49.427815,
+       11.065474
+      ],
+      [
+       49.42777,
+       11.065473
+      ],
+      [
+       49.427703,
+       11.065471
+      ],
+      [
+       49.427666,
+       11.065464
+      ],
+      [
+       49.427637,
+       11.065453
+      ],
+      [
+       49.427609,
+       11.065446
+      ],
+      [
+       49.427564,
+       11.065443
+      ]
+     ],
+     "properties": {
+      "vehicleAccess": [
+       {
+        "height": 0,
+        "halfWidth": 0,
+        "doorWidth": 0,
+        "attributes": 536870912,
+        "areaToStay": 0,
+        "areaToMove": 0
+       }
+      ]
+     }
+    }
+   ],
+   "fare": {
+    "tickets": [
+     {
+      "id": "9996",
+      "name": "Deutschland-Semesterticket",
+      "comment": "(bundesweites ÖPNV-Ticket)",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "",
+      "priceLevelUnit": "",
+      "priceBrutto": 0.0,
+      "priceNetto": 0.0,
+      "taxPercent": 7.0,
+      "fromLeg": 0,
+      "toLeg": 0,
+      "net": "vrn",
+      "person": "ADULT",
+      "travellerClass": "SECOND",
+      "timeValidity": "MONTH",
+      "validMinutes": -1,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "YES",
+      "validForOneJourneyOnly": "NO",
+      "validForOneOperatorOnly": "UNKNOWN",
+      "isSupplement": "UNKNOWN",
+      "numberOfChanges": 0,
+      "nameValidityArea": "deutschlandweit",
+      "relationKeys": [
+       {
+        "id": "1",
+        "code": "1",
+        "name": "deutschlandweit"
+       }
+      ],
+      "validFrom": "2026-11-30T23:00:00Z",
+      "validTo": "2027-01-01T02:00:00Z",
+      "properties": {
+       "riderCategoryName": "Adult",
+       "priceTotalFare": "0.00",
+       "productID": "9996",
+       "validity_start_date": "20261201",
+       "validity_start_time": "0000",
+       "validity_end_date": "20270101",
+       "validity_end_time": "0300",
+       "tariffProductDefault": [],
+       "tariffProductOption": [],
+       "validityPeriodType": "CALENDARMONTH",
+       "validityDayType": "ANY",
+       "expiryRules": [
+        {
+         "expiryDayType": "ANY",
+         "expiryTimeAfterMidnight": "03:00:00"
+        }
+       ]
+      }
+     },
+     {
+      "id": "9999",
+      "name": "Deutschlandticket",
+      "comment": "Deutschlandweit Gültig",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "",
+      "priceLevelUnit": "",
+      "priceBrutto": 63.0,
+      "priceNetto": 58.88,
+      "taxPercent": 7.0,
+      "fromLeg": 0,
+      "toLeg": 0,
+      "net": "vrn",
+      "person": "ADULT",
+      "travellerClass": "SECOND",
+      "timeValidity": "MONTH",
+      "validMinutes": -1,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "YES",
+      "validForOneJourneyOnly": "NO",
+      "validForOneOperatorOnly": "UNKNOWN",
+      "isSupplement": "UNKNOWN",
+      "numberOfChanges": 0,
+      "nameValidityArea": "deutschlandweit",
+      "relationKeys": [
+       {
+        "id": "1",
+        "code": "1",
+        "name": "deutschlandweit"
+       }
+      ],
+      "validFrom": "2026-11-30T23:00:00Z",
+      "validTo": "2027-01-01T02:00:00Z",
+      "properties": {
+       "riderCategoryName": "Adult",
+       "priceTotalFare": "63.00",
+       "productID": "9999",
+       "validity_start_date": "20261201",
+       "validity_start_time": "0000",
+       "validity_end_date": "20270101",
+       "validity_end_time": "0300",
+       "tariffProductDefault": [],
+       "tariffProductOption": [],
+       "validityPeriodType": "CALENDARMONTH",
+       "validityDayType": "ANY",
+       "expiryRules": [
+        {
+         "expiryDayType": "ANY",
+         "expiryTimeAfterMidnight": "03:00:00"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "daysOfService": {
+    "rvb": "3E7CC00027CF9F3E3873E7CF1F3E7CD803E7CF9F61E7CF9F3E7CF9F34B9E3E5C000007CF"
+   }
+  },
+  {
+   "rating": 0,
+   "isAdditional": false,
+   "interchanges": 0,
+   "legs": [
+    {
+     "duration": 360,
+     "origin": {
+      "isGlobalId": true,
+      "id": "de:09564:1772:13:1",
+      "name": "Nürnberg Wacholderweg",
+      "disassembledName": "1",
+      "type": "platform",
+      "pointType": "PLATFORM",
+      "coord": [
+       49.416678,
+       11.062106
+      ],
+      "niveau": 0,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:09564:1772",
+       "name": "Nürnberg Wacholderweg",
+       "disassembledName": "Wacholderweg",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:9564000:1",
+        "name": "Nürnberg",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "3001772"
+       },
+       "coord": [
+        49.41648,
+        11.06198
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       5
+      ],
+      "departureTimeBaseTimetable": "2026-12-16T07:28:00Z",
+      "departureTimePlanned": "2026-12-16T07:28:00Z",
+      "departureTimeEstimated": "2026-12-16T07:28:00Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B2127BA18_0ORIG_NuernbergWacholderweg.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "stoppingPointPlanned": "1",
+       "areaGid": "de:09564:1772:13",
+       "area": "13",
+       "platform": "1",
+       "platformName": "1",
+       "plannedPlatformName": "1",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "equipment": 0,
+          "maxWeight": 0,
+          "distanceTrack": 0,
+          "lengthAvail": 0,
+          "widthAvail": 0,
+          "attributes": 0,
+          "stepFromStreet": 0
+         }
+        }
+       ]
+      }
+     },
+     "destination": {
+      "isGlobalId": true,
+      "id": "de:09564:539:2:3",
+      "name": "Nürnberg Dianaplatz",
+      "disassembledName": "3",
+      "type": "platform",
+      "pointType": "PLATFORM",
+      "coord": [
+       49.427564,
+       11.06534
+      ],
+      "niveau": 0,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:09564:539",
+       "name": "Nürnberg Dianaplatz",
+       "disassembledName": "Dianaplatz",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:9564000:1",
+        "name": "Nürnberg",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "3000539"
+       },
+       "coord": [
+        49.42816,
+        11.065546
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       4,
+       5
+      ],
+      "arrivalTimeBaseTimetable": "2026-12-16T07:34:00Z",
+      "arrivalTimePlanned": "2026-12-16T07:34:00Z",
+      "arrivalTimeEstimated": "2026-12-16T07:34:00Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B2127BA19_0DEST_NuernbergDianaplatz.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "stoppingPointPlanned": "3",
+       "areaGid": "de:09564:539:2",
+       "area": "2",
+       "platform": "3",
+       "platformName": "3",
+       "plannedPlatformName": "3",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "height": 170,
+          "equipment": 0,
+          "maxWeight": 0,
+          "distanceTrack": 0,
+          "lengthAvail": 28200,
+          "widthAvail": 2700,
+          "attributes": 6,
+          "stepFromStreet": 0
+         }
+        }
+       ]
+      }
+     },
+     "transportation": {
+      "id": "van:02058: :R:j27",
+      "name": "Bus 58",
+      "disassembledName": "58",
+      "number": "58",
+      "description": "Nürnberg Wacholderweg - Nürnberg Dianaplatz",
+      "product": {
+       "id": 3,
+       "class": 5,
+       "name": "Bus",
+       "iconId": 3
+      },
+      "destination": {
+       "id": "3000561",
+       "name": "Frankenstraße ü. Gibitzenhof",
+       "type": "stop"
+      },
+      "properties": {
+       "tripCode": 197,
+       "timetablePeriod": "Jahresfahrplan 2027",
+       "lineDisplay": "LINE",
+       "globalId": "de:vgn:700_58:0"
+      }
+     },
+     "stopSequence": [
+      {
+       "isGlobalId": true,
+       "id": "de:09564:1772:13:1",
+       "name": "Nürnberg Wacholderweg",
+       "disassembledName": "1",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.416678,
+        11.062106
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:09564:1772",
+        "name": "Nürnberg Wacholderweg",
+        "disassembledName": "Wacholderweg",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:9564000:1",
+         "name": "Nürnberg",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "3001772"
+        },
+        "coord": [
+         49.41648,
+         11.06198
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "1",
+        "areaGid": "de:09564:1772:13",
+        "area": "13",
+        "platform": "1",
+        "platformName": "1",
+        "plannedPlatformName": "1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ]
+       },
+       "departureTimePlanned": "2026-12-16T07:28:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:09564:1773:0:1",
+       "name": "Nürnberg Akeleiweg",
+       "disassembledName": "1",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.419092,
+        11.061522
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:09564:1773",
+        "name": "Nürnberg Akeleiweg",
+        "disassembledName": "Akeleiweg",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:9564000:1",
+         "name": "Nürnberg",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "3001773"
+        },
+        "coord": [
+         49.419068,
+         11.061396
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "1",
+        "areaGid": "de:09564:1773",
+        "area": "0",
+        "platform": "1",
+        "platformName": "1",
+        "plannedPlatformName": "1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 120,
+           "equipment": 0,
+           "maxWeight": 0,
+           "lengthAvail": 20000,
+           "widthAvail": 3200,
+           "attributes": 32
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T07:29:00Z",
+       "departureTimePlanned": "2026-12-16T07:29:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:09564:1769:0:2",
+       "name": "Nürnberg Schulcampus Werderau",
+       "disassembledName": "2",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.420664,
+        11.061396
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:09564:1769",
+        "name": "Nürnberg Schulcampus Werderau",
+        "disassembledName": "Schulcampus Werderau",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:9564000:1",
+         "name": "Nürnberg",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "3001769"
+        },
+        "coord": [
+         49.420664,
+         11.061279
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "2",
+        "areaGid": "de:09564:1769",
+        "area": "0",
+        "platform": "2",
+        "platformName": "2",
+        "plannedPlatformName": "2",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 110,
+           "equipment": 0,
+           "maxWeight": 0,
+           "lengthAvail": 20000,
+           "widthAvail": 4000,
+           "attributes": 32,
+           "stepFromStreet": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T07:30:00Z",
+       "departureTimePlanned": "2026-12-16T07:30:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:09564:1768:0:2",
+       "name": "Nürnberg Heistersteg",
+       "disassembledName": "2",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.424503,
+        11.063678
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:09564:1768",
+        "name": "Nürnberg Heistersteg",
+        "disassembledName": "Heistersteg",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:9564000:1",
+         "name": "Nürnberg",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "3001768"
+        },
+        "coord": [
+         49.424491,
+         11.063525
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "2",
+        "areaGid": "de:09564:1768",
+        "area": "0",
+        "platform": "2",
+        "platformName": "2",
+        "plannedPlatformName": "2",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 200,
+           "equipment": 0,
+           "maxWeight": 0,
+           "lengthAvail": -28536,
+           "widthAvail": 4200,
+           "attributes": 6,
+           "stepFromStreet": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T07:31:00Z",
+       "departureTimePlanned": "2026-12-16T07:31:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:09564:660:0:2",
+       "name": "Nürnberg Maybachstr.",
+       "disassembledName": "2",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.42816,
+        11.062887
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:09564:660",
+        "name": "Nürnberg Maybachstr.",
+        "disassembledName": "Maybachstr.",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:9564000:1",
+         "name": "Nürnberg",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "3000660"
+        },
+        "coord": [
+         49.428412,
+         11.061917
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "2",
+        "areaGid": "de:09564:660",
+        "area": "0",
+        "platform": "2",
+        "platformName": "2",
+        "plannedPlatformName": "2",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 160,
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 20000,
+           "widthAvail": 5300,
+           "attributes": 2,
+           "stepFromStreet": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T07:33:00Z",
+       "departureTimePlanned": "2026-12-16T07:33:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:09564:539:2:3",
+       "name": "Nürnberg Dianaplatz",
+       "disassembledName": "3",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.427564,
+        11.06534
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:09564:539",
+        "name": "Nürnberg Dianaplatz",
+        "disassembledName": "Dianaplatz",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:9564000:1",
+         "name": "Nürnberg",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "3000539"
+        },
+        "coord": [
+         49.42816,
+         11.065546
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4,
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "3",
+        "areaGid": "de:09564:539:2",
+        "area": "2",
+        "platform": "3",
+        "platformName": "3",
+        "plannedPlatformName": "3",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 170,
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 28200,
+           "widthAvail": 2700,
+           "attributes": 6,
+           "stepFromStreet": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T07:34:00Z"
+      }
+     ],
+     "infos": [],
+     "coords": [
+      [
+       49.416671,
+       11.062017
+      ],
+      [
+       49.418596,
+       11.06154
+      ],
+      [
+       49.418679,
+       11.061523
+      ],
+      [
+       49.419084,
+       11.061429
+      ],
+      [
+       49.419247,
+       11.061392
+      ],
+      [
+       49.41971,
+       11.06127
+      ],
+      [
+       49.419943,
+       11.061217
+      ],
+      [
+       49.420014,
+       11.061207
+      ],
+      [
+       49.420201,
+       11.061207
+      ],
+      [
+       49.420335,
+       11.06121
+      ],
+      [
+       49.420551,
+       11.061233
+      ],
+      [
+       49.420672,
+       11.061259
+      ],
+      [
+       49.420919,
+       11.061315
+      ],
+      [
+       49.42104,
+       11.061348
+      ],
+      [
+       49.421263,
+       11.061419
+      ],
+      [
+       49.421665,
+       11.061528
+      ],
+      [
+       49.421811,
+       11.061618
+      ],
+      [
+       49.422375,
+       11.061999
+      ],
+      [
+       49.422904,
+       11.062363
+      ],
+      [
+       49.423189,
+       11.062575
+      ],
+      [
+       49.423488,
+       11.062793
+      ],
+      [
+       49.42379,
+       11.063003
+      ],
+      [
+       49.424549,
+       11.063539
+      ],
+      [
+       49.424674,
+       11.063627
+      ],
+      [
+       49.424824,
+       11.063703
+      ],
+      [
+       49.424939,
+       11.063738
+      ],
+      [
+       49.425057,
+       11.063741
+      ],
+      [
+       49.425178,
+       11.063721
+      ],
+      [
+       49.425277,
+       11.063672
+      ],
+      [
+       49.426278,
+       11.063078
+      ],
+      [
+       49.426567,
+       11.062849
+      ],
+      [
+       49.42774,
+       11.061662
+      ],
+      [
+       49.42789,
+       11.061508
+      ],
+      [
+       49.428081,
+       11.061331
+      ],
+      [
+       49.428142,
+       11.061295
+      ],
+      [
+       49.428293,
+       11.061347
+      ],
+      [
+       49.428332,
+       11.061372
+      ],
+      [
+       49.428378,
+       11.061423
+      ],
+      [
+       49.428417,
+       11.061477
+      ],
+      [
+       49.428466,
+       11.061584999999999
+      ],
+      [
+       49.428359,
+       11.062231
+      ],
+      [
+       49.42824,
+       11.062918
+      ],
+      [
+       49.428177,
+       11.063335
+      ],
+      [
+       49.428142,
+       11.063528
+      ],
+      [
+       49.42808,
+       11.063912
+      ],
+      [
+       49.428013,
+       11.064294
+      ],
+      [
+       49.427987,
+       11.064475
+      ],
+      [
+       49.427957,
+       11.064748
+      ],
+      [
+       49.427937,
+       11.064966
+      ],
+      [
+       49.427901,
+       11.065404
+      ],
+      [
+       49.427898,
+       11.06547
+      ],
+      [
+       49.427897,
+       11.065604
+      ],
+      [
+       49.427903,
+       11.065746
+      ],
+      [
+       49.428018,
+       11.065725
+      ],
+      [
+       49.428021,
+       11.065598
+      ],
+      [
+       49.428031,
+       11.065453
+      ],
+      [
+       49.427898,
+       11.06547
+      ],
+      [
+       49.427815,
+       11.065474
+      ],
+      [
+       49.42777,
+       11.065473
+      ],
+      [
+       49.427703,
+       11.065471
+      ],
+      [
+       49.427666,
+       11.065464
+      ],
+      [
+       49.427637,
+       11.065453
+      ],
+      [
+       49.427609,
+       11.065446
+      ],
+      [
+       49.427564,
+       11.065443
+      ]
+     ],
+     "properties": {
+      "vehicleAccess": [
+       {
+        "height": 0,
+        "halfWidth": 0,
+        "doorWidth": 0,
+        "attributes": 536870912,
+        "areaToStay": 0,
+        "areaToMove": 0
+       }
+      ]
+     }
+    }
+   ],
+   "fare": {
+    "tickets": [
+     {
+      "id": "9996",
+      "name": "Deutschland-Semesterticket",
+      "comment": "(bundesweites ÖPNV-Ticket)",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "",
+      "priceLevelUnit": "",
+      "priceBrutto": 0.0,
+      "priceNetto": 0.0,
+      "taxPercent": 7.0,
+      "fromLeg": 0,
+      "toLeg": 0,
+      "net": "vrn",
+      "person": "ADULT",
+      "travellerClass": "SECOND",
+      "timeValidity": "MONTH",
+      "validMinutes": -1,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "YES",
+      "validForOneJourneyOnly": "NO",
+      "validForOneOperatorOnly": "UNKNOWN",
+      "isSupplement": "UNKNOWN",
+      "numberOfChanges": 0,
+      "nameValidityArea": "deutschlandweit",
+      "relationKeys": [
+       {
+        "id": "1",
+        "code": "1",
+        "name": "deutschlandweit"
+       }
+      ],
+      "validFrom": "2026-11-30T23:00:00Z",
+      "validTo": "2027-01-01T02:00:00Z",
+      "properties": {
+       "riderCategoryName": "Adult",
+       "priceTotalFare": "0.00",
+       "productID": "9996",
+       "validity_start_date": "20261201",
+       "validity_start_time": "0000",
+       "validity_end_date": "20270101",
+       "validity_end_time": "0300",
+       "tariffProductDefault": [],
+       "tariffProductOption": [],
+       "validityPeriodType": "CALENDARMONTH",
+       "validityDayType": "ANY",
+       "expiryRules": [
+        {
+         "expiryDayType": "ANY",
+         "expiryTimeAfterMidnight": "03:00:00"
+        }
+       ]
+      }
+     },
+     {
+      "id": "9999",
+      "name": "Deutschlandticket",
+      "comment": "Deutschlandweit Gültig",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "",
+      "priceLevelUnit": "",
+      "priceBrutto": 63.0,
+      "priceNetto": 58.88,
+      "taxPercent": 7.0,
+      "fromLeg": 0,
+      "toLeg": 0,
+      "net": "vrn",
+      "person": "ADULT",
+      "travellerClass": "SECOND",
+      "timeValidity": "MONTH",
+      "validMinutes": -1,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "YES",
+      "validForOneJourneyOnly": "NO",
+      "validForOneOperatorOnly": "UNKNOWN",
+      "isSupplement": "UNKNOWN",
+      "numberOfChanges": 0,
+      "nameValidityArea": "deutschlandweit",
+      "relationKeys": [
+       {
+        "id": "1",
+        "code": "1",
+        "name": "deutschlandweit"
+       }
+      ],
+      "validFrom": "2026-11-30T23:00:00Z",
+      "validTo": "2027-01-01T02:00:00Z",
+      "properties": {
+       "riderCategoryName": "Adult",
+       "priceTotalFare": "63.00",
+       "productID": "9999",
+       "validity_start_date": "20261201",
+       "validity_start_time": "0000",
+       "validity_end_date": "20270101",
+       "validity_end_time": "0300",
+       "tariffProductDefault": [],
+       "tariffProductOption": [],
+       "validityPeriodType": "CALENDARMONTH",
+       "validityDayType": "ANY",
+       "expiryRules": [
+        {
+         "expiryDayType": "ANY",
+         "expiryTimeAfterMidnight": "03:00:00"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "daysOfService": {
+    "rvb": "3E7CC00027CF9F3E3873E7CF1F3E7CD803E7CF9F61E7CF9F3E7CF9F34B9E3E5C000007CF"
+   }
+  },
+  {
+   "rating": 0,
+   "isAdditional": false,
+   "interchanges": 0,
+   "legs": [
+    {
+     "duration": 360,
+     "origin": {
+      "isGlobalId": true,
+      "id": "de:09564:1772:13:1",
+      "name": "Nürnberg Wacholderweg",
+      "disassembledName": "1",
+      "type": "platform",
+      "pointType": "PLATFORM",
+      "coord": [
+       49.416678,
+       11.062106
+      ],
+      "niveau": 0,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:09564:1772",
+       "name": "Nürnberg Wacholderweg",
+       "disassembledName": "Wacholderweg",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:9564000:1",
+        "name": "Nürnberg",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "3001772"
+       },
+       "coord": [
+        49.41648,
+        11.06198
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       5
+      ],
+      "departureTimeBaseTimetable": "2026-12-16T07:45:00Z",
+      "departureTimePlanned": "2026-12-16T07:45:00Z",
+      "departureTimeEstimated": "2026-12-16T07:45:00Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B2127BA24_0ORIG_NuernbergWacholderweg.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "stoppingPointPlanned": "1",
+       "areaGid": "de:09564:1772:13",
+       "area": "13",
+       "platform": "1",
+       "platformName": "1",
+       "plannedPlatformName": "1",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "equipment": 0,
+          "maxWeight": 0,
+          "distanceTrack": 0,
+          "lengthAvail": 0,
+          "widthAvail": 0,
+          "attributes": 0,
+          "stepFromStreet": 0
+         }
+        }
+       ]
+      }
+     },
+     "destination": {
+      "isGlobalId": true,
+      "id": "de:09564:539:2:2",
+      "name": "Nürnberg Dianaplatz",
+      "disassembledName": "2",
+      "type": "platform",
+      "pointType": "PLATFORM",
+      "coord": [
+       49.427845,
+       11.066202
+      ],
+      "niveau": 0,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:09564:539",
+       "name": "Nürnberg Dianaplatz",
+       "disassembledName": "Dianaplatz",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:9564000:1",
+        "name": "Nürnberg",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "3000539"
+       },
+       "coord": [
+        49.42816,
+        11.065546
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       4,
+       5
+      ],
+      "arrivalTimeBaseTimetable": "2026-12-16T07:51:00Z",
+      "arrivalTimePlanned": "2026-12-16T07:51:00Z",
+      "arrivalTimeEstimated": "2026-12-16T07:51:00Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B2127BA25_0DEST_NuernbergDianaplatz.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "stoppingPointPlanned": "2",
+       "areaGid": "de:09564:539:2",
+       "area": "2",
+       "platform": "2",
+       "platformName": "2",
+       "plannedPlatformName": "2",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "height": 170,
+          "equipment": 0,
+          "maxWeight": 0,
+          "distanceTrack": 0,
+          "lengthAvail": 32500,
+          "widthAvail": 5600,
+          "attributes": 6,
+          "stepFromStreet": 0
+         }
+        }
+       ]
+      }
+     },
+     "transportation": {
+      "id": "van:02058: :R:j27",
+      "name": "Bus 58",
+      "disassembledName": "58",
+      "number": "58",
+      "description": "Nürnberg Wacholderweg - Nürnberg Dianaplatz",
+      "product": {
+       "id": 3,
+       "class": 5,
+       "name": "Bus",
+       "iconId": 3
+      },
+      "destination": {
+       "id": "3000558",
+       "name": "Vogelweiherstr.",
+       "type": "stop"
+      },
+      "properties": {
+       "tripCode": 139,
+       "timetablePeriod": "Jahresfahrplan 2027",
+       "lineDisplay": "LINE",
+       "globalId": "de:vgn:700_58:0"
+      }
+     },
+     "stopSequence": [
+      {
+       "isGlobalId": true,
+       "id": "de:09564:1772:13:1",
+       "name": "Nürnberg Wacholderweg",
+       "disassembledName": "1",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.416678,
+        11.062106
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:09564:1772",
+        "name": "Nürnberg Wacholderweg",
+        "disassembledName": "Wacholderweg",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:9564000:1",
+         "name": "Nürnberg",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "3001772"
+        },
+        "coord": [
+         49.41648,
+         11.06198
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "1",
+        "areaGid": "de:09564:1772:13",
+        "area": "13",
+        "platform": "1",
+        "platformName": "1",
+        "plannedPlatformName": "1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ]
+       },
+       "departureTimePlanned": "2026-12-16T07:45:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:09564:1773:0:1",
+       "name": "Nürnberg Akeleiweg",
+       "disassembledName": "1",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.419092,
+        11.061522
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:09564:1773",
+        "name": "Nürnberg Akeleiweg",
+        "disassembledName": "Akeleiweg",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:9564000:1",
+         "name": "Nürnberg",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "3001773"
+        },
+        "coord": [
+         49.419068,
+         11.061396
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "1",
+        "areaGid": "de:09564:1773",
+        "area": "0",
+        "platform": "1",
+        "platformName": "1",
+        "plannedPlatformName": "1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 120,
+           "equipment": 0,
+           "maxWeight": 0,
+           "lengthAvail": 20000,
+           "widthAvail": 3200,
+           "attributes": 32
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T07:46:00Z",
+       "departureTimePlanned": "2026-12-16T07:46:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:09564:1769:0:2",
+       "name": "Nürnberg Schulcampus Werderau",
+       "disassembledName": "2",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.420664,
+        11.061396
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:09564:1769",
+        "name": "Nürnberg Schulcampus Werderau",
+        "disassembledName": "Schulcampus Werderau",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:9564000:1",
+         "name": "Nürnberg",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "3001769"
+        },
+        "coord": [
+         49.420664,
+         11.061279
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "2",
+        "areaGid": "de:09564:1769",
+        "area": "0",
+        "platform": "2",
+        "platformName": "2",
+        "plannedPlatformName": "2",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 110,
+           "equipment": 0,
+           "maxWeight": 0,
+           "lengthAvail": 20000,
+           "widthAvail": 4000,
+           "attributes": 32,
+           "stepFromStreet": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T07:47:00Z",
+       "departureTimePlanned": "2026-12-16T07:47:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:09564:1768:0:2",
+       "name": "Nürnberg Heistersteg",
+       "disassembledName": "2",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.424503,
+        11.063678
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:09564:1768",
+        "name": "Nürnberg Heistersteg",
+        "disassembledName": "Heistersteg",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:9564000:1",
+         "name": "Nürnberg",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "3001768"
+        },
+        "coord": [
+         49.424491,
+         11.063525
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "2",
+        "areaGid": "de:09564:1768",
+        "area": "0",
+        "platform": "2",
+        "platformName": "2",
+        "plannedPlatformName": "2",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 200,
+           "equipment": 0,
+           "maxWeight": 0,
+           "lengthAvail": -28536,
+           "widthAvail": 4200,
+           "attributes": 6,
+           "stepFromStreet": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T07:48:00Z",
+       "departureTimePlanned": "2026-12-16T07:48:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:09564:660:0:2",
+       "name": "Nürnberg Maybachstr.",
+       "disassembledName": "2",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.42816,
+        11.062887
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:09564:660",
+        "name": "Nürnberg Maybachstr.",
+        "disassembledName": "Maybachstr.",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:9564000:1",
+         "name": "Nürnberg",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "3000660"
+        },
+        "coord": [
+         49.428412,
+         11.061917
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "2",
+        "areaGid": "de:09564:660",
+        "area": "0",
+        "platform": "2",
+        "platformName": "2",
+        "plannedPlatformName": "2",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 160,
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 20000,
+           "widthAvail": 5300,
+           "attributes": 2,
+           "stepFromStreet": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T07:50:00Z",
+       "departureTimePlanned": "2026-12-16T07:50:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:09564:539:2:2",
+       "name": "Nürnberg Dianaplatz",
+       "disassembledName": "2",
+       "type": "platform",
+       "pointType": "PLATFORM",
+       "coord": [
+        49.427845,
+        11.066202
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:09564:539",
+        "name": "Nürnberg Dianaplatz",
+        "disassembledName": "Dianaplatz",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:9564000:1",
+         "name": "Nürnberg",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "3000539"
+        },
+        "coord": [
+         49.42816,
+         11.065546
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        4,
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "2",
+        "areaGid": "de:09564:539:2",
+        "area": "2",
+        "platform": "2",
+        "platformName": "2",
+        "plannedPlatformName": "2",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 170,
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 32500,
+           "widthAvail": 5600,
+           "attributes": 6,
+           "stepFromStreet": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T07:51:00Z"
+      }
+     ],
+     "infos": [],
+     "coords": [
+      [
+       49.416671,
+       11.062017
+      ],
+      [
+       49.418596,
+       11.06154
+      ],
+      [
+       49.418679,
+       11.061523
+      ],
+      [
+       49.419084,
+       11.061429
+      ],
+      [
+       49.419247,
+       11.061392
+      ],
+      [
+       49.41971,
+       11.06127
+      ],
+      [
+       49.419943,
+       11.061217
+      ],
+      [
+       49.420014,
+       11.061207
+      ],
+      [
+       49.420201,
+       11.061207
+      ],
+      [
+       49.420335,
+       11.06121
+      ],
+      [
+       49.420551,
+       11.061233
+      ],
+      [
+       49.420672,
+       11.061259
+      ],
+      [
+       49.420919,
+       11.061315
+      ],
+      [
+       49.42104,
+       11.061348
+      ],
+      [
+       49.421263,
+       11.061419
+      ],
+      [
+       49.421665,
+       11.061528
+      ],
+      [
+       49.421811,
+       11.061618
+      ],
+      [
+       49.422375,
+       11.061999
+      ],
+      [
+       49.422904,
+       11.062363
+      ],
+      [
+       49.423189,
+       11.062575
+      ],
+      [
+       49.423488,
+       11.062793
+      ],
+      [
+       49.42379,
+       11.063003
+      ],
+      [
+       49.424549,
+       11.063539
+      ],
+      [
+       49.424674,
+       11.063627
+      ],
+      [
+       49.424824,
+       11.063703
+      ],
+      [
+       49.424939,
+       11.063738
+      ],
+      [
+       49.425057,
+       11.063741
+      ],
+      [
+       49.425178,
+       11.063721
+      ],
+      [
+       49.425277,
+       11.063672
+      ],
+      [
+       49.426278,
+       11.063078
+      ],
+      [
+       49.426567,
+       11.062849
+      ],
+      [
+       49.42774,
+       11.061662
+      ],
+      [
+       49.42789,
+       11.061508
+      ],
+      [
+       49.428081,
+       11.061331
+      ],
+      [
+       49.428142,
+       11.061295
+      ],
+      [
+       49.428293,
+       11.061347
+      ],
+      [
+       49.428332,
+       11.061372
+      ],
+      [
+       49.428378,
+       11.061423
+      ],
+      [
+       49.428417,
+       11.061477
+      ],
+      [
+       49.428466,
+       11.061584999999999
+      ],
+      [
+       49.428359,
+       11.062231
+      ],
+      [
+       49.42824,
+       11.062918
+      ],
+      [
+       49.428177,
+       11.063335
+      ],
+      [
+       49.428142,
+       11.063528
+      ],
+      [
+       49.42808,
+       11.063912
+      ],
+      [
+       49.428013,
+       11.064294
+      ],
+      [
+       49.427987,
+       11.064475
+      ],
+      [
+       49.427957,
+       11.064748
+      ],
+      [
+       49.427937,
+       11.064966
+      ],
+      [
+       49.427901,
+       11.065404
+      ],
+      [
+       49.427898,
+       11.06547
+      ],
+      [
+       49.427897,
+       11.065604
+      ],
+      [
+       49.427911,
+       11.065883
+      ],
+      [
+       49.427915,
+       11.065927
+      ],
+      [
+       49.42793,
+       11.066034
+      ],
+      [
+       49.427949,
+       11.066146
+      ]
+     ],
+     "properties": {
+      "vehicleAccess": [
+       {
+        "height": 0,
+        "halfWidth": 0,
+        "doorWidth": 0,
+        "attributes": 536870912,
+        "areaToStay": 0,
+        "areaToMove": 0
+       }
+      ]
+     }
+    }
+   ],
+   "fare": {
+    "tickets": [
+     {
+      "id": "9996",
+      "name": "Deutschland-Semesterticket",
+      "comment": "(bundesweites ÖPNV-Ticket)",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "",
+      "priceLevelUnit": "",
+      "priceBrutto": 0.0,
+      "priceNetto": 0.0,
+      "taxPercent": 7.0,
+      "fromLeg": 0,
+      "toLeg": 0,
+      "net": "vrn",
+      "person": "ADULT",
+      "travellerClass": "SECOND",
+      "timeValidity": "MONTH",
+      "validMinutes": -1,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "YES",
+      "validForOneJourneyOnly": "NO",
+      "validForOneOperatorOnly": "UNKNOWN",
+      "isSupplement": "UNKNOWN",
+      "numberOfChanges": 0,
+      "nameValidityArea": "deutschlandweit",
+      "relationKeys": [
+       {
+        "id": "1",
+        "code": "1",
+        "name": "deutschlandweit"
+       }
+      ],
+      "validFrom": "2026-11-30T23:00:00Z",
+      "validTo": "2027-01-01T02:00:00Z",
+      "properties": {
+       "riderCategoryName": "Adult",
+       "priceTotalFare": "0.00",
+       "productID": "9996",
+       "validity_start_date": "20261201",
+       "validity_start_time": "0000",
+       "validity_end_date": "20270101",
+       "validity_end_time": "0300",
+       "tariffProductDefault": [],
+       "tariffProductOption": [],
+       "validityPeriodType": "CALENDARMONTH",
+       "validityDayType": "ANY",
+       "expiryRules": [
+        {
+         "expiryDayType": "ANY",
+         "expiryTimeAfterMidnight": "03:00:00"
+        }
+       ]
+      }
+     },
+     {
+      "id": "9999",
+      "name": "Deutschlandticket",
+      "comment": "Deutschlandweit Gültig",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "",
+      "priceLevelUnit": "",
+      "priceBrutto": 63.0,
+      "priceNetto": 58.88,
+      "taxPercent": 7.0,
+      "fromLeg": 0,
+      "toLeg": 0,
+      "net": "vrn",
+      "person": "ADULT",
+      "travellerClass": "SECOND",
+      "timeValidity": "MONTH",
+      "validMinutes": -1,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "YES",
+      "validForOneJourneyOnly": "NO",
+      "validForOneOperatorOnly": "UNKNOWN",
+      "isSupplement": "UNKNOWN",
+      "numberOfChanges": 0,
+      "nameValidityArea": "deutschlandweit",
+      "relationKeys": [
+       {
+        "id": "1",
+        "code": "1",
+        "name": "deutschlandweit"
+       }
+      ],
+      "validFrom": "2026-11-30T23:00:00Z",
+      "validTo": "2027-01-01T02:00:00Z",
+      "properties": {
+       "riderCategoryName": "Adult",
+       "priceTotalFare": "63.00",
+       "productID": "9999",
+       "validity_start_date": "20261201",
+       "validity_start_time": "0000",
+       "validity_end_date": "20270101",
+       "validity_end_time": "0300",
+       "tariffProductDefault": [],
+       "tariffProductOption": [],
+       "validityPeriodType": "CALENDARMONTH",
+       "validityDayType": "ANY",
+       "expiryRules": [
+        {
+         "expiryDayType": "ANY",
+         "expiryTimeAfterMidnight": "03:00:00"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "daysOfService": {
+    "rvb": "3E7CC00027CF9F3E3873E7CF1F3E7CD803E7CF9F61E7CF9F3E7CF9F34B9E3E5C000007CF"
+   }
+  },
+  {
+   "isAdditional": false,
+   "interchanges": 0,
+   "legs": [
+    {
+     "duration": 1193,
+     "distance": 1323,
+     "origin": {
+      "isGlobalId": true,
+      "id": "de:09564:1772",
+      "name": "Nürnberg, Wacholderweg",
+      "disassembledName": "Wacholderweg",
+      "type": "stop",
+      "coord": [
+       49.416678,
+       11.062106
+      ],
+      "parent": {
+       "id": "placeID:9564000:1",
+       "name": "Nürnberg",
+       "type": "locality"
+      },
+      "departureTimePlanned": "2026-12-16T06:45:00Z",
+      "departureTimeEstimated": "2026-12-16T06:45:00Z",
+      "properties": {
+       "stopId": "3001772",
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B2127BA10_0ORIG_DEST_NuernbergWacholderweg-Dianaplatz.pdf"
+        }
+       ]
+      }
+     },
+     "destination": {
+      "isGlobalId": true,
+      "id": "de:09564:539",
+      "name": "Nürnberg, Dianaplatz",
+      "disassembledName": "Dianaplatz",
+      "type": "stop",
+      "coord": [
+       49.427564,
+       11.06534
+      ],
+      "parent": {
+       "id": "placeID:9564000:1",
+       "name": "Nürnberg",
+       "type": "locality"
+      },
+      "arrivalTimePlanned": "2026-12-16T07:04:53Z",
+      "arrivalTimeEstimated": "2026-12-16T07:04:53Z",
+      "properties": {
+       "stopId": "3000539",
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B2127BA10_0ORIG_DEST_NuernbergWacholderweg-Dianaplatz.pdf"
+        }
+       ]
+      }
+     },
+     "transportation": {
+      "product": {
+       "class": 100,
+       "name": "footpath",
+       "iconId": 100
+      },
+      "properties": {
+       "tripCode": 0,
+       "lineDisplay": "LINE"
+      }
+     },
+     "infos": [],
+     "coords": [
+      [
+       49.416678,
+       11.062106
+      ],
+      [
+       49.416672,
+       11.062016
+      ],
+      [
+       49.416801,
+       11.061989
+      ],
+      [
+       49.418192,
+       11.061639
+      ],
+      [
+       49.418595,
+       11.06154
+      ],
+      [
+       49.418677,
+       11.061522
+      ],
+      [
+       49.419133,
+       11.061414
+      ],
+      [
+       49.41925,
+       11.061396
+      ],
+      [
+       49.419372,
+       11.06136
+      ],
+      [
+       49.419711,
+       11.061271
+      ],
+      [
+       49.419863,
+       11.061235
+      ],
+      [
+       49.419945,
+       11.061217
+      ],
+      [
+       49.420015,
+       11.061208
+      ],
+      [
+       49.420202,
+       11.061208
+      ],
+      [
+       49.420255,
+       11.061208
+      ],
+      [
+       49.420336,
+       11.061208
+      ],
+      [
+       49.420553,
+       11.061235
+      ],
+      [
+       49.420617,
+       11.061244
+      ],
+      [
+       49.420734,
+       11.061271
+      ],
+      [
+       49.420862,
+       11.061297
+      ],
+      [
+       49.420921,
+       11.061315
+      ],
+      [
+       49.421038,
+       11.061351
+      ],
+      [
+       49.421172,
+       11.061387
+      ],
+      [
+       49.421266,
+       11.061423
+      ],
+      [
+       49.421663,
+       11.061531
+      ],
+      [
+       49.421809,
+       11.061621
+      ],
+      [
+       49.421897,
+       11.061675
+      ],
+      [
+       49.422376,
+       11.061998
+      ],
+      [
+       49.422902,
+       11.062366
+      ],
+      [
+       49.423188,
+       11.062573
+      ],
+      [
+       49.423486,
+       11.062789
+      ],
+      [
+       49.42379,
+       11.063004
+      ],
+      [
+       49.423983,
+       11.063139
+      ],
+      [
+       49.424129,
+       11.063247
+      ],
+      [
+       49.424205,
+       11.063301
+      ],
+      [
+       49.42459,
+       11.06357
+      ],
+      [
+       49.424672,
+       11.063624
+      ],
+      [
+       49.424637,
+       11.063768
+      ],
+      [
+       49.424789,
+       11.06384
+      ],
+      [
+       49.4249,
+       11.063903
+      ],
+      [
+       49.424947,
+       11.063912
+      ],
+      [
+       49.424999,
+       11.063956
+      ],
+      [
+       49.425087,
+       11.064037
+      ],
+      [
+       49.425169,
+       11.064154
+      ],
+      [
+       49.425227,
+       11.064289
+      ],
+      [
+       49.425268,
+       11.064442
+      ],
+      [
+       49.425286,
+       11.064585
+      ],
+      [
+       49.425303,
+       11.064693
+      ],
+      [
+       49.425321,
+       11.064783
+      ],
+      [
+       49.425356,
+       11.064972
+      ],
+      [
+       49.425403,
+       11.065079
+      ],
+      [
+       49.425408,
+       11.065196
+      ],
+      [
+       49.42549,
+       11.065187
+      ],
+      [
+       49.425531,
+       11.065178
+      ],
+      [
+       49.425736,
+       11.065169
+      ],
+      [
+       49.425765,
+       11.065169
+      ],
+      [
+       49.425794,
+       11.06516
+      ],
+      [
+       49.425817,
+       11.06516
+      ],
+      [
+       49.425993,
+       11.065205
+      ],
+      [
+       49.426016,
+       11.065205
+      ],
+      [
+       49.426039,
+       11.065205
+      ],
+      [
+       49.426343,
+       11.065241
+      ],
+      [
+       49.426787,
+       11.065286
+      ],
+      [
+       49.426822,
+       11.065295
+      ],
+      [
+       49.426857,
+       11.065295
+      ],
+      [
+       49.42729,
+       11.065331
+      ],
+      [
+       49.427442,
+       11.065331
+      ],
+      [
+       49.427564,
+       11.065331
+      ],
+      [
+       49.427564,
+       11.06534
+      ]
+     ],
+     "pathDescriptions": [
+      {
+       "turnDirection": "UNKNOWN",
+       "manoeuvre": "ORIGIN",
+       "name": "Maiacher Straße",
+       "coord": [
+        49.416672,
+        11.062016
+       ],
+       "duration": 0,
+       "cumDuration": 0,
+       "distance": 0,
+       "cumDistance": 0,
+       "fromCoordsIndex": 0,
+       "toCoordsIndex": 1
+      },
+      {
+       "turnDirection": "STRAIGHT",
+       "manoeuvre": "KEEP",
+       "name": "Maiacher Straße/Heisterstraße",
+       "coord": [
+        49.416672,
+        11.062016
+       ],
+       "skyDirection": 350,
+       "duration": 834,
+       "cumDuration": 834,
+       "distance": 930,
+       "cumDistance": 930,
+       "fromCoordsIndex": 1,
+       "toCoordsIndex": 36,
+       "properties": {
+        "TRACK_ILLUMINATED": "true"
+       }
+      },
+      {
+       "turnDirection": "RIGHT",
+       "manoeuvre": "TURN",
+       "name": "Fußweg",
+       "coord": [
+        49.424672,
+        11.063624
+       ],
+       "skyDirection": 113,
+       "duration": 9,
+       "cumDuration": 844,
+       "distance": 10,
+       "cumDistance": 940,
+       "fromCoordsIndex": 36,
+       "toCoordsIndex": 37,
+       "properties": {
+        "TRACK_ILLUMINATED": "true"
+       }
+      },
+      {
+       "turnDirection": "LEFT",
+       "manoeuvre": "TURN",
+       "name": "Heistersteg",
+       "coord": [
+        49.424637,
+        11.063768
+       ],
+       "skyDirection": 18,
+       "duration": 132,
+       "cumDuration": 976,
+       "distance": 150,
+       "cumDistance": 1090,
+       "fromCoordsIndex": 37,
+       "toCoordsIndex": 51,
+       "properties": {
+        "OUTDOOR_TYPE": "HIKING_TRAIL",
+        "TRACK_ILLUMINATED": "true"
+       }
+      },
+      {
+       "turnDirection": "LEFT",
+       "manoeuvre": "TURN",
+       "name": "Dianastraße",
+       "coord": [
+        49.425408,
+        11.065196
+       ],
+       "skyDirection": 354,
+       "duration": 216,
+       "cumDuration": 1193,
+       "distance": 240,
+       "cumDistance": 1330,
+       "fromCoordsIndex": 51,
+       "toCoordsIndex": 68,
+       "properties": {
+        "OUTDOOR_TYPE": "HIKING_TRAIL",
+        "TRACK_ILLUMINATED": "true"
+       }
+      }
+     ]
+    }
+   ],
+   "fare": {
+    "tickets": []
+   },
+   "daysOfService": {
+    "rvb": ""
+   }
+  }
+ ]
+}
