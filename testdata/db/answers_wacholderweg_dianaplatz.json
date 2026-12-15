@@ -1,0 +1,10 @@
+{
+ "/station/N%C3%BCrnberg%20Wacholderweg": {
+  "body": "<stations>\n</stations>\n",
+  "status": 200
+ },
+ "/station/N%C3%BCrnberg%20Dianaplatz": {
+  "body": "<stations>\n</stations>\n",
+  "status": 200
+ }
+}

@@ -376,6 +376,107 @@ async fn s5_runs_a_minute_apart_are_one_trip_each() {
     assert_eq!(runs, [(false, two(false)), (true, two(true))], "(DB asked, trips' labels, numbers and board)");
 }
 
+/// Nürnberg Wacholderweg → Dianaplatz on 16 Dec 2026 from 07:45, asked on
+/// 15 Dec 2026 of EFA (vrn.de, `XML_TRIP_REQUEST2`), Transitous
+/// (`/api/v5/plan`, 30 minutes) and DB (the station lookups `build` makes;
+/// buses get no boards). Two buses of VAG's line 58 leave Wacholderweg a
+/// minute apart, at 07:47 to Dianaplatz and at 07:48 to Frankenstraße, and
+/// pass the same six stops a minute apart. EFA calls both "Bus 58"
+/// (class 5), Transitous's DELFI data "58" of agency "Bus Nürnberg", but the
+/// 07:47 one is a `TRAM` there and the 07:48 one a `BUS`; its runs carry
+/// numbers (2100006 and 2100072), EFA's none. A trip has no mode, so the
+/// merge doesn't see this. Each copy matches both runs at every shared stop
+/// within the minute allowed for trams and buses. With DB asked the two
+/// counts tied and the lower index won, so each EFA run took the other's
+/// Transitous copy and its number (hunter on #178); a tram's or bus's copy
+/// now goes only into a run keeping its minute. A mode check would keep EFA's
+/// bus apart from DELFI's "tram" and show the 07:47 run twice. Hunter's
+/// finding 6497 (a tram and a bus whose labels share only the line, taken as
+/// one) asked for such a check. The only tram–bus pairs sharing times in a
+/// scan of Transitous around 54 tram cities (16 Dec 2026, 07:00–08:30) were
+/// this one and Saarbrücken's SEV S1, which EFA calls "SEV S1", no line "1".
+#[tokio::test]
+async fn buses_of_a_line_a_minute_apart_one_a_tram_in_delfi_are_one_trip_each() {
+    // Origin: recorded — Nürnberg Wacholderweg → Dianaplatz, 16 Dec 2026 from 07:45, EFA (vrn.de), Transitous and DB station lookups, queried 15 Dec 2026; probing hunter finding 6497.
+    let efa = include_str!("../testdata/efa/trips_wacholderweg_dianaplatz.json");
+    assert_eq!(
+        line_58_runs(efa).await,
+        line_58_six(),
+        "(DB asked, trips' first departures, last arrivals and numbers)"
+    );
+}
+
+/// The recording of `buses_of_a_line_a_minute_apart_one_a_tram_in_delfi_are_one_trip_each`
+/// without EFA's 07:47 journey, as EFA's window or its pruning may leave one
+/// run out. Transitous's copy of it (2100006) shared five times within the
+/// minute with EFA's 07:48 run and went into it, with DB asked; Transitous's
+/// own 07:48 copy then stood alone, and the 07:47 run was gone.
+#[tokio::test]
+async fn a_bus_copy_without_its_run_in_efa_stays_out_of_the_next_run_a_minute_off() {
+    // Origin: review — hunter on #178; data invented: the Wacholderweg recording of 15 Dec 2026 without EFA's 07:47 journey (tripCode 48), since no recorded search lacks one run of the pair; it shows a copy a minute off its EFA twin's neighbour stays its own run.
+    let mut efa: serde_json::Value =
+        serde_json::from_str(include_str!("../testdata/efa/trips_wacholderweg_dianaplatz.json")).unwrap();
+    let journeys = efa["journeys"].as_array_mut().unwrap();
+    let before = journeys.len();
+    journeys
+        .retain(|j| !j["legs"].as_array().unwrap().iter().any(|l| l["transportation"]["properties"]["tripCode"] == 48));
+    assert_eq!(journeys.len(), before - 1, "EFA's 07:47 journey dropped");
+    assert_eq!(
+        line_58_runs(&efa.to_string()).await,
+        line_58_six(),
+        "(DB asked, trips' first departures, last arrivals and numbers)"
+    );
+}
+
+/// Run (first departure, last arrival, numbers), sorted.
+type Run = (Option<Timestamp>, Option<Timestamp>, Vec<u32>);
+
+/// The line 58 runs built from EFA's journeys `efa` and the Wacholderweg
+/// recording's plan and DB answers, without and with DB asked.
+async fn line_58_runs(efa: &str) -> Vec<(bool, Vec<Run>)> {
+    let built = timetables(
+        efa,
+        include_str!("../testdata/motis/plan_wacholderweg_dianaplatz.json"),
+        ("de-DELFI_de:09564:1772:13:1", "Nürnberg Wacholderweg"),
+        ("de-DELFI_de:09564:539:2:3", "Nürnberg Dianaplatz"),
+        include_str!("../testdata/db/answers_wacholderweg_dianaplatz.json"),
+    )
+    .await;
+    built
+        .iter()
+        .map(|(db, trips)| {
+            let mut runs: Vec<Run> = trips
+                .iter()
+                .map(|t| {
+                    let leaves = t.calls.first().and_then(|c| c.departure).map(|d| d.planned);
+                    (leaves, t.calls.last().and_then(|c| c.arrival).map(|a| a.planned), t.numbers.clone())
+                })
+                .collect();
+            runs.sort_unstable();
+            (*db, runs)
+        })
+        .collect()
+}
+
+/// The six line 58 runs of the Wacholderweg recording, each one trip with
+/// its own Transitous number, without and with DB asked.
+fn line_58_six() -> Vec<(bool, Vec<Run>)> {
+    let at = |t: &str| Some(format!("2026-12-16T{t}:00Z").parse::<Timestamp>().unwrap());
+    // In UTC. The 07:28 CET run is EFA's alone: Transitous's half hour starts at 07:45 CET.
+    let six: Vec<Run> = [
+        ("06:28", "06:34", None),
+        ("06:47", "06:53", Some(2_100_006)),
+        ("06:48", "06:54", Some(2_100_072)),
+        ("07:08", "07:14", Some(2_100_073)),
+        ("07:28", "07:34", Some(2_100_074)),
+        ("07:45", "07:51", Some(2_100_026)),
+    ]
+    .into_iter()
+    .map(|(leaves, arrives, number)| (at(leaves), at(arrives), number.into_iter().collect()))
+    .collect();
+    vec![(false, six.clone()), (true, six)]
+}
+
 /// EFA's journeys `efa` and Transitous's `plan` from `from` to `to` (stop id,
 /// name) through `timetable::build`: the trips without DB, and with DB asked.
 /// DB answers as `recorded`: a JSON object from request path to `{"status",
