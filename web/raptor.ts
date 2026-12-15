@@ -1,11 +1,12 @@
-// The best connections (none beaten on departure, arrival, changes and worst
-// buffer) meeting every need, by McRAPTOR over the drawn network, within the
-// time box: leaving the origin at or after `start`, every arrival on the way
+// The best connections (none beaten on departure, arrival, changes, worst
+// buffer and the chance that all changes work, odds.ts) meeting every need,
+// by McRAPTOR over the drawn network, within the time box: leaving the
+// origin at or after `start`, every arrival on the way
 // by `end`. Round k boards the k-th train, as many rounds as find anything new
 // (the box bounds the time, not the trains), and walks follow walks, several
 // footpaths in a row (to the first train, between trains, after the last one),
 // never from the origin straight to the destination nor on from it. It keeps
-// no path rules (no station twice, no detours): the four criteria rule out
+// no path rules (no station twice, no detours): the five criteria rule out
 // what those rules would, except where only such a path passes a pick. Two
 // rules close what the criteria leave open: never back to the origin (with no
 // change missed, leaving later straight from there beats any loop back, so it
@@ -33,6 +34,7 @@ import {
   boardAt,
   callsOf,
 } from "./model";
+import { oddsOfRisk, readyAfterRide, riskOf } from "./odds";
 import { entry, item } from "./util";
 
 /**
@@ -41,6 +43,8 @@ import { entry, item } from "./util";
  */
 interface Run {
   trip: number;
+  /** The train starts its run at the run's first call, as a board says. */
+  starts: boolean;
   calls: Call[];
   skips: ReadonlySet<number>;
   setdowns: ReadonlySet<number>;
@@ -60,10 +64,13 @@ interface Label {
   arr: number;
   /** The latest time reached so far: a train leaving more than `missedBy` before it is gone. */
   now: number;
+  /** From when the next change's time to spare counts (odds.ts, `readyAfterRide`). */
+  ready: number;
   rides: number;
   /** Worst change buffer so far, null before a change. */
   slack: number | null;
-  /** Needs met so far, a bit each. */
+  /** The changes' risk so far (odds.ts, `riskOf`): less is likelier to work. */
+  risk: number;
   met: number;
   /**
    * Before the first train, while the times are open: what the walks there meet if the
@@ -106,6 +113,7 @@ interface Aboard {
   dep: number;
   now: number;
   slack: number | null;
+  risk: number;
   met: number;
   /** On the plan if left at a call: that call and how. */
   backs: (readonly [call: number, back: Back])[];
@@ -115,16 +123,16 @@ interface Aboard {
 export const capped = (slack: number | null): number => Math.min(slack ?? ENOUGH_BUFFER, ENOUGH_BUFFER);
 
 /**
- * `a` beats `b`: no worse by departure, arrival, changes and worst buffer
- * (more than enough counts as enough), and better by one. Ties don't beat
- * each other.
+ * `a` beats `b`: no worse by departure, arrival, changes, worst buffer (more
+ * than enough counts as enough) and the chance that all changes work, and
+ * better by one. Ties don't beat each other.
  */
 export function beats(a: Connection, b: Connection): boolean {
   const [x, y] = [
-    [a.departure, a.arrival, a.changes, capped(a.slack)],
-    [b.departure, b.arrival, b.changes, capped(b.slack)],
+    [a.departure, a.arrival, a.changes, capped(a.slack), a.odds],
+    [b.departure, b.arrival, b.changes, capped(b.slack), b.odds],
   ] as const;
-  return x.some((v, k) => v !== y[k]) && x[0] >= y[0] && x[1] <= y[1] && x[2] <= y[2] && x[3] >= y[3];
+  return x.some((v, k) => v !== y[k]) && x[0] >= y[0] && x[1] <= y[1] && x[2] <= y[2] && x[3] >= y[3] && x[4] >= y[4];
 }
 
 /** What a connection of the best ones is kept for: the cards tint these. */
@@ -132,13 +140,16 @@ export interface Strengths {
   times: boolean;
   changes: boolean;
   buffer: boolean;
+  /** A better chance that every change works. */
+  odds: boolean;
 }
 
 /**
  * Why `c` is among `best` (the best connections, `c` one of them): against
  * those at least as fast (leaving no earlier, arriving no later; its ties
  * aside). With none, its times; else what it beats some of them on, fewer
- * changes or a bigger worst buffer (more than enough counting as enough).
+ * changes, a bigger worst buffer (more than enough counting as enough) or a
+ * better chance that every change works.
  */
 export function strengths(c: Connection, best: readonly Connection[]): Strengths {
   const buffer = capped(c.slack);
@@ -146,12 +157,17 @@ export function strengths(c: Connection, best: readonly Connection[]): Strengths
     (d) =>
       d.departure >= c.departure &&
       d.arrival <= c.arrival &&
-      (d.departure !== c.departure || d.arrival !== c.arrival || d.changes !== c.changes || capped(d.slack) !== buffer),
+      (d.departure !== c.departure ||
+        d.arrival !== c.arrival ||
+        d.changes !== c.changes ||
+        capped(d.slack) !== buffer ||
+        d.odds !== c.odds),
   );
   return {
     times: faster.length === 0,
     changes: faster.some((d) => d.changes > c.changes),
     buffer: faster.some((d) => capped(d.slack) < buffer),
+    odds: faster.some((d) => d.odds < c.odds),
   };
 }
 
@@ -168,7 +184,8 @@ const covers = (a: number, b: number): boolean => (a & b) === b;
  * walks' length (`arr`) and cues will: the times are open until the first
  * train fixes them, and the cues depend on when the connection leaves. And
  * `a` may go on wherever `b` may: it isn't kept from a
- * station `b` may come back to, nor further behind (`now`). How it got here
+ * station `b` may come back to, nor further behind (`now`), nor readier
+ * later for a change (`ready`: its time to spare is no less). How it got here
  * doesn't matter: on foot or by train, a label boards and walks on alike.
  * Weaker, it only prunes less, except that labels coming round a loop (of
  * walks taking no time, or of trains: the rounds run until nothing new) would
@@ -187,6 +204,10 @@ function dominates(a: Label, b: Label, timed: number): boolean {
     a.rides <= b.rides &&
     // Stryker disable next-line EqualityOperator: pruning only where weaker (`>`), as above; stronger (`<`) is tested.
     capped(a.slack) >= capped(b.slack) &&
+    // Stryker disable next-line EqualityOperator: pruning only where weaker (`>`), as above; stronger (`<`) is tested.
+    a.risk <= b.risk &&
+    // Stryker disable next-line EqualityOperator: pruning only where weaker (`<`), as above; stronger (`>`) is tested.
+    a.ready <= b.ready &&
     covers(a.met, b.met) &&
     a.cues === b.cues &&
     backs(a.back, b.back)
@@ -213,8 +234,10 @@ const same = (a: Label, b: Label): boolean =>
   a.dep === b.dep &&
   a.arr === b.arr &&
   a.now === b.now &&
+  a.ready === b.ready &&
   a.rides === b.rides &&
   capped(a.slack) === capped(b.slack) &&
+  a.risk === b.risk &&
   a.met === b.met &&
   a.cues === b.cues &&
   (a.back === b.back ||
@@ -246,6 +269,7 @@ function joinedRuns(pieces: readonly Stretch[], network: readonly number[]): Run
       span: p.span,
       run: {
         trip: p.trip,
+        starts: p.starts,
         calls,
         skips: at(p.skips),
         setdowns: at(p.setdowns),
@@ -269,6 +293,7 @@ function joinedRuns(pieces: readonly Stretch[], network: readonly number[]): Run
           new Set([...own, ...[...after].map((k) => k + n)]);
         current.run = {
           trip: current.run.trip,
+          starts: current.run.starts,
           calls: [...current.run.calls.slice(0, n), joint, ...next.run.calls.slice(1)],
           skips: on(current.run.skips, next.run.skips),
           setdowns: on(new Set([...current.run.setdowns].filter((k) => k !== n)), next.run.setdowns),
@@ -332,7 +357,7 @@ export function bestConnections(
     walks.set(a[1], from);
     from.set(b[1], Math.min(from.get(b[1]) ?? Infinity, b[0] - a[0]));
   }
-  const { origin, destination, missedBy, restricted } = limits;
+  const { origin, destination, missedBy, minTransfer, restricted } = limits;
   // Whether the train may not be boarded (left) at call `j`, by `rule`: only while keeping to the rules.
   const closed = (rule: ReadonlySet<number>, j: number): boolean => restricted && rule.has(j);
   const bit = (k: number): number => 1 << k;
@@ -409,6 +434,7 @@ export function bestConnections(
       passes: calls.flatMap((_, k) => (run.skips.has(from + k) ? [k] : [])),
       // Never boarded there: set down only, or, keeping to the rules, no boarding allowed.
       setdowns: calls.flatMap((_, k) => (run.setdowns.has(from + k) || closed(run.noBoard, from + k) ? [k] : [])),
+      starts: run.starts && from === 0,
     };
   };
 
@@ -497,8 +523,10 @@ export function bestConnections(
           dep: l.dep,
           arr: end,
           now: Math.max(l.now, end),
+          ready: Math.max(l.ready, end),
           rides: l.rides,
           slack: l.slack,
+          risk: l.risk,
           ...(l.rides > 0
             ? {
                 met: l.met | staying(l.station, l.arr, l.arr) | walking(l.station, to, l.arr) | atStation(to),
@@ -533,8 +561,10 @@ export function bestConnections(
     dep: 0,
     arr: 0,
     now: 0,
+    ready: 0,
     rides: 0,
     slack: null,
+    risk: 0,
     met: atStation(origin),
     cues: NONE,
     station: origin,
@@ -577,8 +607,10 @@ export function bestConnections(
               dep: a.dep,
               arr,
               now: Math.max(a.now, arr),
+              ready: readyAfterRide(Math.max(a.now, arr), arr, minTransfer),
               rides: round,
               slack: a.slack,
+              risk: a.risk,
               met: a.met,
               cues: NONE,
               station: c.station,
@@ -598,7 +630,8 @@ export function bestConnections(
         const boarded = c.dep;
         if (boarded === null || run.skips.has(j) || run.setdowns.has(j) || closed(run.noBoard, j)) return;
         for (const l of boarding.get(c.station) ?? []) {
-          let dep: number, now: number, slack: number | null, met: number, here: number, kept: Back | null;
+          let dep: number, now: number, slack: number | null, risk: number;
+          let met: number, here: number, kept: Back | null;
           if (l.rides === 0) {
             // From the origin, or where walks from it lead (`arr` is their length): leaving
             // then, they meet what they cue for that departure.
@@ -607,6 +640,7 @@ export function bestConnections(
             dep = out;
             now = boarded;
             slack = null;
+            risk = 0;
             met = l.met | (l.cues.get(out) ?? 0);
             // On the plan since walks before it: their times now fixed, met only if at the
             // plan's walk by the time the plan sets off on it.
@@ -620,6 +654,8 @@ export function bestConnections(
             dep = l.dep;
             now = l.now;
             slack = Math.min(l.slack ?? Infinity, boarded - l.now);
+            // Onto a train starting here, its delay is that of leaving; else of arriving too.
+            risk = l.risk + riskOf(boarded - l.ready, run.starts && j === 0);
             met = l.met | staying(l.station, Math.min(l.arr, boarded), Math.max(l.arr, boarded));
             here = l.arr;
             kept = l.back;
@@ -629,7 +665,7 @@ export function bestConnections(
           if (missed?.trip === run.trip && (boarded <= boardAt(missed) || boarded < now)) continue;
           met |= atStation(c.station);
           const backs = boardBacks(run, onPlan, j, here, kept);
-          aboard.push({ from: l, board: j, boarded, dep, now, slack, met, backs });
+          aboard.push({ from: l, board: j, boarded, dep, now, slack, risk, met, backs });
         }
       });
     }
@@ -641,18 +677,25 @@ export function bestConnections(
   // plan, back on it since when (never: Infinity) is a criterion too.
   const done = (bags.get(destination) ?? []).filter((l) => arrived.includes(l) && covers(l.met, all));
   const backSince = (l: Label): number => (l.back?.at === plan.length ? since(l.back) : Infinity);
-  const key = (l: Label): [number, number, number, number, number] => [
+  const key = (l: Label): [number, number, number, number, number, number] => [
     l.dep,
     l.arr,
     l.rides,
     capped(l.slack),
     backSince(l),
+    l.risk,
   ];
   const beaten = (b: Label): boolean =>
     done.some((a) => {
       const [x, y] = [key(a), key(b)];
       return (
-        x.some((v, k) => v !== y[k]) && x[0] >= y[0] && x[1] <= y[1] && x[2] <= y[2] && x[3] >= y[3] && x[4] <= y[4]
+        x.some((v, k) => v !== y[k]) &&
+        x[0] >= y[0] &&
+        x[1] <= y[1] &&
+        x[2] <= y[2] &&
+        x[3] >= y[3] &&
+        x[4] <= y[4] &&
+        x[5] <= y[5]
       );
     });
   const found = done.filter((l) => !beaten(l)).map((l) => connection(l));
@@ -677,6 +720,7 @@ export function bestConnections(
       arrival: l.arr,
       changes: l.rides - 1,
       slack: l.slack,
+      odds: oddsOfRisk(l.risk),
       ...(back && { back }),
     };
   }

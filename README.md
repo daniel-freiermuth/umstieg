@@ -11,8 +11,8 @@ DELFI, the source behind Transitous and gtfs.de, routes ICE 378 via Frankfurt
 Hbf, while DB runs it via Frankfurt Süd. `umstieg` builds its own small
 timetable from the operators' station boards, finds everything any
 connection within the limits uses, and lists the connections no other beats
-on departure, arrival, changes *and* worst buffer at a change (up to 90
-minutes; more counts as enough).
+on departure, arrival, changes, worst buffer at a change (up to 90
+minutes; more counts as enough) *and* the chance that every change works.
 
 The result is a time–distance diagram of the whole network: time runs
 across, the goal is at the bottom, every train is a line in its own colour
@@ -169,9 +169,9 @@ The panel lists the best connections as cards, feasible ones first, each by
 departure; hovering a card previews the connection in the plot, hovering one
 of its trains emphasises that train too, clicking selects it. A card shows
 departure → arrival, the duration, the number of changes ("direct" without
-one) and the worst buffer ("min 14m"; amber with ⚠ below the time needed to
+one), the worst buffer ("min 14m"; amber with ⚠ below the time needed to
 change trains, red "missed 2m ✗" for a change the times, planned or live,
-miss by that much).
+miss by that much) and the chance that every change works ("≈ 83 %").
 Under that, a bar of the journey from departure to arrival: each train a
 block coloured by its type of service (long-distance, regional, S-Bahn and
 U-Bahn, tram and bus; from the train's name) and labelled with its name or
@@ -182,19 +182,33 @@ times. Last, the change stations ("via …"). Screen readers get each
 connection as text:
 
 ```
-09:21 CET → 12:41 CET  3h20  1×  min 14m
+09:21 CET → 12:41 CET  3h20  1×  min 14m  ≈ 83 %
 09:21 CET ICE 1067 → 11:03 CET Stuttgart Hbf ‖14m‖ 11:17 CET ICE 593 → 12:41 CET Augsburg Hbf
 ```
 
-The time needed to change trains (5 minutes unless set) is set in the panel
-("Time to change trains"), kept in the browser for every plot; changing it
-flags the changes anew, no new search of the server's.
+The chance comes from how late trains typically run, one fixed spread for
+all of them: arriving, 3 % up to 5 minutes early, 40 % up to 3 minutes
+late, 20 % 3–6, 10 % 6–10, 6 % each 10–20, 20–35, 35–60 and 60–100, 3 %
+later; leaving the stop a train starts at, 50 % on time, 30 % up to a
+minute late, 15 % 1–5, 5 % 5–10. A train counts as starting at the change
+station only where its source says so (a station board of DB,
+Trafikverket or Rejseplanen, or Transitous' trip origin); else it passes through and leaves as late as it arrives there (never
+early), plus that. A change works
+if the arriving train is no later, relative to the next one, than the time
+to spare: from the arrival plus the time needed to change trains (or the
+end of a walk taking longer) to the next departure. The changes count as
+independent. Two tight changes are so less likely than one; and a tight
+change onto a train passing through is likelier than onto one starting
+there. The time needed to change trains (5 minutes unless set) is set in
+the panel ("Time to change trains"), kept in the browser for every plot;
+changing it finds the list, the picks' connections and the fallbacks again
+with it, no new search of the server's.
 
 Missed by lists connections with missed changes too, since a train may still
 wait or delays shift. They come after all feasible ones, below a thin divider
 ("Only if a train waits" for screen readers), and their fallbacks show what
-still works. Of connections alike in departure, arrival, changes and worst
-buffer (the same trains, changing at another station) the list shows one; a
+still works. Of connections alike in departure, arrival, changes, worst
+buffer and chance (the same trains, changing at another station) the list shows one; a
 pick of the other finds that. A selected connection keeps its card and adds
 a timeline: each train with its departure and station, its name and where it
 goes, its arrival and station; between two trains the change with its buffer
@@ -205,7 +219,8 @@ are and when the first of them lands ("17m change · 7 fallbacks · best 20:25
 stays selected. Each fallback is a thin bar of its trains on one time for all
 of that change's (one leaving later starts further right), faded from where
 it is back on the plan, with its arrival and how much later than planned
-(green on time, amber under an hour, red from an hour) and its change
+(green on time, amber under an hour, red from an hour), with a change the
+chance that its changes work ("≈ 69 %"), and its change
 stations under it; clicking it shows its route as text, hovering it
 emphasises it in the plot. A time in another zone than the arrival's (a
 night train across a clock change) carries its zone, as the card's
@@ -300,7 +315,7 @@ Extra hours after the earliest arrival from there (the search's box, from
 the change), with any number of changes (fewer
 is better, as in the list), missing changes by up to the missed-by as the
 list's (marked ✗ as there), that no other beats on departure, arrival,
-changes and worst buffer, as the list's, and on being back on the plan (from
+changes, worst buffer and chance, as the list's, and on being back on the plan (from
 when on they go as the plan does), so the next good train, the latest one
 that still works and the one back on the plan soonest are among them. All of
 them are shown, as the list: those making every change first, then those
@@ -346,7 +361,7 @@ The box depends only on the time given, not on which connection is
 fastest: a late fast connection never shrinks the box it is in, and a
 connection leaving hours after A counts as long as it arrives in time. There
 is no limit on changes: the box bounds the time, and the page lists only the
-connections no other beats on departure, arrival, changes and worst buffer.
+connections no other beats on departure, arrival, changes, worst buffer and chance.
 
 ## Options
 
@@ -472,7 +487,7 @@ split in two, each defined without reference to how it is computed:
   round-based passes from the origin and back from the destination decide
   each step (`src/reach.rs`).
 - **The page finds the best connections over that network:** those no other
-  beats on departure, arrival, changes and worst buffer, meeting every pick,
+  beats on departure, arrival, changes, worst buffer and chance, meeting every pick,
   by McRAPTOR (`web/raptor.ts`): the list when the plot opens, again on each
   click, and a selected connection's fallbacks.
 

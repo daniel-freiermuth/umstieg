@@ -401,6 +401,8 @@ impl Run {
                 line: self.line.clone(),
                 arrival: stop.arrival.map(|m| event(m, path(before, true), changed.then(|| path(before, false)))),
                 departure: stop.departure.map(|m| event(m, path(after, true), changed.then(|| path(after, false)))),
+                // The whole run is known: its first stop is where it starts.
+                starts: i == 0 && stop.departure.is_some(),
             });
         }
         out

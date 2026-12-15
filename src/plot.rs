@@ -214,6 +214,10 @@ struct Piece {
     /// counts that call once, as the server's, and tells it from a second call
     /// of the train at the same station.
     span: Option<(CallIdx, CallIdx)>,
+    /// A ride's train starts its run at its first call, as a board says
+    /// ([`crate::timetable::Call::starts`]): a change onto it there counts
+    /// its delay as a train leaving its first stop, not one passing through.
+    starts: bool,
 }
 
 struct Builder<'a> {
@@ -339,6 +343,7 @@ fn network_pieces(builder: &mut Builder<'_>, usable: &Usable) -> Result<Vec<usiz
             no_board,
             no_alight,
             span: Some((run.from, run.to)),
+            starts: b.starts,
         }));
     }
     for w in &usable.waits {
@@ -356,6 +361,7 @@ fn network_pieces(builder: &mut Builder<'_>, usable: &Usable) -> Result<Vec<usiz
             no_board: Vec::new(),
             no_alight: Vec::new(),
             span: None,
+            starts: false,
         }));
     }
     for w in &usable.walks {
@@ -375,6 +381,7 @@ fn network_pieces(builder: &mut Builder<'_>, usable: &Usable) -> Result<Vec<usiz
             no_board: Vec::new(),
             no_alight: Vec::new(),
             span: None,
+            starts: false,
         }));
     }
     out.sort_unstable();

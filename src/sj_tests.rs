@@ -240,6 +240,7 @@ fn route(stops: &[(&str, &str)]) -> Itinerary {
     };
     let places: Vec<Place> = stops.iter().map(place).collect();
     let leg = Leg {
+        trip_from: None,
         mode: Mode::RegionalRail,
         from: places[0].clone(),
         to: places[places.len().saturating_sub(1)].clone(),

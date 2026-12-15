@@ -100,6 +100,9 @@ fn a_trains_arrival_and_departure_become_one_visit_with_live_times_and_paths() {
     );
     assert_eq!(departure.path(), names(&["Mannheim Hbf", "Karlsruhe Hbf"]));
     assert!(!arrival.cancelled && !departure.cancelled && arrival.changed_path.is_none());
+    // Passing through; ICE 1291, whose origin is Frankfurt Hbf, starts there.
+    let [starting] = train(&visits, 1291)[..] else { panic!("ICE 1291 once") };
+    assert_eq!((ice.starts, starting.starts, starting.arrival.is_none()), (false, true, true));
 }
 
 #[test]
@@ -153,6 +156,8 @@ fn diversions_and_new_starts_give_changed_paths() {
     let departure = ice.departure.as_ref().unwrap();
     assert!(!departure.cancelled);
     assert_eq!(departure.path().last().map(String::as_str), Some("Dresden Hbf"));
+    // Starting here now, as its changed origin says (review of PR #174: lost in `pair`).
+    assert!(ice.starts);
 }
 
 #[test]

@@ -38,6 +38,8 @@ fn a_run_calls_at_a_station_under_its_sub_stop_number() {
     let visits = parse_run(res).unwrap().visits_at("8600683");
     let departure = visits.first().and_then(|v| v.departure.as_ref()).and_then(|d| d.planned);
     assert_eq!(departure, Some(t("2026-12-08T07:04:00+01:00")));
+    // The whole run is known: Hillerød St. is where it starts.
+    assert!(visits.first().is_some_and(|v| v.starts));
 }
 
 // OpenBoards' Flensburg boards of the same evening, 18:00 to 20:00.
@@ -289,6 +291,8 @@ fn a_hidden_time_is_no_rule_but_a_way_closed_is() {
     let gording = &ic.visits_at(&stop_id(&run_of(KOLDING, "IC 2356"), "Gørding St."))[0];
     let hidden = |e: &Option<Event>| e.as_ref().map(|e| e.hidden);
     assert_eq!((hidden(&gording.arrival), hidden(&gording.departure)), (Some(Some(false)), Some(Some(false))));
+    // Passing through: only the run's first stop is where it starts.
+    assert!(!gording.starts);
     let mut res = run_of(KOLDING, "Snälltåget 307");
     let (sodertalje, neumunster) = (stop_id(&res, "Södertälje Syd St."), stop_id(&res, "Neumünster St."));
     let night = parse_run(res.clone()).unwrap();

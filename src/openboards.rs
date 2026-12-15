@@ -106,6 +106,9 @@ pub fn pair(halves: Vec<Visit>) -> Vec<Visit> {
                 && departs >= arrives
             {
                 arrival.departure = departure.departure.take();
+                // A train now starting here (ICE 1655 at Frankfurt Hbf) still lists its
+                // cancelled arrival: the departure says it starts.
+                arrival.starts |= departure.starts;
             }
         }
         visits.retain(|v| v.arrival.is_some() || v.departure.is_some());
@@ -203,6 +206,9 @@ fn visit(entry: &Entry, board: Board, planned: Timestamp, names: &HashMap<&str, 
         line: transport.line.as_ref().map(|l| l.name.clone()),
         arrival,
         departure,
+        // Its (changed) origin is this station: it starts here.
+        starts: matches!(board, Board::Departures)
+            && info.differing_origin.as_ref().unwrap_or(&info.origin).eva_number == entry.eva_number,
     })
 }
 

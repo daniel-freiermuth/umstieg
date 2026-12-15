@@ -237,6 +237,7 @@ impl Access {
 }
 
 #[derive(Debug, Clone)]
+#[expect(clippy::struct_excessive_bools, reason = "independent facts the feeds give about a call, one field each")]
 pub struct Call {
     pub station: StationIdx,
     pub arrival: Option<Time>,
@@ -249,6 +250,10 @@ pub struct Call {
     /// (Mannheim's Universität and Schloss); its times are the first's.
     pub several_stops: bool,
     pub access: Access,
+    /// The train starts its run here, as its source says: a board (DB,
+    /// Trafikverket, Rejseplanen), or a Transitous leg boarded where its trip
+    /// starts (`tripFrom`). Other legs begin where a route boards.
+    pub starts: bool,
 }
 
 impl Call {
@@ -943,6 +948,9 @@ fn leg_calls(leg: &Leg, resolved: &HashMap<String, db::Station>, stations: &mut 
             cancelled: p.cancelled,
             from_board: false,
             several_stops: false,
+            // Boarded where its trip starts: RNV X at Bad Dürkheim, Bahnhof.
+            starts: k == 0
+                && leg.trip_from.as_ref().is_some_and(|t| t.stop_id.is_some() && t.stop_id == leg.from.stop_id),
             // The rules of the halves the leg rides: a ride's first call has no
             // arrival, so the feed's no-alighting there (GTFS gives a trip's first
             // stop one) says nothing about the train; nor no-boarding at its last.
@@ -1770,13 +1778,18 @@ fn fed_trip(run: &trafikverket::Run, by_sig: &HashMap<&str, &trafikverket::Stati
         // starts again may have no arrival, and one without an arrival is the
         // origin only if nothing came before it.
         let new_start = !cancelled && stop.arrival.map_or_else(|| end.is_some(), |m| m.cancelled);
+        // Announced departing with nothing before it, or starting again after a
+        // short turn: where the run starts.
+        let mut starts = !cancelled && calls.is_empty() && stop.arrival.is_none() && stop.departure.is_some();
         if new_start && let Some(start) = running(stop.departure).map(|m| m.planned) {
             gaps.push((end, start, None));
+            starts = true;
         } else if open
             && !cancelled
             && let Some(start) = running(stop.arrival).or_else(|| running(stop.departure)).map(|m| m.planned)
         {
             gaps.push((end, start, None));
+            starts = true;
         }
         if !cancelled {
             let ends = stop.departure.is_some_and(|m| m.cancelled);
@@ -1794,6 +1807,7 @@ fn fed_trip(run: &trafikverket::Run, by_sig: &HashMap<&str, &trafikverket::Stati
             cancelled,
             from_board: true,
             several_stops: false,
+            starts,
             // Trafikverket announces the events passengers use: 3943 Stockholm
             // C → Malmö C only departs Södertälje syd (Transitous: boarding
             // only), 3940 the other way only arrives there. Where it announces
@@ -1893,7 +1907,7 @@ fn board_trip(stations: &[Station], mut calls: Vec<(StationIdx, &Visit)>) -> Fed
     numbers.dedup();
     // As in `fed_trip`: IRIS cancels a short turn's events one by one, so
     // only a stop cancelled both ways isn't called at.
-    let board_calls: Vec<Call> = calls
+    let mut board_calls: Vec<Call> = calls
         .iter()
         .map(|&(station, v)| {
             let events = || [&v.arrival, &v.departure].into_iter().flatten();
@@ -1911,6 +1925,7 @@ fn board_trip(stations: &[Station], mut calls: Vec<(StationIdx, &Visit)>) -> Fed
                 from_board: true,
                 several_stops: false,
                 access: Access { board: open(&v.departure), alight: open(&v.arrival) },
+                starts: v.starts,
             }
         })
         .collect();
@@ -1927,8 +1942,10 @@ fn board_trip(stations: &[Station], mut calls: Vec<(StationIdx, &Visit)>) -> Fed
     // A known new end with no boarded new start yet: the train starts
     // again at the latest at the next call that runs, if any.
     let mut open = false;
-    for (call, (_, v)) in board_calls.iter().zip(&calls) {
+    for (call, (_, v)) in board_calls.iter_mut().zip(&calls) {
         let new_start = v.arrival.as_ref().is_some_and(|e| e.cancelled) && !call.cancelled;
+        // A cancelled origin starts nothing; a new start after a short turn does.
+        call.starts = (call.starts && !call.cancelled) || new_start || (open && !call.cancelled);
         if new_start && let Some(start) = call.departure.map(|t| t.planned) {
             gap.push((end, start, end.is_none().then(|| ends_at.clone()).flatten()));
         } else if open
@@ -2456,6 +2473,12 @@ fn merge(
                     transitous: trip.transitous,
                 });
             }
+        }
+        // Cancelled at every board call, it starts again where it runs on (`restarted`).
+        if restarted.is_some()
+            && let Some(first) = trip.calls.first_mut()
+        {
+            first.starts = true;
         }
         split.push(trip);
     }

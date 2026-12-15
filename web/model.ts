@@ -28,6 +28,8 @@ export interface Stretch {
   noAlight: readonly number[];
   /** A ride's first and last call, as positions in its train's calls (where runs of it meet). */
   span: readonly [number, number] | null;
+  /** A ride's train starts its run at its first call, as a board says (the server's `Call::starts`). */
+  starts: boolean;
 }
 
 /** The search's limits, times in ms. */
@@ -45,7 +47,10 @@ export interface Limits {
   extra: number;
   /** Changes missed by up to this much count (delays may still shift). */
   missedBy: number;
-  /** The time needed to change trains (the panel's setting): changes shorter are flagged. */
+  /**
+   * The time needed to change trains (the page's setting): changes shorter are flagged, and a
+   * change's chance (odds.ts) counts from the arrival plus this.
+   */
   minTransfer: number;
   /**
    * Trains are boarded and left only where passengers may (`Stretch.noBoard`, `noAlight`): the
@@ -74,6 +79,8 @@ export type Step =
        * keeps to the restrictions (`Limits.restricted`), passengers may not board there.
        */
       setdowns: readonly number[];
+      /** The train starts its run where it is boarded: it leaves there as late as trains leave their first stop. */
+      starts: boolean;
     }
   | { kind: "walk"; from: number; to: number; start: number; end: number };
 
@@ -84,6 +91,8 @@ export interface Connection {
   changes: number;
   /** Worst change buffer in ms (negative: missed); null without a change. */
   slack: number | null;
+  /** The chance that all its changes work (odds.ts), with `Limits.minTransfer` as searched: 1 without a change. */
+  odds: number;
   /**
    * Searched with a plan (a fallback): back on it since `since`, going as it does from there
    * to the destination, its steps from `step` on (counted from 0) the plan's: from a train of

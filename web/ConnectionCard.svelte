@@ -1,12 +1,13 @@
 <!--
-  A connection's card (cards.ts `Card`): times, duration, changes and worst
-  buffer on top; the bar of rides, waits and walks on the card's own time
+  A connection's card (cards.ts `Card`): times, duration, changes, worst
+  buffer and the chance that every change works on top; the bar of rides,
+  waits and walks on the card's own time
   scale, each ride's train colour under its block and the waits' minutes
   under them; the change stations. Phrasing elements only: the list's cards
   are buttons. `width` is the bar's in px, which its labels are fitted to;
   `ontrip` follows the mouse over the rides (a train, or null when left).
   `strengths` tints, lightly green, what it is among the best for
-  (raptor.ts `strengths`): its times, its changes, its worst buffer.
+  (raptor.ts `strengths`): its times, its changes, its worst buffer, its chance.
 -->
 <script lang="ts">
   import { type Card, fit, waitLabels } from "./cards";
@@ -48,6 +49,13 @@
           class:best={strengths?.buffer && card.worst.level !== "missed"}
         >
           {card.worst.text}
+        </span>{/if}
+      {#if card.odds}<span
+          class="chip odds"
+          class:best={strengths?.odds}
+          title="The chance that every change works, from typical delays and the time needed to change trains"
+        >
+          {card.odds}
         </span>{/if}
     </span>
   </span>

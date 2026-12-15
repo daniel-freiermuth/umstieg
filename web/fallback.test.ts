@@ -47,6 +47,8 @@ class World {
       noBoard,
       noAlight,
       span: [0, stops.length - 1],
+      // Each starts where the world has its first stop.
+      starts: true,
     });
   }
   walk(from: string, to: string, minutes: number): void {
@@ -62,6 +64,7 @@ class World {
       noBoard: [],
       noAlight: [],
       span: null,
+      starts: false,
     });
   }
   /** A plan riding (train, from, to) in turn, walking between where asked ("walk"). */
@@ -82,7 +85,7 @@ class World {
       const calls = callsOf(this.pieces.find((p) => p.trip === trip)?.raw ?? []);
       const a = calls.findIndex((c) => c.station === this.station(from)),
         b = calls.findIndex((c) => c.station === this.station(to));
-      steps.push({ kind: "ride", trip, calls: calls.slice(a, b + 1), passes: [], setdowns: [] });
+      steps.push({ kind: "ride", trip, calls: calls.slice(a, b + 1), passes: [], setdowns: [], starts: false });
     }
     const rides = steps.flatMap((s) => (s.kind === "ride" ? [s] : []));
     const first = rides[0]?.calls[0]?.dep ?? 0;
@@ -93,6 +96,7 @@ class World {
       arrival: last?.calls[last.calls.length - 1]?.arr ?? 0,
       changes: rides.length - 1,
       slack: null,
+      odds: 1,
     };
   }
   fallbacks(restricted = true): Fallbacks {
@@ -1867,6 +1871,7 @@ test("a change after a walk ending later than the next train's arrival is there 
     trip,
     passes: [],
     setdowns: [],
+    starts: false,
     calls: [
       { station: from, arr: null, dep: ms(dep) },
       { station: to, arr: ms(arr), dep: null },
@@ -1883,6 +1888,7 @@ test("a change after a walk ending later than the next train's arrival is there 
     arrival: ms("10:50"),
     changes: 2,
     slack: -ms("00:05"),
+    odds: 0.1,
   };
   expect(transfers(walked)).toEqual([
     { station: 1, arrival: ms("10:30"), departure: ms("10:38"), ready: ms("10:40") },

@@ -50,6 +50,7 @@ interface PieceData {
   no_board: number[];
   no_alight: number[];
   span: [number, number] | null;
+  starts: boolean;
 }
 const kinds = ["ride", "wait", "walk"] as const;
 export type Kind = (typeof kinds)[number];
@@ -76,6 +77,8 @@ const decodePiece: Decoder<PieceData> = (v, path) => {
     no_board: field(o, "no_board", array(number), path),
     no_alight: field(o, "no_alight", array(number), path),
     span: field(o, "span", nullable(pair(number, number)), path),
+    // Plots made before the server sent it say nothing: no train counts as starting.
+    starts: "starts" in o ? field(o, "starts", boolean, path) : false,
   };
 };
 
@@ -129,6 +132,8 @@ export interface Piece {
   noAlight: number[];
   /** A ride's first and last call, as positions in its train's calls. */
   span: [number, number] | null;
+  /** A ride's train starts its run at its first call, as a board says. */
+  starts: boolean;
   pts: Pt[]; // per the chosen metric
 }
 export interface Fallback {
@@ -181,7 +186,7 @@ export function load(data: Data): Plot {
     restricted: true,
   };
   const pieces = rawPieces.map(
-    ({ kind, info, warn, trip, pts, skips, setdowns, no_board, no_alight, span }): Piece => ({
+    ({ kind, info, warn, trip, pts, skips, setdowns, no_board, no_alight, span, starts }): Piece => ({
       kind,
       info,
       warn,
@@ -192,6 +197,7 @@ export function load(data: Data): Plot {
       noBoard: no_board,
       noAlight: no_alight,
       span,
+      starts,
       pts: [],
     }),
   );
@@ -237,7 +243,9 @@ export function addPiece(
   metric: number,
 ): number {
   const pts = pointsAt(p.raw, item(plot.metrics, metric).heights);
-  return plot.pieces.push({ ...p, skips: [], setdowns: [], noBoard: [], noAlight: [], span: null, pts }) - 1;
+  return (
+    plot.pieces.push({ ...p, skips: [], setdowns: [], noBoard: [], noAlight: [], span: null, starts: false, pts }) - 1
+  );
 }
 
 /**

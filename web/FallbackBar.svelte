@@ -1,8 +1,8 @@
 <!--
   A fallback of a change in the selection's timeline (cards.ts `FallbackRow`):
   a thin bar of its rides, waits and walks on the time the change's fallbacks
-  share, faded from where it is back on the plan; its arrival and delay on
-  the right; its change stations (or trains) under it. The whole fallback as
+  share, faded from where it is back on the plan; its arrival, delay and
+  the chance that its changes work on the right; its change stations (or trains) under it. The whole fallback as
   text is the row's tooltip and accessible name, and shows under it once the
   row is clicked (again: hidden). `onhover` follows the mouse over the row;
   a row going away under the mouse (its change collapsed from the keyboard)
@@ -65,6 +65,7 @@
   <span class="arrival" aria-hidden="true">
     <span class="time">{row.arrival}</span>
     <span class="delay {row.delay.level}">{row.delay.text}</span>
+    {#if row.odds}<span class="odds" title="The chance that its changes work">{row.odds}</span>{/if}
   </span>
   <span class="foot" aria-hidden="true">{row.foot}</span>
   {#if row.back}<span class="back" aria-hidden="true">back on plan</span>{/if}
@@ -169,6 +170,11 @@
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     color: var(--fg);
+  }
+  .odds {
+    font-size: 11px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
   }
   .delay {
     min-width: 3.2em;

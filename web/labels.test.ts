@@ -32,10 +32,10 @@ const M = 60e3;
 /** A ride calling at `stations` a minute apart from `t`, passing those at `passes` (positions). */
 function ride(t: number, stations: number[], passes: number[] = []): Step {
   const calls = stations.map((station, k): Call => ({ station, arr: k > 0 ? t + k * M : null, dep: t + k * M }));
-  return { kind: "ride", trip: t, calls, passes, setdowns: [] };
+  return { kind: "ride", trip: t, calls, passes, setdowns: [], starts: false };
 }
 function connection(...steps: Step[]): Connection {
-  return { steps, departure: 0, arrival: 0, changes: 0, slack: null };
+  return { steps, departure: 0, arrival: 0, changes: 0, slack: null, odds: 1 };
 }
 
 describe("weigh", () => {

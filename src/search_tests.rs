@@ -648,6 +648,7 @@ async fn changes_at_stops_filled_in_after_the_search_count() {
         asked.lock().unwrap().extend_from_slice(wanted);
         let station = crate::timetable::StationIdx(tt.stations.iter().position(|s| s.name == "B").unwrap());
         let stop = crate::timetable::Call {
+            starts: false,
             station,
             arrival: testkit::time("09:00"),
             departure: testkit::time("09:01"),

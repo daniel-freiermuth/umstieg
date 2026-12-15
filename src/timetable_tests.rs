@@ -65,6 +65,7 @@ fn visit(run: &str, seq: u32, label: &str, class: Option<ProductClass>, arrival:
     let (category, number) =
         label.split_once(' ').map_or_else(|| (None, label.parse().ok()), |(c, n)| (Some(c.to_owned()), n.parse().ok()));
     Visit {
+        starts: false,
         trip: run.to_owned(),
         seq,
         number,
@@ -107,6 +108,7 @@ fn cover(boards: &mut Boards, station: usize, entries: &[(Timestamp, ProductClas
 
 fn call(station: usize, from_board: bool, arrival: &str, departure: &str) -> Call {
     Call {
+        starts: false,
         station: StationIdx(station),
         arrival: time(arrival),
         departure: time(departure),
@@ -191,6 +193,7 @@ fn leg(mode: Mode, trip_id: Option<&str>, places: Vec<Place>, start: &str, end: 
     let mut intermediate_stops: Vec<Place> = places.collect();
     let to = intermediate_stops.pop().expect("leg has an end");
     Leg {
+        trip_from: None,
         mode,
         from,
         to,
@@ -386,6 +389,7 @@ fn absurd_delays_make_later_stops_unreachable_instead_of_panicking() {
     let (min, max) = (Timestamp::MIN, Timestamp::MAX);
     let mut calls = vec![
         Call {
+            starts: false,
             station: StationIdx(0),
             arrival: None,
             departure: Some(Time { planned: min, actual: max }),
@@ -439,6 +443,7 @@ proptest! {
             let departure =
                 has_departure.then(|| Time { planned: t, actual: t + minutes(departure_delay.unwrap_or(0)) });
             calls.push(Call {
+                starts: false,
                 station: StationIdx(0),
                 arrival,
                 departure,
@@ -1246,6 +1251,12 @@ fn a_db_train_turned_short_can_be_left_at_its_new_end_and_boarded_at_its_new_sta
         ],
         "B: arrives, doesn't leave; C: leaves, isn't arrived at, and starts another train"
     );
+    // And starts there as the board says no origin would: a change onto it counts leaving's delay
+    // (review of PR #174).
+    assert_eq!(
+        trips.iter().map(|t| t.calls.iter().map(|c| c.starts).collect::<Vec<_>>()).collect::<Vec<_>>(),
+        [vec![false, false], vec![true, false]]
+    );
     assert_eq!(labels(&trips), ["RE 70", "RE 70"]);
 
     let mut both = run("r2", "RE 70", Some(Regional), &[(0, "", "09:00"), (1, "09:10", "09:11"), (2, "09:20", "")]);
@@ -1258,6 +1269,34 @@ fn a_db_train_turned_short_can_be_left_at_its_new_end_and_boarded_at_its_new_sta
         trips[0].calls[1].cancelled && trips[0].calls[1].departure.is_some(),
         "a stop cancelled both ways is ridden through"
     );
+}
+
+// Origin: mutant — kills `||` → `&&` and dropped `!` in board_trip's `starts` (cargo-mutants on PR #174); data invented: no recorded board has a short turn, so RE 70's run is made up as above. Point: a board's origin starts unless cancelled, and so does a new start, whether its arrival is cancelled or a known end comes before it
+#[test]
+fn a_board_train_starts_at_its_origin_unless_cancelled_and_again_after_a_short_turn() {
+    let stations = db_stations(&["A", "B", "C", "D"]);
+    let stops = [(0, "", "08:00"), (1, "08:10", "08:11"), (2, "08:20", "08:21"), (3, "08:30", "")];
+    let starts = |visits: Vec<(usize, Visit)>| -> Vec<Vec<(usize, bool)>> {
+        merge(&stations, &boards(visits), HashMap::new(), Vec::new(), false)
+            .iter()
+            .map(|t| t.calls.iter().map(|c| (c.station.0, c.starts)).collect())
+            .collect()
+    };
+    // Its origin A, as Timetables says (no arrival): it starts there.
+    let mut visits = run("r1", "RE 70", Some(Regional), &stops);
+    visits[0].1.starts = true;
+    assert_eq!(starts(visits.clone()), [vec![(0, true), (1, false), (2, false), (3, false)]]);
+    // A cancelled both ways: no start there.
+    let mut cancelled = visits.clone();
+    let a = &mut cancelled[0].1;
+    for e in [&mut a.arrival, &mut a.departure].into_iter().flatten() {
+        e.cancelled = true;
+    }
+    assert!(starts(cancelled).iter().flatten().all(|&(s, starts)| s != 0 || !starts));
+    // Turned at B, C's arrival not cancelled: after the known end it starts again at C.
+    let mut turned = visits;
+    turned[1].1.departure.as_mut().expect("departs").cancelled = true;
+    assert_eq!(starts(turned), [vec![(0, true), (1, false)], vec![(2, true), (3, false)]]);
 }
 
 // Origin: bug — a DB train turned short couldn't be left at its new end or boarded at its new start (call marked fully cancelled), 6607911 (PR #42, Flourish finding 6347); data invented
@@ -2040,7 +2079,12 @@ fn a_db_train_cancelled_at_every_board_call_isnt_ridden_across_its_boards() {
         );
         let mut b = Builder::new();
         b.stations = ["O", "X", "A", "G", "H", "B", "C", "D"].iter().map(|&n| station(n, Some(n))).collect();
-        b.trips = finish(merge(&b.stations, &boards(visits), raw(vec![("m", motis)]), Vec::new(), false));
+        let trips = merge(&b.stations, &boards(visits), raw(vec![("m", motis)]), Vec::new(), false);
+        // Running again from C, past its last board: it starts there (review of PR #174).
+        let restarts: Vec<(usize, bool)> =
+            trips.iter().filter_map(|t| t.calls.first()).map(|c| (c.station.0, c.starts)).collect();
+        assert_eq!(restarts.contains(&(6, true)), boarded.len() == 2, "boards {boarded:?}: {restarts:?}");
+        b.trips = finish(trips);
         let tt = b.build("X", "C");
         assert_eq!(crate::testkit::ridden(&tt, "07:00"), expected, "boards {boarded:?}");
     }
@@ -3476,6 +3520,7 @@ fn coupled_db_runs_are_boarded_and_left_where_either_lets_passengers() {
     let visit = |trip: &str, seq, label: &str, arrival: (&str, bool), departure: (&str, bool)| {
         let (category, number) = label.split_once(' ').unwrap();
         Visit {
+            starts: false,
             trip: trip.to_owned(),
             seq,
             number: number.parse().ok(),
@@ -3600,6 +3645,9 @@ fn trafikverket_runs_keep_their_announced_events_and_take_a_copys_other_rules() 
     let mut interned = Stations::default();
     let fed = fed_trip(&run, &by_sig, &mut interned);
     // What Trafikverket says itself: an event left unannounced may not be used.
+    // Announced departing with nothing before: Stockholm C, where 3943 starts; Södertälje syd only departs too.
+    let starts: Vec<bool> = fed.0.calls.iter().map(|c| c.starts).collect();
+    assert_eq!(starts, [true, false, false, false, false]);
     let own: Vec<_> = fed.0.calls.iter().map(|c| c.access).collect();
     let says = |board, alight| Access { board, alight };
     assert_eq!(own[1..3], [says(None, Some(false)), says(None, None)]);
@@ -3614,6 +3662,8 @@ fn trafikverket_runs_keep_their_announced_events_and_take_a_copys_other_rules() 
         call.access = says(board, alight);
     }
     let trips = merge(&interned.list, &Boards::new(), raw(vec![("3943", copy)]), vec![fed], false);
+    // Merged with the copy, which begins there as any planner's leg: still where it starts.
+    assert!(trips[0].calls[0].starts);
     assert_eq!(labels(&trips), ["Snälltåget 3943"]);
     let may: Vec<_> = trips[0].calls.iter().map(|c| (c.access.may_board(), c.access.may_alight())).collect();
     assert_eq!(may, [(true, false), (true, false), (true, true), (false, true), (false, true)]);
@@ -4546,8 +4596,10 @@ fn a_train_only_cut_short_runs_nowhere_past_its_new_end() {
     // Turned at B, C's arrival announced and running: it starts again at C.
     let mut run = tv_run("1", Regional, &["A", "B", "C"]);
     cancel(&mut run.stops[1].departure);
-    let (.., gaps, _) = fed_trip(&run, &by_sig, &mut Stations::default());
+    let (trip, .., gaps, _) = fed_trip(&run, &by_sig, &mut Stations::default());
     assert_eq!(gaps, [(Some(at("08:10")), at("08:20"), None)], "not B to C");
+    // C, where it starts again, is where its run starts (review of PR #174).
+    assert_eq!(trip.calls.iter().map(|c| c.starts).collect::<Vec<_>>(), [false, false, true]);
 }
 
 // Origin: bug — a Trafikverket train skipping a stop must still be ridden through it (companion to the turned-short fix), d123739 (PR #48, Flourish finding 6348); data invented
@@ -5915,4 +5967,29 @@ async fn no_swedish_stop_of_a_search_gets_a_german_station() {
         }
     }
     assert_eq!(wrong, Vec::<String>::new());
+}
+
+// Origin: recorded — Bad Dürkheim → Mannheim Hbf, Transitous plan, 3 Dec 2026 (testdata/motis/plan_bad_duerkheim_mannheim.json); review of PR #174 (hunter): Transitous' legs say where their trip starts (`tripFrom`)
+#[test]
+fn a_transitous_leg_boarded_where_its_trip_starts_starts_there() {
+    let plan: serde_json::Value =
+        serde_json::from_str(include_str!("../testdata/motis/plan_bad_duerkheim_mannheim.json")).expect("parses");
+    let itineraries: Vec<Itinerary> = serde_json::from_value(plan["itineraries"].clone()).expect("itineraries");
+    let (_, rough) = rough(&itineraries, false);
+    let first_starts = |label: &str| -> Vec<bool> {
+        let mut starts: Vec<bool> = rough
+            .trips
+            .values()
+            .filter(|t| t.label.starts_with(label))
+            .filter_map(|t| t.calls.first().map(|c| c.starts))
+            .collect();
+        starts.dedup();
+        starts
+    };
+    // RNV X and RNV 9 start at Bad Dürkheim, Bahnhof, where they are boarded; RNV 7 is boarded at
+    // Mannheim, Universität, coming from Rheingönheim; RNV 4 at Ludwigshafen Hbf from Oggersheim.
+    assert_eq!(
+        [first_starts("RNV X"), first_starts("RNV 9"), first_starts("RNV 7"), first_starts("RNV 4")],
+        [vec![true], vec![true], vec![false], vec![false]]
+    );
 }
