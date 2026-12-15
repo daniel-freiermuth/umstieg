@@ -28,7 +28,7 @@ use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use axum::routing::get;
+use axum::routing::{get, post};
 use clap::Parser;
 use jiff::civil::{Date, Time, date};
 use jiff::{SignedDuration, Timestamp};
@@ -86,9 +86,8 @@ const fn call(at: &'static Station, arrival: &'static str, departure: &'static s
     Call { at, arrival, departure, cancelled: false, on_board: true }
 }
 
-/// A train run as DB's boards show it.
+/// A train run as DB's boards show it; it starts at its first call's departure.
 struct Run {
-    id: &'static str,
     category: &'static str,
     number: u32,
     class: char,
@@ -98,7 +97,6 @@ struct Run {
 
 const DB_RUNS: &[Run] = &[
     Run {
-        id: "-90031101-2611030810",
         category: "S",
         number: 31101,
         class: 'S',
@@ -106,7 +104,6 @@ const DB_RUNS: &[Run] = &[
         calls: &[call(&AMSEL, "", "08:10"), call(&BERGSTADT, "08:40", "")],
     },
     Run {
-        id: "-90031103-2611030840",
         category: "S",
         number: 31103,
         class: 'S',
@@ -114,7 +111,6 @@ const DB_RUNS: &[Run] = &[
         calls: &[call(&AMSEL, "", "08:40+8"), call(&BERGSTADT, "09:06+6", "")],
     },
     Run {
-        id: "-90000101-2611030910",
         category: "ICE",
         number: 101,
         class: 'F',
@@ -122,7 +118,6 @@ const DB_RUNS: &[Run] = &[
         calls: &[call(&BERGSTADT, "", "09:10"), call(&KREUZHAUSEN, "09:40", "09:42"), call(&ZIELHAFEN, "10:30", "")],
     },
     Run {
-        id: "-90000203-2611030930",
         category: "ICE",
         number: 203,
         class: 'F',
@@ -134,7 +129,6 @@ const DB_RUNS: &[Run] = &[
         ],
     },
     Run {
-        id: "-90000305-2611030920",
         category: "IC",
         number: 305,
         class: 'F',
@@ -146,7 +140,6 @@ const DB_RUNS: &[Run] = &[
     // train seen at one station is useless; with it, the arrival comes from
     // Transitous (a "DB/T" ride).
     Run {
-        id: "-90004711-2611030915",
         category: "RE",
         number: 4711,
         class: 'N',
@@ -159,7 +152,6 @@ const DB_RUNS: &[Run] = &[
 /// Transitous answer rides ([`StandIn::with_flix`]): its stops in between come
 /// from Transitous' departures at Bergstadt and the trip.
 const FLX_1236_RUN: Run = Run {
-    id: "-90001236-2611030855",
     category: "FLX",
     number: 1236,
     class: 'F',
@@ -387,47 +379,48 @@ fn efa_tram_journey() -> Value {
 }
 
 // ---------------------------------------------------------------------------
-// DB Timetables API
+// DB API: OpenBoards for the corridor's (German) stations, Timetables for station lookups
 
-fn db_time(t: Timestamp) -> String {
-    crate::zone::berlin().to_datetime(t).strftime("%y%m%d%H%M").to_string()
+/// The OpenBoards transport type of a Timetables product class.
+fn transport_type(class: char) -> &'static str {
+    match class {
+        'F' => "HIGH_SPEED_TRAIN",
+        'S' => "CITY_TRAIN",
+        _ => "REGIONAL_TRAIN",
+    }
 }
 
-fn slot(t: Timestamp) -> String {
-    crate::zone::berlin().to_datetime(t).strftime("%y%m%d/%H").to_string()
-}
-
-/// The planned `<s>` of `run` at its `k`-th call.
-fn planned_visit(run: &Run, k: usize) -> String {
+/// The OpenBoards entry of `run` at its `k`-th call: its departure, or with
+/// `arrival` its arrival. Vias are the stops after (departures) or before,
+/// nearest first (arrivals), as the API lists them.
+fn board_entry(run: &Run, k: usize, arrival: bool) -> Option<Value> {
     let c = &run.calls[k];
-    let line = run.line.map(|l| format!(" l=\"{l}\"")).unwrap_or_default();
-    let path = |calls: &[Call]| calls.iter().map(|c| c.at.name).collect::<Vec<_>>().join("|");
-    let event = |tag: &str, time: &str, path: String| {
-        planned_actual(time).map(|(t, _)| format!("<{tag} pt=\"{}\" pp=\"1\"{line} ppth=\"{path}\"/>", db_time(t)))
+    let (planned, actual) = planned_actual(if arrival { c.arrival } else { c.departure })?;
+    let vias: Vec<Value> = if arrival {
+        run.calls[..k].iter().rev().map(|c| json!({"evaNumber": c.at.eva})).collect()
+    } else {
+        run.calls[k + 1..].iter().map(|c| json!({"evaNumber": c.at.eva})).collect()
     };
-    format!(
-        "<s id=\"{}-{}\"><tl f=\"{}\" t=\"p\" o=\"80\" c=\"{}\" n=\"{}\"/>{}{}</s>",
-        run.id,
-        k + 1,
-        run.class,
-        run.category,
-        run.number,
-        event("ar", c.arrival, path(&run.calls[..k])).unwrap_or_default(),
-        event("dp", c.departure, path(&run.calls[k + 1..])).unwrap_or_default(),
-    )
-}
-
-/// The live changes of `run` at its `k`-th call, if any.
-fn changed_visit(run: &Run, k: usize) -> Option<String> {
-    let c = &run.calls[k];
-    let event = |tag: &str, time: &str| {
-        let (planned, actual) = planned_actual(time)?;
-        let ct = if actual == planned { String::new() } else { format!(" ct=\"{}\"", db_time(actual)) };
-        let cs = if c.cancelled { " cs=\"c\"" } else { "" };
-        (!ct.is_empty() || !cs.is_empty()).then(|| format!("<{tag}{ct}{cs}/>"))
-    };
-    let events: String = [event("ar", c.arrival), event("dp", c.departure)].into_iter().flatten().collect();
-    (!events.is_empty()).then(|| format!("<s id=\"{}-{}\" eva=\"{}\">{events}</s>", run.id, k + 1, c.at.eva))
+    let start = planned_actual(run.calls[0].departure)?.0;
+    Some(json!({
+        "evaNumber": c.at.eva,
+        "timeSchedule": iso(planned),
+        "time": iso(actual),
+        "timeType": if actual == planned { "SCHEDULE" } else { "REAL" },
+        "cancelled": c.cancelled,
+        "journeyInfo": {
+            "origin": {"evaNumber": run.calls[0].at.eva},
+            "destination": {"evaNumber": run.calls[run.calls.len() - 1].at.eva},
+            "scheduledStartTime": iso(start),
+        },
+        "transport": {
+            "type": transport_type(run.class),
+            "category": run.category,
+            "journeyNumber": run.number,
+            "line": run.line.map(|l| json!({"name": l})),
+            "via": vias,
+        },
+    }))
 }
 
 /// Board entries at `eva`: (run, index of the call).
@@ -489,19 +482,9 @@ impl StandIn {
     }
 
     /// Every stand-in gets its own path prefix: the MOTIS and EFA disk caches
-    /// are keyed by URL, and ports get reused. The DB plan cache is keyed by
-    /// EVA and hour alone, and boards differ between worlds (FLX 1236), so
-    /// the corridor's cached plans go.
+    /// are keyed by URL, and ports get reused.
     async fn launch(efa: Efa, regional: bool, flix: bool) -> Self {
         static NEXT: AtomicUsize = AtomicUsize::new(0);
-        if let Some(Ok(plans)) = crate::cache::root().map(|root| std::fs::read_dir(root.join("db-plan"))) {
-            let corridor = [&AMSEL, &BERGSTADT, &KREUZHAUSEN, &ZIELHAFEN, &MITTELSTADT].map(|s| format!("{}_", s.eva));
-            for file in plans.flatten() {
-                if corridor.iter().any(|eva| file.file_name().to_string_lossy().starts_with(eva.as_str())) {
-                    std::fs::remove_file(file.path()).ok();
-                }
-            }
-        }
         let world = Arc::new(World { efa, regional, flix, log: Mutex::new(Vec::new()) });
         let router = Router::new()
             .route("/{scope}/api/v1/geocode", get(geocode))
@@ -509,9 +492,9 @@ impl StandIn {
             .route("/{scope}/api/v5/stoptimes", get(stoptimes))
             .route("/{scope}/api/v5/trip", get(trip))
             .route("/{scope}/XML_TRIP_REQUEST2", get(efa_trips))
-            .route("/{scope}/db/station/{pattern}", get(db_station))
-            .route("/{scope}/db/plan/{eva}/{date}/{hour}", get(db_plan))
-            .route("/{scope}/db/fchg/{eva}", get(db_changes))
+            .route("/{scope}/db/timetables/v1/station/{pattern}", get(db_station))
+            .route("/{scope}/db/open-boards/v1/departures", post(db_departures))
+            .route("/{scope}/db/open-boards/v1/arrivals", post(db_arrivals))
             .with_state(world.clone());
         let url = testkit::serve(router).await;
         Self { base: format!("{url}/e2e{}", NEXT.fetch_add(1, Ordering::Relaxed)), world }
@@ -522,8 +505,6 @@ impl StandIn {
             efa: if self.world.efa == Efa::Off { String::new() } else { self.base.clone() },
             api: self.base.clone(),
             db_api: format!("{}/db", self.base),
-            // The stand-in answers Timetables' boards: German stations ask it too.
-            openboards_api: String::new(),
             trafikverket_api: format!("{}/trafikverket", self.base),
             // Not asked: no Swedish stops here (a request would 404 and warn).
             sj: format!("{}/sj", self.base),
@@ -651,39 +632,45 @@ async fn db_station(
     xml(format!("<?xml version='1.0' encoding='UTF-8'?><stations>{found}</stations>"))
 }
 
-/// Visits planned in the hour, by departure (arrival at the last stop).
-async fn db_plan(
-    State(world): State<Arc<World>>,
-    headers: HeaderMap,
-    Path((_, eva, date, hour)): Path<(String, String, String, String)>,
-) -> Response {
-    world.note(format!("db plan {eva} {date}/{hour}"));
-    if !authorized(&headers) {
-        return StatusCode::UNAUTHORIZED.into_response();
-    }
-    let wanted = format!("{date}/{hour}");
-    let visits: String = calls_at(&eva, world.flix)
-        .filter(|(run, k)| {
-            let c = &run.calls[*k];
-            let t = planned_actual(c.departure).or_else(|| planned_actual(c.arrival)).unwrap().0;
-            slot(t) == wanted
-        })
-        .map(|(run, k)| planned_visit(run, k))
-        .collect();
-    xml(format!("<?xml version='1.0' encoding='UTF-8'?><timetable station='{eva}'>{visits}</timetable>"))
+async fn db_departures(State(world): State<Arc<World>>, headers: HeaderMap, body: String) -> Response {
+    db_board(&world, &headers, &body, false)
 }
 
-async fn db_changes(
-    State(world): State<Arc<World>>,
-    headers: HeaderMap,
-    Path((_, eva)): Path<(String, String)>,
-) -> Response {
-    world.note(format!("db fchg {eva}"));
-    if !authorized(&headers) {
+async fn db_arrivals(State(world): State<Arc<World>>, headers: HeaderMap, body: String) -> Response {
+    db_board(&world, &headers, &body, true)
+}
+
+/// OpenBoards' departures (arrivals) planned in the asked window, planned and
+/// live in one answer.
+fn db_board(world: &World, headers: &HeaderMap, body: &str, arrivals: bool) -> Response {
+    let ask: Value = serde_json::from_str(body).unwrap();
+    let eva = ask["stopPlaceOrStation"]["evaNumbers"][0].as_str().unwrap();
+    let window = &ask["timeWindow"];
+    let (from, to) = (window["timeStart"].as_str().unwrap(), window["timeEnd"].as_str().unwrap());
+    let kind = if arrivals { "arrivals" } else { "departures" };
+    world.note(format!("db {kind} {eva} {from}"));
+    if !authorized(headers) {
         return StatusCode::UNAUTHORIZED.into_response();
     }
-    let changes: String = calls_at(&eva, world.flix).filter_map(|(run, k)| changed_visit(run, k)).collect();
-    xml(format!("<?xml version='1.0' encoding='UTF-8'?><timetable station='{eva}'>{changes}</timetable>"))
+    let (start, end): (Timestamp, Timestamp) = (from.parse().unwrap(), to.parse().unwrap());
+    let mut evas = vec![eva];
+    let entries: Vec<Value> = calls_at(eva, world.flix)
+        .filter_map(|(run, k)| board_entry(run, k, arrivals).map(|e| (run, e)))
+        .filter(|(_, e)| (start..end).contains(&e["timeSchedule"].as_str().unwrap().parse().unwrap()))
+        .map(|(run, e)| {
+            evas.extend(run.calls.iter().map(|c| c.at.eva));
+            e
+        })
+        .collect();
+    evas.sort_unstable();
+    evas.dedup();
+    let all: Vec<&Station> = [&AMSEL, &BERGSTADT, &KREUZHAUSEN, &ZIELHAFEN, &MITTELSTADT].into();
+    let stop_places: Vec<Value> = evas
+        .iter()
+        .filter_map(|e| all.iter().find(|s| s.eva == *e))
+        .map(|s| json!({"evaNumber": s.eva, "localizedNames": [{"name": s.name}]}))
+        .collect();
+    axum::Json(json!({kind: entries, "stopPlaces": stop_places, "meta": {}})).into_response()
 }
 
 // ---------------------------------------------------------------------------
@@ -845,7 +832,7 @@ async fn live_search_draws_every_train_ridden_with_its_delays() {
     );
     // The tram's stop is a walk from the station.
     assert!(found.network().contains(&("walk", "walk 8m to Bergstadt Hbf", false)), "{}", found.drawn());
-    assert!(text.ends_with("\nData: Transitous, https://transitous.org/sources/ — live data where available.\nDeutsche Bahn Timetables API.\n"), "{text}");
+    assert!(text.ends_with("\nData: Transitous, https://transitous.org/sources/ — live data where available.\nDeutsche Bahn OpenBoards and Timetables APIs.\n"), "{text}");
 }
 
 // Origin: feature — stops of DB-only trains from Transitous, 221767b (no PR); data invented
@@ -1320,10 +1307,10 @@ async fn web_front_end_runs_a_search_to_its_plot() {
     }
     // The server's credentials were used: DB's live data is in the plot.
     assert!(!log.iter().any(|l| l.contains("warning")), "{log:#?}");
-    // The job ran on a runtime worker, yet cached in this test's directory,
-    // where StandIn clears the corridor's DB plans.
+    // The job ran on a runtime worker, yet cached its DB station lookups in
+    // this test's directory.
     let mine = crate::cache::root().unwrap();
-    assert!(mine.join("db-plan").is_dir(), "nothing cached under {}", mine.display());
+    assert!(mine.join("stations-2.tsv").is_file(), "nothing cached under {}", mine.display());
 
     // The same link, now that the search is done: its plot.
     let plot = http.get(&link).send().await.unwrap();

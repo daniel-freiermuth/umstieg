@@ -21,14 +21,17 @@ use crate::sync::lock;
 use crate::timetable::ProductClass;
 use crate::zone;
 
-/// The DB Timetables API (`--db-api` overrides it).
-pub const API: &str = "https://apis.deutschebahn.com/db-api-marketplace/apis/timetables/v1";
+/// The DB API Marketplace (`--db-api` overrides it): Timetables under
+/// `TIMETABLES`, OpenBoards under `OPENBOARDS`.
+pub const API: &str = "https://apis.deutschebahn.com/db-api-marketplace/apis";
+/// The Timetables API under `API`: foreign stations' boards, station lookups.
+const TIMETABLES: &str = "/timetables/v1";
+/// The OpenBoards API under `API`: German stations' boards.
+const OPENBOARDS: &str = "/open-boards/v1";
 /// Timetables' free plan quota: requests per `QUOTA_WINDOW`.
 pub const REQUESTS_PER_MINUTE: usize = 60;
 /// A minute; tests don't wait that long when a mistake makes them hit the quota.
 const QUOTA_WINDOW: Duration = if cfg!(test) { Duration::from_millis(100) } else { Duration::from_secs(60) };
-/// The DB OpenBoards API (`--openboards-api` overrides it).
-pub const OPENBOARDS_API: &str = "https://apis.deutschebahn.com/db-api-marketplace/apis/open-boards/v1";
 /// OpenBoards' burst limit (`X-RateLimit-Limit: Default burst-limit,10`): requests per `BURST_WINDOW`.
 const OPENBOARDS_BURST: usize = 10;
 /// A second; tests don't wait that long.
@@ -188,9 +191,10 @@ impl Limits {
 
 pub struct Db {
     http: reqwest::Client,
-    base: String,
-    /// OpenBoards base URL, asked for German stations; `None`: Timetables for all.
-    openboards: Option<String>,
+    /// Timetables' base URL.
+    timetables: String,
+    /// OpenBoards' base URL.
+    openboards: String,
     /// OpenBoards refused the credentials (401/403: the application isn't
     /// subscribed to it): German stations get no boards from then on, as
     /// Timetables' would lack the trains of their interchange areas.
@@ -219,8 +223,8 @@ impl Db {
             .unwrap_or_default();
         Ok(Self {
             http: crate::http::client(user_agent, REQUEST_TIMEOUT)?,
-            base: base.trim_end_matches('/').to_owned(),
-            openboards: None,
+            timetables: format!("{}{TIMETABLES}", base.trim_end_matches('/')),
+            openboards: format!("{}{OPENBOARDS}", base.trim_end_matches('/')),
             openboards_refused: AtomicBool::new(false),
             credentials,
             timetables_limits: Limits::new(REQUESTS_PER_MINUTE, QUOTA_WINDOW, true),
@@ -233,12 +237,6 @@ impl Db {
             waited: Mutex::new(Duration::ZERO),
             waiting_until: Mutex::new(None),
         })
-    }
-
-    /// Asks OpenBoards at `base` for German stations' boards (empty: Timetables for all).
-    pub fn openboards(mut self, base: &str) -> Self {
-        self.openboards = (!base.is_empty()).then(|| base.trim_end_matches('/').to_owned());
-        self
     }
 
     pub fn request_count(&self) -> usize {
@@ -285,7 +283,7 @@ impl Db {
 
     /// Timetables `path`. `Ok(None)` for 404: DB has no data for that path.
     async fn get(&self, path: &str) -> Result<Option<String>> {
-        let url = format!("{}{path}", self.base);
+        let url = format!("{}{path}", self.timetables);
         let request = || self.http.get(&url).header("Accept", "application/xml");
         self.send(&self.timetables_limits, "GET", &url, request).await
     }
@@ -497,30 +495,28 @@ impl Db {
     /// abroad, where DB's board lists only its own trains (Odense st, Kolding
     /// st: RJ, ECE and the ICs to Germany, not DSB's ICs). `seen` gets each
     /// hour's planned trains (changes applied) as its board comes.
-    /// German stations come from OpenBoards if it is on, others from
-    /// Timetables. OpenBoards refusing the credentials is an error
-    /// (`Refused`), for every German station from then on: Timetables boards
-    /// a station's own EVA alone, without its interchange area's trains
-    /// (München Hbf's to Tutzing), so it is no stand-in.
+    /// German stations come from OpenBoards, others from Timetables.
+    /// OpenBoards refusing the credentials is an error (`Refused`), for every
+    /// German station from then on: Timetables boards a station's own EVA
+    /// alone, without its interchange area's trains (München Hbf's to
+    /// Tutzing), so it is no stand-in.
     pub async fn visits(
         &self,
         eva: &str,
         hours: &[Timestamp],
         seen: &(dyn Fn(Timestamp, &[Visit]) + Sync),
     ) -> Result<(Vec<Visit>, Coverage)> {
-        match &self.openboards {
-            Some(base) if eva.starts_with("80") => {
-                if self.openboards_refused.load(Ordering::Relaxed) {
-                    return Err(anyhow::Error::msg(Refused));
-                }
-                let answer = self.openboards_visits(base, eva, hours, seen).await;
-                if answer.as_ref().is_err_and(|e| e.downcast_ref::<Refused>().is_some()) {
-                    self.openboards_refused.store(true, Ordering::Relaxed);
-                }
-                answer
-            }
-            _ => self.timetables_visits(eva, hours, seen).await,
+        if !eva.starts_with("80") {
+            return Ok((self.timetables_visits(eva, hours, seen).await?, Coverage::default()));
         }
+        if self.openboards_refused.load(Ordering::Relaxed) {
+            return Err(anyhow::Error::msg(Refused));
+        }
+        let answer = self.openboards_visits(&self.openboards, eva, hours, seen).await;
+        if answer.as_ref().is_err_and(|e| e.downcast_ref::<Refused>().is_some()) {
+            self.openboards_refused.store(true, Ordering::Relaxed);
+        }
+        answer
     }
 
     async fn timetables_visits(
@@ -528,17 +524,13 @@ impl Db {
         eva: &str,
         hours: &[Timestamp],
         seen: &(dyn Fn(Timestamp, &[Visit]) + Sync),
-    ) -> Result<(Vec<Visit>, Coverage)> {
+    ) -> Result<Vec<Visit>> {
         let changes = self.changes(eva).await?;
         let mut by_id: HashMap<String, Visit> = HashMap::new();
-        let mut coverage = Coverage::default();
         for hour in hours {
             let slot = slot(*hour);
             let (mut ids, mut visits) = (Vec::new(), Vec::new());
             for (id, visit) in self.plan(eva, &slot).await?.iter() {
-                if let Some(class) = visit.class.filter(|_| eva.starts_with("80")) {
-                    coverage.0.push((utc_hour(*hour), class));
-                }
                 let mut visit = visit.clone();
                 if let Some(change) = changes.get(id) {
                     visit.merge(change);
@@ -563,9 +555,7 @@ impl Db {
                 by_id.insert(id.clone(), change.clone());
             }
         }
-        coverage.0.sort();
-        coverage.0.dedup();
-        Ok((by_id.into_values().collect(), coverage))
+        Ok(by_id.into_values().collect())
     }
 
     /// OpenBoards' departures and arrivals of each hour, planned and live in

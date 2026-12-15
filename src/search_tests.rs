@@ -96,7 +96,6 @@ fn the_user_agent_names_umstieg_its_version_and_the_contact() {
         efa: String::new(),
         api: String::new(),
         db_api: String::new(),
-        openboards_api: String::new(),
         trafikverket_api: String::new(),
         sj: String::new(),
         rejseplanen: String::new(),

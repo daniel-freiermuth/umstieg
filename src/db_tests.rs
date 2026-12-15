@@ -90,7 +90,13 @@ async fn answer(State(fake): State<Arc<Fake>>, request: Request) -> (StatusCode,
         return (StatusCode::UNAUTHORIZED, "credentials missing".to_owned());
     }
     let body = String::from_utf8(axum::body::to_bytes(body, usize::MAX).await.unwrap().to_vec()).unwrap();
-    let path = parts.uri.path().to_owned();
+    // Timetables' paths as they go ("/plan/…"), OpenBoards' as "/ob/…".
+    let path = parts.uri.path();
+    let path = path
+        .strip_prefix("/timetables/v1")
+        .map(str::to_owned)
+        .or_else(|| path.strip_prefix("/open-boards/v1").map(|p| format!("/ob{p}")))
+        .unwrap_or_else(|| path.to_owned());
     fake.log.lock().unwrap().push(path.clone());
     // OpenBoards' boards by the window's start ("/ob/arrivals@15:30", else
     // "/ob/arrivals@15" for any start in that hour, else "/ob/arrivals" for
@@ -129,15 +135,9 @@ fn credentials() -> Credentials {
     Credentials { client_id: "id".to_owned(), api_key: "key".to_owned() }
 }
 
-/// Timetables for all stations.
+/// OpenBoards for German stations, Timetables for the others.
 async fn client(fake: &Arc<Fake>) -> Db {
     Db::new(&serve(fake).await, credentials(), "umstieg-test").unwrap()
-}
-
-/// OpenBoards (under `/ob`) for German stations, Timetables for the others.
-async fn client_with_openboards(fake: &Arc<Fake>) -> Db {
-    let base = serve(fake).await;
-    Db::new(&base, credentials(), "umstieg-test").unwrap().openboards(&format!("{base}/ob"))
 }
 
 /// Answers OpenBoards' departures and arrivals of each hour from `first` on;
@@ -891,13 +891,13 @@ async fn transport_errors_are_retried() {
     assert_eq!(db.request_count(), MAX_ATTEMPTS as usize);
 }
 
-// Origin: recorded — Mannheim Hbf board 24 Oct 2026 08:00, DB Timetables (testdata/db/plan_8000244_261024_08.xml, fchg_8000244.xml); test added aac781a
+// Origin: recorded — Mannheim Hbf board 24 Oct 2026 08:00, DB Timetables (testdata/db/plan_8000244_261024_08.xml, fchg_8000244.xml); test added aac781a. Since German stations' boards come from OpenBoards, Timetables boards only foreign stations: the recorded plan and changes are served as those of an invented Austrian EVA (8100910), so the test goes the way production reads Timetables.
 #[tokio::test]
 async fn visits_apply_live_changes_to_the_planned_board() {
     let fake = Arc::new(Fake::default());
-    fake.on("/plan/8000910/261024/08", 200, PLAN).on("/fchg/8000910", 200, CHANGES);
+    fake.on("/plan/8100910/261024/08", 200, PLAN).on("/fchg/8100910", 200, CHANGES);
     let db = client(&fake).await;
-    let (visits, coverage) = db.visits("8000910", &[at("06:00")], &|_, _| {}).await.unwrap();
+    let (visits, coverage) = db.visits("8100910", &[at("06:00")], &|_, _| {}).await.unwrap();
     let labels = by_label(&visits);
     let mut names: Vec<&str> = labels.keys().map(String::as_str).collect();
     names.sort_unstable();
@@ -928,20 +928,18 @@ async fn visits_apply_live_changes_to_the_planned_board() {
     assert_eq!(added.class, Some(ProductClass::LongDistance));
     assert_eq!(added.departure.as_ref().unwrap().changed, Some(at("06:53")));
 
-    // Coverage: classes with trains on the board, per hour.
+    // Coverage: a board abroad covers no class, its trains listed or not.
     for class in ProductClass::ALL {
-        assert!(coverage.covers(at("06:00"), class), "{class:?}");
-        assert!(coverage.covers(at("06:59"), class), "{class:?}");
-        assert!(!coverage.covers(at("07:00"), class), "{class:?} in the next hour");
-        assert!(!coverage.covers(at("05:59"), class), "{class:?} in the hour before");
+        assert!(!coverage.covers(at("06:00"), class), "{class:?}");
+        assert!(!coverage.covers(at("06:59"), class), "{class:?}");
     }
 }
 
-// Origin: feature — each hour's board reported as it comes for the progress sketch, d6caa8b (PR #115); data real (recorded Mannheim Hbf board, testdata/db)
+// Origin: feature — each hour's board reported as it comes for the progress sketch, d6caa8b (PR #115); data real (recorded Mannheim Hbf board, testdata/db), served as an invented Austrian EVA's (8100914) since German stations now come from OpenBoards and Timetables boards only foreign ones
 #[tokio::test]
 async fn each_hours_board_is_seen_as_it_comes_with_live_changes() {
     let fake = Arc::new(Fake::default());
-    fake.on("/plan/8000914/261024/08", 200, PLAN).on("/fchg/8000914", 200, CHANGES);
+    fake.on("/plan/8100914/261024/08", 200, PLAN).on("/fchg/8100914", 200, CHANGES);
     let db = client(&fake).await;
     let seen = Mutex::new(Vec::new());
     let record = |hour: Timestamp, visits: &[Visit]| {
@@ -950,7 +948,7 @@ async fn each_hours_board_is_seen_as_it_comes_with_live_changes() {
         let ice = visits.iter().find(|v| v.label() == "ICE 591").and_then(|v| v.arrival.as_ref()?.changed);
         seen.lock().unwrap().push((hour, labels, ice));
     };
-    db.visits("8000914", &[at("06:00"), at("07:00")], &record).await.unwrap();
+    db.visits("8100914", &[at("06:00"), at("07:00")], &record).await.unwrap();
     let planned = ["ECE 151", "ICE 591", "RE70 (4557)", "RE70 (4558)", "S1 (38114)", "S3 (38314)"].map(str::to_owned);
     assert_eq!(
         seen.into_inner().unwrap(),
@@ -959,7 +957,7 @@ async fn each_hours_board_is_seen_as_it_comes_with_live_changes() {
     );
 }
 
-// Origin: mutant — kills surviving mutant in Db::visits' dropping of number-less changes for unknown trains (afbfda2); data invented
+// Origin: mutant — kills surviving mutant in Db::visits' dropping of number-less changes for unknown trains (afbfda2); data invented, served as an invented Austrian EVA's (8100913) changes since Timetables boards only foreign stations now
 #[tokio::test]
 async fn changes_without_train_data_for_unknown_trains_are_dropped_even_within_the_hours() {
     let fake = Arc::new(Fake::default());
@@ -967,9 +965,9 @@ async fn changes_without_train_data_for_unknown_trains_are_dropped_even_within_t
 <s id="1311239876543210-2610241102-4" eva="8000244"><tl f="F" t="p" o="80" c="ICE" n="9998"/><dp pt="2610241250" pp="2"/></s>
 <s id="4242424242-2610241130-5" eva="8000244"><ar pt="2610241240" ct="2610241245"/><dp pt="2610241242" ct="2610241247"/></s>
 </timetable>"#;
-    fake.on("/fchg/8000913", 200, changes);
+    fake.on("/fchg/8100913", 200, changes);
     let db = client(&fake).await;
-    let (visits, _) = db.visits("8000913", &[at("10:00")], &|_, _| {}).await.unwrap();
+    let (visits, _) = db.visits("8100913", &[at("10:00")], &|_, _| {}).await.unwrap();
     let labels: Vec<String> = visits.iter().map(Visit::label).collect();
     assert_eq!(labels, ["ICE 9998"], "no number: not a train to ride");
 }
@@ -997,13 +995,13 @@ async fn requests_keep_to_the_quota_per_minute() {
     assert_eq!(db.waiting(), None, "not waiting once a request went out");
 }
 
-// Origin: feature — added trains only within asked hours, aac781a; data real (recorded fchg_8000244.xml)
+// Origin: feature — added trains only within asked hours, aac781a; data real (recorded fchg_8000244.xml), served as an invented Austrian EVA's (8100911) since Timetables boards only foreign stations now
 #[tokio::test]
 async fn added_trains_only_within_the_asked_hours() {
     let fake = Arc::new(Fake::default());
-    fake.on("/fchg/8000911", 200, CHANGES);
+    fake.on("/fchg/8100911", 200, CHANGES);
     let db = client(&fake).await;
-    let (visits, coverage) = db.visits("8000911", &[at("10:00")], &|_, _| {}).await.unwrap();
+    let (visits, coverage) = db.visits("8100911", &[at("10:00")], &|_, _| {}).await.unwrap();
     let labels: Vec<String> = visits.iter().map(Visit::label).collect();
     assert_eq!(labels, ["ICE 9998"], "12:50 CEST is in the 12 o'clock board, 08:50 is not");
     assert!(
@@ -1011,34 +1009,34 @@ async fn added_trains_only_within_the_asked_hours() {
         "no board, no coverage: added trains don't count"
     );
 
-    let (visits, _) = db.visits("8000911", &[at("07:00"), at("08:00")], &|_, _| {}).await.unwrap();
+    let (visits, _) = db.visits("8100911", &[at("07:00"), at("08:00")], &|_, _| {}).await.unwrap();
     assert!(visits.is_empty());
 }
 
-// Origin: feature — plan disk cache, changes once per client, aac781a; data real (recorded Mannheim Hbf board)
+// Origin: feature — plan disk cache, changes once per client, aac781a; data real (recorded Mannheim Hbf board), served as an invented Austrian EVA's (8100912) since Timetables boards only foreign stations now
 #[tokio::test]
 async fn plans_are_cached_on_disk_changes_fetched_once_per_client() {
     let fake = Arc::new(Fake::default());
-    fake.on("/plan/8000912/261024/08", 200, PLAN).on("/fchg/8000912", 200, "<timetable/>");
+    fake.on("/plan/8100912/261024/08", 200, PLAN).on("/fchg/8100912", 200, "<timetable/>");
     let db = client(&fake).await;
-    let (first, _) = db.visits("8000912", &[at("06:00"), at("07:00")], &|_, _| {}).await.unwrap();
-    let (second, _) = db.visits("8000912", &[at("06:00")], &|_, _| {}).await.unwrap();
+    let (first, _) = db.visits("8100912", &[at("06:00"), at("07:00")], &|_, _| {}).await.unwrap();
+    let (second, _) = db.visits("8100912", &[at("06:00")], &|_, _| {}).await.unwrap();
     assert_eq!((first.len(), second.len()), (6, 6));
-    assert_eq!(fake.count("/plan/8000912/261024/08"), 1);
-    assert_eq!(fake.count("/plan/8000912/261024/09"), 1, "an empty hour is asked once too");
+    assert_eq!(fake.count("/plan/8100912/261024/08"), 1);
+    assert_eq!(fake.count("/plan/8100912/261024/09"), 1, "an empty hour is asked once too");
     assert_eq!(fake.count("/fchg/"), 1);
 
     // Another client (another run): planned boards come from disk, changes are live.
     let other = Arc::new(Fake::default());
-    other.on("/fchg/8000912", 200, CHANGES);
+    other.on("/fchg/8100912", 200, CHANGES);
     let again = client(&other).await;
-    let (visits, _) = again.visits("8000912", &[at("06:00")], &|_, _| {}).await.unwrap();
-    assert_eq!(other.log(), ["/fchg/8000912"]);
+    let (visits, _) = again.visits("8100912", &[at("06:00")], &|_, _| {}).await.unwrap();
+    assert_eq!(other.log(), ["/fchg/8100912"]);
     assert_eq!(visits.len(), 7);
     assert_eq!(by_label(&visits)["ICE 591"].arrival.as_ref().unwrap().changed, Some(at("06:42")));
 }
 
-// Origin: bug — unwritable disk cache failed the request, test added 873a66a (no PR), fix e84229e (PR #3, Flourish finding 6007); data real (recorded Mannheim Hbf board)
+// Origin: bug — unwritable disk cache failed the request, test added 873a66a (no PR), fix e84229e (PR #3, Flourish finding 6007); data real (recorded Mannheim Hbf board), served as an invented Austrian station's (Schreibschutz, 8100913) since Timetables boards only foreign stations now
 #[tokio::test]
 async fn an_unwritable_cache_still_answers() {
     // A file where the cache directory should be: storing answers fails.
@@ -1046,17 +1044,17 @@ async fn an_unwritable_cache_still_answers() {
     let blocked = dir.path().join("not-a-dir");
     std::fs::write(&blocked, "").unwrap();
     let fake = Arc::new(Fake::default());
-    fake.on("/station/Schreibschutz", 200, &stations_xml(&[("Schreibschutz", "8000913")]))
-        .on("/plan/8000913/261024/08", 200, PLAN)
-        .on("/fchg/8000913", 200, "<timetable/>");
+    fake.on("/station/Schreibschutz", 200, &stations_xml(&[("Schreibschutz", "8100913")]))
+        .on("/plan/8100913/261024/08", 200, PLAN)
+        .on("/fchg/8100913", 200, "<timetable/>");
     let mut db = client(&fake).await;
     db.cache_dir = Some(blocked);
     let station = db.resolve("Schreibschutz", None, None).await.unwrap().unwrap();
-    assert_eq!(station.eva, "8000913");
-    let (visits, _) = db.visits("8000913", &[at("06:00")], &|_, _| {}).await.unwrap();
+    assert_eq!(station.eva, "8100913");
+    let (visits, _) = db.visits("8100913", &[at("06:00")], &|_, _| {}).await.unwrap();
     assert_eq!(visits.len(), 6);
-    db.visits("8000913", &[at("06:00")], &|_, _| {}).await.unwrap();
-    assert_eq!(fake.count("/plan/8000913/261024/08"), 1, "the board is still kept in memory");
+    db.visits("8100913", &[at("06:00")], &|_, _| {}).await.unwrap();
+    assert_eq!(fake.count("/plan/8100913/261024/08"), 1, "the board is still kept in memory");
 }
 
 // Origin: feature — concurrent cache writes, aac781a; data invented
@@ -1176,7 +1174,7 @@ async fn german_stations_ask_openboards_foreign_ones_timetables_and_trains_join_
     let fake = Arc::new(Fake::default());
     fake.on("/plan/8601318/261207/08", 200, KOLDING_PLANS[0]).on("/plan/8601318/261207/09", 200, KOLDING_PLANS[1]);
     openboards_hours(&fake, 8, &FLENSBURG_DEPARTURES, &FLENSBURG_ARRIVALS);
-    let db = client_with_openboards(&fake).await;
+    let db = client(&fake).await;
     let hours = [berlin_hour(2026, 12, 7, 8), berlin_hour(2026, 12, 7, 9)];
     let (kolding, _) = db.visits("8601318", &hours, &|_, _| {}).await.unwrap();
     let (flensburg, coverage) = db.visits("8000103", &hours, &|_, _| {}).await.unwrap();
@@ -1213,17 +1211,6 @@ async fn german_stations_ask_openboards_foreign_ones_timetables_and_trains_join_
 }
 
 #[tokio::test]
-async fn without_openboards_german_stations_ask_timetables() {
-    let fake = Arc::new(Fake::default());
-    let base = serve(&fake).await;
-    for db in [client(&fake).await, Db::new(&base, credentials(), "t").unwrap().openboards("")] {
-        db.visits("8000103", &[berlin_hour(2026, 12, 7, 8)], &|_, _| {}).await.unwrap();
-    }
-    assert_eq!(fake.count("/plan/8000103/261207/08"), 2);
-    assert_eq!(fake.count("/ob/"), 0);
-}
-
-#[tokio::test]
 async fn windows_openboards_keeps_no_more_have_no_board() {
     // OpenBoards' answer to a window more than 7 days back, recorded on 6 Dec
     // 2026 (Frankfurt Hbf, timeStart 7 Nov). Review of PR #162: it failed the
@@ -1234,7 +1221,7 @@ async fn windows_openboards_keeps_no_more_have_no_board() {
     let fake = Arc::new(Fake::default());
     openboards_hours(&fake, 16, &[FRANKFURT_DEPARTURES[1]], &[FRANKFURT_ARRIVALS[1]]);
     fake.on("/ob/arrivals@15", 400, too_old);
-    let db = client_with_openboards(&fake).await;
+    let db = client(&fake).await;
     let hour = berlin_hour(2026, 12, 6, 16);
     let (visits, coverage) = db.visits("8000105", &[hour], &|_, _| {}).await.unwrap();
     assert!(visits.iter().any(|v| v.number == Some(7)), "the hour's own boards stay");
@@ -1243,7 +1230,7 @@ async fn windows_openboards_keeps_no_more_have_no_board() {
     // Every window past it: no board, as Timetables' 404 was.
     let fake = Arc::new(Fake::default());
     fake.on("/ob/departures", 400, too_old).on("/ob/arrivals", 400, too_old);
-    let db = client_with_openboards(&fake).await;
+    let db = client(&fake).await;
     let (visits, coverage) = db.visits("8000105", &[hour], &|_, _| {}).await.unwrap();
     assert!(visits.is_empty());
     assert!(!coverage.covers(hour, ProductClass::LongDistance));
@@ -1274,7 +1261,7 @@ async fn a_german_stations_board_is_its_interchange_areas() {
             alone,
         );
     }
-    let db = client_with_openboards(&fake).await;
+    let db = client(&fake).await;
     let hours = [berlin_hour(2026, 12, 16, 8), berlin_hour(2026, 12, 16, 9)];
     let (visits, _) = db.visits("8000261", &hours, &|_, _| {}).await.unwrap();
     for number in [5512, 59511, 5415, 6630, 6636] {
@@ -1296,7 +1283,7 @@ async fn credentials_openboards_refuses_leave_german_stations_without_boards() {
         fake.on(&format!("/ob/{board}"), 401, r#"{"httpCode":"401","moreInformation":"not subscribed"}"#);
     }
     fake.on("/plan/8000105/261206/16", 200, FRANKFURT_PLAN_16);
-    let db = client_with_openboards(&fake).await;
+    let db = client(&fake).await;
     let hour = berlin_hour(2026, 12, 6, 16);
     let error = db.visits("8000105", &[hour], &|_, _| {}).await.unwrap_err();
     assert!(error.downcast_ref::<Refused>().is_some(), "{error:#}");
@@ -1311,7 +1298,7 @@ async fn credentials_openboards_refuses_leave_german_stations_without_boards() {
     let fake = Arc::new(Fake::default());
     fake.on("/ob/departures", 400, r#"{"title":"INVALID_REQUEST_PARAMETER"}"#);
     fake.on("/plan/8000105/261206/16", 200, FRANKFURT_PLAN_16);
-    let db = client_with_openboards(&fake).await;
+    let db = client(&fake).await;
     assert!(db.visits("8000105", &[hour], &|_, _| {}).await.is_err());
     assert_eq!(fake.count("/plan/"), 0);
 }
@@ -1323,7 +1310,7 @@ async fn a_visit_at_the_edge_of_the_hours_asked_gets_its_other_half_from_the_hou
     // as if starting there, while Timetables' 16:00 plan has both halves).
     let fake = Arc::new(Fake::default());
     openboards_hours(&fake, 15, &FRANKFURT_DEPARTURES, &FRANKFURT_ARRIVALS);
-    let db = client_with_openboards(&fake).await;
+    let db = client(&fake).await;
     let seen = Mutex::new(Vec::new());
     let record = |hour: Timestamp, visits: &[Visit]| {
         let ice = visits.iter().find(|v| v.number == Some(626)).map(|v| (v.arrival.is_some(), v.departure.is_some()));
@@ -1362,8 +1349,7 @@ async fn a_board_cut_short_is_asked_again_in_halves_and_a_class_still_cut_is_not
     let whole = {
         let fake = Arc::new(Fake::default());
         openboards_hours(&fake, 16, &[FRANKFURT_DEPARTURES[1]], &[FRANKFURT_ARRIVALS[1]]);
-        let (visits, coverage) =
-            client_with_openboards(&fake).await.visits("8000105", &[hour], &|_, _| {}).await.unwrap();
+        let (visits, coverage) = client(&fake).await.visits("8000105", &[hour], &|_, _| {}).await.unwrap();
         assert!(coverage.covers(hour, ProductClass::SBahn));
         trips(visits)
     };
@@ -1372,7 +1358,7 @@ async fn a_board_cut_short_is_asked_again_in_halves_and_a_class_still_cut_is_not
     let fake = Arc::new(Fake::default());
     openboards_hours(&fake, 16, &[FRANKFURT_DEPARTURES[1]], &[FRANKFURT_ARRIVALS[1]]);
     fake.on("/ob/departures@16:00", 200, &cut).on("/ob/departures@16:00", 200, FRANKFURT_DEPARTURES[1]);
-    let (visits, coverage) = client_with_openboards(&fake).await.visits("8000105", &[hour], &|_, _| {}).await.unwrap();
+    let (visits, coverage) = client(&fake).await.visits("8000105", &[hour], &|_, _| {}).await.unwrap();
     assert_eq!(trips(visits), whole);
     assert!(coverage.covers(hour, ProductClass::SBahn));
     assert_eq!(fake.count("/ob/departures"), 4, "the hour, its halves, and the hour after");
@@ -1380,7 +1366,7 @@ async fn a_board_cut_short_is_asked_again_in_halves_and_a_class_still_cut_is_not
     // Cut however short: asked down to quarters, then not covered.
     let fake = Arc::new(Fake::default());
     openboards_hours(&fake, 16, &[cut.as_str()], &[FRANKFURT_ARRIVALS[1]]);
-    let (visits, coverage) = client_with_openboards(&fake).await.visits("8000105", &[hour], &|_, _| {}).await.unwrap();
+    let (visits, coverage) = client(&fake).await.visits("8000105", &[hour], &|_, _| {}).await.unwrap();
     assert_eq!(trips(visits), whole);
     assert!(!coverage.covers(hour, ProductClass::SBahn));
     assert!(coverage.covers(hour, ProductClass::Regional) && coverage.covers(hour, ProductClass::LongDistance));

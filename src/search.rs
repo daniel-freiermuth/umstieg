@@ -222,13 +222,10 @@ pub struct Endpoints {
     /// MOTIS API base URL.
     #[arg(long, default_value = "https://api.transitous.org")]
     pub api: String,
-    /// DB Timetables API base URL, asked for foreign stations' boards.
+    /// DB API Marketplace base URL: OpenBoards for German stations' boards,
+    /// Timetables for foreign stations' and station lookups.
     #[arg(long, default_value = db::API)]
     pub db_api: String,
-    /// DB OpenBoards API base URL, asked for German stations' boards (empty:
-    /// the Timetables API for those too).
-    #[arg(long, default_value = db::OPENBOARDS_API)]
-    pub openboards_api: String,
     /// Trafikverket open API URL.
     #[arg(long, default_value = trafikverket::API)]
     pub trafikverket_api: String,
@@ -586,9 +583,7 @@ impl Feeds {
             .transpose()?
             .map(|efa| efa.sketching(sketch.clone()).refreshing(args.fresh));
         let db = match (args.no_db, keys.db) {
-            (false, Some(credentials)) => {
-                Some(db::Db::new(&endpoints.db_api, credentials, user_agent)?.openboards(&endpoints.openboards_api))
-            }
+            (false, Some(credentials)) => Some(db::Db::new(&endpoints.db_api, credentials, user_agent)?),
             (false, None) => {
                 events(Event::Warning(
                     "no DB_CLIENT_ID/DB_API_KEY (env or ~/.config/umstieg/keys.env); using Transitous only",
@@ -762,7 +757,7 @@ impl Report {
         let times = if args.planned { "planned times" } else { "live data where available" };
         about.push(format!("Data: Transitous, https://transitous.org/sources/ — {times}."));
         if with_db {
-            about.push("Deutsche Bahn Timetables API.".into());
+            about.push("Deutsche Bahn OpenBoards and Timetables APIs.".into());
         }
         if built.trafikverket {
             about.push("Trafikverket open data (CC0).".into());

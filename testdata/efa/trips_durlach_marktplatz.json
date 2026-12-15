@@ -1,5 +1,3283 @@
 {
+ "version": "11.0.6.72",
+ "systemMessages": [
+  {
+   "type": "warning",
+   "module": "BROKER",
+   "code": -10015,
+   "text": "itp",
+   "subType": "itp-monomodal"
+  }
+ ],
  "journeys": [
+  {
+   "rating": 0,
+   "isAdditional": false,
+   "interchanges": 0,
+   "legs": [
+    {
+     "duration": 120,
+     "distance": 130,
+     "origin": {
+      "isGlobalId": true,
+      "id": "de:08212:802",
+      "name": "Durlach Bahnhof",
+      "disassembledName": "Bahnhof",
+      "type": "stop",
+      "coord": [
+       49.001848,
+       8.462624
+      ],
+      "niveau": 0,
+      "parent": {
+       "id": "placeID:8212000:6",
+       "name": "Durlach",
+       "type": "locality"
+      },
+      "productClasses": [
+       1,
+       4,
+       5,
+       6,
+       10,
+       17
+      ],
+      "departureTimeBaseTimetable": "2026-12-16T06:09:18Z",
+      "departureTimePlanned": "2026-12-16T06:09:18Z",
+      "departureTimeEstimated": "2026-12-16T06:09:18Z",
+      "properties": {
+       "stopId": "7000802",
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B2179EC1_0ORIG_DurlachBahnhof.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "AREA_NIVEAU_GIS": "0.00",
+       "areaGid": "de:08212:802:31",
+       "area": "31",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "equipment": 0,
+          "maxWeight": 0,
+          "distanceTrack": 0,
+          "lengthAvail": 0,
+          "widthAvail": 0,
+          "attributes": 0,
+          "stepFromStreet": 0
+         }
+        }
+       ]
+      }
+     },
+     "destination": {
+      "isGlobalId": true,
+      "id": "de:08212:11:1:1",
+      "name": "Durlach Auer Str./Dr. Schwabe",
+      "disassembledName": "1",
+      "type": "platform",
+      "pointType": "TRACK",
+      "coord": [
+       49.000528,
+       8.463154
+      ],
+      "niveau": 0,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:08212:11",
+       "name": "Durlach Auer Str./Dr. Schwabe",
+       "disassembledName": "Auer Straße/Dr.Willmar Schwabe",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:8212000:6",
+        "name": "Durlach",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "7000011"
+       },
+       "coord": [
+        49.000446,
+        8.463468
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       3,
+       4
+      ],
+      "arrivalTimeBaseTimetable": "2026-12-16T06:11:18Z",
+      "arrivalTimePlanned": "2026-12-16T06:11:18Z",
+      "arrivalTimeEstimated": "2026-12-16T06:11:18Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B2179EC2_1ORIG_DurlachBahnhof-KAMarktplatzPyramideU.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "AREA_NIVEAU_GIS": "0.00",
+       "stoppingPointPlanned": "1",
+       "areaGid": "de:08212:11:1",
+       "area": "1",
+       "platform": "1",
+       "platformName": "1",
+       "plannedPlatformName": "1",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "height": 340,
+          "equipment": 0,
+          "maxWeight": 0,
+          "distanceTrack": 0,
+          "lengthAvail": 0,
+          "widthAvail": 0,
+          "attributes": 0
+         }
+        }
+       ]
+      }
+     },
+     "transportation": {
+      "product": {
+       "class": 99,
+       "name": "footpath",
+       "iconId": 99
+      },
+      "properties": {
+       "tripCode": 0,
+       "lineDisplay": "LINE"
+      }
+     },
+     "stopSequence": [
+      {
+       "isGlobalId": true,
+       "id": "de:08212:802",
+       "name": "Durlach Bahnhof",
+       "disassembledName": "Bahnhof",
+       "type": "stop",
+       "coord": [
+        49.001848,
+        8.462624
+       ],
+       "niveau": 0,
+       "parent": {
+        "id": "placeID:8212000:6",
+        "name": "Durlach",
+        "type": "locality"
+       },
+       "productClasses": [
+        1,
+        4,
+        5,
+        6,
+        10,
+        17
+       ],
+       "properties": {
+        "stopId": "7000802",
+        "AREA_NIVEAU_DIVA": "0",
+        "AREA_NIVEAU_GIS": "0.00",
+        "areaGid": "de:08212:802:31",
+        "area": "31",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ]
+       },
+       "departureTimePlanned": "2026-12-16T06:09:18Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08212:11:1:1",
+       "name": "Durlach Auer Str./Dr. Schwabe",
+       "disassembledName": "Auer Straße/Dr.Willmar Schwabe",
+       "type": "platform",
+       "coord": [
+        49.000528,
+        8.463154
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:08212:11",
+        "name": "Durlach Auer Str./Dr. Schwabe",
+        "disassembledName": "Auer Straße/Dr.Willmar Schwabe",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:8212000:6",
+         "name": "Durlach",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "7000011"
+        },
+        "coord": [
+         49.000446,
+         8.463468
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        3,
+        4
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "AREA_NIVEAU_GIS": "0.00",
+        "areaGid": "de:08212:11:1",
+        "area": "1",
+        "platform": "1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 340,
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T06:11:18Z"
+      }
+     ],
+     "footPathInfo": [
+      {
+       "position": "IDEST",
+       "duration": 120,
+       "footPathElem": [
+        {
+         "description": "",
+         "type": "LEVEL",
+         "levelFrom": 0,
+         "levelTo": 0,
+         "level": "LEVEL",
+         "origin": {
+          "id": "de:08212:802",
+          "isGlobalId": true,
+          "type": "stop",
+          "name": "Bahnhof",
+          "coord": [
+           49.001117,
+           8.462444
+          ],
+          "properties": {
+           "area": "31",
+           "georef": "317813813:19:MRCV:100",
+           "areaGid": "de:08212:802:31",
+           "areaType": 49
+          }
+         },
+         "destination": {
+          "id": "de:08212:11",
+          "isGlobalId": true,
+          "type": "stop",
+          "name": "Auer Straße/Dr.Willmar Schwabe",
+          "coord": [
+           49.000528,
+           8.463154
+          ],
+          "properties": {
+           "area": "1",
+           "georef": "1014733578:85:MRCV:100",
+           "areaGid": "de:08212:11:1",
+           "areaType": 49
+          }
+         },
+         "attributes": {
+          "duration": 20,
+          "distance": 0,
+          "narrowestWidth": -1,
+          "elevLength": 0,
+          "elevWidth": 0,
+          "elevDoorWidth": 0,
+          "rampLength": 0,
+          "rampWidth": 0,
+          "rampInclination": 0,
+          "numberSteps": 0,
+          "maxStepHeight": 0
+         },
+         "openingHours": []
+        }
+       ]
+      }
+     ],
+     "footPathInfoRedundant": true,
+     "infos": [],
+     "coords": [
+      [
+       49.001122,
+       8.462441
+      ],
+      [
+       49.001123,
+       8.462444
+      ],
+      [
+       49.001135,
+       8.46248
+      ],
+      [
+       49.001159,
+       8.462543
+      ],
+      [
+       49.000876,
+       8.462804
+      ],
+      [
+       49.000823,
+       8.463028
+      ],
+      [
+       49.00077,
+       8.463001
+      ],
+      [
+       49.000711,
+       8.46328
+      ],
+      [
+       49.000616,
+       8.463271
+      ],
+      [
+       49.000646,
+       8.463127
+      ],
+      [
+       49.000628,
+       8.463118
+      ],
+      [
+       49.000605,
+       8.4631
+      ],
+      [
+       49.000587,
+       8.463091
+      ],
+      [
+       49.000569,
+       8.463091
+      ],
+      [
+       49.000563,
+       8.463127
+      ],
+      [
+       49.000552,
+       8.463163
+      ],
+      [
+       49.000522,
+       8.463145
+      ]
+     ],
+     "pathDescriptions": [
+      {
+       "turnDirection": "UNKNOWN",
+       "manoeuvre": "ORIGIN",
+       "name": "Durlach Bahnhof",
+       "coord": [
+        49.001123,
+        8.462444
+       ],
+       "duration": 0,
+       "cumDuration": 0,
+       "distance": 0,
+       "cumDistance": 0,
+       "fromCoordsIndex": 0,
+       "toCoordsIndex": 1
+      },
+      {
+       "turnDirection": "STRAIGHT",
+       "manoeuvre": "KEEP",
+       "name": "Durlach Bahnhof",
+       "coord": [
+        49.001123,
+        8.462444
+       ],
+       "skyDirection": 63,
+       "duration": 6,
+       "cumDuration": 6,
+       "distance": 10,
+       "cumDistance": 10,
+       "fromCoordsIndex": 1,
+       "toCoordsIndex": 3,
+       "properties": {
+        "OUTDOOR_TYPE": "HIKING_TRAIL",
+        "TRACK_ILLUMINATED": "true"
+       }
+      },
+      {
+       "turnDirection": "RIGHT",
+       "manoeuvre": "TURN",
+       "name": "Fußweg",
+       "coord": [
+        49.001159,
+        8.462543
+       ],
+       "skyDirection": 149,
+       "duration": 54,
+       "cumDuration": 61,
+       "distance": 60,
+       "cumDistance": 70,
+       "fromCoordsIndex": 3,
+       "toCoordsIndex": 6,
+       "properties": {
+        "TRACK_ILLUMINATED": "true"
+       }
+      },
+      {
+       "turnDirection": "LEFT",
+       "manoeuvre": "TURN",
+       "name": "Außenrampe",
+       "coord": [
+        49.00077,
+        8.463001
+       ],
+       "skyDirection": 107,
+       "duration": 28,
+       "cumDuration": 89,
+       "distance": 30,
+       "cumDistance": 100,
+       "fromCoordsIndex": 6,
+       "toCoordsIndex": 8,
+       "properties": {
+        "OUTDOOR_TYPE": "OUTDOOR_RAMP",
+        "TRACK_ILLUMINATED": "true"
+       }
+      },
+      {
+       "turnDirection": "RIGHT",
+       "manoeuvre": "TURN",
+       "name": "Fußweg",
+       "coord": [
+        49.000616,
+        8.463271
+       ],
+       "skyDirection": 287,
+       "duration": 9,
+       "cumDuration": 99,
+       "distance": 10,
+       "cumDistance": 110,
+       "fromCoordsIndex": 8,
+       "toCoordsIndex": 9,
+       "properties": {
+        "TRACK_ILLUMINATED": "true"
+       }
+      },
+      {
+       "turnDirection": "LEFT",
+       "manoeuvre": "TURN",
+       "name": "Fußgängerampel",
+       "coord": [
+        49.000646,
+        8.463127
+       ],
+       "skyDirection": 197,
+       "duration": 48,
+       "cumDuration": 147,
+       "distance": 10,
+       "cumDistance": 120,
+       "fromCoordsIndex": 9,
+       "toCoordsIndex": 13,
+       "properties": {
+        "OUTDOOR_TYPE": "TRAFFICLIGHT",
+        "TRACK_ILLUMINATED": "true"
+       }
+      },
+      {
+       "turnDirection": "SLIGHT_LEFT",
+       "manoeuvre": "TURN",
+       "name": "",
+       "coord": [
+        49.000569,
+        8.463091
+       ],
+       "skyDirection": 134,
+       "duration": 5,
+       "cumDuration": 152,
+       "distance": 10,
+       "cumDistance": 130,
+       "fromCoordsIndex": 13,
+       "toCoordsIndex": 15,
+       "properties": {
+        "OUTDOOR_TYPE": "HIKING_TRAIL",
+        "TRACK_ILLUMINATED": "true"
+       }
+      },
+      {
+       "turnDirection": "UNKNOWN",
+       "manoeuvre": "ENTER",
+       "name": "Einstieg Straßenbahn 2 / : Stufe 0 cmSpaltbreite 133 cm",
+       "coord": [
+        49.000522,
+        8.463145
+       ],
+       "duration": 0,
+       "cumDuration": 153,
+       "distance": 0,
+       "cumDistance": 130,
+       "fromCoordsIndex": 15,
+       "toCoordsIndex": 16
+      }
+     ]
+    },
+    {
+     "duration": 636,
+     "origin": {
+      "isGlobalId": true,
+      "id": "de:08212:11:1:1",
+      "name": "Durlach Auer Str./Dr. Schwabe",
+      "disassembledName": "1",
+      "type": "platform",
+      "pointType": "TRACK",
+      "coord": [
+       49.000528,
+       8.463154
+      ],
+      "niveau": 0,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:08212:11",
+       "name": "Durlach Auer Str./Dr. Schwabe",
+       "disassembledName": "Auer Straße/Dr.Willmar Schwabe",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:8212000:6",
+        "name": "Durlach",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "7000011"
+       },
+       "coord": [
+        49.000446,
+        8.463468
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       3,
+       4
+      ],
+      "departureTimeBaseTimetable": "2026-12-16T06:11:18Z",
+      "departureTimePlanned": "2026-12-16T06:11:18Z",
+      "departureTimeEstimated": "2026-12-16T06:11:18Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B2179EC2_1ORIG_DurlachBahnhof-KAMarktplatzPyramideU.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "AREA_NIVEAU_GIS": "0.00",
+       "stoppingPointPlanned": "1",
+       "areaGid": "de:08212:11:1",
+       "area": "1",
+       "platform": "1",
+       "platformName": "1",
+       "plannedPlatformName": "1",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "height": 340,
+          "equipment": 0,
+          "maxWeight": 0,
+          "distanceTrack": 0,
+          "lengthAvail": 0,
+          "widthAvail": 0,
+          "attributes": 0
+         }
+        }
+       ]
+      }
+     },
+     "destination": {
+      "isGlobalId": true,
+      "id": "de:08212:1011:3:3",
+      "name": "KA Marktplatz (Pyramide U)",
+      "disassembledName": "3(U)",
+      "type": "platform",
+      "pointType": "TRACK",
+      "coord": [
+       49.008301,
+       8.403766
+      ],
+      "niveau": -2,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:08212:1011",
+       "name": "KA Marktplatz (Pyramide U)",
+       "disassembledName": "Marktplatz (Pyramide U)",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:8212000:15",
+        "name": "Karlsruhe",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "7001011"
+       },
+       "coord": [
+        49.008731,
+        8.403739
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       1,
+       4
+      ],
+      "arrivalTimeBaseTimetable": "2026-12-16T06:21:54Z",
+      "arrivalTimePlanned": "2026-12-16T06:21:54Z",
+      "arrivalTimeEstimated": "2026-12-16T06:21:54Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B2179EC3_1DEST_KAMarktplatzPyramideU.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "-2",
+       "AREA_NIVEAU_GIS": "-2.00",
+       "stoppingPointPlanned": "3(U)",
+       "areaGid": "de:08212:1011:3",
+       "area": "3",
+       "platform": "3(U)",
+       "platformName": "3(U)",
+       "plannedPlatformName": "3(U)",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "height": 90,
+          "equipment": 0,
+          "maxWeight": 0,
+          "distanceTrack": 0,
+          "lengthAvail": 0,
+          "widthAvail": 0,
+          "attributes": 0
+         }
+        }
+       ]
+      }
+     },
+     "transportation": {
+      "id": "kvv:21002:E:H:j27",
+      "name": "Straßenbahn 2",
+      "disassembledName": "2",
+      "number": "2",
+      "description": "Wolfartsweier - Siemensallee",
+      "product": {
+       "id": 0,
+       "class": 4,
+       "name": "Straßenbahn",
+       "iconId": 4
+      },
+      "operator": {
+       "code": "VBK",
+       "id": "02",
+       "name": "Verkehrsbetriebe Karlsruhe GmbH"
+      },
+      "destination": {
+       "id": "7000240",
+       "name": "Knielingen Nord über Hbf (Umleitung)",
+       "type": "stop"
+      },
+      "properties": {
+       "tripCode": 710,
+       "timetablePeriod": "Gültig vom 13.12.26 bis 11.12.27 (W)",
+       "lineDisplay": "LINE",
+       "globalId": "de:kvv:00002_:",
+       "OperatorURL": "https://www.vbk.info",
+       "attributes": [
+        "PLAN_LOWFLOORVEHICLE",
+        "PLAN_WHEELCHAIRACCESS"
+       ]
+      }
+     },
+     "hints": [
+      {
+       "content": "Niederflurwagen",
+       "providerCode": "03",
+       "type": "VehicleType",
+       "properties": {
+        "subnet": "kvv"
+       }
+      }
+     ],
+     "stopSequence": [
+      {
+       "isGlobalId": true,
+       "id": "de:08212:11:1:1",
+       "name": "Durlach Auer Str./Dr. Schwabe",
+       "disassembledName": "1",
+       "type": "platform",
+       "pointType": "TRACK",
+       "coord": [
+        49.000528,
+        8.463154
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:08212:11",
+        "name": "Durlach Auer Str./Dr. Schwabe",
+        "disassembledName": "Auer Straße/Dr.Willmar Schwabe",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:8212000:6",
+         "name": "Durlach",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "7000011"
+        },
+        "coord": [
+         49.000446,
+         8.463468
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        3,
+        4
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "AREA_NIVEAU_GIS": "0.00",
+        "stoppingPointPlanned": "1",
+        "areaGid": "de:08212:11:1",
+        "area": "1",
+        "platform": "1",
+        "platformName": "1",
+        "plannedPlatformName": "1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 340,
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0
+          }
+         }
+        ]
+       },
+       "departureTimePlanned": "2026-12-16T06:11:18Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08212:10:1:1",
+       "name": "Durlach Untermühlstraße",
+       "disassembledName": "1",
+       "type": "platform",
+       "pointType": "TRACK",
+       "coord": [
+        49.002072,
+        8.45497
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:08212:10",
+        "name": "Durlach Untermühlstraße",
+        "disassembledName": "Untermühlstraße",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:8212000:6",
+         "name": "Durlach",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "7000010"
+        },
+        "coord": [
+         49.00199,
+         8.455429
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        1,
+        3,
+        4
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "AREA_NIVEAU_GIS": "0.00",
+        "stoppingPointPlanned": "1",
+        "areaGid": "de:08212:10:1",
+        "area": "1",
+        "platform": "1",
+        "platformName": "1",
+        "plannedPlatformName": "1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 340,
+           "equipment": 0,
+           "maxWeight": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T06:12:24Z",
+       "departureTimePlanned": "2026-12-16T06:12:48Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08212:9:1:1",
+       "name": "Karlsruhe Weinweg",
+       "disassembledName": "1",
+       "type": "platform",
+       "pointType": "TRACK",
+       "coord": [
+        49.0045,
+        8.441118
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:08212:9",
+        "name": "Karlsruhe Weinweg",
+        "disassembledName": "Weinweg",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:8212000:15",
+         "name": "Karlsruhe",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "7000009"
+        },
+        "coord": [
+         49.004412,
+         8.441487
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        1,
+        3,
+        4
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "AREA_NIVEAU_GIS": "0.00",
+        "stoppingPointPlanned": "1",
+        "areaGid": "de:08212:9:1",
+        "area": "1",
+        "platform": "1",
+        "platformName": "1",
+        "plannedPlatformName": "1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 90,
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T06:14:06Z",
+       "departureTimePlanned": "2026-12-16T06:14:30Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08212:7:1:1",
+       "name": "KA Tullastraße/Alter Schlachthof",
+       "disassembledName": "1a",
+       "type": "platform",
+       "pointType": "TRACK",
+       "coord": [
+        49.006292,
+        8.43165
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:08212:7",
+        "name": "KA Tullastraße/Alter Schlachthof",
+        "disassembledName": "Tullastraße/Alter Schlachthof",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:8212000:15",
+         "name": "Karlsruhe",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "7000007"
+        },
+        "coord": [
+         49.00625,
+         8.431785
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        1,
+        3,
+        4,
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "AREA_NIVEAU_GIS": "0.00",
+        "stoppingPointPlanned": "1a",
+        "areaGid": "de:08212:7:1",
+        "area": "1",
+        "platform": "1a",
+        "platformName": "1a",
+        "plannedPlatformName": "1a",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 340,
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T06:15:36Z",
+       "departureTimePlanned": "2026-12-16T06:16:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08212:6:1:1",
+       "name": "Karlsruhe Gottesauer Platz/BGV",
+       "disassembledName": "1",
+       "type": "platform",
+       "pointType": "TRACK",
+       "coord": [
+        49.007576,
+        8.424553
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:08212:6",
+        "name": "Karlsruhe Gottesauer Platz/BGV",
+        "disassembledName": "Gottesauer Platz/BGV",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:8212000:15",
+         "name": "Karlsruhe",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "7000006"
+        },
+        "coord": [
+         49.007488,
+         8.424895
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        1,
+        4
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "AREA_NIVEAU_GIS": "0.00",
+        "stoppingPointPlanned": "1",
+        "areaGid": "de:08212:6:1",
+        "area": "1",
+        "platform": "1",
+        "platformName": "1",
+        "plannedPlatformName": "1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 340,
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T06:17:12Z",
+       "departureTimePlanned": "2026-12-16T06:17:36Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08212:1001:1:1",
+       "name": "KA Durlacher Tor/KIT-Campus Süd (U)",
+       "disassembledName": "1(U)",
+       "type": "platform",
+       "pointType": "TRACK",
+       "coord": [
+        49.009002,
+        8.416693
+       ],
+       "niveau": -2,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:08212:1001",
+        "name": "KA Durlacher Tor/KIT-Campus Süd (U)",
+        "disassembledName": "Durlacher Tor/KIT-Campus Süd (U)",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:8212000:15",
+         "name": "Karlsruhe",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "7001001"
+        },
+        "coord": [
+         49.008931,
+         8.417106
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        1,
+        4
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "-2",
+        "AREA_NIVEAU_GIS": "-2.00",
+        "stoppingPointPlanned": "1(U)",
+        "areaGid": "de:08212:1001:1",
+        "area": "1",
+        "platform": "1(U)",
+        "platformName": "1(U)",
+        "plannedPlatformName": "1(U)",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 90,
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T06:18:48Z",
+       "departureTimePlanned": "2026-12-16T06:19:12Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08212:1002:1:1",
+       "name": "Karlsruhe Kronenplatz (U)",
+       "disassembledName": "1(U)",
+       "type": "platform",
+       "pointType": "TRACK",
+       "coord": [
+        49.009356,
+        8.409983
+       ],
+       "niveau": -2,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:08212:1002",
+        "name": "Karlsruhe Kronenplatz (U)",
+        "disassembledName": "Kronenplatz (U)",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:8212000:15",
+         "name": "Karlsruhe",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "7001002"
+        },
+        "coord": [
+         49.009309,
+         8.410306
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        1,
+        4
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "-2",
+        "AREA_NIVEAU_GIS": "-2.00",
+        "stoppingPointPlanned": "1(U)",
+        "areaGid": "de:08212:1002:1",
+        "area": "1",
+        "platform": "1(U)",
+        "platformName": "1(U)",
+        "plannedPlatformName": "1(U)",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 90,
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T06:20:06Z",
+       "departureTimePlanned": "2026-12-16T06:20:30Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08212:1011:3:3",
+       "name": "KA Marktplatz (Pyramide U)",
+       "disassembledName": "3(U)",
+       "type": "platform",
+       "pointType": "TRACK",
+       "coord": [
+        49.008301,
+        8.403766
+       ],
+       "niveau": -2,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:08212:1011",
+        "name": "KA Marktplatz (Pyramide U)",
+        "disassembledName": "Marktplatz (Pyramide U)",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:8212000:15",
+         "name": "Karlsruhe",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "7001011"
+        },
+        "coord": [
+         49.008731,
+         8.403739
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        1,
+        4
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "-2",
+        "AREA_NIVEAU_GIS": "-2.00",
+        "stoppingPointPlanned": "3(U)",
+        "areaGid": "de:08212:1011:3",
+        "area": "3",
+        "platform": "3(U)",
+        "platformName": "3(U)",
+        "plannedPlatformName": "3(U)",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 90,
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T06:21:54Z"
+      }
+     ],
+     "infos": [],
+     "coords": [
+      [
+       49.000524,
+       8.463149
+      ],
+      [
+       49.00056,
+       8.462969
+      ],
+      [
+       49.000661,
+       8.46251
+      ],
+      [
+       49.001027,
+       8.460801
+      ],
+      [
+       49.001249,
+       8.459733
+      ],
+      [
+       49.001353,
+       8.459254
+      ],
+      [
+       49.00136,
+       8.459207
+      ],
+      [
+       49.001415,
+       8.458946
+      ],
+      [
+       49.001443,
+       8.458798
+      ],
+      [
+       49.001493,
+       8.45853
+      ],
+      [
+       49.001598,
+       8.45791
+      ],
+      [
+       49.001652,
+       8.457554
+      ],
+      [
+       49.001722,
+       8.457119
+      ],
+      [
+       49.001819,
+       8.456529
+      ],
+      [
+       49.001901,
+       8.456022
+      ],
+      [
+       49.002076,
+       8.454973
+      ],
+      [
+       49.002224,
+       8.454098
+      ],
+      [
+       49.002422,
+       8.4529
+      ],
+      [
+       49.002596,
+       8.451879
+      ],
+      [
+       49.002916,
+       8.449968
+      ],
+      [
+       49.00331,
+       8.4476
+      ],
+      [
+       49.003581,
+       8.445945
+      ],
+      [
+       49.003663,
+       8.445479
+      ],
+      [
+       49.003764,
+       8.44494
+      ],
+      [
+       49.00386,
+       8.444436
+      ],
+      [
+       49.004081,
+       8.443287
+      ],
+      [
+       49.004211,
+       8.442622
+      ],
+      [
+       49.004303,
+       8.442166
+      ],
+      [
+       49.004496,
+       8.441111
+      ],
+      [
+       49.004597,
+       8.440564
+      ],
+      [
+       49.005111,
+       8.437849
+      ],
+      [
+       49.005779,
+       8.434301
+      ],
+      [
+       49.005848,
+       8.433949
+      ],
+      [
+       49.005877,
+       8.433811
+      ],
+      [
+       49.005896,
+       8.433705
+      ],
+      [
+       49.00604,
+       8.432979
+      ],
+      [
+       49.006104,
+       8.432629
+      ],
+      [
+       49.00613,
+       8.432495
+      ],
+      [
+       49.006291,
+       8.431639
+      ],
+      [
+       49.006339,
+       8.43137
+      ],
+      [
+       49.006442,
+       8.430825
+      ],
+      [
+       49.006471,
+       8.430658
+      ],
+      [
+       49.007055,
+       8.427533
+      ],
+      [
+       49.007151,
+       8.426998
+      ],
+      [
+       49.007273,
+       8.426108
+      ],
+      [
+       49.007348,
+       8.425707
+      ],
+      [
+       49.007569,
+       8.424543
+      ],
+      [
+       49.007596,
+       8.424397
+      ],
+      [
+       49.007732,
+       8.423776
+      ],
+      [
+       49.007746,
+       8.423717
+      ],
+      [
+       49.007885,
+       8.423018
+      ],
+      [
+       49.008363,
+       8.420524
+      ],
+      [
+       49.008681,
+       8.418825
+      ],
+      [
+       49.008745,
+       8.418492
+      ],
+      [
+       49.008785,
+       8.418265
+      ],
+      [
+       49.008846,
+       8.417852
+      ],
+      [
+       49.008998,
+       8.416687
+      ],
+      [
+       49.009016,
+       8.416553
+      ],
+      [
+       49.009032,
+       8.416405
+      ],
+      [
+       49.009087,
+       8.415829
+      ],
+      [
+       49.00931,
+       8.411276
+      ],
+      [
+       49.009351,
+       8.409989
+      ],
+      [
+       49.009363,
+       8.409617
+      ],
+      [
+       49.009582,
+       8.404365
+      ],
+      [
+       49.009575,
+       8.404256
+      ],
+      [
+       49.009565,
+       8.404122
+      ],
+      [
+       49.009537,
+       8.40399
+      ],
+      [
+       49.009492,
+       8.403875
+      ],
+      [
+       49.009427,
+       8.403788
+      ],
+      [
+       49.009353,
+       8.403749
+      ],
+      [
+       49.009291,
+       8.40376
+      ],
+      [
+       49.009183,
+       8.403765
+      ],
+      [
+       49.008301,
+       8.403766
+      ]
+     ],
+     "properties": {
+      "vehicleAccess": [
+       {
+        "height": 340,
+        "halfWidth": 1325,
+        "doorWidth": 0,
+        "attributes": 1073741824,
+        "areaToStay": 0,
+        "areaToMove": 0
+       }
+      ],
+      "PlanLowFloorVehicle": "1",
+      "PlanWheelChairAccess": "1"
+     }
+    }
+   ],
+   "fare": {
+    "tickets": [
+     {
+      "id": "9996",
+      "name": "Deutschland-Semesterticket",
+      "comment": "(bundesweites ÖPNV-Ticket)",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "",
+      "priceLevelUnit": "",
+      "priceBrutto": 0.0,
+      "priceNetto": 0.0,
+      "taxPercent": 7.0,
+      "fromLeg": 1,
+      "toLeg": 1,
+      "net": "vrn",
+      "person": "ADULT",
+      "travellerClass": "SECOND",
+      "timeValidity": "MONTH",
+      "validMinutes": -1,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "YES",
+      "validForOneJourneyOnly": "NO",
+      "validForOneOperatorOnly": "UNKNOWN",
+      "isSupplement": "UNKNOWN",
+      "numberOfChanges": 0,
+      "nameValidityArea": "deutschlandweit",
+      "relationKeys": [
+       {
+        "id": "1",
+        "code": "1",
+        "name": "deutschlandweit"
+       }
+      ],
+      "validFrom": "2026-11-30T23:00:00Z",
+      "validTo": "2027-01-01T02:00:00Z",
+      "properties": {
+       "riderCategoryName": "Adult",
+       "priceTotalFare": "0.00",
+       "productID": "9996",
+       "validity_start_date": "20261201",
+       "validity_start_time": "0000",
+       "validity_end_date": "20270101",
+       "validity_end_time": "0300",
+       "tariffProductDefault": [],
+       "tariffProductOption": [],
+       "validityPeriodType": "CALENDARMONTH",
+       "validityDayType": "ANY",
+       "expiryRules": [
+        {
+         "expiryDayType": "ANY",
+         "expiryTimeAfterMidnight": "03:00:00"
+        }
+       ]
+      }
+     },
+     {
+      "id": "9999",
+      "name": "Deutschlandticket",
+      "comment": "Deutschlandweit Gültig",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "",
+      "priceLevelUnit": "",
+      "priceBrutto": 63.0,
+      "priceNetto": 58.88,
+      "taxPercent": 7.0,
+      "fromLeg": 1,
+      "toLeg": 1,
+      "net": "vrn",
+      "person": "ADULT",
+      "travellerClass": "SECOND",
+      "timeValidity": "MONTH",
+      "validMinutes": -1,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "YES",
+      "validForOneJourneyOnly": "NO",
+      "validForOneOperatorOnly": "UNKNOWN",
+      "isSupplement": "UNKNOWN",
+      "numberOfChanges": 0,
+      "nameValidityArea": "deutschlandweit",
+      "relationKeys": [
+       {
+        "id": "1",
+        "code": "1",
+        "name": "deutschlandweit"
+       }
+      ],
+      "validFrom": "2026-11-30T23:00:00Z",
+      "validTo": "2027-01-01T02:00:00Z",
+      "properties": {
+       "riderCategoryName": "Adult",
+       "priceTotalFare": "63.00",
+       "productID": "9999",
+       "validity_start_date": "20261201",
+       "validity_start_time": "0000",
+       "validity_end_date": "20270101",
+       "validity_end_time": "0300",
+       "tariffProductDefault": [],
+       "tariffProductOption": [],
+       "validityPeriodType": "CALENDARMONTH",
+       "validityDayType": "ANY",
+       "expiryRules": [
+        {
+         "expiryDayType": "ANY",
+         "expiryTimeAfterMidnight": "03:00:00"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "daysOfService": {
+    "rvb": "00000000000000003873E0001F3E7CD803E7CF9F61E7CF9F3E7CF9F34B9E3E5C000007CF"
+   }
+  },
+  {
+   "rating": 0,
+   "isAdditional": false,
+   "interchanges": 0,
+   "legs": [
+    {
+     "duration": 120,
+     "distance": 130,
+     "origin": {
+      "isGlobalId": true,
+      "id": "de:08212:802",
+      "name": "Durlach Bahnhof",
+      "disassembledName": "Bahnhof",
+      "type": "stop",
+      "coord": [
+       49.001848,
+       8.462624
+      ],
+      "niveau": 0,
+      "parent": {
+       "id": "placeID:8212000:6",
+       "name": "Durlach",
+       "type": "locality"
+      },
+      "productClasses": [
+       1,
+       4,
+       5,
+       6,
+       10,
+       17
+      ],
+      "departureTimeBaseTimetable": "2026-12-16T06:12:18Z",
+      "departureTimePlanned": "2026-12-16T06:12:18Z",
+      "departureTimeEstimated": "2026-12-16T06:12:18Z",
+      "properties": {
+       "stopId": "7000802",
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B2179EC5_0ORIG_DurlachBahnhof.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "AREA_NIVEAU_GIS": "0.00",
+       "areaGid": "de:08212:802:31",
+       "area": "31",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "equipment": 0,
+          "maxWeight": 0,
+          "distanceTrack": 0,
+          "lengthAvail": 0,
+          "widthAvail": 0,
+          "attributes": 0,
+          "stepFromStreet": 0
+         }
+        }
+       ]
+      }
+     },
+     "destination": {
+      "isGlobalId": true,
+      "id": "de:08212:11:1:1",
+      "name": "Durlach Auer Str./Dr. Schwabe",
+      "disassembledName": "1",
+      "type": "platform",
+      "pointType": "TRACK",
+      "coord": [
+       49.000528,
+       8.463154
+      ],
+      "niveau": 0,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:08212:11",
+       "name": "Durlach Auer Str./Dr. Schwabe",
+       "disassembledName": "Auer Straße/Dr.Willmar Schwabe",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:8212000:6",
+        "name": "Durlach",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "7000011"
+       },
+       "coord": [
+        49.000446,
+        8.463468
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       3,
+       4
+      ],
+      "arrivalTimeBaseTimetable": "2026-12-16T06:14:18Z",
+      "arrivalTimePlanned": "2026-12-16T06:14:18Z",
+      "arrivalTimeEstimated": "2026-12-16T06:14:18Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B2179EC6_1ORIG_DurlachBahnhof-KAMarktplatzKaiserstrU.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "AREA_NIVEAU_GIS": "0.00",
+       "stoppingPointPlanned": "1",
+       "areaGid": "de:08212:11:1",
+       "area": "1",
+       "platform": "1",
+       "platformName": "1",
+       "plannedPlatformName": "1",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "height": 340,
+          "equipment": 0,
+          "maxWeight": 0,
+          "distanceTrack": 0,
+          "lengthAvail": 0,
+          "widthAvail": 0,
+          "attributes": 0
+         }
+        }
+       ]
+      }
+     },
+     "transportation": {
+      "product": {
+       "class": 99,
+       "name": "footpath",
+       "iconId": 99
+      },
+      "properties": {
+       "tripCode": 0,
+       "lineDisplay": "LINE"
+      }
+     },
+     "stopSequence": [
+      {
+       "isGlobalId": true,
+       "id": "de:08212:802",
+       "name": "Durlach Bahnhof",
+       "disassembledName": "Bahnhof",
+       "type": "stop",
+       "coord": [
+        49.001848,
+        8.462624
+       ],
+       "niveau": 0,
+       "parent": {
+        "id": "placeID:8212000:6",
+        "name": "Durlach",
+        "type": "locality"
+       },
+       "productClasses": [
+        1,
+        4,
+        5,
+        6,
+        10,
+        17
+       ],
+       "properties": {
+        "stopId": "7000802",
+        "AREA_NIVEAU_DIVA": "0",
+        "AREA_NIVEAU_GIS": "0.00",
+        "areaGid": "de:08212:802:31",
+        "area": "31",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ]
+       },
+       "departureTimePlanned": "2026-12-16T06:12:18Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08212:11:1:1",
+       "name": "Durlach Auer Str./Dr. Schwabe",
+       "disassembledName": "Auer Straße/Dr.Willmar Schwabe",
+       "type": "platform",
+       "coord": [
+        49.000528,
+        8.463154
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:08212:11",
+        "name": "Durlach Auer Str./Dr. Schwabe",
+        "disassembledName": "Auer Straße/Dr.Willmar Schwabe",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:8212000:6",
+         "name": "Durlach",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "7000011"
+        },
+        "coord": [
+         49.000446,
+         8.463468
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        3,
+        4
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "AREA_NIVEAU_GIS": "0.00",
+        "areaGid": "de:08212:11:1",
+        "area": "1",
+        "platform": "1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 340,
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T06:14:18Z"
+      }
+     ],
+     "footPathInfo": [
+      {
+       "position": "IDEST",
+       "duration": 120,
+       "footPathElem": [
+        {
+         "description": "",
+         "type": "LEVEL",
+         "levelFrom": 0,
+         "levelTo": 0,
+         "level": "LEVEL",
+         "origin": {
+          "id": "de:08212:802",
+          "isGlobalId": true,
+          "type": "stop",
+          "name": "Bahnhof",
+          "coord": [
+           49.001117,
+           8.462444
+          ],
+          "properties": {
+           "area": "31",
+           "georef": "317813813:19:MRCV:100",
+           "areaGid": "de:08212:802:31",
+           "areaType": 49
+          }
+         },
+         "destination": {
+          "id": "de:08212:11",
+          "isGlobalId": true,
+          "type": "stop",
+          "name": "Auer Straße/Dr.Willmar Schwabe",
+          "coord": [
+           49.000528,
+           8.463154
+          ],
+          "properties": {
+           "area": "1",
+           "georef": "1014733578:85:MRCV:100",
+           "areaGid": "de:08212:11:1",
+           "areaType": 49
+          }
+         },
+         "attributes": {
+          "duration": 20,
+          "distance": 0,
+          "narrowestWidth": -1,
+          "elevLength": 0,
+          "elevWidth": 0,
+          "elevDoorWidth": 0,
+          "rampLength": 0,
+          "rampWidth": 0,
+          "rampInclination": 0,
+          "numberSteps": 0,
+          "maxStepHeight": 0
+         },
+         "openingHours": []
+        }
+       ]
+      }
+     ],
+     "footPathInfoRedundant": true,
+     "infos": [],
+     "coords": [
+      [
+       49.001122,
+       8.462441
+      ],
+      [
+       49.001123,
+       8.462444
+      ],
+      [
+       49.001135,
+       8.46248
+      ],
+      [
+       49.001159,
+       8.462543
+      ],
+      [
+       49.000876,
+       8.462804
+      ],
+      [
+       49.000823,
+       8.463028
+      ],
+      [
+       49.00077,
+       8.463001
+      ],
+      [
+       49.000711,
+       8.46328
+      ],
+      [
+       49.000616,
+       8.463271
+      ],
+      [
+       49.000646,
+       8.463127
+      ],
+      [
+       49.000628,
+       8.463118
+      ],
+      [
+       49.000605,
+       8.4631
+      ],
+      [
+       49.000587,
+       8.463091
+      ],
+      [
+       49.000569,
+       8.463091
+      ],
+      [
+       49.000563,
+       8.463127
+      ],
+      [
+       49.000552,
+       8.463163
+      ],
+      [
+       49.000522,
+       8.463145
+      ]
+     ],
+     "pathDescriptions": [
+      {
+       "turnDirection": "UNKNOWN",
+       "manoeuvre": "ORIGIN",
+       "name": "Durlach Bahnhof",
+       "coord": [
+        49.001123,
+        8.462444
+       ],
+       "duration": 0,
+       "cumDuration": 0,
+       "distance": 0,
+       "cumDistance": 0,
+       "fromCoordsIndex": 0,
+       "toCoordsIndex": 1
+      },
+      {
+       "turnDirection": "STRAIGHT",
+       "manoeuvre": "KEEP",
+       "name": "Durlach Bahnhof",
+       "coord": [
+        49.001123,
+        8.462444
+       ],
+       "skyDirection": 63,
+       "duration": 6,
+       "cumDuration": 6,
+       "distance": 10,
+       "cumDistance": 10,
+       "fromCoordsIndex": 1,
+       "toCoordsIndex": 3,
+       "properties": {
+        "OUTDOOR_TYPE": "HIKING_TRAIL",
+        "TRACK_ILLUMINATED": "true"
+       }
+      },
+      {
+       "turnDirection": "RIGHT",
+       "manoeuvre": "TURN",
+       "name": "Fußweg",
+       "coord": [
+        49.001159,
+        8.462543
+       ],
+       "skyDirection": 149,
+       "duration": 54,
+       "cumDuration": 61,
+       "distance": 60,
+       "cumDistance": 70,
+       "fromCoordsIndex": 3,
+       "toCoordsIndex": 6,
+       "properties": {
+        "TRACK_ILLUMINATED": "true"
+       }
+      },
+      {
+       "turnDirection": "LEFT",
+       "manoeuvre": "TURN",
+       "name": "Außenrampe",
+       "coord": [
+        49.00077,
+        8.463001
+       ],
+       "skyDirection": 107,
+       "duration": 28,
+       "cumDuration": 89,
+       "distance": 30,
+       "cumDistance": 100,
+       "fromCoordsIndex": 6,
+       "toCoordsIndex": 8,
+       "properties": {
+        "OUTDOOR_TYPE": "OUTDOOR_RAMP",
+        "TRACK_ILLUMINATED": "true"
+       }
+      },
+      {
+       "turnDirection": "RIGHT",
+       "manoeuvre": "TURN",
+       "name": "Fußweg",
+       "coord": [
+        49.000616,
+        8.463271
+       ],
+       "skyDirection": 287,
+       "duration": 9,
+       "cumDuration": 99,
+       "distance": 10,
+       "cumDistance": 110,
+       "fromCoordsIndex": 8,
+       "toCoordsIndex": 9,
+       "properties": {
+        "TRACK_ILLUMINATED": "true"
+       }
+      },
+      {
+       "turnDirection": "LEFT",
+       "manoeuvre": "TURN",
+       "name": "Fußgängerampel",
+       "coord": [
+        49.000646,
+        8.463127
+       ],
+       "skyDirection": 197,
+       "duration": 48,
+       "cumDuration": 147,
+       "distance": 10,
+       "cumDistance": 120,
+       "fromCoordsIndex": 9,
+       "toCoordsIndex": 13,
+       "properties": {
+        "OUTDOOR_TYPE": "TRAFFICLIGHT",
+        "TRACK_ILLUMINATED": "true"
+       }
+      },
+      {
+       "turnDirection": "SLIGHT_LEFT",
+       "manoeuvre": "TURN",
+       "name": "",
+       "coord": [
+        49.000569,
+        8.463091
+       ],
+       "skyDirection": 134,
+       "duration": 5,
+       "cumDuration": 152,
+       "distance": 10,
+       "cumDistance": 130,
+       "fromCoordsIndex": 13,
+       "toCoordsIndex": 15,
+       "properties": {
+        "OUTDOOR_TYPE": "HIKING_TRAIL",
+        "TRACK_ILLUMINATED": "true"
+       }
+      },
+      {
+       "turnDirection": "UNKNOWN",
+       "manoeuvre": "ENTER",
+       "name": "Einstieg Straßenbahn 1 / : Stufe 0 cmSpaltbreite 133 cm",
+       "coord": [
+        49.000522,
+        8.463145
+       ],
+       "duration": 0,
+       "cumDuration": 153,
+       "distance": 0,
+       "cumDistance": 130,
+       "fromCoordsIndex": 15,
+       "toCoordsIndex": 16
+      }
+     ]
+    },
+    {
+     "duration": 612,
+     "origin": {
+      "isGlobalId": true,
+      "id": "de:08212:11:1:1",
+      "name": "Durlach Auer Str./Dr. Schwabe",
+      "disassembledName": "1",
+      "type": "platform",
+      "pointType": "TRACK",
+      "coord": [
+       49.000528,
+       8.463154
+      ],
+      "niveau": 0,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:08212:11",
+       "name": "Durlach Auer Str./Dr. Schwabe",
+       "disassembledName": "Auer Straße/Dr.Willmar Schwabe",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:8212000:6",
+        "name": "Durlach",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "7000011"
+       },
+       "coord": [
+        49.000446,
+        8.463468
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       3,
+       4
+      ],
+      "departureTimeBaseTimetable": "2026-12-16T06:14:18Z",
+      "departureTimePlanned": "2026-12-16T06:14:18Z",
+      "departureTimeEstimated": "2026-12-16T06:14:18Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B2179EC6_1ORIG_DurlachBahnhof-KAMarktplatzKaiserstrU.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "AREA_NIVEAU_GIS": "0.00",
+       "stoppingPointPlanned": "1",
+       "areaGid": "de:08212:11:1",
+       "area": "1",
+       "platform": "1",
+       "platformName": "1",
+       "plannedPlatformName": "1",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "height": 340,
+          "equipment": 0,
+          "maxWeight": 0,
+          "distanceTrack": 0,
+          "lengthAvail": 0,
+          "widthAvail": 0,
+          "attributes": 0
+         }
+        }
+       ]
+      }
+     },
+     "destination": {
+      "isGlobalId": true,
+      "id": "de:08212:1003:1:1",
+      "name": "KA Marktplatz (Kaiserstraße U)",
+      "disassembledName": "1(U)",
+      "type": "platform",
+      "pointType": "TRACK",
+      "coord": [
+       49.009709,
+       8.401673
+      ],
+      "niveau": -2,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:08212:1003",
+       "name": "KA Marktplatz (Kaiserstraße U)",
+       "disassembledName": "Marktplatz (Kaiserstraße U)",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:8212000:15",
+        "name": "Karlsruhe",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "7001003"
+       },
+       "coord": [
+        49.009656,
+        8.402383
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       1,
+       4
+      ],
+      "arrivalTimeBaseTimetable": "2026-12-16T06:24:30Z",
+      "arrivalTimePlanned": "2026-12-16T06:24:30Z",
+      "arrivalTimeEstimated": "2026-12-16T06:24:30Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B2179EC7_1DEST_KAMarktplatzKaiserstrU.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "-2",
+       "AREA_NIVEAU_GIS": "-2.00",
+       "stoppingPointPlanned": "1(U)",
+       "areaGid": "de:08212:1003:1",
+       "area": "1",
+       "platform": "1(U)",
+       "platformName": "1(U)",
+       "plannedPlatformName": "1(U)",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "height": 90,
+          "equipment": 0,
+          "maxWeight": 0,
+          "distanceTrack": 0,
+          "lengthAvail": 0,
+          "widthAvail": 0,
+          "attributes": 0
+         }
+        }
+       ]
+      }
+     },
+     "transportation": {
+      "id": "kvv:21001:E:H:j27",
+      "name": "Straßenbahn 1",
+      "disassembledName": "1",
+      "number": "1",
+      "description": "Durlach - Neureut-Heide",
+      "product": {
+       "id": 0,
+       "class": 4,
+       "name": "Straßenbahn",
+       "iconId": 4
+      },
+      "operator": {
+       "code": "VBK",
+       "id": "02",
+       "name": "Verkehrsbetriebe Karlsruhe GmbH"
+      },
+      "destination": {
+       "id": "7000013",
+       "name": "Heide",
+       "type": "stop"
+      },
+      "properties": {
+       "tripCode": 791,
+       "timetablePeriod": "Gültig vom 13.12.26 bis 11.12.27 (W)",
+       "lineDisplay": "LINE",
+       "globalId": "de:kvv:00001_:",
+       "OperatorURL": "https://www.vbk.info",
+       "attributes": [
+        "PLAN_LOWFLOORVEHICLE",
+        "PLAN_WHEELCHAIRACCESS"
+       ]
+      }
+     },
+     "hints": [
+      {
+       "content": "Niederflurwagen",
+       "providerCode": "01",
+       "type": "VehicleType",
+       "properties": {
+        "subnet": "kvv"
+       }
+      }
+     ],
+     "stopSequence": [
+      {
+       "isGlobalId": true,
+       "id": "de:08212:11:1:1",
+       "name": "Durlach Auer Str./Dr. Schwabe",
+       "disassembledName": "1",
+       "type": "platform",
+       "pointType": "TRACK",
+       "coord": [
+        49.000528,
+        8.463154
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:08212:11",
+        "name": "Durlach Auer Str./Dr. Schwabe",
+        "disassembledName": "Auer Straße/Dr.Willmar Schwabe",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:8212000:6",
+         "name": "Durlach",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "7000011"
+        },
+        "coord": [
+         49.000446,
+         8.463468
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        3,
+        4
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "AREA_NIVEAU_GIS": "0.00",
+        "stoppingPointPlanned": "1",
+        "areaGid": "de:08212:11:1",
+        "area": "1",
+        "platform": "1",
+        "platformName": "1",
+        "plannedPlatformName": "1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 340,
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0
+          }
+         }
+        ]
+       },
+       "departureTimePlanned": "2026-12-16T06:14:18Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08212:10:1:1",
+       "name": "Durlach Untermühlstraße",
+       "disassembledName": "1",
+       "type": "platform",
+       "pointType": "TRACK",
+       "coord": [
+        49.002072,
+        8.45497
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:08212:10",
+        "name": "Durlach Untermühlstraße",
+        "disassembledName": "Untermühlstraße",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:8212000:6",
+         "name": "Durlach",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "7000010"
+        },
+        "coord": [
+         49.00199,
+         8.455429
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        1,
+        3,
+        4
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "AREA_NIVEAU_GIS": "0.00",
+        "stoppingPointPlanned": "1",
+        "areaGid": "de:08212:10:1",
+        "area": "1",
+        "platform": "1",
+        "platformName": "1",
+        "plannedPlatformName": "1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 340,
+           "equipment": 0,
+           "maxWeight": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T06:15:24Z",
+       "departureTimePlanned": "2026-12-16T06:15:48Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08212:9:1:1",
+       "name": "Karlsruhe Weinweg",
+       "disassembledName": "1",
+       "type": "platform",
+       "pointType": "TRACK",
+       "coord": [
+        49.0045,
+        8.441118
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:08212:9",
+        "name": "Karlsruhe Weinweg",
+        "disassembledName": "Weinweg",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:8212000:15",
+         "name": "Karlsruhe",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "7000009"
+        },
+        "coord": [
+         49.004412,
+         8.441487
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        1,
+        3,
+        4
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "AREA_NIVEAU_GIS": "0.00",
+        "stoppingPointPlanned": "1",
+        "areaGid": "de:08212:9:1",
+        "area": "1",
+        "platform": "1",
+        "platformName": "1",
+        "plannedPlatformName": "1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 90,
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T06:17:06Z",
+       "departureTimePlanned": "2026-12-16T06:17:30Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08212:7:1:1",
+       "name": "KA Tullastraße/Alter Schlachthof",
+       "disassembledName": "1a",
+       "type": "platform",
+       "pointType": "TRACK",
+       "coord": [
+        49.006292,
+        8.43165
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:08212:7",
+        "name": "KA Tullastraße/Alter Schlachthof",
+        "disassembledName": "Tullastraße/Alter Schlachthof",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:8212000:15",
+         "name": "Karlsruhe",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "7000007"
+        },
+        "coord": [
+         49.00625,
+         8.431785
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        1,
+        3,
+        4,
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "AREA_NIVEAU_GIS": "0.00",
+        "stoppingPointPlanned": "1a",
+        "areaGid": "de:08212:7:1",
+        "area": "1",
+        "platform": "1a",
+        "platformName": "1a",
+        "plannedPlatformName": "1a",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 340,
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T06:18:36Z",
+       "departureTimePlanned": "2026-12-16T06:19:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08212:6:1:1",
+       "name": "Karlsruhe Gottesauer Platz/BGV",
+       "disassembledName": "1",
+       "type": "platform",
+       "pointType": "TRACK",
+       "coord": [
+        49.007576,
+        8.424553
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:08212:6",
+        "name": "Karlsruhe Gottesauer Platz/BGV",
+        "disassembledName": "Gottesauer Platz/BGV",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:8212000:15",
+         "name": "Karlsruhe",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "7000006"
+        },
+        "coord": [
+         49.007488,
+         8.424895
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        1,
+        4
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "AREA_NIVEAU_GIS": "0.00",
+        "stoppingPointPlanned": "1",
+        "areaGid": "de:08212:6:1",
+        "area": "1",
+        "platform": "1",
+        "platformName": "1",
+        "plannedPlatformName": "1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 340,
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T06:20:12Z",
+       "departureTimePlanned": "2026-12-16T06:20:36Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08212:1001:1:1",
+       "name": "KA Durlacher Tor/KIT-Campus Süd (U)",
+       "disassembledName": "1(U)",
+       "type": "platform",
+       "pointType": "TRACK",
+       "coord": [
+        49.009002,
+        8.416693
+       ],
+       "niveau": -2,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:08212:1001",
+        "name": "KA Durlacher Tor/KIT-Campus Süd (U)",
+        "disassembledName": "Durlacher Tor/KIT-Campus Süd (U)",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:8212000:15",
+         "name": "Karlsruhe",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "7001001"
+        },
+        "coord": [
+         49.008931,
+         8.417106
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        1,
+        4
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "-2",
+        "AREA_NIVEAU_GIS": "-2.00",
+        "stoppingPointPlanned": "1(U)",
+        "areaGid": "de:08212:1001:1",
+        "area": "1",
+        "platform": "1(U)",
+        "platformName": "1(U)",
+        "plannedPlatformName": "1(U)",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 90,
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T06:21:48Z",
+       "departureTimePlanned": "2026-12-16T06:22:12Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08212:1002:1:1",
+       "name": "Karlsruhe Kronenplatz (U)",
+       "disassembledName": "1(U)",
+       "type": "platform",
+       "pointType": "TRACK",
+       "coord": [
+        49.009356,
+        8.409983
+       ],
+       "niveau": -2,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:08212:1002",
+        "name": "Karlsruhe Kronenplatz (U)",
+        "disassembledName": "Kronenplatz (U)",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:8212000:15",
+         "name": "Karlsruhe",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "7001002"
+        },
+        "coord": [
+         49.009309,
+         8.410306
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        1,
+        4
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "-2",
+        "AREA_NIVEAU_GIS": "-2.00",
+        "stoppingPointPlanned": "1(U)",
+        "areaGid": "de:08212:1002:1",
+        "area": "1",
+        "platform": "1(U)",
+        "platformName": "1(U)",
+        "plannedPlatformName": "1(U)",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 90,
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T06:23:06Z",
+       "departureTimePlanned": "2026-12-16T06:23:30Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08212:1003:1:1",
+       "name": "KA Marktplatz (Kaiserstraße U)",
+       "disassembledName": "1(U)",
+       "type": "platform",
+       "pointType": "TRACK",
+       "coord": [
+        49.009709,
+        8.401673
+       ],
+       "niveau": -2,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:08212:1003",
+        "name": "KA Marktplatz (Kaiserstraße U)",
+        "disassembledName": "Marktplatz (Kaiserstraße U)",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:8212000:15",
+         "name": "Karlsruhe",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "7001003"
+        },
+        "coord": [
+         49.009656,
+         8.402383
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        1,
+        4
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "-2",
+        "AREA_NIVEAU_GIS": "-2.00",
+        "stoppingPointPlanned": "1(U)",
+        "areaGid": "de:08212:1003:1",
+        "area": "1",
+        "platform": "1(U)",
+        "platformName": "1(U)",
+        "plannedPlatformName": "1(U)",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 90,
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T06:24:30Z"
+      }
+     ],
+     "infos": [],
+     "coords": [
+      [
+       49.000524,
+       8.463149
+      ],
+      [
+       49.00056,
+       8.462969
+      ],
+      [
+       49.000661,
+       8.46251
+      ],
+      [
+       49.001027,
+       8.460801
+      ],
+      [
+       49.001249,
+       8.459733
+      ],
+      [
+       49.001353,
+       8.459254
+      ],
+      [
+       49.00136,
+       8.459207
+      ],
+      [
+       49.001415,
+       8.458946
+      ],
+      [
+       49.001443,
+       8.458798
+      ],
+      [
+       49.001493,
+       8.45853
+      ],
+      [
+       49.001598,
+       8.45791
+      ],
+      [
+       49.001652,
+       8.457554
+      ],
+      [
+       49.001722,
+       8.457119
+      ],
+      [
+       49.001819,
+       8.456529
+      ],
+      [
+       49.001901,
+       8.456022
+      ],
+      [
+       49.002076,
+       8.454973
+      ],
+      [
+       49.002224,
+       8.454098
+      ],
+      [
+       49.002422,
+       8.4529
+      ],
+      [
+       49.002596,
+       8.451879
+      ],
+      [
+       49.002916,
+       8.449968
+      ],
+      [
+       49.00331,
+       8.4476
+      ],
+      [
+       49.003581,
+       8.445945
+      ],
+      [
+       49.003663,
+       8.445479
+      ],
+      [
+       49.003764,
+       8.44494
+      ],
+      [
+       49.00386,
+       8.444436
+      ],
+      [
+       49.004081,
+       8.443287
+      ],
+      [
+       49.004211,
+       8.442622
+      ],
+      [
+       49.004303,
+       8.442166
+      ],
+      [
+       49.004496,
+       8.441111
+      ],
+      [
+       49.004597,
+       8.440564
+      ],
+      [
+       49.005111,
+       8.437849
+      ],
+      [
+       49.005779,
+       8.434301
+      ],
+      [
+       49.005848,
+       8.433949
+      ],
+      [
+       49.005877,
+       8.433811
+      ],
+      [
+       49.005896,
+       8.433705
+      ],
+      [
+       49.00604,
+       8.432979
+      ],
+      [
+       49.006104,
+       8.432629
+      ],
+      [
+       49.00613,
+       8.432495
+      ],
+      [
+       49.006291,
+       8.431639
+      ],
+      [
+       49.006339,
+       8.43137
+      ],
+      [
+       49.006442,
+       8.430825
+      ],
+      [
+       49.006471,
+       8.430658
+      ],
+      [
+       49.007055,
+       8.427533
+      ],
+      [
+       49.007151,
+       8.426998
+      ],
+      [
+       49.007273,
+       8.426108
+      ],
+      [
+       49.007348,
+       8.425707
+      ],
+      [
+       49.007569,
+       8.424543
+      ],
+      [
+       49.007596,
+       8.424397
+      ],
+      [
+       49.007732,
+       8.423776
+      ],
+      [
+       49.007746,
+       8.423717
+      ],
+      [
+       49.007885,
+       8.423018
+      ],
+      [
+       49.008363,
+       8.420524
+      ],
+      [
+       49.008681,
+       8.418825
+      ],
+      [
+       49.008745,
+       8.418492
+      ],
+      [
+       49.008785,
+       8.418265
+      ],
+      [
+       49.008846,
+       8.417852
+      ],
+      [
+       49.008998,
+       8.416687
+      ],
+      [
+       49.009016,
+       8.416553
+      ],
+      [
+       49.009032,
+       8.416405
+      ],
+      [
+       49.009087,
+       8.415829
+      ],
+      [
+       49.00931,
+       8.411276
+      ],
+      [
+       49.009351,
+       8.409989
+      ],
+      [
+       49.009363,
+       8.409617
+      ],
+      [
+       49.009582,
+       8.404365
+      ],
+      [
+       49.009612,
+       8.403734
+      ],
+      [
+       49.009628,
+       8.403324
+      ],
+      [
+       49.009664,
+       8.402613
+      ],
+      [
+       49.009707,
+       8.401674
+      ]
+     ],
+     "properties": {
+      "vehicleAccess": [
+       {
+        "height": 340,
+        "halfWidth": 1325,
+        "doorWidth": 0,
+        "attributes": 1073741824,
+        "areaToStay": 0,
+        "areaToMove": 0
+       }
+      ],
+      "PlanLowFloorVehicle": "1",
+      "PlanWheelChairAccess": "1"
+     }
+    }
+   ],
+   "fare": {
+    "tickets": [
+     {
+      "id": "9996",
+      "name": "Deutschland-Semesterticket",
+      "comment": "(bundesweites ÖPNV-Ticket)",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "",
+      "priceLevelUnit": "",
+      "priceBrutto": 0.0,
+      "priceNetto": 0.0,
+      "taxPercent": 7.0,
+      "fromLeg": 1,
+      "toLeg": 1,
+      "net": "vrn",
+      "person": "ADULT",
+      "travellerClass": "SECOND",
+      "timeValidity": "MONTH",
+      "validMinutes": -1,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "YES",
+      "validForOneJourneyOnly": "NO",
+      "validForOneOperatorOnly": "UNKNOWN",
+      "isSupplement": "UNKNOWN",
+      "numberOfChanges": 0,
+      "nameValidityArea": "deutschlandweit",
+      "relationKeys": [
+       {
+        "id": "1",
+        "code": "1",
+        "name": "deutschlandweit"
+       }
+      ],
+      "validFrom": "2026-11-30T23:00:00Z",
+      "validTo": "2027-01-01T02:00:00Z",
+      "properties": {
+       "riderCategoryName": "Adult",
+       "priceTotalFare": "0.00",
+       "productID": "9996",
+       "validity_start_date": "20261201",
+       "validity_start_time": "0000",
+       "validity_end_date": "20270101",
+       "validity_end_time": "0300",
+       "tariffProductDefault": [],
+       "tariffProductOption": [],
+       "validityPeriodType": "CALENDARMONTH",
+       "validityDayType": "ANY",
+       "expiryRules": [
+        {
+         "expiryDayType": "ANY",
+         "expiryTimeAfterMidnight": "03:00:00"
+        }
+       ]
+      }
+     },
+     {
+      "id": "9999",
+      "name": "Deutschlandticket",
+      "comment": "Deutschlandweit Gültig",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "",
+      "priceLevelUnit": "",
+      "priceBrutto": 63.0,
+      "priceNetto": 58.88,
+      "taxPercent": 7.0,
+      "fromLeg": 1,
+      "toLeg": 1,
+      "net": "vrn",
+      "person": "ADULT",
+      "travellerClass": "SECOND",
+      "timeValidity": "MONTH",
+      "validMinutes": -1,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "YES",
+      "validForOneJourneyOnly": "NO",
+      "validForOneOperatorOnly": "UNKNOWN",
+      "isSupplement": "UNKNOWN",
+      "numberOfChanges": 0,
+      "nameValidityArea": "deutschlandweit",
+      "relationKeys": [
+       {
+        "id": "1",
+        "code": "1",
+        "name": "deutschlandweit"
+       }
+      ],
+      "validFrom": "2026-11-30T23:00:00Z",
+      "validTo": "2027-01-01T02:00:00Z",
+      "properties": {
+       "riderCategoryName": "Adult",
+       "priceTotalFare": "63.00",
+       "productID": "9999",
+       "validity_start_date": "20261201",
+       "validity_start_time": "0000",
+       "validity_end_date": "20270101",
+       "validity_end_time": "0300",
+       "tariffProductDefault": [],
+       "tariffProductOption": [],
+       "validityPeriodType": "CALENDARMONTH",
+       "validityDayType": "ANY",
+       "expiryRules": [
+        {
+         "expiryDayType": "ANY",
+         "expiryTimeAfterMidnight": "03:00:00"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "daysOfService": {
+    "rvb": "00000000000000003873E0001F3E7CD803E7CF9F61E7CF9F3E7CF9F34B9E3E5C000007CF"
+   }
+  },
   {
    "rating": 0,
    "isAdditional": false,
@@ -42,14 +3320,14 @@
        1,
        13
       ],
-      "departureTimeBaseTimetable": "2026-12-03T06:16:00Z",
-      "departureTimePlanned": "2026-12-03T06:16:00Z",
-      "departureTimeEstimated": "2026-12-03T06:16:00Z",
+      "departureTimeBaseTimetable": "2026-12-16T06:16:00Z",
+      "departureTimePlanned": "2026-12-16T06:16:00Z",
+      "departureTimeEstimated": "2026-12-16T06:16:00Z",
       "properties": {
        "downloads": [
         {
          "type": "RM",
-         "url": "FILELOAD?Filename=b_w_6B108FE19_0ORIG_Karlsruhe-Durlach.pdf"
+         "url": "FILELOAD?Filename=b_w_6B2179EC9_0ORIG_Karlsruhe-Durlach.pdf"
         }
        ],
        "AREA_NIVEAU_DIVA": "0",
@@ -96,14 +3374,14 @@
        1,
        4
       ],
-      "arrivalTimeBaseTimetable": "2026-12-03T06:26:00Z",
-      "arrivalTimePlanned": "2026-12-03T06:26:00Z",
-      "arrivalTimeEstimated": "2026-12-03T06:26:00Z",
+      "arrivalTimeBaseTimetable": "2026-12-16T06:26:00Z",
+      "arrivalTimePlanned": "2026-12-16T06:26:00Z",
+      "arrivalTimeEstimated": "2026-12-16T06:26:00Z",
       "properties": {
        "downloads": [
         {
          "type": "RM",
-         "url": "FILELOAD?Filename=b_w_6B108FE110_0DEST_KAMarktplatzKaiserstrU.pdf"
+         "url": "FILELOAD?Filename=b_w_6B2179EC10_0DEST_KAMarktplatzKaiserstrU.pdf"
         }
        ],
        "AREA_NIVEAU_DIVA": "0",
@@ -116,7 +3394,7 @@
       }
      },
      "transportation": {
-      "id": "ddb:920S5:D:H:j26",
+      "id": "ddb:920S5:D:H:j27",
       "name": "S-Bahn S5",
       "number": "S5",
       "product": {
@@ -139,8 +3417,8 @@
        "trainName": "S-Bahn",
        "trainType": "S",
        "trainNumber": "84708",
-       "tripCode": 83,
-       "timetablePeriod": "Jahresfahrplan 2026",
+       "tripCode": 99,
+       "timetablePeriod": "Jahresfahrplan 2027",
        "lineDisplay": "LINE",
        "attributes": [
         "PLAN_LOWFLOORVEHICLE",
@@ -197,7 +3475,7 @@
         "plannedPlatformName": "12",
         "zone": "vrn:"
        },
-       "departureTimePlanned": "2026-12-03T06:16:00Z"
+       "departureTimePlanned": "2026-12-16T06:16:00Z"
       },
       {
        "isGlobalId": true,
@@ -229,8 +3507,8 @@
         "platformName": "1.",
         "plannedPlatformName": "1."
        },
-       "arrivalTimePlanned": "2026-12-03T06:17:00Z",
-       "departureTimePlanned": "2026-12-03T06:17:00Z"
+       "arrivalTimePlanned": "2026-12-16T06:17:00Z",
+       "departureTimePlanned": "2026-12-16T06:17:00Z"
       },
       {
        "isGlobalId": true,
@@ -262,8 +3540,8 @@
         "platformName": "1.",
         "plannedPlatformName": "1."
        },
-       "arrivalTimePlanned": "2026-12-03T06:18:00Z",
-       "departureTimePlanned": "2026-12-03T06:19:00Z"
+       "arrivalTimePlanned": "2026-12-16T06:18:00Z",
+       "departureTimePlanned": "2026-12-16T06:19:00Z"
       },
       {
        "isGlobalId": true,
@@ -286,19 +3564,18 @@
         1,
         3,
         4,
-        5,
-        17
+        5
        ],
        "properties": {
         "stopId": "7000007",
         "AREA_NIVEAU_DIVA": "0",
-        "stoppingPointPlanned": "1B",
+        "stoppingPointPlanned": "1b",
         "area": "0",
-        "platformName": "1B",
-        "plannedPlatformName": "1B"
+        "platformName": "1b",
+        "plannedPlatformName": "1b"
        },
-       "arrivalTimePlanned": "2026-12-03T06:20:00Z",
-       "departureTimePlanned": "2026-12-03T06:21:00Z"
+       "arrivalTimePlanned": "2026-12-16T06:20:00Z",
+       "departureTimePlanned": "2026-12-16T06:21:00Z"
       },
       {
        "isGlobalId": true,
@@ -329,8 +3606,8 @@
         "platformName": "1.",
         "plannedPlatformName": "1."
        },
-       "arrivalTimePlanned": "2026-12-03T06:22:00Z",
-       "departureTimePlanned": "2026-12-03T06:22:00Z"
+       "arrivalTimePlanned": "2026-12-16T06:22:00Z",
+       "departureTimePlanned": "2026-12-16T06:22:00Z"
       },
       {
        "isGlobalId": true,
@@ -361,8 +3638,8 @@
         "platformName": "1U.",
         "plannedPlatformName": "1U."
        },
-       "arrivalTimePlanned": "2026-12-03T06:23:00Z",
-       "departureTimePlanned": "2026-12-03T06:24:00Z"
+       "arrivalTimePlanned": "2026-12-16T06:23:00Z",
+       "departureTimePlanned": "2026-12-16T06:24:00Z"
       },
       {
        "isGlobalId": true,
@@ -393,8 +3670,8 @@
         "platformName": "1U.",
         "plannedPlatformName": "1U."
        },
-       "arrivalTimePlanned": "2026-12-03T06:25:00Z",
-       "departureTimePlanned": "2026-12-03T06:25:00Z"
+       "arrivalTimePlanned": "2026-12-16T06:25:00Z",
+       "departureTimePlanned": "2026-12-16T06:25:00Z"
       },
       {
        "isGlobalId": true,
@@ -425,7 +3702,7 @@
         "platformName": "1U.",
         "plannedPlatformName": "1U."
        },
-       "arrivalTimePlanned": "2026-12-03T06:26:00Z"
+       "arrivalTimePlanned": "2026-12-16T06:26:00Z"
       }
      ],
      "infos": [],
@@ -739,8 +4016,8 @@
        8.426099
       ],
       [
-       49.007324,
-       8.425695
+       49.007328,
+       8.425675
       ],
       [
        49.007412,
@@ -755,20 +4032,16 @@
        8.423986
       ],
       [
-       49.007721,
-       8.4237
+       49.00772,
+       8.423706
       ],
       [
-       49.007787,
-       8.423357
+       49.007817,
+       8.423241
       ],
       [
-       49.007858,
-       8.423007
-      ],
-      [
-       49.007985,
-       8.422354
+       49.007862,
+       8.423008
       ],
       [
        49.008336,
@@ -787,8 +4060,8 @@
        8.418058
       ],
       [
-       49.008878,
-       8.417355
+       49.008879,
+       8.417349
       ],
       [
        49.008785,
@@ -807,20 +4080,12 @@
        8.420491
       ],
       [
-       49.007985,
-       8.422354
+       49.007862,
+       8.423008
       ],
       [
-       49.007858,
-       8.423007
-      ],
-      [
-       49.007787,
-       8.423357
-      ],
-      [
-       49.007721,
-       8.4237
+       49.007809,
+       8.423284
       ],
       [
        49.007707,
@@ -847,8 +4112,12 @@
        8.423105
       ],
       [
-       49.007863,
-       8.422756
+       49.007861,
+       8.422767
+      ],
+      [
+       49.007948,
+       8.422318
       ],
       [
        49.008312,
@@ -1011,6 +4280,14 @@
        8.417496
       ],
       [
+       49.008957,
+       8.417637
+      ],
+      [
+       49.008934000000004,
+       8.417769
+      ],
+      [
        49.008907,
        8.417908
       ],
@@ -1055,8 +4332,12 @@
        8.423717
       ],
       [
-       49.007885,
-       8.423018
+       49.007821,
+       8.423368
+      ],
+      [
+       49.007889,
+       8.42302
       ],
       [
        49.008363,
@@ -1131,8 +4412,122 @@
      }
     }
    ],
+   "fare": {
+    "tickets": [
+     {
+      "id": "9996",
+      "name": "Deutschland-Semesterticket",
+      "comment": "(bundesweites ÖPNV-Ticket)",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "",
+      "priceLevelUnit": "",
+      "priceBrutto": 0.0,
+      "priceNetto": 0.0,
+      "taxPercent": 7.0,
+      "fromLeg": 0,
+      "toLeg": 0,
+      "net": "vrn",
+      "person": "ADULT",
+      "travellerClass": "SECOND",
+      "timeValidity": "MONTH",
+      "validMinutes": -1,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "YES",
+      "validForOneJourneyOnly": "NO",
+      "validForOneOperatorOnly": "UNKNOWN",
+      "isSupplement": "UNKNOWN",
+      "numberOfChanges": 0,
+      "nameValidityArea": "deutschlandweit",
+      "relationKeys": [
+       {
+        "id": "1",
+        "code": "1",
+        "name": "deutschlandweit"
+       }
+      ],
+      "validFrom": "2026-11-30T23:00:00Z",
+      "validTo": "2027-01-01T02:00:00Z",
+      "properties": {
+       "riderCategoryName": "Adult",
+       "priceTotalFare": "0.00",
+       "productID": "9996",
+       "validity_start_date": "20261201",
+       "validity_start_time": "0000",
+       "validity_end_date": "20270101",
+       "validity_end_time": "0300",
+       "tariffProductDefault": [],
+       "tariffProductOption": [],
+       "validityPeriodType": "CALENDARMONTH",
+       "validityDayType": "ANY",
+       "expiryRules": [
+        {
+         "expiryDayType": "ANY",
+         "expiryTimeAfterMidnight": "03:00:00"
+        }
+       ]
+      }
+     },
+     {
+      "id": "9999",
+      "name": "Deutschlandticket",
+      "comment": "Deutschlandweit Gültig",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "",
+      "priceLevelUnit": "",
+      "priceBrutto": 63.0,
+      "priceNetto": 58.88,
+      "taxPercent": 7.0,
+      "fromLeg": 0,
+      "toLeg": 0,
+      "net": "vrn",
+      "person": "ADULT",
+      "travellerClass": "SECOND",
+      "timeValidity": "MONTH",
+      "validMinutes": -1,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "YES",
+      "validForOneJourneyOnly": "NO",
+      "validForOneOperatorOnly": "UNKNOWN",
+      "isSupplement": "UNKNOWN",
+      "numberOfChanges": 0,
+      "nameValidityArea": "deutschlandweit",
+      "relationKeys": [
+       {
+        "id": "1",
+        "code": "1",
+        "name": "deutschlandweit"
+       }
+      ],
+      "validFrom": "2026-11-30T23:00:00Z",
+      "validTo": "2027-01-01T02:00:00Z",
+      "properties": {
+       "riderCategoryName": "Adult",
+       "priceTotalFare": "63.00",
+       "productID": "9999",
+       "validity_start_date": "20261201",
+       "validity_start_time": "0000",
+       "validity_end_date": "20270101",
+       "validity_end_time": "0300",
+       "tariffProductDefault": [],
+       "tariffProductOption": [],
+       "validityPeriodType": "CALENDARMONTH",
+       "validityDayType": "ANY",
+       "expiryRules": [
+        {
+         "expiryDayType": "ANY",
+         "expiryTimeAfterMidnight": "03:00:00"
+        }
+       ]
+      }
+     }
+    ]
+   },
    "daysOfService": {
-    "rvb": "0000000039E00000007CF9F327CF9F3E000007CF000000000000000000000000000000000000000000000000"
+    "rvb": "00000000000000003873E0001F3E7CD803E7CF9F0007CF9F000000000000000000000000"
    }
   },
   {
@@ -1177,14 +4572,14 @@
        1,
        13
       ],
-      "departureTimeBaseTimetable": "2026-12-03T06:17:00Z",
-      "departureTimePlanned": "2026-12-03T06:17:00Z",
-      "departureTimeEstimated": "2026-12-03T06:17:00Z",
+      "departureTimeBaseTimetable": "2026-12-16T06:17:00Z",
+      "departureTimePlanned": "2026-12-16T06:17:00Z",
+      "departureTimeEstimated": "2026-12-16T06:17:00Z",
       "properties": {
        "downloads": [
         {
          "type": "RM",
-         "url": "FILELOAD?Filename=b_w_6B108FE112_0ORIG_Karlsruhe-Durlach.pdf"
+         "url": "FILELOAD?Filename=b_w_6B2179EC12_0ORIG_Karlsruhe-Durlach.pdf"
         }
        ],
        "AREA_NIVEAU_DIVA": "0",
@@ -1231,14 +4626,14 @@
        1,
        4
       ],
-      "arrivalTimeBaseTimetable": "2026-12-03T06:28:00Z",
-      "arrivalTimePlanned": "2026-12-03T06:28:00Z",
-      "arrivalTimeEstimated": "2026-12-03T06:28:00Z",
+      "arrivalTimeBaseTimetable": "2026-12-16T06:28:00Z",
+      "arrivalTimePlanned": "2026-12-16T06:28:00Z",
+      "arrivalTimeEstimated": "2026-12-16T06:28:00Z",
       "properties": {
        "downloads": [
         {
          "type": "RM",
-         "url": "FILELOAD?Filename=b_w_6B108FE113_0DEST_KAMarktplatzPyramideU.pdf"
+         "url": "FILELOAD?Filename=b_w_6B2179EC13_0DEST_KAMarktplatzPyramideU.pdf"
         }
        ],
        "AREA_NIVEAU_DIVA": "0",
@@ -1251,7 +4646,7 @@
       }
      },
      "transportation": {
-      "id": "ddb:920S5:D:H:j26",
+      "id": "ddb:920S5:D:H:j27",
       "name": "S-Bahn S5",
       "number": "S5",
       "product": {
@@ -1271,16 +4666,12 @@
        "type": "stop"
       },
       "properties": {
-       "trainName": "S-Bahn",
-       "trainType": "S",
+       "trainName": "Eilzug",
+       "trainType": "e",
        "trainNumber": "85040",
-       "tripCode": 679,
-       "timetablePeriod": "Jahresfahrplan 2026",
-       "lineDisplay": "LINE",
-       "attributes": [
-        "PLAN_LOWFLOORVEHICLE",
-        "PLAN_WHEELCHAIRACCESS"
-       ]
+       "tripCode": 1,
+       "timetablePeriod": "Jahresfahrplan 2027",
+       "lineDisplay": "LINE"
       }
      },
      "hints": [
@@ -1332,7 +4723,7 @@
         "plannedPlatformName": "12",
         "zone": "vrn:"
        },
-       "departureTimePlanned": "2026-12-03T06:17:00Z"
+       "departureTimePlanned": "2026-12-16T06:17:00Z"
       },
       {
        "isGlobalId": true,
@@ -1355,19 +4746,18 @@
         1,
         3,
         4,
-        5,
-        17
+        5
        ],
        "properties": {
         "stopId": "7000007",
         "AREA_NIVEAU_DIVA": "0",
-        "stoppingPointPlanned": "1B",
+        "stoppingPointPlanned": "1b",
         "area": "0",
-        "platformName": "1B",
-        "plannedPlatformName": "1B"
+        "platformName": "1b",
+        "plannedPlatformName": "1b"
        },
-       "arrivalTimePlanned": "2026-12-03T06:21:00Z",
-       "departureTimePlanned": "2026-12-03T06:22:00Z"
+       "arrivalTimePlanned": "2026-12-16T06:21:00Z",
+       "departureTimePlanned": "2026-12-16T06:22:00Z"
       },
       {
        "isGlobalId": true,
@@ -1398,8 +4788,8 @@
         "platformName": "1.",
         "plannedPlatformName": "1."
        },
-       "arrivalTimePlanned": "2026-12-03T06:23:00Z",
-       "departureTimePlanned": "2026-12-03T06:24:00Z"
+       "arrivalTimePlanned": "2026-12-16T06:23:00Z",
+       "departureTimePlanned": "2026-12-16T06:24:00Z"
       },
       {
        "isGlobalId": true,
@@ -1430,8 +4820,8 @@
         "platformName": "1U.",
         "plannedPlatformName": "1U."
        },
-       "arrivalTimePlanned": "2026-12-03T06:25:00Z",
-       "departureTimePlanned": "2026-12-03T06:25:00Z"
+       "arrivalTimePlanned": "2026-12-16T06:25:00Z",
+       "departureTimePlanned": "2026-12-16T06:25:00Z"
       },
       {
        "isGlobalId": true,
@@ -1462,8 +4852,8 @@
         "platformName": "1U.",
         "plannedPlatformName": "1U."
        },
-       "arrivalTimePlanned": "2026-12-03T06:26:00Z",
-       "departureTimePlanned": "2026-12-03T06:27:00Z"
+       "arrivalTimePlanned": "2026-12-16T06:26:00Z",
+       "departureTimePlanned": "2026-12-16T06:27:00Z"
       },
       {
        "isGlobalId": true,
@@ -1494,7 +4884,7 @@
         "platformName": "3U.",
         "plannedPlatformName": "3U."
        },
-       "arrivalTimePlanned": "2026-12-03T06:28:00Z"
+       "arrivalTimePlanned": "2026-12-16T06:28:00Z"
       }
      ],
      "infos": [],
@@ -1732,8 +5122,8 @@
        8.426099
       ],
       [
-       49.007324,
-       8.425695
+       49.007328,
+       8.425675
       ],
       [
        49.007412,
@@ -1748,20 +5138,16 @@
        8.423986
       ],
       [
-       49.007721,
-       8.4237
+       49.00772,
+       8.423706
       ],
       [
-       49.007787,
-       8.423357
+       49.007817,
+       8.423241
       ],
       [
-       49.007858,
-       8.423007
-      ],
-      [
-       49.007985,
-       8.422354
+       49.007862,
+       8.423008
       ],
       [
        49.008336,
@@ -1780,8 +5166,8 @@
        8.418058
       ],
       [
-       49.008878,
-       8.417355
+       49.008879,
+       8.417349
       ],
       [
        49.008785,
@@ -1800,20 +5186,12 @@
        8.420491
       ],
       [
-       49.007985,
-       8.422354
+       49.007862,
+       8.423008
       ],
       [
-       49.007858,
-       8.423007
-      ],
-      [
-       49.007787,
-       8.423357
-      ],
-      [
-       49.007721,
-       8.4237
+       49.007809,
+       8.423284
       ],
       [
        49.007707,
@@ -1840,8 +5218,12 @@
        8.423105
       ],
       [
-       49.007863,
-       8.422756
+       49.007861,
+       8.422767
+      ],
+      [
+       49.007948,
+       8.422318
       ],
       [
        49.008312,
@@ -2004,6 +5386,14 @@
        8.417496
       ],
       [
+       49.008957,
+       8.417637
+      ],
+      [
+       49.008934000000004,
+       8.417769
+      ],
+      [
        49.008907,
        8.417908
       ],
@@ -2048,8 +5438,2788 @@
        8.423717
       ],
       [
+       49.007821,
+       8.423368
+      ],
+      [
+       49.007889,
+       8.42302
+      ],
+      [
+       49.008363,
+       8.420524
+      ],
+      [
+       49.008681,
+       8.418825
+      ],
+      [
+       49.008745,
+       8.418492
+      ],
+      [
+       49.008785,
+       8.418265
+      ],
+      [
+       49.008846,
+       8.417852
+      ],
+      [
+       49.009016,
+       8.416553
+      ],
+      [
+       49.009032,
+       8.416405
+      ],
+      [
+       49.009087,
+       8.415829
+      ],
+      [
+       49.00931,
+       8.411276
+      ],
+      [
+       49.009363,
+       8.409617
+      ],
+      [
+       49.009582,
+       8.404365
+      ],
+      [
+       49.009575,
+       8.404256
+      ],
+      [
+       49.009565,
+       8.404122
+      ],
+      [
+       49.009537,
+       8.40399
+      ],
+      [
+       49.009492,
+       8.403875
+      ],
+      [
+       49.009427,
+       8.403788
+      ],
+      [
+       49.009353,
+       8.403749
+      ],
+      [
+       49.009291,
+       8.40376
+      ],
+      [
+       49.009183,
+       8.403765
+      ],
+      [
+       49.008742,
+       8.403765
+      ]
+     ],
+     "properties": {
+      "vehicleAccess": [
+       {
+        "height": 0,
+        "halfWidth": 0,
+        "doorWidth": 0,
+        "attributes": 536870912,
+        "areaToStay": 0,
+        "areaToMove": 0
+       }
+      ]
+     }
+    }
+   ],
+   "fare": {
+    "tickets": [
+     {
+      "id": "9996",
+      "name": "Deutschland-Semesterticket",
+      "comment": "(bundesweites ÖPNV-Ticket)",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "",
+      "priceLevelUnit": "",
+      "priceBrutto": 0.0,
+      "priceNetto": 0.0,
+      "taxPercent": 7.0,
+      "fromLeg": 0,
+      "toLeg": 0,
+      "net": "vrn",
+      "person": "ADULT",
+      "travellerClass": "SECOND",
+      "timeValidity": "MONTH",
+      "validMinutes": -1,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "YES",
+      "validForOneJourneyOnly": "NO",
+      "validForOneOperatorOnly": "UNKNOWN",
+      "isSupplement": "UNKNOWN",
+      "numberOfChanges": 0,
+      "nameValidityArea": "deutschlandweit",
+      "relationKeys": [
+       {
+        "id": "1",
+        "code": "1",
+        "name": "deutschlandweit"
+       }
+      ],
+      "validFrom": "2026-11-30T23:00:00Z",
+      "validTo": "2027-01-01T02:00:00Z",
+      "properties": {
+       "riderCategoryName": "Adult",
+       "priceTotalFare": "0.00",
+       "productID": "9996",
+       "validity_start_date": "20261201",
+       "validity_start_time": "0000",
+       "validity_end_date": "20270101",
+       "validity_end_time": "0300",
+       "tariffProductDefault": [],
+       "tariffProductOption": [],
+       "validityPeriodType": "CALENDARMONTH",
+       "validityDayType": "ANY",
+       "expiryRules": [
+        {
+         "expiryDayType": "ANY",
+         "expiryTimeAfterMidnight": "03:00:00"
+        }
+       ]
+      }
+     },
+     {
+      "id": "9999",
+      "name": "Deutschlandticket",
+      "comment": "Deutschlandweit Gültig",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "",
+      "priceLevelUnit": "",
+      "priceBrutto": 63.0,
+      "priceNetto": 58.88,
+      "taxPercent": 7.0,
+      "fromLeg": 0,
+      "toLeg": 0,
+      "net": "vrn",
+      "person": "ADULT",
+      "travellerClass": "SECOND",
+      "timeValidity": "MONTH",
+      "validMinutes": -1,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "YES",
+      "validForOneJourneyOnly": "NO",
+      "validForOneOperatorOnly": "UNKNOWN",
+      "isSupplement": "UNKNOWN",
+      "numberOfChanges": 0,
+      "nameValidityArea": "deutschlandweit",
+      "relationKeys": [
+       {
+        "id": "1",
+        "code": "1",
+        "name": "deutschlandweit"
+       }
+      ],
+      "validFrom": "2026-11-30T23:00:00Z",
+      "validTo": "2027-01-01T02:00:00Z",
+      "properties": {
+       "riderCategoryName": "Adult",
+       "priceTotalFare": "63.00",
+       "productID": "9999",
+       "validity_start_date": "20261201",
+       "validity_start_time": "0000",
+       "validity_end_date": "20270101",
+       "validity_end_time": "0300",
+       "tariffProductDefault": [],
+       "tariffProductOption": [],
+       "validityPeriodType": "CALENDARMONTH",
+       "validityDayType": "ANY",
+       "expiryRules": [
+        {
+         "expiryDayType": "ANY",
+         "expiryTimeAfterMidnight": "03:00:00"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "daysOfService": {
+    "rvb": "00000000000000003873E0001F3E7CD803E7CF9F0007CF9F000000000000000000000000"
+   }
+  },
+  {
+   "rating": 0,
+   "isAdditional": false,
+   "interchanges": 0,
+   "legs": [
+    {
+     "duration": 120,
+     "distance": 130,
+     "origin": {
+      "isGlobalId": true,
+      "id": "de:08212:802",
+      "name": "Durlach Bahnhof",
+      "disassembledName": "Bahnhof",
+      "type": "stop",
+      "coord": [
+       49.001848,
+       8.462624
+      ],
+      "niveau": 0,
+      "parent": {
+       "id": "placeID:8212000:6",
+       "name": "Durlach",
+       "type": "locality"
+      },
+      "productClasses": [
+       1,
+       4,
+       5,
+       6,
+       10,
+       17
+      ],
+      "departureTimeBaseTimetable": "2026-12-16T06:19:18Z",
+      "departureTimePlanned": "2026-12-16T06:19:18Z",
+      "departureTimeEstimated": "2026-12-16T06:19:18Z",
+      "properties": {
+       "stopId": "7000802",
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B2179EC1_0ORIG_DurlachBahnhof.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "AREA_NIVEAU_GIS": "0.00",
+       "areaGid": "de:08212:802:31",
+       "area": "31",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "equipment": 0,
+          "maxWeight": 0,
+          "distanceTrack": 0,
+          "lengthAvail": 0,
+          "widthAvail": 0,
+          "attributes": 0,
+          "stepFromStreet": 0
+         }
+        }
+       ]
+      }
+     },
+     "destination": {
+      "isGlobalId": true,
+      "id": "de:08212:11:1:1",
+      "name": "Durlach Auer Str./Dr. Schwabe",
+      "disassembledName": "1",
+      "type": "platform",
+      "pointType": "TRACK",
+      "coord": [
+       49.000528,
+       8.463154
+      ],
+      "niveau": 0,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:08212:11",
+       "name": "Durlach Auer Str./Dr. Schwabe",
+       "disassembledName": "Auer Straße/Dr.Willmar Schwabe",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:8212000:6",
+        "name": "Durlach",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "7000011"
+       },
+       "coord": [
+        49.000446,
+        8.463468
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       3,
+       4
+      ],
+      "arrivalTimeBaseTimetable": "2026-12-16T06:21:18Z",
+      "arrivalTimePlanned": "2026-12-16T06:21:18Z",
+      "arrivalTimeEstimated": "2026-12-16T06:21:18Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B2179EC2_1ORIG_DurlachBahnhof-KAMarktplatzPyramideU.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "AREA_NIVEAU_GIS": "0.00",
+       "stoppingPointPlanned": "1",
+       "areaGid": "de:08212:11:1",
+       "area": "1",
+       "platform": "1",
+       "platformName": "1",
+       "plannedPlatformName": "1",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "height": 340,
+          "equipment": 0,
+          "maxWeight": 0,
+          "distanceTrack": 0,
+          "lengthAvail": 0,
+          "widthAvail": 0,
+          "attributes": 0
+         }
+        }
+       ]
+      }
+     },
+     "transportation": {
+      "product": {
+       "class": 99,
+       "name": "footpath",
+       "iconId": 99
+      },
+      "properties": {
+       "tripCode": 0,
+       "lineDisplay": "LINE"
+      }
+     },
+     "stopSequence": [
+      {
+       "isGlobalId": true,
+       "id": "de:08212:802",
+       "name": "Durlach Bahnhof",
+       "disassembledName": "Bahnhof",
+       "type": "stop",
+       "coord": [
+        49.001848,
+        8.462624
+       ],
+       "niveau": 0,
+       "parent": {
+        "id": "placeID:8212000:6",
+        "name": "Durlach",
+        "type": "locality"
+       },
+       "productClasses": [
+        1,
+        4,
+        5,
+        6,
+        10,
+        17
+       ],
+       "properties": {
+        "stopId": "7000802",
+        "AREA_NIVEAU_DIVA": "0",
+        "AREA_NIVEAU_GIS": "0.00",
+        "areaGid": "de:08212:802:31",
+        "area": "31",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ]
+       },
+       "departureTimePlanned": "2026-12-16T06:19:18Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08212:11:1:1",
+       "name": "Durlach Auer Str./Dr. Schwabe",
+       "disassembledName": "Auer Straße/Dr.Willmar Schwabe",
+       "type": "platform",
+       "coord": [
+        49.000528,
+        8.463154
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:08212:11",
+        "name": "Durlach Auer Str./Dr. Schwabe",
+        "disassembledName": "Auer Straße/Dr.Willmar Schwabe",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:8212000:6",
+         "name": "Durlach",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "7000011"
+        },
+        "coord": [
+         49.000446,
+         8.463468
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        3,
+        4
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "AREA_NIVEAU_GIS": "0.00",
+        "areaGid": "de:08212:11:1",
+        "area": "1",
+        "platform": "1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 340,
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T06:21:18Z"
+      }
+     ],
+     "footPathInfo": [
+      {
+       "position": "IDEST",
+       "duration": 120,
+       "footPathElem": [
+        {
+         "description": "",
+         "type": "LEVEL",
+         "levelFrom": 0,
+         "levelTo": 0,
+         "level": "LEVEL",
+         "origin": {
+          "id": "de:08212:802",
+          "isGlobalId": true,
+          "type": "stop",
+          "name": "Bahnhof",
+          "coord": [
+           49.001117,
+           8.462444
+          ],
+          "properties": {
+           "area": "31",
+           "georef": "317813813:19:MRCV:100",
+           "areaGid": "de:08212:802:31",
+           "areaType": 49
+          }
+         },
+         "destination": {
+          "id": "de:08212:11",
+          "isGlobalId": true,
+          "type": "stop",
+          "name": "Auer Straße/Dr.Willmar Schwabe",
+          "coord": [
+           49.000528,
+           8.463154
+          ],
+          "properties": {
+           "area": "1",
+           "georef": "1014733578:85:MRCV:100",
+           "areaGid": "de:08212:11:1",
+           "areaType": 49
+          }
+         },
+         "attributes": {
+          "duration": 20,
+          "distance": 0,
+          "narrowestWidth": -1,
+          "elevLength": 0,
+          "elevWidth": 0,
+          "elevDoorWidth": 0,
+          "rampLength": 0,
+          "rampWidth": 0,
+          "rampInclination": 0,
+          "numberSteps": 0,
+          "maxStepHeight": 0
+         },
+         "openingHours": []
+        }
+       ]
+      }
+     ],
+     "footPathInfoRedundant": true,
+     "infos": [],
+     "coords": [
+      [
+       49.001122,
+       8.462441
+      ],
+      [
+       49.001123,
+       8.462444
+      ],
+      [
+       49.001135,
+       8.46248
+      ],
+      [
+       49.001159,
+       8.462543
+      ],
+      [
+       49.000876,
+       8.462804
+      ],
+      [
+       49.000823,
+       8.463028
+      ],
+      [
+       49.00077,
+       8.463001
+      ],
+      [
+       49.000711,
+       8.46328
+      ],
+      [
+       49.000616,
+       8.463271
+      ],
+      [
+       49.000646,
+       8.463127
+      ],
+      [
+       49.000628,
+       8.463118
+      ],
+      [
+       49.000605,
+       8.4631
+      ],
+      [
+       49.000587,
+       8.463091
+      ],
+      [
+       49.000569,
+       8.463091
+      ],
+      [
+       49.000563,
+       8.463127
+      ],
+      [
+       49.000552,
+       8.463163
+      ],
+      [
+       49.000522,
+       8.463145
+      ]
+     ],
+     "pathDescriptions": [
+      {
+       "turnDirection": "UNKNOWN",
+       "manoeuvre": "ORIGIN",
+       "name": "Durlach Bahnhof",
+       "coord": [
+        49.001123,
+        8.462444
+       ],
+       "duration": 0,
+       "cumDuration": 0,
+       "distance": 0,
+       "cumDistance": 0,
+       "fromCoordsIndex": 0,
+       "toCoordsIndex": 1
+      },
+      {
+       "turnDirection": "STRAIGHT",
+       "manoeuvre": "KEEP",
+       "name": "Durlach Bahnhof",
+       "coord": [
+        49.001123,
+        8.462444
+       ],
+       "skyDirection": 63,
+       "duration": 6,
+       "cumDuration": 6,
+       "distance": 10,
+       "cumDistance": 10,
+       "fromCoordsIndex": 1,
+       "toCoordsIndex": 3,
+       "properties": {
+        "OUTDOOR_TYPE": "HIKING_TRAIL",
+        "TRACK_ILLUMINATED": "true"
+       }
+      },
+      {
+       "turnDirection": "RIGHT",
+       "manoeuvre": "TURN",
+       "name": "Fußweg",
+       "coord": [
+        49.001159,
+        8.462543
+       ],
+       "skyDirection": 149,
+       "duration": 54,
+       "cumDuration": 61,
+       "distance": 60,
+       "cumDistance": 70,
+       "fromCoordsIndex": 3,
+       "toCoordsIndex": 6,
+       "properties": {
+        "TRACK_ILLUMINATED": "true"
+       }
+      },
+      {
+       "turnDirection": "LEFT",
+       "manoeuvre": "TURN",
+       "name": "Außenrampe",
+       "coord": [
+        49.00077,
+        8.463001
+       ],
+       "skyDirection": 107,
+       "duration": 28,
+       "cumDuration": 89,
+       "distance": 30,
+       "cumDistance": 100,
+       "fromCoordsIndex": 6,
+       "toCoordsIndex": 8,
+       "properties": {
+        "OUTDOOR_TYPE": "OUTDOOR_RAMP",
+        "TRACK_ILLUMINATED": "true"
+       }
+      },
+      {
+       "turnDirection": "RIGHT",
+       "manoeuvre": "TURN",
+       "name": "Fußweg",
+       "coord": [
+        49.000616,
+        8.463271
+       ],
+       "skyDirection": 287,
+       "duration": 9,
+       "cumDuration": 99,
+       "distance": 10,
+       "cumDistance": 110,
+       "fromCoordsIndex": 8,
+       "toCoordsIndex": 9,
+       "properties": {
+        "TRACK_ILLUMINATED": "true"
+       }
+      },
+      {
+       "turnDirection": "LEFT",
+       "manoeuvre": "TURN",
+       "name": "Fußgängerampel",
+       "coord": [
+        49.000646,
+        8.463127
+       ],
+       "skyDirection": 197,
+       "duration": 48,
+       "cumDuration": 147,
+       "distance": 10,
+       "cumDistance": 120,
+       "fromCoordsIndex": 9,
+       "toCoordsIndex": 13,
+       "properties": {
+        "OUTDOOR_TYPE": "TRAFFICLIGHT",
+        "TRACK_ILLUMINATED": "true"
+       }
+      },
+      {
+       "turnDirection": "SLIGHT_LEFT",
+       "manoeuvre": "TURN",
+       "name": "",
+       "coord": [
+        49.000569,
+        8.463091
+       ],
+       "skyDirection": 134,
+       "duration": 5,
+       "cumDuration": 152,
+       "distance": 10,
+       "cumDistance": 130,
+       "fromCoordsIndex": 13,
+       "toCoordsIndex": 15,
+       "properties": {
+        "OUTDOOR_TYPE": "HIKING_TRAIL",
+        "TRACK_ILLUMINATED": "true"
+       }
+      },
+      {
+       "turnDirection": "UNKNOWN",
+       "manoeuvre": "ENTER",
+       "name": "Einstieg Straßenbahn 2 / : Stufe 0 cmSpaltbreite 133 cm",
+       "coord": [
+        49.000522,
+        8.463145
+       ],
+       "duration": 0,
+       "cumDuration": 153,
+       "distance": 0,
+       "cumDistance": 130,
+       "fromCoordsIndex": 15,
+       "toCoordsIndex": 16
+      }
+     ]
+    },
+    {
+     "duration": 636,
+     "origin": {
+      "isGlobalId": true,
+      "id": "de:08212:11:1:1",
+      "name": "Durlach Auer Str./Dr. Schwabe",
+      "disassembledName": "1",
+      "type": "platform",
+      "pointType": "TRACK",
+      "coord": [
+       49.000528,
+       8.463154
+      ],
+      "niveau": 0,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:08212:11",
+       "name": "Durlach Auer Str./Dr. Schwabe",
+       "disassembledName": "Auer Straße/Dr.Willmar Schwabe",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:8212000:6",
+        "name": "Durlach",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "7000011"
+       },
+       "coord": [
+        49.000446,
+        8.463468
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       3,
+       4
+      ],
+      "departureTimeBaseTimetable": "2026-12-16T06:21:18Z",
+      "departureTimePlanned": "2026-12-16T06:21:18Z",
+      "departureTimeEstimated": "2026-12-16T06:21:18Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B2179EC2_1ORIG_DurlachBahnhof-KAMarktplatzPyramideU.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "AREA_NIVEAU_GIS": "0.00",
+       "stoppingPointPlanned": "1",
+       "areaGid": "de:08212:11:1",
+       "area": "1",
+       "platform": "1",
+       "platformName": "1",
+       "plannedPlatformName": "1",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "height": 340,
+          "equipment": 0,
+          "maxWeight": 0,
+          "distanceTrack": 0,
+          "lengthAvail": 0,
+          "widthAvail": 0,
+          "attributes": 0
+         }
+        }
+       ]
+      }
+     },
+     "destination": {
+      "isGlobalId": true,
+      "id": "de:08212:1011:3:3",
+      "name": "KA Marktplatz (Pyramide U)",
+      "disassembledName": "3(U)",
+      "type": "platform",
+      "pointType": "TRACK",
+      "coord": [
+       49.008301,
+       8.403766
+      ],
+      "niveau": -2,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:08212:1011",
+       "name": "KA Marktplatz (Pyramide U)",
+       "disassembledName": "Marktplatz (Pyramide U)",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:8212000:15",
+        "name": "Karlsruhe",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "7001011"
+       },
+       "coord": [
+        49.008731,
+        8.403739
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       1,
+       4
+      ],
+      "arrivalTimeBaseTimetable": "2026-12-16T06:31:54Z",
+      "arrivalTimePlanned": "2026-12-16T06:31:54Z",
+      "arrivalTimeEstimated": "2026-12-16T06:31:54Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B2179EC3_1DEST_KAMarktplatzPyramideU.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "-2",
+       "AREA_NIVEAU_GIS": "-2.00",
+       "stoppingPointPlanned": "3(U)",
+       "areaGid": "de:08212:1011:3",
+       "area": "3",
+       "platform": "3(U)",
+       "platformName": "3(U)",
+       "plannedPlatformName": "3(U)",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "height": 90,
+          "equipment": 0,
+          "maxWeight": 0,
+          "distanceTrack": 0,
+          "lengthAvail": 0,
+          "widthAvail": 0,
+          "attributes": 0
+         }
+        }
+       ]
+      }
+     },
+     "transportation": {
+      "id": "kvv:21002:E:H:j27",
+      "name": "Straßenbahn 2",
+      "disassembledName": "2",
+      "number": "2",
+      "description": "Wolfartsweier - Siemensallee",
+      "product": {
+       "id": 0,
+       "class": 4,
+       "name": "Straßenbahn",
+       "iconId": 4
+      },
+      "operator": {
+       "code": "VBK",
+       "id": "02",
+       "name": "Verkehrsbetriebe Karlsruhe GmbH"
+      },
+      "destination": {
+       "id": "7000240",
+       "name": "Knielingen Nord über Hbf (Umleitung)",
+       "type": "stop"
+      },
+      "properties": {
+       "tripCode": 712,
+       "timetablePeriod": "Gültig vom 13.12.26 bis 11.12.27 (W)",
+       "lineDisplay": "LINE",
+       "globalId": "de:kvv:00002_:",
+       "OperatorURL": "https://www.vbk.info",
+       "attributes": [
+        "PLAN_LOWFLOORVEHICLE",
+        "PLAN_WHEELCHAIRACCESS"
+       ]
+      }
+     },
+     "hints": [
+      {
+       "content": "Niederflurwagen",
+       "providerCode": "03",
+       "type": "VehicleType",
+       "properties": {
+        "subnet": "kvv"
+       }
+      }
+     ],
+     "stopSequence": [
+      {
+       "isGlobalId": true,
+       "id": "de:08212:11:1:1",
+       "name": "Durlach Auer Str./Dr. Schwabe",
+       "disassembledName": "1",
+       "type": "platform",
+       "pointType": "TRACK",
+       "coord": [
+        49.000528,
+        8.463154
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:08212:11",
+        "name": "Durlach Auer Str./Dr. Schwabe",
+        "disassembledName": "Auer Straße/Dr.Willmar Schwabe",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:8212000:6",
+         "name": "Durlach",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "7000011"
+        },
+        "coord": [
+         49.000446,
+         8.463468
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        3,
+        4
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "AREA_NIVEAU_GIS": "0.00",
+        "stoppingPointPlanned": "1",
+        "areaGid": "de:08212:11:1",
+        "area": "1",
+        "platform": "1",
+        "platformName": "1",
+        "plannedPlatformName": "1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 340,
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0
+          }
+         }
+        ]
+       },
+       "departureTimePlanned": "2026-12-16T06:21:18Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08212:10:1:1",
+       "name": "Durlach Untermühlstraße",
+       "disassembledName": "1",
+       "type": "platform",
+       "pointType": "TRACK",
+       "coord": [
+        49.002072,
+        8.45497
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:08212:10",
+        "name": "Durlach Untermühlstraße",
+        "disassembledName": "Untermühlstraße",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:8212000:6",
+         "name": "Durlach",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "7000010"
+        },
+        "coord": [
+         49.00199,
+         8.455429
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        1,
+        3,
+        4
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "AREA_NIVEAU_GIS": "0.00",
+        "stoppingPointPlanned": "1",
+        "areaGid": "de:08212:10:1",
+        "area": "1",
+        "platform": "1",
+        "platformName": "1",
+        "plannedPlatformName": "1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 340,
+           "equipment": 0,
+           "maxWeight": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T06:22:24Z",
+       "departureTimePlanned": "2026-12-16T06:22:48Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08212:9:1:1",
+       "name": "Karlsruhe Weinweg",
+       "disassembledName": "1",
+       "type": "platform",
+       "pointType": "TRACK",
+       "coord": [
+        49.0045,
+        8.441118
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:08212:9",
+        "name": "Karlsruhe Weinweg",
+        "disassembledName": "Weinweg",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:8212000:15",
+         "name": "Karlsruhe",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "7000009"
+        },
+        "coord": [
+         49.004412,
+         8.441487
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        1,
+        3,
+        4
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "AREA_NIVEAU_GIS": "0.00",
+        "stoppingPointPlanned": "1",
+        "areaGid": "de:08212:9:1",
+        "area": "1",
+        "platform": "1",
+        "platformName": "1",
+        "plannedPlatformName": "1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 90,
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T06:24:06Z",
+       "departureTimePlanned": "2026-12-16T06:24:30Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08212:7:1:1",
+       "name": "KA Tullastraße/Alter Schlachthof",
+       "disassembledName": "1a",
+       "type": "platform",
+       "pointType": "TRACK",
+       "coord": [
+        49.006292,
+        8.43165
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:08212:7",
+        "name": "KA Tullastraße/Alter Schlachthof",
+        "disassembledName": "Tullastraße/Alter Schlachthof",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:8212000:15",
+         "name": "Karlsruhe",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "7000007"
+        },
+        "coord": [
+         49.00625,
+         8.431785
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        1,
+        3,
+        4,
+        5
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "AREA_NIVEAU_GIS": "0.00",
+        "stoppingPointPlanned": "1a",
+        "areaGid": "de:08212:7:1",
+        "area": "1",
+        "platform": "1a",
+        "platformName": "1a",
+        "plannedPlatformName": "1a",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 340,
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T06:25:36Z",
+       "departureTimePlanned": "2026-12-16T06:26:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08212:6:1:1",
+       "name": "Karlsruhe Gottesauer Platz/BGV",
+       "disassembledName": "1",
+       "type": "platform",
+       "pointType": "TRACK",
+       "coord": [
+        49.007576,
+        8.424553
+       ],
+       "niveau": 0,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:08212:6",
+        "name": "Karlsruhe Gottesauer Platz/BGV",
+        "disassembledName": "Gottesauer Platz/BGV",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:8212000:15",
+         "name": "Karlsruhe",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "7000006"
+        },
+        "coord": [
+         49.007488,
+         8.424895
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        1,
+        4
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "0",
+        "AREA_NIVEAU_GIS": "0.00",
+        "stoppingPointPlanned": "1",
+        "areaGid": "de:08212:6:1",
+        "area": "1",
+        "platform": "1",
+        "platformName": "1",
+        "plannedPlatformName": "1",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 340,
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0,
+           "stepFromStreet": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T06:27:12Z",
+       "departureTimePlanned": "2026-12-16T06:27:36Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08212:1001:1:1",
+       "name": "KA Durlacher Tor/KIT-Campus Süd (U)",
+       "disassembledName": "1(U)",
+       "type": "platform",
+       "pointType": "TRACK",
+       "coord": [
+        49.009002,
+        8.416693
+       ],
+       "niveau": -2,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:08212:1001",
+        "name": "KA Durlacher Tor/KIT-Campus Süd (U)",
+        "disassembledName": "Durlacher Tor/KIT-Campus Süd (U)",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:8212000:15",
+         "name": "Karlsruhe",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "7001001"
+        },
+        "coord": [
+         49.008931,
+         8.417106
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        1,
+        4
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "-2",
+        "AREA_NIVEAU_GIS": "-2.00",
+        "stoppingPointPlanned": "1(U)",
+        "areaGid": "de:08212:1001:1",
+        "area": "1",
+        "platform": "1(U)",
+        "platformName": "1(U)",
+        "plannedPlatformName": "1(U)",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 90,
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T06:28:48Z",
+       "departureTimePlanned": "2026-12-16T06:29:12Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08212:1002:1:1",
+       "name": "Karlsruhe Kronenplatz (U)",
+       "disassembledName": "1(U)",
+       "type": "platform",
+       "pointType": "TRACK",
+       "coord": [
+        49.009356,
+        8.409983
+       ],
+       "niveau": -2,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:08212:1002",
+        "name": "Karlsruhe Kronenplatz (U)",
+        "disassembledName": "Kronenplatz (U)",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:8212000:15",
+         "name": "Karlsruhe",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "7001002"
+        },
+        "coord": [
+         49.009309,
+         8.410306
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        1,
+        4
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "-2",
+        "AREA_NIVEAU_GIS": "-2.00",
+        "stoppingPointPlanned": "1(U)",
+        "areaGid": "de:08212:1002:1",
+        "area": "1",
+        "platform": "1(U)",
+        "platformName": "1(U)",
+        "plannedPlatformName": "1(U)",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 90,
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T06:30:06Z",
+       "departureTimePlanned": "2026-12-16T06:30:30Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08212:1011:3:3",
+       "name": "KA Marktplatz (Pyramide U)",
+       "disassembledName": "3(U)",
+       "type": "platform",
+       "pointType": "TRACK",
+       "coord": [
+        49.008301,
+        8.403766
+       ],
+       "niveau": -2,
+       "parent": {
+        "isGlobalId": true,
+        "id": "de:08212:1011",
+        "name": "KA Marktplatz (Pyramide U)",
+        "disassembledName": "Marktplatz (Pyramide U)",
+        "type": "stop",
+        "parent": {
+         "id": "placeID:8212000:15",
+         "name": "Karlsruhe",
+         "type": "locality"
+        },
+        "properties": {
+         "stopId": "7001011"
+        },
+        "coord": [
+         49.008731,
+         8.403739
+        ],
+        "niveau": 0
+       },
+       "productClasses": [
+        1,
+        4
+       ],
+       "properties": {
+        "AREA_NIVEAU_DIVA": "-2",
+        "AREA_NIVEAU_GIS": "-2.00",
+        "stoppingPointPlanned": "3(U)",
+        "areaGid": "de:08212:1011:3",
+        "area": "3",
+        "platform": "3(U)",
+        "platformName": "3(U)",
+        "plannedPlatformName": "3(U)",
+        "accessArray": [
+         {
+          "stoppointAccess": {
+           "height": 90,
+           "equipment": 0,
+           "maxWeight": 0,
+           "distanceTrack": 0,
+           "lengthAvail": 0,
+           "widthAvail": 0,
+           "attributes": 0
+          }
+         }
+        ]
+       },
+       "arrivalTimePlanned": "2026-12-16T06:31:54Z"
+      }
+     ],
+     "infos": [],
+     "coords": [
+      [
+       49.000524,
+       8.463149
+      ],
+      [
+       49.00056,
+       8.462969
+      ],
+      [
+       49.000661,
+       8.46251
+      ],
+      [
+       49.001027,
+       8.460801
+      ],
+      [
+       49.001249,
+       8.459733
+      ],
+      [
+       49.001353,
+       8.459254
+      ],
+      [
+       49.00136,
+       8.459207
+      ],
+      [
+       49.001415,
+       8.458946
+      ],
+      [
+       49.001443,
+       8.458798
+      ],
+      [
+       49.001493,
+       8.45853
+      ],
+      [
+       49.001598,
+       8.45791
+      ],
+      [
+       49.001652,
+       8.457554
+      ],
+      [
+       49.001722,
+       8.457119
+      ],
+      [
+       49.001819,
+       8.456529
+      ],
+      [
+       49.001901,
+       8.456022
+      ],
+      [
+       49.002076,
+       8.454973
+      ],
+      [
+       49.002224,
+       8.454098
+      ],
+      [
+       49.002422,
+       8.4529
+      ],
+      [
+       49.002596,
+       8.451879
+      ],
+      [
+       49.002916,
+       8.449968
+      ],
+      [
+       49.00331,
+       8.4476
+      ],
+      [
+       49.003581,
+       8.445945
+      ],
+      [
+       49.003663,
+       8.445479
+      ],
+      [
+       49.003764,
+       8.44494
+      ],
+      [
+       49.00386,
+       8.444436
+      ],
+      [
+       49.004081,
+       8.443287
+      ],
+      [
+       49.004211,
+       8.442622
+      ],
+      [
+       49.004303,
+       8.442166
+      ],
+      [
+       49.004496,
+       8.441111
+      ],
+      [
+       49.004597,
+       8.440564
+      ],
+      [
+       49.005111,
+       8.437849
+      ],
+      [
+       49.005779,
+       8.434301
+      ],
+      [
+       49.005848,
+       8.433949
+      ],
+      [
+       49.005877,
+       8.433811
+      ],
+      [
+       49.005896,
+       8.433705
+      ],
+      [
+       49.00604,
+       8.432979
+      ],
+      [
+       49.006104,
+       8.432629
+      ],
+      [
+       49.00613,
+       8.432495
+      ],
+      [
+       49.006291,
+       8.431639
+      ],
+      [
+       49.006339,
+       8.43137
+      ],
+      [
+       49.006442,
+       8.430825
+      ],
+      [
+       49.006471,
+       8.430658
+      ],
+      [
+       49.007055,
+       8.427533
+      ],
+      [
+       49.007151,
+       8.426998
+      ],
+      [
+       49.007273,
+       8.426108
+      ],
+      [
+       49.007348,
+       8.425707
+      ],
+      [
+       49.007569,
+       8.424543
+      ],
+      [
+       49.007596,
+       8.424397
+      ],
+      [
+       49.007732,
+       8.423776
+      ],
+      [
+       49.007746,
+       8.423717
+      ],
+      [
        49.007885,
        8.423018
+      ],
+      [
+       49.008363,
+       8.420524
+      ],
+      [
+       49.008681,
+       8.418825
+      ],
+      [
+       49.008745,
+       8.418492
+      ],
+      [
+       49.008785,
+       8.418265
+      ],
+      [
+       49.008846,
+       8.417852
+      ],
+      [
+       49.008998,
+       8.416687
+      ],
+      [
+       49.009016,
+       8.416553
+      ],
+      [
+       49.009032,
+       8.416405
+      ],
+      [
+       49.009087,
+       8.415829
+      ],
+      [
+       49.00931,
+       8.411276
+      ],
+      [
+       49.009351,
+       8.409989
+      ],
+      [
+       49.009363,
+       8.409617
+      ],
+      [
+       49.009582,
+       8.404365
+      ],
+      [
+       49.009575,
+       8.404256
+      ],
+      [
+       49.009565,
+       8.404122
+      ],
+      [
+       49.009537,
+       8.40399
+      ],
+      [
+       49.009492,
+       8.403875
+      ],
+      [
+       49.009427,
+       8.403788
+      ],
+      [
+       49.009353,
+       8.403749
+      ],
+      [
+       49.009291,
+       8.40376
+      ],
+      [
+       49.009183,
+       8.403765
+      ],
+      [
+       49.008301,
+       8.403766
+      ]
+     ],
+     "properties": {
+      "vehicleAccess": [
+       {
+        "height": 340,
+        "halfWidth": 1325,
+        "doorWidth": 0,
+        "attributes": 1073741824,
+        "areaToStay": 0,
+        "areaToMove": 0
+       }
+      ],
+      "PlanLowFloorVehicle": "1",
+      "PlanWheelChairAccess": "1"
+     }
+    }
+   ],
+   "fare": {
+    "tickets": [
+     {
+      "id": "9996",
+      "name": "Deutschland-Semesterticket",
+      "comment": "(bundesweites ÖPNV-Ticket)",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "",
+      "priceLevelUnit": "",
+      "priceBrutto": 0.0,
+      "priceNetto": 0.0,
+      "taxPercent": 7.0,
+      "fromLeg": 1,
+      "toLeg": 1,
+      "net": "vrn",
+      "person": "ADULT",
+      "travellerClass": "SECOND",
+      "timeValidity": "MONTH",
+      "validMinutes": -1,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "YES",
+      "validForOneJourneyOnly": "NO",
+      "validForOneOperatorOnly": "UNKNOWN",
+      "isSupplement": "UNKNOWN",
+      "numberOfChanges": 0,
+      "nameValidityArea": "deutschlandweit",
+      "relationKeys": [
+       {
+        "id": "1",
+        "code": "1",
+        "name": "deutschlandweit"
+       }
+      ],
+      "validFrom": "2026-11-30T23:00:00Z",
+      "validTo": "2027-01-01T02:00:00Z",
+      "properties": {
+       "riderCategoryName": "Adult",
+       "priceTotalFare": "0.00",
+       "productID": "9996",
+       "validity_start_date": "20261201",
+       "validity_start_time": "0000",
+       "validity_end_date": "20270101",
+       "validity_end_time": "0300",
+       "tariffProductDefault": [],
+       "tariffProductOption": [],
+       "validityPeriodType": "CALENDARMONTH",
+       "validityDayType": "ANY",
+       "expiryRules": [
+        {
+         "expiryDayType": "ANY",
+         "expiryTimeAfterMidnight": "03:00:00"
+        }
+       ]
+      }
+     },
+     {
+      "id": "9999",
+      "name": "Deutschlandticket",
+      "comment": "Deutschlandweit Gültig",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "",
+      "priceLevelUnit": "",
+      "priceBrutto": 63.0,
+      "priceNetto": 58.88,
+      "taxPercent": 7.0,
+      "fromLeg": 1,
+      "toLeg": 1,
+      "net": "vrn",
+      "person": "ADULT",
+      "travellerClass": "SECOND",
+      "timeValidity": "MONTH",
+      "validMinutes": -1,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "YES",
+      "validForOneJourneyOnly": "NO",
+      "validForOneOperatorOnly": "UNKNOWN",
+      "isSupplement": "UNKNOWN",
+      "numberOfChanges": 0,
+      "nameValidityArea": "deutschlandweit",
+      "relationKeys": [
+       {
+        "id": "1",
+        "code": "1",
+        "name": "deutschlandweit"
+       }
+      ],
+      "validFrom": "2026-11-30T23:00:00Z",
+      "validTo": "2027-01-01T02:00:00Z",
+      "properties": {
+       "riderCategoryName": "Adult",
+       "priceTotalFare": "63.00",
+       "productID": "9999",
+       "validity_start_date": "20261201",
+       "validity_start_time": "0000",
+       "validity_end_date": "20270101",
+       "validity_end_time": "0300",
+       "tariffProductDefault": [],
+       "tariffProductOption": [],
+       "validityPeriodType": "CALENDARMONTH",
+       "validityDayType": "ANY",
+       "expiryRules": [
+        {
+         "expiryDayType": "ANY",
+         "expiryTimeAfterMidnight": "03:00:00"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "daysOfService": {
+    "rvb": "00000000000000003873E0001F3E7CD803E7CE9F61E7CF9F3E7CF9F34B9E3E5C000007CF"
+   }
+  },
+  {
+   "rating": 0,
+   "isAdditional": false,
+   "interchanges": 0,
+   "legs": [
+    {
+     "duration": 600,
+     "origin": {
+      "id": "7000801|0|12",
+      "name": "Karlsruhe-Durlach",
+      "disassembledName": "12",
+      "type": "platform",
+      "pointType": "TRACK",
+      "coord": [
+       49.002249,
+       8.462759
+      ],
+      "niveau": 0,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:08212:801",
+       "name": "Karlsruhe-Durlach",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:8212000:6",
+        "name": "Durlach",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "7000801"
+       },
+       "coord": [
+        49.002249,
+        8.462759
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       0,
+       1,
+       13
+      ],
+      "departureTimeBaseTimetable": "2026-12-16T06:23:00Z",
+      "departureTimePlanned": "2026-12-16T06:23:00Z",
+      "departureTimeEstimated": "2026-12-16T06:23:00Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B2179EC15_0ORIG_Karlsruhe-Durlach.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "stoppingPointPlanned": "12",
+       "areaGid": "de:08212:801",
+       "area": "0",
+       "platform": "12",
+       "platformName": "12",
+       "plannedPlatformName": "12"
+      }
+     },
+     "destination": {
+      "id": "7001011|0|3U.",
+      "name": "KA Marktplatz (Pyramide U)",
+      "disassembledName": "3U.",
+      "type": "platform",
+      "pointType": "TRACK",
+      "coord": [
+       49.008731,
+       8.403739
+      ],
+      "niveau": 0,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:08212:1011",
+       "name": "KA Marktplatz (Pyramide U)",
+       "disassembledName": "Marktplatz (Pyramide U)",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:8212000:15",
+        "name": "Karlsruhe",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "7001011"
+       },
+       "coord": [
+        49.008731,
+        8.403739
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       1,
+       4
+      ],
+      "arrivalTimeBaseTimetable": "2026-12-16T06:33:00Z",
+      "arrivalTimePlanned": "2026-12-16T06:33:00Z",
+      "arrivalTimeEstimated": "2026-12-16T06:33:00Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B2179EC16_0DEST_KAMarktplatzPyramideU.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "stoppingPointPlanned": "3U.",
+       "areaGid": "de:08212:1011",
+       "area": "0",
+       "platform": "3U.",
+       "platformName": "3U.",
+       "plannedPlatformName": "3U."
+      }
+     },
+     "transportation": {
+      "id": "ddb:920S4:B:R:j27",
+      "name": "S-Bahn S4",
+      "number": "S4",
+      "product": {
+       "id": 3,
+       "class": 1,
+       "name": "S-Bahn",
+       "iconId": 2
+      },
+      "operator": {
+       "code": "AVG",
+       "id": "A6",
+       "name": "Albtal-Verkehrs-Gesellschaft"
+      },
+      "destination": {
+       "id": "7001201",
+       "name": "Karlsruhe Albtalbahnhof",
+       "type": "stop"
+      },
+      "properties": {
+       "trainName": "S-Bahn",
+       "trainType": "S",
+       "trainNumber": "85404",
+       "tripCode": 1257,
+       "timetablePeriod": "Jahresfahrplan 2027",
+       "lineDisplay": "LINE",
+       "attributes": [
+        "PLAN_LOWFLOORVEHICLE",
+        "PLAN_WHEELCHAIRACCESS"
+       ]
+      }
+     },
+     "hints": [
+      {
+       "content": "Linie S4: Fahrradmitnahme begrenzt möglich",
+       "providerCode": "A__FK",
+       "type": "Timetable",
+       "properties": {
+        "subnet": "ddb"
+       }
+      },
+      {
+       "content": "Linie S4: Teilstrecke nur 2.Kl.",
+       "providerCode": "A___2",
+       "type": "Timetable",
+       "properties": {
+        "subnet": "ddb"
+       }
+      }
+     ],
+     "stopSequence": [
+      {
+       "isGlobalId": true,
+       "id": "de:08212:801",
+       "name": "Karlsruhe-Durlach",
+       "type": "stop",
+       "pointType": "TRACK",
+       "coord": [
+        49.002249,
+        8.462759
+       ],
+       "niveau": 0,
+       "parent": {
+        "id": "placeID:8212000:6",
+        "name": "Durlach",
+        "type": "locality"
+       },
+       "productClasses": [
+        0,
+        1,
+        13
+       ],
+       "properties": {
+        "stopId": "7000801",
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "12",
+        "area": "0",
+        "platformName": "12",
+        "plannedPlatformName": "12",
+        "zone": "vrn:"
+       },
+       "departureTimePlanned": "2026-12-16T06:23:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08212:7",
+       "name": "KA Tullastraße/Alter Schlachthof",
+       "disassembledName": "Tullastraße/Alter Schlachthof",
+       "type": "stop",
+       "pointType": "TRACK",
+       "coord": [
+        49.00625,
+        8.431785
+       ],
+       "niveau": 0,
+       "parent": {
+        "id": "placeID:8212000:15",
+        "name": "Karlsruhe",
+        "type": "locality"
+       },
+       "productClasses": [
+        1,
+        3,
+        4,
+        5
+       ],
+       "properties": {
+        "stopId": "7000007",
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "1b",
+        "area": "0",
+        "platformName": "1b",
+        "plannedPlatformName": "1b"
+       },
+       "arrivalTimePlanned": "2026-12-16T06:27:00Z",
+       "departureTimePlanned": "2026-12-16T06:27:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08212:6",
+       "name": "Karlsruhe Gottesauer Platz/BGV",
+       "disassembledName": "Gottesauer Platz/BGV",
+       "type": "stop",
+       "pointType": "TRACK",
+       "coord": [
+        49.007488,
+        8.424895
+       ],
+       "niveau": 0,
+       "parent": {
+        "id": "placeID:8212000:15",
+        "name": "Karlsruhe",
+        "type": "locality"
+       },
+       "productClasses": [
+        1,
+        4
+       ],
+       "properties": {
+        "stopId": "7000006",
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "1.",
+        "area": "0",
+        "platformName": "1.",
+        "plannedPlatformName": "1."
+       },
+       "arrivalTimePlanned": "2026-12-16T06:28:00Z",
+       "departureTimePlanned": "2026-12-16T06:29:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08212:1001",
+       "name": "KA Durlacher Tor/KIT-Campus Süd (U)",
+       "disassembledName": "Durlacher Tor/KIT-Campus Süd (U)",
+       "type": "stop",
+       "pointType": "TRACK",
+       "coord": [
+        49.008931,
+        8.417106
+       ],
+       "niveau": 0,
+       "parent": {
+        "id": "placeID:8212000:15",
+        "name": "Karlsruhe",
+        "type": "locality"
+       },
+       "productClasses": [
+        1,
+        4
+       ],
+       "properties": {
+        "stopId": "7001001",
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "1U.",
+        "area": "0",
+        "platformName": "1U.",
+        "plannedPlatformName": "1U."
+       },
+       "arrivalTimePlanned": "2026-12-16T06:30:00Z",
+       "departureTimePlanned": "2026-12-16T06:30:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08212:1002",
+       "name": "Karlsruhe Kronenplatz (U)",
+       "disassembledName": "Kronenplatz (U)",
+       "type": "stop",
+       "pointType": "TRACK",
+       "coord": [
+        49.009309,
+        8.410306
+       ],
+       "niveau": 0,
+       "parent": {
+        "id": "placeID:8212000:15",
+        "name": "Karlsruhe",
+        "type": "locality"
+       },
+       "productClasses": [
+        1,
+        4
+       ],
+       "properties": {
+        "stopId": "7001002",
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "1U.",
+        "area": "0",
+        "platformName": "1U.",
+        "plannedPlatformName": "1U."
+       },
+       "arrivalTimePlanned": "2026-12-16T06:31:00Z",
+       "departureTimePlanned": "2026-12-16T06:32:00Z"
+      },
+      {
+       "isGlobalId": true,
+       "id": "de:08212:1011",
+       "name": "KA Marktplatz (Pyramide U)",
+       "disassembledName": "Marktplatz (Pyramide U)",
+       "type": "stop",
+       "pointType": "TRACK",
+       "coord": [
+        49.008731,
+        8.403739
+       ],
+       "niveau": 0,
+       "parent": {
+        "id": "placeID:8212000:15",
+        "name": "Karlsruhe",
+        "type": "locality"
+       },
+       "productClasses": [
+        1,
+        4
+       ],
+       "properties": {
+        "stopId": "7001011",
+        "AREA_NIVEAU_DIVA": "0",
+        "stoppingPointPlanned": "3U.",
+        "area": "0",
+        "platformName": "3U.",
+        "plannedPlatformName": "3U."
+       },
+       "arrivalTimePlanned": "2026-12-16T06:33:00Z"
+      }
+     ],
+     "infos": [],
+     "coords": [
+      [
+       49.002621,
+       8.462567
+      ],
+      [
+       49.002345,
+       8.461876
+      ],
+      [
+       49.00221,
+       8.461531
+      ],
+      [
+       49.002129,
+       8.461307
+      ],
+      [
+       49.002036,
+       8.461023
+      ],
+      [
+       49.001661,
+       8.459769
+      ],
+      [
+       49.001557,
+       8.45941
+      ],
+      [
+       49.001534,
+       8.45932
+      ],
+      [
+       49.001506,
+       8.459192
+      ],
+      [
+       49.00149,
+       8.459092
+      ],
+      [
+       49.001481,
+       8.45902
+      ],
+      [
+       49.001476,
+       8.458948
+      ],
+      [
+       49.001473,
+       8.458861
+      ],
+      [
+       49.001474,
+       8.458761
+      ],
+      [
+       49.00148,
+       8.458673
+      ],
+      [
+       49.001493,
+       8.45853
+      ],
+      [
+       49.001598,
+       8.45791
+      ],
+      [
+       49.001652,
+       8.457554
+      ],
+      [
+       49.001901,
+       8.456022
+      ],
+      [
+       49.002223,
+       8.454098
+      ],
+      [
+       49.002422,
+       8.4529
+      ],
+      [
+       49.002596,
+       8.451879
+      ],
+      [
+       49.002916,
+       8.449968
+      ],
+      [
+       49.00331,
+       8.4476
+      ],
+      [
+       49.003581,
+       8.445945
+      ],
+      [
+       49.003663,
+       8.445479
+      ],
+      [
+       49.00386,
+       8.444436
+      ],
+      [
+       49.004081,
+       8.443287
+      ],
+      [
+       49.004211,
+       8.442622
+      ],
+      [
+       49.004303,
+       8.442166
+      ],
+      [
+       49.004597,
+       8.440564
+      ],
+      [
+       49.005111,
+       8.437849
+      ],
+      [
+       49.005779,
+       8.434301
+      ],
+      [
+       49.005848,
+       8.433949
+      ],
+      [
+       49.005877,
+       8.433811
+      ],
+      [
+       49.005896,
+       8.433705
+      ],
+      [
+       49.00604,
+       8.432979
+      ],
+      [
+       49.00607,
+       8.432815
+      ],
+      [
+       49.006104,
+       8.432629
+      ],
+      [
+       49.00613,
+       8.432495
+      ],
+      [
+       49.006291,
+       8.431639
+      ],
+      [
+       49.006339,
+       8.43137
+      ],
+      [
+       49.006442,
+       8.430825
+      ],
+      [
+       49.006471,
+       8.430658
+      ],
+      [
+       49.007055,
+       8.427533
+      ],
+      [
+       49.007151,
+       8.426998
+      ],
+      [
+       49.007273,
+       8.426108
+      ],
+      [
+       49.007348,
+       8.425707
+      ],
+      [
+       49.007498,
+       8.424918
+      ],
+      [
+       49.007348,
+       8.425707
+      ],
+      [
+       49.007273,
+       8.426108
+      ],
+      [
+       49.007151,
+       8.426998
+      ],
+      [
+       49.007055,
+       8.427533
+      ],
+      [
+       49.007024,
+       8.427646
+      ],
+      [
+       49.007002,
+       8.427718
+      ],
+      [
+       49.006974,
+       8.427821
+      ],
+      [
+       49.007129,
+       8.42696
+      ],
+      [
+       49.007243,
+       8.426099
+      ],
+      [
+       49.007328,
+       8.425675
+      ],
+      [
+       49.007412,
+       8.425223
+      ],
+      [
+       49.007604,
+       8.424228
+      ],
+      [
+       49.007657,
+       8.423986
+      ],
+      [
+       49.00772,
+       8.423706
+      ],
+      [
+       49.007817,
+       8.423241
+      ],
+      [
+       49.007862,
+       8.423008
+      ],
+      [
+       49.008336,
+       8.420491
+      ],
+      [
+       49.008526,
+       8.419503
+      ],
+      [
+       49.008655,
+       8.418819
+      ],
+      [
+       49.008785,
+       8.418058
+      ],
+      [
+       49.008879,
+       8.417349
+      ],
+      [
+       49.008785,
+       8.418058
+      ],
+      [
+       49.008655,
+       8.418819
+      ],
+      [
+       49.008526,
+       8.419503
+      ],
+      [
+       49.008336,
+       8.420491
+      ],
+      [
+       49.007862,
+       8.423008
+      ],
+      [
+       49.007809,
+       8.423284
+      ],
+      [
+       49.007707,
+       8.423767
+      ],
+      [
+       49.007721,
+       8.423656
+      ],
+      [
+       49.007739,
+       8.423483
+      ],
+      [
+       49.007749,
+       8.423399
+      ],
+      [
+       49.007776,
+       8.423228
+      ],
+      [
+       49.007798,
+       8.423105
+      ],
+      [
+       49.007861,
+       8.422767
+      ],
+      [
+       49.007948,
+       8.422318
+      ],
+      [
+       49.008312,
+       8.420461
+      ],
+      [
+       49.008379,
+       8.42011
+      ],
+      [
+       49.008414,
+       8.419963
+      ],
+      [
+       49.008454,
+       8.419816
+      ],
+      [
+       49.008511,
+       8.419629
+      ],
+      [
+       49.008592,
+       8.41935
+      ],
+      [
+       49.00864,
+       8.419148
+      ],
+      [
+       49.008947,
+       8.417537
+      ],
+      [
+       49.008961,
+       8.417456
+      ],
+      [
+       49.008993,
+       8.41722
+      ],
+      [
+       49.009017,
+       8.41728
+      ],
+      [
+       49.009035,
+       8.417112
+      ],
+      [
+       49.009039,
+       8.417039
+      ],
+      [
+       49.009046,
+       8.416842
+      ],
+      [
+       49.009059,
+       8.416568
+      ],
+      [
+       49.009069,
+       8.416234
+      ],
+      [
+       49.009081,
+       8.415977
+      ],
+      [
+       49.009096,
+       8.415577
+      ],
+      [
+       49.009151,
+       8.414419
+      ],
+      [
+       49.009185,
+       8.413547
+      ],
+      [
+       49.00921,
+       8.413032
+      ],
+      [
+       49.009253,
+       8.412037
+      ],
+      [
+       49.009275,
+       8.411439
+      ],
+      [
+       49.009281,
+       8.411308
+      ],
+      [
+       49.009305,
+       8.410719
+      ],
+      [
+       49.009281,
+       8.411308
+      ],
+      [
+       49.009275,
+       8.411439
+      ],
+      [
+       49.009253,
+       8.412037
+      ],
+      [
+       49.00921,
+       8.413032
+      ],
+      [
+       49.009185,
+       8.413547
+      ],
+      [
+       49.009151,
+       8.414419
+      ],
+      [
+       49.009096,
+       8.415577
+      ],
+      [
+       49.009081,
+       8.415977
+      ],
+      [
+       49.009069,
+       8.416234
+      ],
+      [
+       49.009059,
+       8.416568
+      ],
+      [
+       49.009046,
+       8.416842
+      ],
+      [
+       49.009039,
+       8.417039
+      ],
+      [
+       49.009035,
+       8.417112
+      ],
+      [
+       49.009017,
+       8.41728
+      ],
+      [
+       49.008984,
+       8.417496
+      ],
+      [
+       49.008957,
+       8.417637
+      ],
+      [
+       49.008934000000004,
+       8.417769
+      ],
+      [
+       49.008907,
+       8.417908
+      ],
+      [
+       49.008842,
+       8.418268
+      ],
+      [
+       49.008724,
+       8.418872
+      ],
+      [
+       49.008699,
+       8.419009
+      ],
+      [
+       49.00857,
+       8.41965
+      ],
+      [
+       49.008369,
+       8.420721
+      ],
+      [
+       49.007901,
+       8.423194
+      ],
+      [
+       49.007865,
+       8.423341
+      ],
+      [
+       49.007801,
+       8.423564
+      ],
+      [
+       49.007732,
+       8.423776
+      ],
+      [
+       49.007746,
+       8.423717
+      ],
+      [
+       49.007821,
+       8.423368
+      ],
+      [
+       49.007889,
+       8.42302
       ],
       [
        49.008363,
@@ -2148,8 +8318,122 @@
      }
     }
    ],
+   "fare": {
+    "tickets": [
+     {
+      "id": "9996",
+      "name": "Deutschland-Semesterticket",
+      "comment": "(bundesweites ÖPNV-Ticket)",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "",
+      "priceLevelUnit": "",
+      "priceBrutto": 0.0,
+      "priceNetto": 0.0,
+      "taxPercent": 7.0,
+      "fromLeg": 0,
+      "toLeg": 0,
+      "net": "vrn",
+      "person": "ADULT",
+      "travellerClass": "SECOND",
+      "timeValidity": "MONTH",
+      "validMinutes": -1,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "YES",
+      "validForOneJourneyOnly": "NO",
+      "validForOneOperatorOnly": "UNKNOWN",
+      "isSupplement": "UNKNOWN",
+      "numberOfChanges": 0,
+      "nameValidityArea": "deutschlandweit",
+      "relationKeys": [
+       {
+        "id": "1",
+        "code": "1",
+        "name": "deutschlandweit"
+       }
+      ],
+      "validFrom": "2026-11-30T23:00:00Z",
+      "validTo": "2027-01-01T02:00:00Z",
+      "properties": {
+       "riderCategoryName": "Adult",
+       "priceTotalFare": "0.00",
+       "productID": "9996",
+       "validity_start_date": "20261201",
+       "validity_start_time": "0000",
+       "validity_end_date": "20270101",
+       "validity_end_time": "0300",
+       "tariffProductDefault": [],
+       "tariffProductOption": [],
+       "validityPeriodType": "CALENDARMONTH",
+       "validityDayType": "ANY",
+       "expiryRules": [
+        {
+         "expiryDayType": "ANY",
+         "expiryTimeAfterMidnight": "03:00:00"
+        }
+       ]
+      }
+     },
+     {
+      "id": "9999",
+      "name": "Deutschlandticket",
+      "comment": "Deutschlandweit Gültig",
+      "URL": "",
+      "currency": "EUR",
+      "priceLevel": "",
+      "priceLevelUnit": "",
+      "priceBrutto": 63.0,
+      "priceNetto": 58.88,
+      "taxPercent": 7.0,
+      "fromLeg": 0,
+      "toLeg": 0,
+      "net": "vrn",
+      "person": "ADULT",
+      "travellerClass": "SECOND",
+      "timeValidity": "MONTH",
+      "validMinutes": -1,
+      "validityExtent": "ALIGHTING",
+      "isShortHaul": "NO",
+      "returnsAllowed": "YES",
+      "validForOneJourneyOnly": "NO",
+      "validForOneOperatorOnly": "UNKNOWN",
+      "isSupplement": "UNKNOWN",
+      "numberOfChanges": 0,
+      "nameValidityArea": "deutschlandweit",
+      "relationKeys": [
+       {
+        "id": "1",
+        "code": "1",
+        "name": "deutschlandweit"
+       }
+      ],
+      "validFrom": "2026-11-30T23:00:00Z",
+      "validTo": "2027-01-01T02:00:00Z",
+      "properties": {
+       "riderCategoryName": "Adult",
+       "priceTotalFare": "63.00",
+       "productID": "9999",
+       "validity_start_date": "20261201",
+       "validity_start_time": "0000",
+       "validity_end_date": "20270101",
+       "validity_end_time": "0300",
+       "tariffProductDefault": [],
+       "tariffProductOption": [],
+       "validityPeriodType": "CALENDARMONTH",
+       "validityDayType": "ANY",
+       "expiryRules": [
+        {
+         "expiryDayType": "ANY",
+         "expiryTimeAfterMidnight": "03:00:00"
+        }
+       ]
+      }
+     }
+    ]
+   },
    "daysOfService": {
-    "rvb": "0000000039E00000007CF9F327CF9F3E000007CF000000000000000000000000000000000000000000000000"
+    "rvb": "00000000000000003873E0001F3E7CD803E7CF9F0007CF9F000000000000000000000000"
    }
   }
  ]

@@ -3833,7 +3833,7 @@ async fn a_danish_station_whose_rejseplanen_board_fails_gets_dbs() {
     // DB's own trains, stands in, with a warning (hunter on #165).
     let plan = include_str!("../testdata/db/plan_8601318_261207_08.xml");
     let db_base = crate::testkit::serve(axum::Router::new().fallback(move |uri: axum::http::Uri| async move {
-        if uri.path() == "/plan/8601318/261207/08" {
+        if uri.path() == "/timetables/v1/plan/8601318/261207/08" {
             (axum::http::StatusCode::OK, plan)
         } else {
             (axum::http::StatusCode::NOT_FOUND, "")
@@ -3884,10 +3884,12 @@ async fn stations_along_rejseplanens_routes_are_found_at_db() {
     // by Lunderskov St., Vamdrup St., Vojens St., Rødekro St., Tinglev St.
     // and Padborg St. (hunter on #165: a DB board at Kolding used to find
     // them). Invented: DB knows only Padborg (eva 8600140 made up), and
-    // Flensburg's DB board lists one train (IC 9999 at 19:30) to Kolding by
-    // "Tinglev St.", Rejseplanen's spelling. Names DB lacks on Rejseplanen's
-    // routes are expected and warn nothing; on a DB board's route, even if
-    // Rejseplanen's names it too, DB lacking its own name is worth a warning.
+    // Flensburg's DB board (OpenBoards, a German station) lists one train
+    // (IC 9999 at 19:30) to Kolding by "Tinglev St.", Rejseplanen's spelling
+    // (its eva 8600139 made up, named by the answer's stopPlaces). Names DB
+    // lacks on Rejseplanen's routes are expected and warn nothing; on a DB
+    // board's route, even if Rejseplanen's names it too, DB lacking its own
+    // name is worth a warning.
     let recorded: serde_json::Value =
         serde_json::from_str(include_str!("../testdata/rejseplanen/kolding_261206_18.json")).unwrap();
     let rejseplanen = crate::testkit::serve(axum::Router::new().fallback(move |body: String| {
@@ -3904,15 +3906,27 @@ async fn stations_along_rejseplanens_routes_are_found_at_db() {
         }
     }))
     .await;
-    let plan = r#"<timetable station="Flensburg"><s id="1-2612061930-1"><tl f="F" t="p" o="80" c="IC" n="9999"/><dp pt="2612061930" pp="1" ppth="Tinglev St.|Kolding St."/></s></timetable>"#;
-    let db_base = crate::testkit::serve(axum::Router::new().fallback(move |uri: axum::http::Uri| async move {
-        match uri.path() {
-            "/station/Padborg" => (
-                axum::http::StatusCode::OK,
-                r#"<stations><station p="" meta="" name="Padborg" eva="8600140" ds100="X" db="false"/></stations>"#,
-            ),
-            "/plan/8000103/261206/19" => (axum::http::StatusCode::OK, plan),
-            _ => (axum::http::StatusCode::NOT_FOUND, ""),
+    let departures = openboards_answer(
+        "departures",
+        &[openboards_entry(
+            ("8000103", "2026-12-06T19:30:00+01:00"),
+            ("IC", "INTERCITY_TRAIN", 9999, "2026-12-06T19:30:00+01:00"),
+            ("8000103", &["8600139"], "8601318"),
+        )],
+        &[("8000103", "Flensburg"), ("8600139", "Tinglev St."), ("8601318", "Kolding St.")],
+    );
+    let db_base = crate::testkit::serve(axum::Router::new().fallback(move |uri: axum::http::Uri| {
+        let departures = departures.clone();
+        async move {
+            match uri.path() {
+                "/timetables/v1/station/Padborg" => (
+                    axum::http::StatusCode::OK,
+                    r#"<stations><station p="" meta="" name="Padborg" eva="8600140" ds100="X" db="false"/></stations>"#
+                        .to_owned(),
+                ),
+                "/open-boards/v1/departures" => (axum::http::StatusCode::OK, departures),
+                _ => (axum::http::StatusCode::NOT_FOUND, String::new()),
+            }
         }
     }))
     .await;
@@ -3953,7 +3967,7 @@ async fn openboards_refusing_the_credentials_is_said_once_and_boards_nothing() {
         crate::testkit::serve(axum::Router::new().fallback(|| async { (axum::http::StatusCode::UNAUTHORIZED, "") }))
             .await;
     let credentials = crate::db::Credentials { client_id: "id".to_owned(), api_key: "key".to_owned() };
-    let db = crate::db::Db::new(&db_base, credentials, "t").unwrap().openboards(&format!("{db_base}/ob"));
+    let db = crate::db::Db::new(&db_base, credentials, "t").unwrap();
     let geocode = crate::testkit::serve(axum::Router::new().fallback(|| async { "[]" })).await;
     let motis = crate::motis::Motis::new(&geocode, "t").unwrap();
     let mut stations = Stations::default();
@@ -4032,7 +4046,7 @@ async fn rejseplanens_boards_keep_the_stops_they_name_and_names_db_lacks_warn_no
     assert!(boards[&kolding].0.iter().any(|v| v.label() == "IC 863"), "{warnings:?}");
     assert!(boards[&bramming].0.iter().any(|v| v.label() == "IC 863"), "{warnings:?}");
     assert_eq!((discovered, warnings), (Vec::<String>::new(), Vec::<String>::new()));
-    assert!(asked_db.lock().unwrap().contains(&"/station/Vejen".to_owned()));
+    assert!(asked_db.lock().unwrap().contains(&"/timetables/v1/station/Vejen".to_owned()));
 
     // Transitous's IC 863 (its times Rejseplanen's) also stops at Vejen St.,
     // a station no board names: it is on the run's route under Transitous's
@@ -4592,8 +4606,9 @@ fn a_ride_says_only_the_rules_of_the_halves_it_rides() {
 /// geocoder answers `geocode`; DB trains run via `middle`. `evas` are
 /// Westend's, `middle`'s and Osthafen's: each test uses its own, as DB
 /// answers are cached across tests. Westend lies at `WESTEND`, the others
-/// nowhere known. Discovered names, warnings, stations, boards, the paths
-/// asked for and what was drawn.
+/// nowhere known. Discovered names, warnings, stations, boards, the requests
+/// made (GET paths; OpenBoards' as "path eva HH", the window's Berlin hour)
+/// and what was drawn.
 async fn discover_between_westend_and_osthafen(
     geocode: axum::http::StatusCode,
     middle: &'static str,
@@ -4612,21 +4627,35 @@ async fn discover_between_westend_and_osthafen(
         evas: [&'static str; 3],
     }
     // ICE 1 leaves Westend at 08:00 UTC via `middle` (not in the corridor)
-    // for Osthafen, arriving 12:00; ICE 2 arrives at Osthafen at 09:00.
+    // for Osthafen, arriving 12:00; ICE 2 arrives at Osthafen at 09:00. All
+    // three are German stations: their boards are OpenBoards'.
     async fn answer(State(fake): State<Fake>, request: Request) -> (StatusCode, String) {
         let path = request.uri().path().to_owned();
-        fake.log.lock().unwrap().push(path.clone());
         let (middle, [west, eva, east]) = (fake.middle, fake.evas);
-        let body = if path.starts_with(&format!("/plan/{west}/")) {
-            format!(
-                r#"<s id="1001-2610241000-1"><tl f="F" t="p" o="80" c="ICE" n="1"/><dp pt="2610241000" ppth="{middle}|Osthafen"/></s>"#
-            )
-        } else if path.starts_with(&format!("/plan/{east}/")) {
-            format!(
-                r#"<s id="2002-2610241030-4"><tl f="F" t="p" o="80" c="ICE" n="2"/><ar pt="2610241100" ppth="Westend"/></s>
-<s id="1001-2610241000-3"><tl f="F" t="p" o="80" c="ICE" n="1"/><ar pt="2610241400" ppth="Westend|{middle}"/></s>"#
-            )
-        } else if path.starts_with("/station/") {
+        if let Some(board) = path.strip_prefix("/open-boards/v1/") {
+            let body = axum::body::to_bytes(request.into_body(), usize::MAX).await.unwrap();
+            let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
+            let asked = body["stopPlaceOrStation"]["evaNumbers"][0].as_str().unwrap().to_owned();
+            let hour = body["timeWindow"]["timeStart"].as_str().and_then(|s| s.get(11..13)).unwrap().to_owned();
+            fake.log.lock().unwrap().push(format!("{path} {asked} {hour}"));
+            let ice = |at: &str, number, start: &str, path: (&str, &[&str], &str)| {
+                openboards_entry((&asked, at), ("ICE", "HIGH_SPEED_TRAIN", number, start), path)
+            };
+            let entries = match (board, asked.as_str()) {
+                ("departures", a) if a == west => {
+                    vec![ice("2026-10-24T10:00:00+02:00", 1, "2026-10-24T10:00:00+02:00", (west, &[eva], east))]
+                }
+                ("arrivals", a) if a == east => vec![
+                    ice("2026-10-24T11:00:00+02:00", 2, "2026-10-24T10:30:00+02:00", (west, &[], east)),
+                    ice("2026-10-24T14:00:00+02:00", 1, "2026-10-24T10:00:00+02:00", (west, &[eva], east)),
+                ],
+                _ => Vec::new(),
+            };
+            let names = [(west, "Westend"), (eva, middle), (east, "Osthafen")];
+            return (StatusCode::OK, openboards_answer(board, &entries, &names));
+        }
+        fake.log.lock().unwrap().push(path.clone());
+        let body = if path.starts_with("/timetables/v1/station/") {
             format!(r#"<station p="" meta="" name="{middle}" eva="{eva}" ds100="X" db="true"/>"#)
         } else if path == "/api/v1/geocode" {
             return (fake.geocode, "[]".to_owned());
@@ -4666,7 +4695,44 @@ async fn discover_between_westend_and_osthafen(
 /// Where Westend lies.
 const WESTEND: (f64, f64) = (50.119_051, 8.653_513);
 
-// Origin: mutant — kills a surviving cargo-mutants mutant in discover/fetch_boards (mutation not recorded), afbfda2 (direct commit, no PR); data invented
+/// An invented OpenBoards board entry: at `(eva, planned)` the train
+/// `(category, transport type, number, scheduled start)` runs `(origin, via,
+/// destination)`, the vias in travel order (as departures list them).
+fn openboards_entry(
+    (eva, planned): (&str, &str),
+    (category, kind, number, start): (&str, &str, u32, &str),
+    (origin, via, destination): (&str, &[&str], &str),
+) -> serde_json::Value {
+    serde_json::json!({
+        "evaNumber": eva,
+        "timeSchedule": planned,
+        "time": planned,
+        "timeType": "SCHEDULE",
+        "journeyInfo": {
+            "origin": { "evaNumber": origin },
+            "destination": { "evaNumber": destination },
+            "scheduledStartTime": start,
+        },
+        "transport": {
+            "type": kind,
+            "category": category,
+            "journeyNumber": number,
+            "via": via.iter().map(|e| serde_json::json!({ "evaNumber": e })).collect::<Vec<_>>(),
+        },
+    })
+}
+
+/// An OpenBoards answer listing `entries` as its `board` ("departures" or
+/// "arrivals"), the stations named as `names` (eva, name) say.
+fn openboards_answer(board: &str, entries: &[serde_json::Value], names: &[(&str, &str)]) -> String {
+    let stop_places: Vec<serde_json::Value> = names
+        .iter()
+        .map(|(eva, name)| serde_json::json!({ "evaNumber": eva, "localizedNames": [{ "language": "deu", "name": name }] }))
+        .collect();
+    serde_json::json!({ board: entries, "stopPlaces": stop_places }).to_string()
+}
+
+// Origin: mutant — kills a surviving cargo-mutants mutant in discover/fetch_boards (mutation not recorded), afbfda2 (direct commit, no PR); data invented (OpenBoards-shaped answers since German boards come from OpenBoards)
 #[tokio::test]
 async fn stations_on_db_train_paths_get_boards_until_the_train_arrives() {
     // MOTIS knows no Mittelfeld: no position, but nothing to warn about.
@@ -4681,14 +4747,20 @@ async fn stations_on_db_train_paths_get_boards_until_the_train_arrives() {
     assert_eq!(discovered, ["Mittelfeld"]);
     let mittelfeld = index_of(&stations, "Mittelfeld");
     assert!(boards.contains_key(&mittelfeld));
-    // From 30 minutes before ICE 1 leaves Westend to 30 after it reaches Osthafen, in Berlin hours.
-    let mut asked: Vec<String> =
-        log.iter().filter_map(|p| p.strip_prefix("/plan/8099702/261024/").map(str::to_owned)).collect();
-    asked.sort();
-    assert_eq!(asked, ["09", "10", "11", "12", "13", "14"]);
+    // From 30 minutes before ICE 1 leaves Westend to 30 after it reaches
+    // Osthafen, in Berlin hours: departures and arrivals of each, plus the
+    // arrivals of the hour before and the departures of the hour after.
+    let asked = |board: &str| -> Vec<String> {
+        let prefix = format!("/open-boards/v1/{board} 8099702 ");
+        let mut hours: Vec<String> = log.iter().filter_map(|p| p.strip_prefix(&prefix).map(str::to_owned)).collect();
+        hours.sort();
+        hours
+    };
+    assert_eq!(asked("departures"), ["09", "10", "11", "12", "13", "14", "15"]);
+    assert_eq!(asked("arrivals"), ["08", "09", "10", "11", "12", "13", "14"]);
 }
 
-// Origin: bug — a failed MOTIS stop lookup was discarded with .ok() unlogged, a42fea9 (PR #17, Flourish finding 6067); data invented
+// Origin: bug — a failed MOTIS stop lookup was discarded with .ok() unlogged, a42fea9 (PR #17, Flourish finding 6067); data invented (OpenBoards-shaped answers since German boards come from OpenBoards)
 #[tokio::test]
 async fn a_failed_motis_stop_lookup_for_a_discovered_station_is_a_warning() {
     let (discovered, warnings, stations, boards, _, _) = discover_between_westend_and_osthafen(
@@ -4708,7 +4780,7 @@ async fn a_failed_motis_stop_lookup_for_a_discovered_station_is_a_warning() {
     assert_eq!(stations.list[mittelberg.0].position, None);
 }
 
-// Origin: feature — the progress sketch draws each DB board hour at its station, d6caa8b (PR #115); data invented
+// Origin: feature — the progress sketch draws each DB board hour at its station, d6caa8b (PR #115); data invented (OpenBoards-shaped answers since German boards come from OpenBoards)
 #[tokio::test]
 async fn each_hour_of_a_db_board_is_drawn_at_its_station_if_it_has_a_position() {
     use crate::sketch::{Item, Place, Seen};
@@ -4718,14 +4790,16 @@ async fn each_hour_of_a_db_board_is_drawn_at_its_station_if_it_has_a_position() 
         ["8099721", "8099722", "8099723"],
     )
     .await;
-    // ICE 1 leaves Westend at 08:00 UTC; the stand-in lists it in every hour.
-    // Osthafen and Mittelhof lie nowhere known: not drawn.
-    let hour = |h: &str| Item::Asked {
+    // ICE 1 leaves Westend at 08:00 UTC: OpenBoards lists it in that hour's
+    // board only, the hour before is drawn with no trains seen. Osthafen and
+    // Mittelhof lie nowhere known: not drawn.
+    let hour = |h: &str, seen: Vec<Seen>| Item::Asked {
         place: Place { name: "Westend".to_owned(), at: (50.11905, 8.65351) },
         span: Some((at(h).as_second(), at(h).as_second() + 3600)),
-        seen: vec![Seen("db:1@2610241000".to_owned(), None, Some(at("08:00").as_second()))],
+        seen,
     };
-    assert_eq!(drawn, [hour("07:00"), hour("08:00")]);
+    let ice_1 = Seen("db:1@2610241000".to_owned(), None, Some(at("08:00").as_second()));
+    assert_eq!(drawn, [hour("07:00", Vec::new()), hour("08:00", vec![ice_1])]);
 }
 
 // ---------------------------------------------------------------- Trafikverket
