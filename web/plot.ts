@@ -54,7 +54,17 @@ import {
   stayAt,
 } from "./reach";
 import { againIn } from "./hover";
-import { LABEL_GAP, type Weight, chooseLabels, labelGap, weigh } from "./labels";
+import {
+  LABEL_GAP,
+  type Weight,
+  chooseLabels,
+  labelGap,
+  rowGap,
+  rowRoom,
+  rowStations,
+  weigh,
+  withRoom,
+} from "./labels";
 import { SHOWS, piecesShown, rowsShown, showIn, withShow } from "./show";
 import { entry, item } from "./util";
 import { type Note, type PanelActions, legend, panel, tip } from "./ui.svelte";
@@ -84,6 +94,8 @@ interface Edge extends Ride {
 interface HitTarget {
   pts: XY[];
   at: (time: number) => Target;
+  /** A stay's station: drawn only where the station has a row. */
+  stay?: number;
 }
 interface FbTarget {
   at: (time: number) => Hover;
@@ -121,6 +133,8 @@ interface View {
   labels: SVGGElement;
   /** The stations with a row in view, top to bottom, at their pixel heights. */
   rows: (Row & { py: number })[];
+  /** The stations with a row (`rowStationsShown` and those zoomed into room); null: every station. */
+  withRows: ReadonlySet<number> | null;
   geom: Geom;
   /** The names, their leaders, the other rows' ticks, every row's hover area (placeNames). */
   nameLayer: SVGGElement;
@@ -464,7 +478,7 @@ const bandColor = (s: number): string => `hsl(${String((s * 47) % 360)}, 60%, 50
 
 let metricIndex = D.metric;
 let allRows: Row[] = []; // stations with a row at the heights shown, top to bottom
-let rows: Row[] = []; // those of what is drawn
+let rows: Row[] = []; // those of what is drawn; of these, `rowStationsShown` get a row
 let full: Domain = { t0: Infinity, t1: -Infinity, y0: 0, y1: 0 };
 let dom: Domain = { ...full }; // visible part: zoomed and panned
 /** The zoom's bounds are fitted to what is drawn once it is built next (`fit`). */
@@ -474,6 +488,64 @@ let view: View | null = null; // per-render drawing context
 let geom: Geom | null = null; // plot area of the last render
 /** How much the plot draws: as the link says, else the best connections with a fallback per change. */
 let show = showIn(location.search);
+
+/**
+ * The connections the panel shows and the fallbacks drawn of them: the
+ * selection and all its fallbacks, else the list (the picks' once found, else
+ * the best overall; after a flip of the switch, the other setting's until
+ * the new one is found, as drawn), each with as many of its changes'
+ * fallbacks as the setting draws (show.ts; none while everything is drawn).
+ * Null without a list (not found yet, failed, none found): the whole network
+ * is drawn then, every station has a row.
+ */
+function shownConnections(): Connection[] | null {
+  const best = listed ?? lists.get(!D.limits.restricted) ?? null;
+  // No list (its search failed, or it found none), at every setting: as drawsAll.
+  const none = listed === null ? listFailed !== null : listed.length === 0;
+  if (best === null || none) return null;
+  // The picks' list once found; failed or empty, the best, which stays drawn (shownChains).
+  const picked = candidates && !candidates.pending && candidates.chains.length > 0 ? candidates.chains : null;
+  const chains = pinned !== null ? [pinned] : (picked ?? best);
+  const n = drawsAll() ? 0 : (show.fallbacks ?? 0);
+  return chains.flatMap((i) => [
+    item(found, i),
+    ...(D.details.get(i)?.changes.flatMap((ch) => ch.fallbacks.slice(0, i === pinned ? Infinity : n)) ?? []).map(
+      (f) => f.connection,
+    ),
+  ]);
+}
+/** What `rowStationsShown` depends on, so it is worked out (and the plot drawn anew) only when that changes. */
+const rowsShownKey = (): string =>
+  JSON.stringify([
+    listed,
+    pinned,
+    pinned !== null && D.details.has(pinned),
+    candidates && !candidates.pending ? candidates.chains : null,
+    candidates?.failed ?? null,
+    picks.map((p) => p.id),
+    show.id,
+    listFailed,
+    shownKey(),
+  ]);
+/** The key the plot was last drawn for. */
+let drawnRows: string | null = null;
+let rowsMemo: { key: string; rows: Set<number> | null } | null = null;
+/**
+ * The stations given a row (labels.ts `rowStations`): origin, destination,
+ * the picks' stations, and where the shown connections board, change and
+ * alight, with stops between where those lie further apart than a quarter of
+ * the fastest listed connection. Null (every station) until a list is found.
+ */
+function rowStationsShown(): Set<number> | null {
+  const key = rowsShownKey();
+  if (rowsMemo?.key === key) return rowsMemo.rows;
+  const shown = shownConnections();
+  // The fastest of the best overall; while only the picks' are found, theirs.
+  const fastest = Math.min(...(listed?.map((i) => item(found, i)) ?? shown ?? []).map((c) => c.arrival - c.departure));
+  const always = [D.limits.origin, D.limits.destination, ...picks.flatMap((p) => p.pts.flatMap((pt) => pt.slice(2)))];
+  rowsMemo = { key, rows: shown && rowStations(shown, always, rowGap(fastest)) };
+  return rowsMemo.rows;
+}
 
 // Height of station s per the chosen metric, null if it has none.
 function heightOf(s: number): number | null {
@@ -672,6 +744,7 @@ function buildModel(links = false): void {
     let reach: Reach | null = null;
     for (const [from, to] of runsOf(spans))
       targets.push({
+        stay: s,
         pts: [
           [from, y, s],
           [to, y, s],
@@ -792,6 +865,8 @@ function drawAxis(axis: SVGGElement, { W, H, m }: Geom, d: Domain): void {
 function render(): void {
   const md = model;
   if (!md) return;
+  drawnRows = rowsShownKey();
+  const shownRows = rowStationsShown();
   const W = plotEl.clientWidth,
     H = plotEl.clientHeight;
   // Station names take up to 40 % of a narrow plot (phones), else 240 px.
@@ -826,8 +901,23 @@ function render(): void {
     el("clipPath", { id: "rows" }, defs),
   );
 
+  // Rows: the stations of what the panel shows (rowStationsShown), and zoomed in on the heights, others as room
+  // allows (labels.ts withRoom), the weightiest first. Stays elsewhere aren't drawn, nor hovered; those at the
+  // shown stations are, in view or not: a pan or zoom moves this drawing before it is drawn anew.
+  const inView = rows.map((s) => ({ ...s, py: y(s.y) })).filter((s) => s.py >= m.t - 1 && s.py <= H - m.b + 1);
+  const zoom = (full.y1 - full.y0) / (drawn.y1 - drawn.y0 || 1);
+  const budget = Math.floor((H - m.t - m.b) / rowRoom(zoom)) + 1;
+  const roomed =
+    shownRows &&
+    withRoom(
+      inView.map((s) => s.i),
+      shownRows,
+      budget,
+      md.weights,
+    );
+  const st = inView.filter((s) => roomed?.has(s.i) ?? true);
+  const withRows = shownRows && roomed && new Set([...shownRows, ...roomed]);
   // Station bands, alternating hue, so neighbouring stations are told apart.
-  const st = rows.map((s) => ({ ...s, py: y(s.y) })).filter((s) => s.py >= m.t - 1 && s.py <= H - m.b + 1);
   const bands = el("g", { "clip-path": "url(#area)" }, svg);
   st.forEach((s, k) => {
     const prev = st[k - 1],
@@ -861,12 +951,19 @@ function render(): void {
     p.pts.map(([t, v]) => `${x(t).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
   const base = el("g", { class: "base", "clip-path": "url(#area)" }, svg);
   for (const e of md.edges) el("polyline", { points: pts(e), class: "ride", stroke: trainColor(e.trip) }, base);
-  for (const pi of md.waits) el("polyline", { points: pts(item(D.pieces, pi)), class: "wait" }, base);
+  // Stays only where their station has a row: elsewhere they are what the list leaves out.
+  for (const pi of md.waits) {
+    const p = item(D.pieces, pi);
+    if (withRows?.has(p.raw[0]?.[1] ?? -1) ?? true) el("polyline", { points: pts(p), class: "wait" }, base);
+  }
   for (const pi of md.walks) el("polyline", { points: pts(item(D.pieces, pi)), class: "walk" }, base);
   const overlay = el("g", { class: "overlay", "clip-path": "url(#area)" }, svg);
 
   const hits = el("g", { "clip-path": "url(#area)" }, svg);
-  md.targets.forEach((t, i) => el("polyline", { points: pts(t), class: "hit", "data-t": i }, hits));
+  md.targets.forEach((t, i) => {
+    if (t.stay === undefined || (withRows?.has(t.stay) ?? true))
+      el("polyline", { points: pts(t), class: "hit", "data-t": i }, hits);
+  });
   const timeAt = (e: MouseEvent): number =>
     dom.t0 + ((e.clientX - svg.getBoundingClientRect().left - m.l) / (W - m.l - m.r)) * (dom.t1 - dom.t0);
   // Hit lines are 9 px wide, so lines of nearby stations (Ludwigshafen Mitte
@@ -973,6 +1070,7 @@ function render(): void {
     fbLayer,
     labels,
     rows: st,
+    withRows,
     geom: g,
     nameLayer,
     names: [],
@@ -1607,6 +1705,11 @@ const ridingOf = (h: Hover): number[] => shownOf(h.chains);
  */
 function refresh(): void {
   if (reshown()) return;
+  // What the panel shows gives other stations rows: drawn anew (render ends here again).
+  if (model && rowsShownKey() !== drawnRows) {
+    render();
+    return;
+  }
   // A hover or tap elsewhere ends a grey row's peek.
   if (hoverTarget !== null) peeked = null;
   if (view) highlight(view);
@@ -1669,6 +1772,8 @@ function highlight(view: View): void {
     // A piece, or its stretch between two times (reach highlights).
     const draw = (pi: number, cls: string, from = -Infinity, to = Infinity): void => {
       const p = item(D.pieces, pi);
+      // Stays only where their station has a row, as in the drawing under it.
+      if (p.kind === "wait" && view.withRows && !view.withRows.has(p.raw[0]?.[1] ?? -1)) return;
       const s = clipLine(p.pts, from, to);
       if (s.length < 2 && p.pts.length >= 2) return;
       const line = el(

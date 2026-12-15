@@ -380,7 +380,9 @@ test("a fallback of the selection hovered in its timeline is emphasised in the p
 // stayed emphasised when the picks' answer selected another connection
 // (pinAfter): the timeline's rows are reused for the new connection's legs,
 // without a pointerleave, so the old train was drawn in the new selection,
-// the wrong one or nothing for the leg under the pointer.
+// the wrong one or nothing for the leg under the pointer. Moved onto the rows of the shown connections (the user's
+// request of 15 Dec 2026): the stations picked before (Hofheim, Neuostheim) have no row any more, and no third
+// station among the rows leaves one connection, so the third pick is a train of the list.
 test("a train of the selection hovered while the picks are searched goes when their answer selects another connection", async () => {
   room = { width: 800, height: 500 };
   await load();
@@ -392,27 +394,27 @@ test("a train of the selection hovered while the picks are searched goes when th
     if (!found) throw new Error(`${name} not drawn`);
     return found;
   };
-  await fireEvent.click(station("Hofheim, Bahnhof"));
-  await fireEvent.click(station("Frankenthal, Hauptbahnhof"));
+  await fireEvent.click(station("Bürstadt, Bahnhof"));
+  await fireEvent.click(station("Ladenburg, Bahnhof"));
   await waitFor(() => {
-    expect(title()).toBe("3 best connections pass all 2");
+    expect(title()).toBe("6 best connections pass all 2");
   });
-  // 09:20 → 13:16: RB63, S5, S6 to Mannheim Hbf, S3 to Heidelberg.
-  const s3 = rows().find((r) => r.textContent.includes("→ 13:16 CET"));
-  if (!s3) throw new Error("09:20 → 13:16 not listed");
-  await fireEvent.click(s3);
-  // Neuostheim picked; while its search runs, the first train (RB63) hovered.
+  // 09:20 → 12:32: RB63 (13712) to Bensheim, RB68 (15315) to Heidelberg.
+  const rb68 = rows().find((r) => r.querySelector(".top")?.textContent.replace(/\s+/g, " ").includes("09:20 → 12:32"));
+  if (!rb68) throw new Error("09:20 → 12:32 not listed");
+  await fireEvent.click(rb68);
+  // The RB63 (13716) from Worms Hbf at 11:20 picked; while its search runs, the first train (RB63 13712) hovered.
   worker.holding.add("picks");
-  await fireEvent.click(station("Neuostheim"));
+  await clickLine(72);
   const legs = (): string[] => [...document.querySelectorAll(".timeline .leg")].map((l) => l.textContent);
   const [leg] = document.querySelectorAll(".timeline .leg");
   if (!leg) throw new Error("no timeline");
   await fireEvent.pointerEnter(leg, { pointerType: "mouse" });
   expect(hovered()).toBe(1);
-  // The one left: RB63, S5, S6, then the RNV 5 from Mannheim Hbf.
+  // The one left: the RB63 (13716), then the same RB68 (15315).
   release("picks");
   await waitFor(() => {
-    expect(legs()[3]).toMatch(/^12:18 Mannheim, Hauptbahnhof RNV 5/);
+    expect(legs()[0]).toMatch(/^11:20 Worms Hbf RB63 \(13716\)/);
   });
   expect(title()).toBe("Selected connection");
   expect(hovered()).toBe(0);
@@ -603,6 +605,8 @@ test("a connection selected, its fallbacks found while the picks' search runs sh
 
 // Origin: review — 88c72cd (PR #155, round 2): a connection selected because the picks
 // left only it never passed the panel's select, so its failed fallbacks stuck.
+// Moved onto the rows of the shown connections (the user's request of 15 Dec 2026): as in the test of the
+// hovered train above, Bürstadt and Ladenburg leave 6, the RB63 (13716) from Worms Hbf at 11:20 one.
 test("picks leaving one connection, its fallbacks failing: picking again asks again", async () => {
   room = { width: 800, height: 500 };
   await load();
@@ -614,25 +618,24 @@ test("picks leaving one connection, its fallbacks failing: picking again asks ag
     if (!found) throw new Error(`${name} not drawn`);
     return found;
   };
-  await fireEvent.click(station("Hofheim, Bahnhof"));
-  await fireEvent.click(station("Frankenthal, Hauptbahnhof"));
+  await fireEvent.click(station("Bürstadt, Bahnhof"));
+  await fireEvent.click(station("Ladenburg, Bahnhof"));
   await waitFor(() => {
-    expect(title()).toBe("3 best connections pass all 2");
+    expect(title()).toBe("6 best connections pass all 2");
   });
   worker.failing.add("fallbacks");
-  await fireEvent.click(station("Neuostheim"));
+  await clickLine(72);
   await waitFor(async () => {
     expect(await fallbacks()).toEqual([expect.stringMatching(/^The search failed: .*out of memory$/)]);
   });
   expect(title()).toBe("Selected connection");
 
-  // Unpicked and picked again: the same one left (3 changes), its fallbacks asked again.
-  await fireEvent.click(station("Neuostheim"));
-  await fireEvent.click(station("Neuostheim"));
+  // Unpicked and picked again: the same one left (1 change), its fallbacks asked again.
+  await clickLine(72);
+  await clickLine(72);
   await waitFor(async () => {
-    expect(await fallbacks()).toHaveLength(3);
+    expect(await fallbacks()).toEqual([expect.stringMatching(/^If missed:/)]);
   });
-  for (const change of await fallbacks()) expect(change).toMatch(/^If missed:/);
   expect(title()).toBe("Selected connection");
   expect(asked("fallbacks")).toBe(2);
 });
@@ -641,7 +644,9 @@ test("picks leaving one connection, its fallbacks failing: picking again asks ag
 // highlight stayed after the tap that picked it and after a selection in the
 // panel ("Selected connection" with the Frankenthal tooltip still up); only a
 // tap on the background ended them, and that cleared the picks and the
-// selection too. The picks of the test above (Hofheim, Frankenthal: 3 left).
+// selection too. Moved onto the rows of the shown connections (the user's request of 15 Dec 2026): the picks of
+// the tests above (Bürstadt, Ladenburg: 6 left), Bensheim, where all 6 change, tapped beside them (Hofheim and
+// Neuostheim before).
 test("on touch, a tap's tooltip and highlight end with the tap that picks, a selection or back in the panel, or a tap beside, which keeps the picks", async () => {
   room = { width: 800, height: 500 };
   await load();
@@ -660,25 +665,25 @@ test("on touch, a tap's tooltip and highlight end with the tap that picks, a sel
   };
 
   // The first tap shows what hovering shows, the second picks: what it showed goes.
-  await tap(station("Hofheim, Bahnhof"));
-  expect([tipped(), hovered()]).toEqual(["Hofheim, Bahnhof · any time", 1]);
-  await tap(station("Hofheim, Bahnhof"));
+  await tap(station("Bürstadt, Bahnhof"));
+  expect([tipped(), hovered()]).toEqual(["Bürstadt, Bahnhof · any time", 1]);
+  await tap(station("Bürstadt, Bahnhof"));
   expect([tipped(), hovered()]).toEqual([null, 0]);
-  await tap(station("Frankenthal, Hauptbahnhof"));
-  await tap(station("Frankenthal, Hauptbahnhof"));
+  await tap(station("Ladenburg, Bahnhof"));
+  await tap(station("Ladenburg, Bahnhof"));
   await waitFor(() => {
-    expect(title()).toBe("3 best connections pass all 2");
+    expect(title()).toBe("6 best connections pass all 2");
   });
   expect([tipped(), hovered()]).toEqual([null, 0]);
 
   // Tapped, then a tap beside: what it showed goes, the picks stay; a second tap beside clears them.
-  await tap(station("Neuostheim"));
-  expect([tipped(), hovered()]).toEqual(["Neuostheim · any time", 1]);
+  await tap(station("Bensheim, Bahnhof"));
+  expect([tipped(), hovered()]).toEqual(["Bensheim, Bahnhof · any time", 1]);
   await tap(plot());
-  expect([tipped(), hovered(), title()]).toEqual([null, 0, "3 best connections pass all 2"]);
+  expect([tipped(), hovered(), title()]).toEqual([null, 0, "6 best connections pass all 2"]);
 
   // Tapped, then a connection selected in the panel.
-  await tap(station("Neuostheim"));
+  await tap(station("Bensheim, Bahnhof"));
   expect(tipped()).not.toBeNull();
   const [first] = rows();
   if (!first) throw new Error("nothing listed");
@@ -686,10 +691,10 @@ test("on touch, a tap's tooltip and highlight end with the tap that picks, a sel
   expect([tipped(), hovered(), title()]).toEqual([null, 0, "Selected connection"]);
 
   // Tapped, then back to the list in the panel.
-  await tap(station("Neuostheim"));
+  await tap(station("Bensheim, Bahnhof"));
   expect(tipped()).not.toBeNull();
-  await fireEvent.click(screen.getByRole("button", { name: "← all 3 connections" }));
-  expect([tipped(), hovered(), title()]).toEqual([null, 0, "3 best connections pass all 2"]);
+  await fireEvent.click(screen.getByRole("button", { name: "← all 6 connections" }));
+  expect([tipped(), hovered(), title()]).toEqual([null, 0, "6 best connections pass all 2"]);
 
   await tap(plot());
   expect(title()).toBe("58 best connections");
@@ -722,8 +727,10 @@ test("with a mouse, the hover stays after the click on a line that picks it", as
 // axis piled up unreadably on long trips and phones (Göteborg Centralstation
 // → Freiburg Littenweiler, 9 Jan 2027); when crowded, the important ones get
 // a name, the others a tick whose row shows its name when hovered or tapped.
+// Moved onto the rows of the shown connections (the user's request of 15 Dec 2026): 9 rows at load (51 before),
+// and a selection with more rows than names (the first listed has 4): the 09:20 RB63 via Bensheim.
 test("with little room only the important stations are named, the ends always; a selection names its stations; an unnamed row hovered or tapped shows its name and the station's tooltip", async () => {
-  // 100 px less the margins: 58 px, room for 5 names 12 px apart of the 51 rows.
+  // 100 px less the margins: 58 px, room for 5 names 12 px apart of the 9 rows.
   room = { width: 400, height: 100 };
   await load();
   await waitFor(() => {
@@ -737,84 +744,89 @@ test("with little room only the important stations are named, the ends always; a
     "Mannheim, Hauptbahnhof",
     "Heidelberg Hbf",
   ]);
-  expect(unnamed()).toHaveLength(46);
+  expect(unnamed()).toHaveLength(4);
 
-  // The S5 to Mannheim (calling at Bobenheim and Frankenthal), the S3 on: where it boards, changes and
+  // The RB63 to Bensheim (calling at Bürstadt), the RB68 on (calling at Weinheim): where it boards, changes and
   // alights named, then its calls between as far as they fit, displacing the others.
-  const [first] = rows();
-  if (!first) throw new Error("nothing listed");
-  await fireEvent.click(first);
+  const rb63 = rows().find((r) => r.querySelector(".top")?.textContent.replace(/\s+/g, " ").includes("09:20 → 10:32"));
+  if (!rb63) throw new Error("09:20 → 10:32 not listed");
+  await fireEvent.click(rb63);
   expect(named()).toEqual([
     "Worms Hbf",
-    "Bobenheim, Bahnhof",
-    "Frankenthal, Hauptbahnhof",
-    "Mannheim, Hauptbahnhof",
+    "Bürstadt, Bahnhof",
+    "Bensheim, Bahnhof",
+    "Weinheim, Hauptbahnhof",
     "Heidelberg Hbf",
   ]);
+  // Its fallbacks found: their stations get rows too (Frankenthal, Mannheim), unnamed.
+  await waitFor(async () => {
+    expect(await fallbacks()).not.toEqual(["Finding the fallbacks…"]);
+  });
 
   // The top row without a name: hovered, its name over its neighbours and the station's tooltip; left, gone.
-  const [hofheim] = unnamed();
-  if (!hofheim) throw new Error("every row named");
-  await fireEvent.pointerMove(hofheim);
-  expect(peek()).toBe("Hofheim, Bahnhof");
-  expect(tipped()).toBe("Hofheim, Bahnhof · any time");
+  const [frankenthal] = unnamed();
+  if (!frankenthal) throw new Error("every row named");
+  await fireEvent.pointerMove(frankenthal);
+  expect(peek()).toBe("Frankenthal, Hauptbahnhof");
+  expect(tipped()).toBe("Frankenthal, Hauptbahnhof · any time");
   expect(document.querySelector("#tip")?.textContent).toMatch(
-    /12 of the listed connections · click for the best through it/,
+    /46 of the listed connections · click for the best through it/,
   );
-  await fireEvent.pointerLeave(hofheim);
+  await fireEvent.pointerLeave(frankenthal);
   expect(peek()).toBeNull();
   expect(tipped()).toBeNull();
 
   // A finger: the first tap shows it, the second picks it, which names it.
-  await fireEvent.pointerDown(hofheim, { pointerType: "touch" });
-  await fireEvent.click(hofheim);
+  await fireEvent.pointerDown(frankenthal, { pointerType: "touch" });
+  await fireEvent.click(frankenthal);
   expect([peek(), tipped(), title()]).toEqual([
-    "Hofheim, Bahnhof",
-    "Hofheim, Bahnhof · any time",
+    "Frankenthal, Hauptbahnhof",
+    "Frankenthal, Hauptbahnhof · any time",
     "Selected connection",
   ]);
-  await fireEvent.pointerDown(hofheim, { pointerType: "touch" });
-  await fireEvent.click(hofheim);
+  await fireEvent.pointerDown(frankenthal, { pointerType: "touch" });
+  await fireEvent.click(frankenthal);
   await waitFor(() => {
     expect(title()).toMatch(/pass it$/);
   });
-  expect(named()).toContain("Hofheim, Bahnhof");
+  expect(named()).toContain("Frankenthal, Hauptbahnhof");
   expect(peek()).toBeNull();
 
   // Room for all: every row named.
   room = { width: 400, height: 700 };
   for (const seen of watchingPlot) seen();
   await waitFor(() => {
-    expect(named()).toHaveLength(51);
+    expect(named()).toHaveLength(7);
   });
   expect(unnamed()).toEqual([]);
 });
 
 // Origin: review — this commit (PR #156, 6 Dec 2026): on a crowded plot an unnamed
-// row's share of the margin is a pixel or two (51 rows in 58 px here, 112
+// row's share of the margin is a pixel or two (51 rows in 58 px here then, 112
 // in 269 px on a 390 × 844 phone), while the name a first tap shows is
 // 16 px tall and took no pointer: the second tap, on the name the finger
 // sees, fell on a neighbour's share and showed that row instead of picking.
 // The next review: the box then taking the tap covered only the name, not
 // the tick at the axis, where the first tap likely landed; a second tap
-// there still fell on a neighbour's share.
+// there still fell on a neighbour's share. Moved onto the rows of the shown connections (the user's request of
+// 15 Dec 2026): 9 rows here, the top unnamed one Bürstadt (Hofheim before).
 test("on a crowded plot the name a tap shows takes the second tap in its row's band at the axis, the tick too: it picks that row", async () => {
   room = { width: 400, height: 100 };
   await load();
   await waitFor(() => {
     expect(title()).toBe("58 best connections");
   });
-  const [hofheim] = unnamed();
-  if (!hofheim) throw new Error("every row named");
-  await fireEvent.pointerDown(hofheim, { pointerType: "touch" });
-  await fireEvent.click(hofheim);
-  expect([peek(), tipped()]).toEqual(["Hofheim, Bahnhof", "Hofheim, Bahnhof · any time"]);
+  const [burstadt] = unnamed();
+  if (!burstadt) throw new Error("every row named");
+  await fireEvent.pointerDown(burstadt, { pointerType: "touch" });
+  await fireEvent.click(burstadt);
+  expect([peek(), tipped()]).toEqual(["Bürstadt, Bahnhof", "Bürstadt, Bahnhof · any time"]);
   // jsdom tests no hits: what takes the tap on the tick is a box of the peek over the tick's place, across the band
   // at the axis (the row's area's width, to the axis, where the tick ends) and the name's height.
   const [from, at, to] = (document.querySelector("#plot > svg .tick")?.getAttribute("points") ?? "")
     .split(/[ ,]/)
     .map(Number);
-  const band = Number(hofheim.getAttribute("x"));
+  const band = Number(burstadt.getAttribute("x"));
   const box = [...document.querySelectorAll("#plot > svg .peek rect")].find((r) => {
     const [x = NaN, y, w = NaN, h] = ["x", "y", "width", "height"].map((a) => Number(r.getAttribute(a)));
     return x === band && x + w === to && (from ?? NaN) >= x && y === (at ?? NaN) - 8 && h === 16;
@@ -825,8 +837,8 @@ test("on a crowded plot the name a tap shows takes the second tap in its row's b
   await waitFor(() => {
     expect(title()).toMatch(/pass it$/);
   });
-  expect(document.querySelector(".picks")?.textContent).toMatch(/Hofheim, Bahnhof/);
-  expect(named()).toContain("Hofheim, Bahnhof");
+  expect(document.querySelector(".picks")?.textContent).toMatch(/Bürstadt, Bahnhof/);
+  expect(named()).toContain("Bürstadt, Bahnhof");
   expect(peek()).toBeNull();
 });
 
@@ -836,21 +848,22 @@ test("on a crowded plot the name a tap shows takes the second tap in its row's b
 // tap on it picked the tapped row instead of showing that station (at 400 ×
 // 100 every unnamed row's box lay over a name's line). The names end left
 // of the band at the axis; the shown name's background hides what is under
-// it.
+// it. Moved onto the rows of the shown connections (the user's request of 15 Dec 2026): the top unnamed row is
+// Bürstadt (Hofheim before).
 test("the name a tap shows takes the next tap only in the band at the axis and on its own background, not over the neighbours' names", async () => {
   room = { width: 400, height: 100 };
   await load();
   await waitFor(() => {
     expect(title()).toBe("58 best connections");
   });
-  const [hofheim] = unnamed();
-  if (!hofheim) throw new Error("every row named");
-  await fireEvent.pointerDown(hofheim, { pointerType: "touch" });
-  await fireEvent.click(hofheim);
-  expect(peek()).toBe("Hofheim, Bahnhof");
+  const [burstadt] = unnamed();
+  if (!burstadt) throw new Error("every row named");
+  await fireEvent.pointerDown(burstadt, { pointerType: "touch" });
+  await fireEvent.click(burstadt);
+  expect(peek()).toBe("Bürstadt, Bahnhof");
   // jsdom tests no hits: what takes the tap are the peek's `.tap` elements (the page's style, see the test of what
   // takes the pointer below).
-  const band = Number(hofheim.getAttribute("x"));
+  const band = Number(burstadt.getAttribute("x"));
   const back = document.querySelector("#plot > svg .peek .back");
   const taking = [...document.querySelectorAll("#plot > svg .peek .tap")];
   expect(taking).toContain(back);
@@ -864,31 +877,49 @@ test("the name a tap shows takes the next tap only in the band at the axis and o
   await waitFor(() => {
     expect(title()).toMatch(/pass it$/);
   });
-  expect(named()).toContain("Hofheim, Bahnhof");
+  expect(named()).toContain("Bürstadt, Bahnhof");
 });
+
+/**
+ * At 400 × 100: the ICE 1093 from Weinheim Hbf at 10:57 to Heidelberg Hbf picked (2 connections pass it), the
+ * 09:20 → 11:13 selected and its fallbacks found. Those after missing the ICE go on through Neu-Edingen and
+ * Ladenburg, outside the pick's highlight: their stations get rows, unnamed and grey. The top one (Neu-Edingen,
+ * Gewerbegebiet) is returned. The rows of the picks' list itself all lie inside the highlight, and zoomed in, the
+ * rows added always have room for their names, so a selection's fallbacks are where an unnamed row can be grey.
+ */
+async function greyRow(): Promise<Element> {
+  await clickLine(57);
+  await waitFor(() => {
+    expect(title()).toBe("2 best connections pass it");
+  });
+  expect(document.querySelector(".picks")?.textContent).toMatch(/^ICE 1093 → Stuttgart Hbf · 10:57/);
+  const ice = rows().find((r) => r.querySelector(".top")?.textContent.replace(/\s+/g, " ").includes("09:20 → 11:13"));
+  if (!ice) throw new Error("09:20 → 11:13 not listed");
+  await fireEvent.click(ice);
+  await waitFor(async () => {
+    expect(await fallbacks()).not.toEqual(["Finding the fallbacks…"]);
+  });
+  const [grey] = document.querySelectorAll("#plot > svg .station-hit.blocked:not(.named)");
+  if (!grey) throw new Error("every row reached");
+  return grey;
+}
 
 // Origin: review — this commit (PR #156): with picks, an unnamed row outside their
 // highlight hovered or tapped showed nothing at all, while before every such
-// row had its name, greyed and blocked.
+// row had its name, greyed and blocked. Moved onto the rows of the shown connections (the user's request of 15 Dec
+// 2026): the rows of the picks' list all lie inside their highlight (Lützelsachsen, used before, has no row); a
+// selection's fallbacks can leave it (greyRow), and the panel's step back is now to the list, not to a selection.
 test("with picks, an unnamed row outside their highlight hovered or tapped shows its name greyed, without tooltip or pick", async () => {
   room = { width: 400, height: 100 };
   await load();
   await waitFor(() => {
     expect(title()).toBe("58 best connections");
   });
-  // The S5 from Worms Hbf at 10:17 to Bobenheim: Lützelsachsen, on the line from Weinheim to Heidelberg, isn't
-  // reached through it.
-  await clickLine(14);
-  await waitFor(() => {
-    expect(title()).toMatch(/pass it$/);
-  });
-  expect(document.querySelector(".picks")?.textContent).toMatch(/^S5 \(38507\) → Bensheim · 10:17/);
+  const grey = await greyRow();
   const listed = title();
-  const [grey] = document.querySelectorAll("#plot > svg .station-hit.blocked:not(.named)");
-  if (!grey) throw new Error("every row reached");
 
   await fireEvent.pointerMove(grey);
-  expect([peek(), greyed(), tipped(), hovered()]).toEqual(["Lützelsachsen, Bahnhof", true, null, 0]);
+  expect([peek(), greyed(), tipped(), hovered()]).toEqual(["Neu-Edingen, Gewerbegebiet", true, null, 0]);
   await fireEvent.click(grey);
   expect(title()).toBe(listed);
   await fireEvent.pointerLeave(grey);
@@ -900,43 +931,49 @@ test("with picks, an unnamed row outside their highlight hovered or tapped shows
   for (let tap = 0; tap < 2; tap++) {
     await fireEvent.pointerDown(grey, { pointerType: "touch" });
     await fireEvent.click(grey);
-    expect([peek(), greyed(), tipped(), title()]).toEqual(["Lützelsachsen, Bahnhof", true, null, listed]);
+    expect([peek(), greyed(), tipped(), title()]).toEqual(["Neu-Edingen, Gewerbegebiet", true, null, listed]);
   }
   await fireEvent.pointerDown(plot(), { pointerType: "touch" });
   await fireEvent.click(plot());
   expect([peek(), title()]).toEqual([null, listed]);
-  // Tapped again, then a connection selected in the panel: it goes; a tap on
-  // the background, nothing shown, clears the picks and the selection.
+  // Tapped again, then back to the picks' list in the panel: it goes; a tap on
+  // the background, nothing shown, clears the picks.
   await fireEvent.pointerDown(grey, { pointerType: "touch" });
   await fireEvent.click(grey);
-  expect(peek()).toBe("Lützelsachsen, Bahnhof");
-  const [first] = rows();
-  if (!first) throw new Error("nothing listed");
-  await fireEvent.click(first);
-  expect([peek(), title()]).toEqual([null, "Selected connection"]);
+  expect(peek()).toBe("Neu-Edingen, Gewerbegebiet");
+  await fireEvent.click(screen.getByRole("button", { name: "← all 2 connections" }));
+  expect([peek(), title()]).toEqual([null, "2 best connections pass it"]);
   await fireEvent.pointerDown(plot(), { pointerType: "touch" });
   await fireEvent.click(plot());
   expect([peek(), title()]).toEqual([null, "58 best connections"]);
 });
 
 // Origin: review — this commit (PR #156): where rows are closer than 6 px (51 rows in
-// 58 px here, 112 in 269 px on a phone), every unnamed row's hover area was
+// 58 px here then, 112 in 269 px on a phone), every unnamed row's hover area was
 // 6 px tall all the same; they overlapped and the lowest one won, so the
 // pointer right on a tick hovered a row further down. The next review (6 Dec
 // 2026): rows at one height (the default metric, the remaining time, is in
-// whole minutes: here 7 rows at one height and six threes) each got halfway
-// to their neighbours at that height, 0 px: 10 of the 46 unnamed rows here
+// whole minutes: then 7 rows at one height and six threes) each got halfway
+// to their neighbours at that height, 0 px: 10 of the 46 unnamed rows then
 // (Bürstadt, Lützelsachsen, Mannheim Arena/Maimarkt, Mannheim Paradeplatz,
 // MA-Seckenheim, …) could not be hovered or tapped at all, however far
-// zoomed in. Now the 7 get 0.47 px each here, 2.9 px at 1400 × 400.
+// zoomed in. Moved onto the rows of the shown connections (the user's request of 15 Dec 2026): the 9 rows at load
+// share no height, so the plot is zoomed in (Alt+wheel 800 around 300 px at 1400 × 400), where other stations come
+// into view and 4 rows share the first height; every row's area is checked, named or not.
 test("rows share the band at the axis between them: each its own area, none over another's, around its own tick; rows at one height split the span around it, none 0 px tall", async () => {
-  room = { width: 400, height: 100 };
+  room = { width: 1400, height: 400 };
   await load();
   await waitFor(() => {
     expect(title()).toBe("58 best connections");
   });
-  expect(unnamed().filter((r) => !(Number(r.getAttribute("height")) > 0))).toEqual([]);
+  const before = rowHeights();
+  await fireEvent.wheel(plot(), { deltaY: -800, altKey: true, clientX: 700, clientY: 300 });
+  await waitFor(() => {
+    expect(rowHeights()).not.toEqual(before);
+  });
   const ys = rowHeights();
+  expect(Math.max(...ys.map((y) => ys.filter((z) => z === y).length))).toBe(4);
+  expect(areas().filter((r) => !(Number(r.getAttribute("height")) > 0))).toEqual([]);
   const spans = areas().map(span);
   expect(spans).toHaveLength(ys.length);
   // The rows at one height (one after another, top to bottom): their areas together around their tick.
@@ -956,7 +993,10 @@ test("rows share the band at the axis between them: each its own area, none over
 // per row past their tick, off the svg, where no pointer reaches them. Zoomed
 // in on the height here (Alt+wheel at 1400 × 400), the 7 rows at the last
 // height (tick at 362 px) reached 42 px below it, to 404 px: the last row's
-// area half below the svg (the review's zoom put one wholly below it).
+// area half below the svg (the review's zoom put one wholly below it). Moved onto the rows of the shown connections
+// (the user's request of 15 Dec 2026): zoomed in, only as many rows as have room come into view, and of the zooms
+// tried (Alt+wheel 300, 500, 800 around 50–350 px) none left rows enough at the last height to reach below the svg;
+// Alt+wheel 800 around 350 px leaves 3 at the first height, its tick at 13 px, whose 6 px per row reached 5 px above it.
 test("zoomed in, the rows at the first and last height in view keep their areas inside the svg, each still around its tick", async () => {
   room = { width: 1400, height: 400 };
   await load();
@@ -964,17 +1004,17 @@ test("zoomed in, the rows at the first and last height in view keep their areas 
     expect(title()).toBe("58 best connections");
   });
   const before = rowHeights();
-  await fireEvent.wheel(plot(), { deltaY: -500, altKey: true, clientX: 700, clientY: 100 });
+  await fireEvent.wheel(plot(), { deltaY: -800, altKey: true, clientX: 700, clientY: 350 });
   await waitFor(() => {
     expect(rowHeights()).not.toEqual(before);
   });
   const ys = rowHeights();
   const spans = areas().map(span);
   expect(spans).toHaveLength(ys.length);
-  // The last height in view: rows sharing it, near the bottom.
-  const last = Math.max(...ys);
-  expect(ys.filter((y) => y === last).length).toBeGreaterThan(1);
-  expect(last).toBeGreaterThan(400 - 6 * ys.filter((y) => y === last).length);
+  // The first height in view: rows sharing it, near the top.
+  const first = Math.min(...ys);
+  expect(ys.filter((y) => y === first).length).toBeGreaterThan(1);
+  expect(first).toBeLessThan(6 * ys.filter((y) => y === first).length);
   for (const [top, bottom] of spans) {
     expect(top).toBeGreaterThanOrEqual(0);
     expect(bottom).toBeLessThanOrEqual(400);
@@ -1146,7 +1186,7 @@ test("rows hover in the band at the axis, by their ticks and leaders' ends, neve
 // plot's background, clearing the picks and the selection instead of
 // picking the station. The next review found the named rows' leaders doing
 // the same: drawn after the areas, their diagonal crosses the unnamed rows
-// between a name and its row (5 names over 51 rows here). jsdom tests no
+// between a name and its row (5 names over 51 rows here then, over 9 now). jsdom tests no
 // hits: what decides it is the page's style for each kind of element in
 // the name layer; a new kind must say whether it takes the pointer. So for
 // the name an unnamed row shows over its neighbours (review of PR #156,
@@ -1157,6 +1197,9 @@ test("rows hover in the band at the axis, by their ticks and leaders' ends, neve
 // followed the last press on the plot, not what showed the name, so after
 // one tap the mouse hovering a row (a touch laptop, an iPad's trackpad)
 // drew a box catching the pointer over the neighbours' areas.
+// Moved onto the rows of the shown connections (the user's request of 15 Dec 2026): the rows tapped and hovered are
+// Bürstadt and Weinheim (Hofheim and Bobenheim before); the grey row is a fallback's, as in the test with picks
+// above (greyRow).
 test("in the name layer only the names and the rows' areas take the pointer, not the ticks or the leaders; the name a tap shows takes it, not one the mouse or a grey row shows, also after a tap", async () => {
   // The page's stylesheet, which the other tests do without.
   const style = document.createElement("style");
@@ -1182,23 +1225,23 @@ test("in the name layer only the names and the rows' areas take the pointer, not
 
     const takes = (): boolean =>
       [...document.querySelectorAll("#plot > svg .peek *")].some((e) => getComputedStyle(e).pointerEvents !== "none");
-    const [hofheim, , other] = unnamed();
-    if (!hofheim || !other) throw new Error("every row named");
-    await fireEvent.pointerMove(hofheim);
-    expect([peek(), takes()]).toEqual(["Hofheim, Bahnhof", false]);
-    await fireEvent.pointerLeave(hofheim);
-    await fireEvent.pointerDown(hofheim, { pointerType: "touch" });
-    await fireEvent.pointerUp(hofheim, { pointerType: "touch" });
-    await fireEvent.click(hofheim);
-    expect([peek(), takes()]).toEqual(["Hofheim, Bahnhof", true]);
+    const [burstadt, , other] = unnamed();
+    if (!burstadt || !other) throw new Error("every row named");
+    await fireEvent.pointerMove(burstadt);
+    expect([peek(), takes()]).toEqual(["Bürstadt, Bahnhof", false]);
+    await fireEvent.pointerLeave(burstadt);
+    await fireEvent.pointerDown(burstadt, { pointerType: "touch" });
+    await fireEvent.pointerUp(burstadt, { pointerType: "touch" });
+    await fireEvent.click(burstadt);
+    expect([peek(), takes()]).toEqual(["Bürstadt, Bahnhof", true]);
     // The mouse after the tap: what it hovers takes nothing.
     await fireEvent.pointerMove(other, { pointerType: "mouse" });
-    expect([peek(), takes()]).toEqual(["Bobenheim, Bahnhof", false]);
+    expect([peek(), takes()]).toEqual(["Weinheim, Hauptbahnhof", false]);
     await fireEvent.pointerLeave(other, { pointerType: "mouse" });
     // Shown by a tap, its kinds: the name takes nothing, its background and the box over the row's band at the axis
     // the tap.
-    await fireEvent.pointerDown(hofheim, { pointerType: "touch" });
-    await fireEvent.click(hofheim);
+    await fireEvent.pointerDown(burstadt, { pointerType: "touch" });
+    await fireEvent.click(burstadt);
     const peekTakes: Record<string, boolean> = { back: true, name: false, band: true };
     const shown = [...document.querySelectorAll("#plot > svg .peek > *")].map(
       (e) => [e.classList[0] ?? "", getComputedStyle(e).pointerEvents !== "none"] as const,
@@ -1209,15 +1252,10 @@ test("in the name layer only the names and the rows' areas take the pointer, not
     await fireEvent.click(plot());
     // A grey row, as in the test with picks above: tapped, its name takes nothing.
     await fireEvent.pointerDown(plot(), { pointerType: "mouse" });
-    await clickLine(14);
-    await waitFor(() => {
-      expect(title()).toMatch(/pass it$/);
-    });
-    const [grey] = document.querySelectorAll("#plot > svg .station-hit.blocked:not(.named)");
-    if (!grey) throw new Error("every row reached");
+    const grey = await greyRow();
     await fireEvent.pointerDown(grey, { pointerType: "touch" });
     await fireEvent.click(grey);
-    expect([peek(), greyed(), takes()]).toEqual(["Lützelsachsen, Bahnhof", true, false]);
+    expect([peek(), greyed(), takes()]).toEqual(["Neu-Edingen, Gewerbegebiet", true, false]);
   } finally {
     style.remove();
   }
@@ -1225,7 +1263,9 @@ test("in the name layer only the names and the rows' areas take the pointer, not
 
 // Origin: review — this commit (PR #156): a tapped grey row's name stayed after the picks
 // changed without a tap on the plot (unpicked in the panel, or Escape),
-// greyed although nothing left it grey.
+// greyed although nothing left it grey. Moved onto the rows of the shown connections (the user's request of 15 Dec
+// 2026): the grey row is a fallback's, as in the test with picks above (greyRow). Escape first: it also clears the
+// selection, which unpicking in the panel keeps.
 test("a tapped grey row's name goes when the picks change: unpicked in the panel, or Escape", async () => {
   room = { width: 400, height: 100 };
   await load();
@@ -1233,46 +1273,41 @@ test("a tapped grey row's name goes when the picks change: unpicked in the panel
     expect(title()).toBe("58 best connections");
   });
   const unpicks = [
-    () => fireEvent.click(screen.getByTitle("Click to remove")),
-    () => fireEvent.keyDown(document, { key: "Escape" }),
-  ];
-  for (const unpick of unpicks) {
-    // As in the test above: the S5 from Worms Hbf at 10:17 doesn't reach Lützelsachsen.
+    [() => fireEvent.keyDown(document, { key: "Escape" }), "58 best connections"],
+    [() => fireEvent.click(screen.getByTitle("Click to remove")), "Selected connection"],
+  ] as const;
+  for (const [unpick, after] of unpicks) {
     await fireEvent.pointerDown(plot(), { pointerType: "mouse" });
-    await clickLine(14);
-    await waitFor(() => {
-      expect(title()).toMatch(/pass it$/);
-    });
-    const [grey] = document.querySelectorAll("#plot > svg .station-hit.blocked:not(.named)");
-    if (!grey) throw new Error("every row reached");
+    const grey = await greyRow();
     await fireEvent.pointerDown(grey, { pointerType: "touch" });
     await fireEvent.click(grey);
-    expect([peek(), greyed()]).toEqual(["Lützelsachsen, Bahnhof", true]);
+    expect([peek(), greyed()]).toEqual(["Neu-Edingen, Gewerbegebiet", true]);
     await unpick();
-    expect([peek(), title()]).toEqual([null, "58 best connections"]);
+    expect([peek(), title()]).toEqual([null, after]);
   }
 });
 
 // Origin: review — this commit (PR #156): a click on a name or unnamed row re-placed the
 // names at once (the picks changed), removing the element under the mouse
 // without its pointerleave, the only thing that ended its hover: the
-// tooltip and highlight stayed when the mouse left over bare margin.
+// tooltip and highlight stayed when the mouse left over bare margin. Moved onto the rows of the shown connections
+// (the user's request of 15 Dec 2026): the top unnamed row is Bürstadt (Hofheim before).
 test("an unnamed row clicked with the mouse is picked and named; its hover ends as the names are placed anew", async () => {
   room = { width: 400, height: 100 };
   await load();
   await waitFor(() => {
     expect(title()).toBe("58 best connections");
   });
-  const [hofheim] = unnamed();
-  if (!hofheim) throw new Error("every row named");
-  await fireEvent.pointerMove(hofheim);
-  expect([tipped(), hovered()]).toEqual(["Hofheim, Bahnhof · any time", 1]);
-  await fireEvent.click(hofheim);
+  const [burstadt] = unnamed();
+  if (!burstadt) throw new Error("every row named");
+  await fireEvent.pointerMove(burstadt);
+  expect([tipped(), hovered()]).toEqual(["Bürstadt, Bahnhof · any time", 1]);
+  await fireEvent.click(burstadt);
   await waitFor(() => {
     expect(title()).toMatch(/pass it$/);
   });
-  expect(named()).toContain("Hofheim, Bahnhof");
-  expect(hofheim.isConnected).toBe(false);
+  expect(named()).toContain("Bürstadt, Bahnhof");
+  expect(burstadt.isConnected).toBe(false);
   // On over the bare margin, which nothing handles, and out of the plot.
   await fireEvent.pointerMove(plot());
   await fireEvent.pointerLeave(plot());
@@ -1283,16 +1318,17 @@ test("an unnamed row clicked with the mouse is picked and named; its hover ends 
 // names it, and named rows had no area: a second click where the first was,
 // beside the tick, fell on the bare margin and cleared all the picks and the
 // selection instead of unpicking the station; on touch, so did the tap meant
-// to show its tooltip again.
+// to show its tooltip again. Moved onto the rows of the shown connections (the user's request of 15 Dec 2026): the
+// top unnamed row is Bürstadt (Hofheim before).
 test("a row picked in the band at the axis is named and still there: clicked there again it is unpicked; tapped there again, its tooltip shows, the next tap unpicks", async () => {
   room = { width: 400, height: 100 };
   await load();
   await waitFor(() => {
     expect(title()).toBe("58 best connections");
   });
-  const [hofheim] = unnamed();
-  if (!hofheim) throw new Error("every row named");
-  const [top, bottom] = span(hofheim);
+  const [burstadt] = unnamed();
+  if (!burstadt) throw new Error("every row named");
+  const [top, bottom] = span(burstadt);
   const at = (top + bottom) / 2;
   // jsdom tests no hits: what is under the pointer there, in the band at the axis, as the names are now.
   const there = (): Element => {
@@ -1304,11 +1340,11 @@ test("a row picked in the band at the axis is named and still there: clicked the
     return area;
   };
   const picked = (): string => document.querySelector(".picks")?.textContent ?? "";
-  await fireEvent.click(hofheim);
+  await fireEvent.click(burstadt);
   await waitFor(() => {
     expect(title()).toMatch(/pass it$/);
   });
-  expect(named()).toContain("Hofheim, Bahnhof");
+  expect(named()).toContain("Bürstadt, Bahnhof");
   // Another pick, so that unpicking one is told from clearing them all.
   const other = unnamed().find((a) => !a.classList.contains("blocked"));
   if (!other) throw new Error("nothing else reached");
@@ -1319,10 +1355,10 @@ test("a row picked in the band at the axis is named and still there: clicked the
   await waitFor(() => {
     expect(picked()).toContain(otherName);
   });
-  expect(picked()).toContain("Hofheim, Bahnhof");
+  expect(picked()).toContain("Bürstadt, Bahnhof");
   await fireEvent.click(there());
   await waitFor(() => {
-    expect(picked()).not.toContain("Hofheim, Bahnhof");
+    expect(picked()).not.toContain("Bürstadt, Bahnhof");
   });
   expect(picked()).toContain(otherName);
 
@@ -1332,17 +1368,17 @@ test("a row picked in the band at the axis is named and still there: clicked the
     await fireEvent.click(there());
   }
   await waitFor(() => {
-    expect(picked()).toContain("Hofheim, Bahnhof");
+    expect(picked()).toContain("Bürstadt, Bahnhof");
   });
-  expect(named()).toContain("Hofheim, Bahnhof");
+  expect(named()).toContain("Bürstadt, Bahnhof");
   await fireEvent.pointerDown(there(), { pointerType: "touch" });
   await fireEvent.click(there());
-  expect(tipped()).toBe("Hofheim, Bahnhof · any time");
-  expect(picked()).toContain("Hofheim, Bahnhof");
+  expect(tipped()).toBe("Bürstadt, Bahnhof · any time");
+  expect(picked()).toContain("Bürstadt, Bahnhof");
   await fireEvent.pointerDown(there(), { pointerType: "touch" });
   await fireEvent.click(there());
   await waitFor(() => {
-    expect(picked()).not.toContain("Hofheim, Bahnhof");
+    expect(picked()).not.toContain("Bürstadt, Bahnhof");
   });
   expect(picked()).toContain(otherName);
 });
@@ -1351,16 +1387,24 @@ test("a row picked in the band at the axis is named and still there: clicked the
 // shown set `peeked`, which shows nothing for a named row: the next tap on
 // the background only ended that, and the picks stayed. Before, a tap on a
 // grey name did nothing; so it does again, also on a named row's area in the
-// band at the axis.
+// band at the axis. Moved onto the rows of the shown connections (the user's request of 15 Dec 2026): those rows
+// are all inside the picks' highlight; zoomed in on the heights around Weinheim (Alt+wheel 1000 around 400 px),
+// stations without a row come into view as room allows, Lützelsachsen among them, named.
 test("with picks, a tap on a grey name or its area at the axis does nothing: the next tap on the background clears the picks", async () => {
-  // Room for all 51 names, so the grey rows are named.
+  // Room for all names in view, so the grey rows are named.
   room = { width: 400, height: 700 };
   await load();
   await waitFor(() => {
     expect(title()).toBe("58 best connections");
   });
+  const before = rowHeights();
+  await fireEvent.wheel(plot(), { deltaY: -1000, altKey: true, clientX: 200, clientY: 400 });
+  await waitFor(() => {
+    expect(rowHeights()).not.toEqual(before);
+  });
+  expect(unnamed()).toEqual([]);
   for (const kind of [".station-name", ".station-hit.named"]) {
-    // As in the tests above: the S5 from Worms Hbf at 10:17 to Bensheim doesn't reach Lützelsachsen.
+    // The S5 from Worms Hbf at 10:17 to Bobenheim (on to Bensheim) doesn't reach Lützelsachsen.
     await fireEvent.pointerDown(plot(), { pointerType: "mouse" });
     await clickLine(14);
     await waitFor(() => {
@@ -1656,14 +1700,16 @@ test("the metric goes into the link, so a station only it gives a row is picked 
 });
 
 // Origin: partly recorded, partly invented. Recorded: the Worms Hbf → Heidelberg Hbf plot (Sat 5 Dec 2026 09:00,
-// Transitous + EFA + DB, testdata/web/plot-worms-heidelberg.json). Invented: Hofheim, Bahnhof renamed to Weinheim,
+// Transitous + EFA + DB, testdata/web/plot-worms-heidelberg.json). Invented: Bürstadt, Bahnhof renamed to Weinheim,
 // Hauptbahnhof's name, as no recorded plot has two stations of one name, which the server keeps apart when their
 // EVA numbers differ (Timetable::intern). Review finding (hunter on #171): a station's row was named by its name
-// alone and picked the first of that name. Point: the link says which of them, and picks that one again.
+// alone and picked the first of that name. Point: the link says which of them, and picks that one again. Moved onto
+// the rows of the shown connections (the user's request of 15 Dec 2026): Bürstadt is renamed (Hofheim before, which
+// has no row now), as both it and Weinheim have a row at load.
 test("of two stations of one name, the link picks the one picked", async () => {
   const plot = object(parseJson(data), "plot");
   const names = field(plot, "names", array(string), "plot").map((n) =>
-    n === "Hofheim, Bahnhof" ? "Weinheim, Hauptbahnhof" : n,
+    n === "Bürstadt, Bahnhof" ? "Weinheim, Hauptbahnhof" : n,
   );
   const twins = JSON.stringify({ ...plot, names });
   document.body.innerHTML = page(twins);
@@ -1804,9 +1850,15 @@ test("by default the best connections are drawn with the first fallback of each 
   const settings = ["best", "fallbacks-1", "fallbacks-2", "fallbacks-3", "fallbacks", "all"];
   const rides = settings.map((id) => at[id]?.[0] ?? 0),
     rowsAt = settings.map((id) => at[id]?.[1] ?? 0);
-  // Each draws more stretches than the one before (142, 215, 254, 272, 386, 744), and no fewer rows (16, 17, 31, 31, 31, 51).
+  // Each draws more stretches than the one before (142, 215, 254, 272, 386, 744). Up to all fallbacks, each has no
+  // fewer rows (9, 9, 12, 12, 14: the first fallbacks change where the best do, the next ones also at Neu-Edingen,
+  // then Hemsbach and Wieblingen), and more with all of them than with none; everything has the rows of the list only
+  // (9), as the best connections alone.
   expect([new Set(rides).size, rides]).toEqual([settings.length, rides.toSorted((a, b) => a - b)]);
-  expect(rowsAt).toEqual(rowsAt.toSorted((a, b) => a - b));
+  const upToFallbacks = rowsAt.slice(0, -1);
+  expect(upToFallbacks).toEqual(upToFallbacks.toSorted((a, b) => a - b));
+  expect(item(rowsAt, 4)).toBeGreaterThan(item(rowsAt, 0));
+  expect(at["all"]?.[1]).toBe(at["best"]?.[1]);
   await fireEvent.change(showSelect(), { target: { value: "fallbacks-1" } });
   expect([location.search, drawn()]).toEqual(["", at["fallbacks-1"]]);
   // Everything: as the page drew it before the setting, the whole network.
@@ -1997,14 +2049,22 @@ test("a stay picked at one setting is the run holding its moment at another, and
 // of PR #173 (hunter, third and fourth rounds): below "everything" the plot drew nothing while there was no list, so
 // there was nothing to hover or pick. The failures and the empty list are made up (the worker throws, doesn't start,
 // or finds nothing; with the restrictions on, a network the server built without them may hold no connection the
-// list keeps). Point: without a list the whole network is drawn, as everything is.
+// list keeps). Point: without a list the whole network is drawn, as everything is. Moved onto the rows of the shown
+// connections (the user's request of 15 Dec 2026): everything drawn with the list has the list's rows only (9), so
+// the stretches are compared, and without a list every station with a height has a row (51).
 test("with the list's search failed, the worker not started, or no connection found, the whole network is drawn", async () => {
   room = { width: 800, height: 500 };
   await load();
   await waitFor(() => {
     expect(title()).toBe("58 best connections");
   });
-  const everything = drawn();
+  const [everything] = drawn();
+  // The plot's stations with a height in its own metric.
+  const plot = object(parseJson(data), "plot");
+  const [own] = field(plot, "metrics", array(object), "plot");
+  if (!own) throw new Error("no metrics");
+  const heights = field(own, "heights", array(nullable(number)), "metric");
+  const stations = field(plot, "stations", array(number), "plot").filter((s) => (heights[s] ?? null) !== null).length;
   const cases: [() => void, RegExp][] = [
     [() => worker.failing.add("best"), /^The search failed/],
     [() => (worker.dead = true), /^The search failed/],
@@ -2018,8 +2078,39 @@ test("with the list's search failed, the worker not started, or no connection fo
     await waitFor(() => {
       expect(title()).toMatch(said);
     });
-    expect(drawn()).toEqual(everything);
+    expect(drawn()).toEqual([everything, stations]);
   }
+  // Review of PR #175 (hunter round 1068): at "everything", no connection found left only origin and destination a
+  // row, and switching Show kept that. Every station has its row at either setting.
+  history.replaceState(null, "", "/search?show=all");
+  worker.nothing.add("best");
+  await reopen();
+  await waitFor(() => {
+    expect(title()).toBe("0 best connections");
+  });
+  expect(drawn()).toEqual([everything, stations]);
+  await fireEvent.change(showSelect(), { target: { value: "fallbacks-1" } });
+  expect(drawn()).toEqual([everything, stations]);
+});
+
+// Origin: review of PR #175 (hunter round 1068) on the recorded Worms Hbf → Heidelberg Hbf plot
+// (testdata/web/plot-worms-heidelberg.json): a hovered line's reach drew the stays at stations without a row (30 at
+// show=all), as bars where no row is. Point: the highlight draws stays only where the drawing under it does.
+test("a hovered line's reach draws stays only at stations with a row", async () => {
+  room = { width: 800, height: 500 };
+  history.replaceState(null, "", "/search?show=all");
+  await load();
+  await waitFor(() => {
+    expect(title()).toBe("58 best connections");
+  });
+  const { hit, at } = atLine(258);
+  await fireEvent.pointerMove(hit, { pointerType: "mouse", ...at });
+  const rowsAt = new Set(rowHeights().map((y) => y.toFixed(1)));
+  const stays = [...document.querySelectorAll("#plot > svg .overlay polyline.wait")].map(
+    (e) => (e.getAttribute("points") ?? "").split(" ")[0]?.split(",")[1] ?? "",
+  );
+  expect(stays.length).toBeGreaterThan(0);
+  expect(stays.filter((y) => !rowsAt.has(Number(y).toFixed(1)))).toEqual([]);
 });
 
 // Origin: recorded — Hamburg-Altona → Hamburg Bf. Harburg (testdata/web/plot-altona-harburg.json, as the switch's
@@ -2070,4 +2161,55 @@ test("the list's order follows the link, and choosing another reorders the list 
   // The missed ones stay last, after their divider.
   expect(rows().at(-1)?.querySelector(".top")?.textContent).toMatch(/missed/);
   expect(asked("best")).toBe(1);
+});
+
+// Origin: review of PR #175 (hunter round 1070) on the recorded Worms Hbf → Heidelberg Hbf plot
+// (testdata/web/plot-worms-heidelberg.json): when the picks' search failed or found nothing (both made up: the worker
+// throws, or finds none), the rows collapsed to origin, destination and the pick while the best connections stayed
+// drawn. Point: the rows then follow the best list, which is drawn.
+test("the picks' search failing or finding nothing leaves the rows of the best list drawn", async () => {
+  room = { width: 800, height: 500 };
+  for (const [fails, said] of [
+    [() => worker.failing.add("best"), /^The search failed/],
+    [() => worker.nothing.add("best"), /^0 best connections pass it$/],
+  ] as const) {
+    history.replaceState(null, "", "/search");
+    await reopen();
+    await waitFor(() => {
+      expect([title(), busy()]).toEqual(["58 best connections", "false"]);
+    });
+    const before = drawn();
+    const mannheim = [...document.querySelectorAll("#plot > svg .station-name")].find(
+      (t) => t.textContent === "Mannheim, Hauptbahnhof",
+    );
+    if (!mannheim) throw new Error("Mannheim, Hauptbahnhof not named");
+    fails();
+    await fireEvent.click(mannheim);
+    await waitFor(() => {
+      expect([title(), busy()]).toEqual([expect.stringMatching(said), "false"]);
+    });
+    expect(drawn()).toEqual(before);
+  }
+});
+
+// Origin: review of PR #175 (hunter round 1073) on the recorded Worms Hbf → Heidelberg Hbf plot
+// (testdata/web/plot-worms-heidelberg.json): zoomed in, the stays at the shown connections' stations outside the
+// view weren't drawn, so a pan (which moves the drawing before drawing it anew) showed their connections without
+// them. Point: those stays are drawn, in view or not.
+test("zoomed in, the stays at the shown connections' stations out of view are drawn, for a pan to bring in", async () => {
+  room = { width: 800, height: 500 };
+  await load();
+  await waitFor(() => {
+    expect([title(), busy()]).toEqual(["58 best connections", "false"]);
+  });
+  const before = rowHeights();
+  await fireEvent.wheel(plot(), { deltaY: -800, altKey: true, clientX: 400, clientY: 20 });
+  await waitFor(() => {
+    expect(rowHeights()).not.toEqual(before);
+  });
+  // Below the plot area (500 px less the bottom margin, 28 px).
+  const below = [...document.querySelectorAll("#plot > svg .base polyline.wait")].filter(
+    (e) => Number((e.getAttribute("points") ?? "").split(" ")[0]?.split(",")[1]) > 472,
+  );
+  expect(below.length).toBeGreaterThan(0);
 });
