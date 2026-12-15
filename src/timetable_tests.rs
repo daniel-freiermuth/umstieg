@@ -3946,6 +3946,28 @@ async fn stations_along_rejseplanens_routes_are_found_at_db() {
     assert_eq!(unknown, ["Tinglev St."], "{warnings:?}");
 }
 
+// Origin: review — PR #177 (the user: no silent fallback to Timetables' boards, which lack an interchange area's trains, when OpenBoards refuses the credentials, but a warning); data invented: DB answers 401 to everything, as it did to an application not subscribed to OpenBoards (review of PR #162). The point: two German stations, one warning, no boards.
+#[tokio::test]
+async fn openboards_refusing_the_credentials_is_said_once_and_boards_nothing() {
+    let db_base =
+        crate::testkit::serve(axum::Router::new().fallback(|| async { (axum::http::StatusCode::UNAUTHORIZED, "") }))
+            .await;
+    let credentials = crate::db::Credentials { client_id: "id".to_owned(), api_key: "key".to_owned() };
+    let db = crate::db::Db::new(&db_base, credentials, "t").unwrap().openboards(&format!("{db_base}/ob"));
+    let geocode = crate::testkit::serve(axum::Router::new().fallback(|| async { "[]" })).await;
+    let motis = crate::motis::Motis::new(&geocode, "t").unwrap();
+    let mut stations = Stations::default();
+    let mut german =
+        |name, eva| stations.intern(Sighting { name, eva: Some(eva), board_name: Some(name), ..Sighting::default() });
+    let (frankfurt, mannheim) = (german("Frankfurt(Main)Hbf", "8000105"), german("Mannheim Hbf", "8000244"));
+    let corridor = HashMap::from([(frankfurt, (at("08:00"), at("08:00"))), (mannheim, (at("09:00"), at("09:00")))]);
+    let (mut discovered, mut warnings) = (Vec::new(), Vec::new());
+    let boarders = super::Boarders { db: Some(&db), rejseplanen: None };
+    let boards = super::fetch_boards(&motis, boarders, &mut stations, &corridor, &mut discovered, &mut warnings).await;
+    assert!(boards.is_empty());
+    assert_eq!(warnings, [super::OPENBOARDS_REFUSED]);
+}
+
 #[tokio::test]
 async fn rejseplanens_boards_keep_the_stops_they_name_and_names_db_lacks_warn_nothing() {
     // Kolding St. and Bramming St. on Rejseplanen, its answers recorded at
