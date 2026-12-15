@@ -1,0 +1,580 @@
+[
+  {
+    "type": "STOP",
+    "tokens": [
+      [
+        0,
+        7
+      ],
+      [
+        8,
+        6
+      ]
+    ],
+    "name": "Hamburg-Altona",
+    "id": "at-Railway-Current-Reference-Data-2026_Pde:02000:80953",
+    "lat": 53.552692,
+    "lon": 9.935187,
+    "country": "DE",
+    "zip": "22765",
+    "tz": "Europe/Berlin",
+    "areas": [
+      {
+        "name": "Deutschland",
+        "adminLevel": 2,
+        "matched": false,
+        "unique": false,
+        "default": false
+      },
+      {
+        "name": "Hamburg",
+        "adminLevel": 4,
+        "matched": false,
+        "unique": true,
+        "default": true
+      },
+      {
+        "name": "Altona",
+        "adminLevel": 9,
+        "matched": false,
+        "unique": false,
+        "default": false
+      },
+      {
+        "name": "Altona-Nord",
+        "adminLevel": 1E+1,
+        "matched": false,
+        "unique": false,
+        "default": false
+      }
+    ],
+    "score": -25.34537696838379,
+    "modes": [
+      "HIGHSPEED_RAIL",
+      "LONG_DISTANCE",
+      "NIGHT_RAIL",
+      "REGIONAL_RAIL"
+    ],
+    "importance": 0.003783006453886628
+  },
+  {
+    "type": "STOP",
+    "tokens": [
+      [
+        0,
+        7
+      ],
+      [
+        8,
+        6
+      ]
+    ],
+    "name": "Altona",
+    "id": "de-DELFI_de:02000:80953_G",
+    "lat": 53.55216,
+    "lon": 9.934804,
+    "level": -2,
+    "country": "DE",
+    "zip": "22765",
+    "tz": "Europe/Berlin",
+    "areas": [
+      {
+        "name": "Deutschland",
+        "adminLevel": 2,
+        "matched": false,
+        "unique": false,
+        "default": false
+      },
+      {
+        "name": "Hamburg",
+        "adminLevel": 4,
+        "matched": true,
+        "unique": true,
+        "default": true
+      },
+      {
+        "name": "Altona",
+        "adminLevel": 9,
+        "matched": false,
+        "unique": false,
+        "default": false
+      },
+      {
+        "name": "Altona-Nord",
+        "adminLevel": 1E+1,
+        "matched": false,
+        "unique": false,
+        "default": false
+      }
+    ],
+    "score": -25.104284286499023,
+    "modes": [
+      "LONG_DISTANCE",
+      "SUBURBAN"
+    ],
+    "importance": 0.005851812660694122
+  },
+  {
+    "type": "STOP",
+    "tokens": [
+      [
+        0,
+        7
+      ],
+      [
+        8,
+        6
+      ]
+    ],
+    "name": "Bf. Altona",
+    "id": "de-DELFI_000018002685",
+    "lat": 53.551559999999995,
+    "lon": 9.934926999999998,
+    "level": -2,
+    "country": "DE",
+    "zip": "22765",
+    "tz": "Europe/Berlin",
+    "areas": [
+      {
+        "name": "Deutschland",
+        "adminLevel": 2,
+        "matched": false,
+        "unique": false,
+        "default": false
+      },
+      {
+        "name": "Hamburg",
+        "adminLevel": 4,
+        "matched": true,
+        "unique": true,
+        "default": true
+      },
+      {
+        "name": "Altona",
+        "adminLevel": 9,
+        "matched": false,
+        "unique": false,
+        "default": false
+      },
+      {
+        "name": "Altona-Nord",
+        "adminLevel": 1E+1,
+        "matched": false,
+        "unique": false,
+        "default": false
+      }
+    ],
+    "score": -22.100000381469727,
+    "modes": [
+      "BUS"
+    ],
+    "importance": 0.000005488607712322846
+  },
+  {
+    "type": "STOP",
+    "tokens": [
+      [
+        0,
+        7
+      ],
+      [
+        8,
+        6
+      ]
+    ],
+    "name": "Rathaus Altona",
+    "id": "de-DELFI_000018001535",
+    "lat": 53.547793999999996,
+    "lon": 9.934387999999998,
+    "country": "DE",
+    "zip": "22765",
+    "tz": "Europe/Berlin",
+    "areas": [
+      {
+        "name": "Deutschland",
+        "adminLevel": 2,
+        "matched": false,
+        "unique": false,
+        "default": false
+      },
+      {
+        "name": "Hamburg",
+        "adminLevel": 4,
+        "matched": true,
+        "unique": true,
+        "default": true
+      },
+      {
+        "name": "Altona",
+        "adminLevel": 9,
+        "matched": false,
+        "unique": false,
+        "default": false
+      },
+      {
+        "name": "Ottensen",
+        "adminLevel": 1E+1,
+        "matched": false,
+        "unique": false,
+        "default": false
+      }
+    ],
+    "score": -21.100000381469727,
+    "modes": [],
+    "importance": 0
+  },
+  {
+    "type": "STOP",
+    "tokens": [
+      [
+        0,
+        7
+      ],
+      [
+        8,
+        6
+      ]
+    ],
+    "name": "Hamburg-Altona (FlixTrain)",
+    "id": "eu-flixbus_8ea7b1cd-1e0b-4518-8bb2-b23fe20c2c4c",
+    "lat": 53.55216,
+    "lon": 9.934804,
+    "level": -2,
+    "country": "DE",
+    "zip": "22765",
+    "tz": "Europe/Berlin",
+    "areas": [
+      {
+        "name": "Deutschland",
+        "adminLevel": 2,
+        "matched": false,
+        "unique": false,
+        "default": false
+      },
+      {
+        "name": "Hamburg",
+        "adminLevel": 4,
+        "matched": false,
+        "unique": true,
+        "default": true
+      },
+      {
+        "name": "Altona",
+        "adminLevel": 9,
+        "matched": false,
+        "unique": false,
+        "default": false
+      },
+      {
+        "name": "Altona-Nord",
+        "adminLevel": 1E+1,
+        "matched": false,
+        "unique": false,
+        "default": false
+      }
+    ],
+    "score": -21.100000381469727,
+    "modes": [
+      "LONG_DISTANCE"
+    ],
+    "importance": 0.000029726936190854758
+  },
+  {
+    "type": "STOP",
+    "tokens": [
+      [
+        0,
+        7
+      ],
+      [
+        8,
+        6
+      ]
+    ],
+    "name": "Hamburg Hbf",
+    "id": "at-Railway-Current-Reference-Data-2026_de:02000:10950:3:254905",
+    "lat": 53.552383,
+    "lon": 10.007493,
+    "level": -1,
+    "country": "DE",
+    "zip": "20099",
+    "tz": "Europe/Berlin",
+    "areas": [
+      {
+        "name": "Deutschland",
+        "adminLevel": 2,
+        "matched": false,
+        "unique": false,
+        "default": false
+      },
+      {
+        "name": "Hamburg",
+        "adminLevel": 4,
+        "matched": false,
+        "unique": true,
+        "default": true
+      },
+      {
+        "name": "Hamburg-Mitte",
+        "adminLevel": 9,
+        "matched": false,
+        "unique": false,
+        "default": false
+      },
+      {
+        "name": "St. Georg",
+        "adminLevel": 1E+1,
+        "matched": false,
+        "unique": false,
+        "default": false
+      }
+    ],
+    "score": -15.201135635375977,
+    "modes": [
+      "HIGHSPEED_RAIL",
+      "LONG_DISTANCE",
+      "COACH",
+      "NIGHT_RAIL",
+      "REGIONAL_RAIL",
+      "SUBURBAN",
+      "SUBWAY",
+      "BUS"
+    ],
+    "importance": 0.027639053761959076
+  },
+  {
+    "type": "STOP",
+    "tokens": [
+      [
+        0,
+        7
+      ],
+      [
+        8,
+        6
+      ]
+    ],
+    "name": "Hamburg Dammtor",
+    "id": "de-DELFI_de:02000:8002548",
+    "lat": 53.560753000000005,
+    "lon": 9.989566000000002,
+    "level": 1,
+    "country": "DE",
+    "zip": "20354",
+    "tz": "Europe/Berlin",
+    "areas": [
+      {
+        "name": "Deutschland",
+        "adminLevel": 2,
+        "matched": false,
+        "unique": false,
+        "default": false
+      },
+      {
+        "name": "Hamburg",
+        "adminLevel": 4,
+        "matched": false,
+        "unique": true,
+        "default": true
+      },
+      {
+        "name": "Eimsbüttel",
+        "adminLevel": 9,
+        "matched": false,
+        "unique": false,
+        "default": false
+      },
+      {
+        "name": "Rotherbaum",
+        "adminLevel": 1E+1,
+        "matched": false,
+        "unique": false,
+        "default": false
+      }
+    ],
+    "score": -13.55534839630127,
+    "modes": [
+      "HIGHSPEED_RAIL",
+      "LONG_DISTANCE",
+      "NIGHT_RAIL",
+      "REGIONAL_RAIL",
+      "SUBURBAN"
+    ],
+    "importance": 0.008406588807702065
+  },
+  {
+    "type": "STOP",
+    "tokens": [
+      [
+        0,
+        7
+      ],
+      [
+        8,
+        6
+      ]
+    ],
+    "name": "Hamburg-Harburg",
+    "id": "de-DELFI_de:02000:8000147",
+    "lat": 53.45591,
+    "lon": 9.991700999999999,
+    "level": -1,
+    "country": "DE",
+    "zip": "21079",
+    "tz": "Europe/Berlin",
+    "areas": [
+      {
+        "name": "Deutschland",
+        "adminLevel": 2,
+        "matched": false,
+        "unique": false,
+        "default": false
+      },
+      {
+        "name": "Hamburg",
+        "adminLevel": 4,
+        "matched": false,
+        "unique": true,
+        "default": true
+      },
+      {
+        "name": "Harburg",
+        "adminLevel": 9,
+        "matched": false,
+        "unique": false,
+        "default": false
+      },
+      {
+        "name": "Harburg",
+        "adminLevel": 1E+1,
+        "matched": false,
+        "unique": false,
+        "default": false
+      }
+    ],
+    "score": -13.228446960449219,
+    "modes": [
+      "HIGHSPEED_RAIL",
+      "LONG_DISTANCE",
+      "NIGHT_RAIL",
+      "REGIONAL_RAIL",
+      "BUS"
+    ],
+    "importance": 0.004635137040168047
+  },
+  {
+    "type": "STOP",
+    "tokens": [
+      [
+        0,
+        7
+      ],
+      [
+        8,
+        6
+      ]
+    ],
+    "name": "New Hamburg",
+    "id": "us-ny-MetroNorth_49",
+    "lat": 41.58745,
+    "lon": -73.94723000000002,
+    "country": "US",
+    "tz": "America/New_York",
+    "areas": [
+      {
+        "name": "United States",
+        "adminLevel": 2,
+        "matched": false,
+        "unique": false,
+        "default": false
+      },
+      {
+        "name": "New York",
+        "adminLevel": 4,
+        "matched": false,
+        "unique": false,
+        "default": false
+      },
+      {
+        "name": "Dutchess County",
+        "adminLevel": 6,
+        "matched": false,
+        "unique": false,
+        "default": false
+      },
+      {
+        "name": "Town of Poughkeepsie",
+        "adminLevel": 7,
+        "matched": false,
+        "unique": false,
+        "default": false
+      },
+      {
+        "name": "New Hamburg",
+        "adminLevel": 8,
+        "matched": false,
+        "unique": true,
+        "default": true
+      }
+    ],
+    "score": -13.122688293457031,
+    "modes": [
+      "REGIONAL_RAIL"
+    ],
+    "importance": 0.000678354175761342
+  },
+  {
+    "type": "STOP",
+    "tokens": [
+      [
+        0,
+        7
+      ],
+      [
+        8,
+        6
+      ]
+    ],
+    "name": "Hamburg Way",
+    "id": "gb-dft-bods_2900W4606",
+    "lat": 52.772842000000004,
+    "lon": 0.42094618000000006,
+    "country": "GB",
+    "tz": "Europe/London",
+    "areas": [
+      {
+        "name": "United Kingdom",
+        "adminLevel": 2,
+        "matched": false,
+        "unique": false,
+        "default": false
+      },
+      {
+        "name": "England",
+        "adminLevel": 4,
+        "matched": false,
+        "unique": false,
+        "default": false
+      },
+      {
+        "name": "Norfolk",
+        "adminLevel": 6,
+        "matched": false,
+        "unique": false,
+        "default": false
+      },
+      {
+        "name": "King's Lynn and West Norfolk",
+        "adminLevel": 8,
+        "matched": false,
+        "unique": true,
+        "default": true
+      }
+    ],
+    "score": -12.09999942779541,
+    "modes": [
+      "BUS"
+    ],
+    "importance": 0.000015765426724101417
+  }
+]

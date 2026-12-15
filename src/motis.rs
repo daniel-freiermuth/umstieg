@@ -438,10 +438,13 @@ impl Motis {
     }
 
     /// Resolve free text to a stop whose name contains every place word of the
-    /// text, spelled alike or alike but for accents ("Koln" for "Köln"). The
-    /// geocoder can rank badly ("Bad Dürkheim Hbf" → Stuttgart
-    /// "Hauptbahnhof"), so station words are also tried spelled differently,
-    /// and stops with trains are preferred, then stations by name over bus stops.
+    /// text, spelled alike or alike but for accents ("Koln" for "Köln"), or
+    /// whose town (its default area) does: Hamburg's stops go without the
+    /// town ("Sternschanze (Messe)" for "Hamburg-Sternschanze"), but one word
+    /// at least must be in the name. The geocoder can rank badly ("Bad
+    /// Dürkheim Hbf" → Stuttgart "Hauptbahnhof"), so station words are also
+    /// tried spelled differently, and stops with trains are preferred, then
+    /// stations by name over bus stops.
     /// When text with connecting words ("Frankfurt am Main Hbf") finds no station,
     /// it is asked again without them, as the geocoder ranks badly with them and
     /// station names drop them ("Frankfurt(Main) Hbf"). That answer is taken only if
@@ -460,9 +463,19 @@ impl Motis {
         let (folded, plain) = (fold(text), unaccented(text));
         let place: Vec<(&str, &str)> =
             folded.split(' ').zip(plain.split(' ')).filter(|(w, _)| !STATION_WORDS.contains(w)).collect();
+        // Fitting, and whether only through its town: "Altona" in Hamburg
+        // fits "Hamburg Altona", after "Hamburg-Altona" (hunter's review of
+        // PR #177).
         let names_place = |m: &GeocodeMatch| {
-            let (name, plain_name) = (fold(&m.name), unaccented(&m.name));
-            place.iter().all(|(w, p)| name.split(' ').any(|n| n == *w) || plain_name.split(' ').any(|n| n == *p))
+            let spellings = |s: &str| (fold(s), unaccented(s));
+            let has = |(folded, plain): &(String, String), (w, p): &(&str, &str)| {
+                folded.split(' ').any(|n| n == *w) || plain.split(' ').any(|n| n == *p)
+            };
+            let name = spellings(&m.name);
+            let town = spellings(m.areas.iter().find(|a| a.default).map_or("", |a| a.name.as_str()));
+            let fits = place.iter().all(|word| has(&name, word) || has(&town, word))
+                && place.iter().any(|word| has(&name, word));
+            fits.then(|| !place.iter().all(|word| has(&name, word)))
         };
         let mut queries = stop_queries(text).to_vec();
         let mut found = self.first_fitting(&queries, names_place).await?;
@@ -482,6 +495,7 @@ impl Motis {
                         .iter()
                         .any(|(words, plain)| names_only(&name, words) || names_only(&plain_name, plain))
             };
+            let station_of_place = |m: &GeocodeMatch| station_of_place(m).then_some(());
             let short_text = text.split_whitespace().filter(|w| !connecting(w)).collect::<Vec<_>>().join(" ");
             let short_queries = stop_queries(&short_text);
             let station = self.first_fitting(&short_queries, station_of_place).await?;
@@ -491,19 +505,23 @@ impl Motis {
         Ok((found.map(|m| Stop { position: m.lat.zip(m.lon), id: m.id, name: m.name }), queries))
     }
 
-    /// The first query's best answer that `fits`: in the geocoder's order, but
-    /// stops with trains first, then stations by name.
-    async fn first_fitting(
+    /// The first query's best answer that `fits` (`Some`, ranked by its
+    /// value): in the geocoder's order, but stops with trains first, then
+    /// stations by name, then by `fits`' rank.
+    async fn first_fitting<K: Ord>(
         &self,
         queries: &[String],
-        fits: impl Fn(&GeocodeMatch) -> bool,
+        fits: impl Fn(&GeocodeMatch) -> Option<K>,
     ) -> Result<Option<GeocodeMatch>> {
         for query in queries {
             let matches: Vec<GeocodeMatch> =
                 self.get("/api/v1/geocode", &[("text", query.clone()), ("type", "STOP".to_owned())]).await?;
-            let mut fitting: Vec<GeocodeMatch> = matches.into_iter().filter(|m| m.kind == "STOP" && fits(m)).collect();
-            fitting.sort_by_key(|m| (!m.has_trains(), !m.named_station()));
-            if let Some(m) = fitting.into_iter().next() {
+            let mut fitting: Vec<(GeocodeMatch, K)> =
+                matches.into_iter().filter(|m| m.kind == "STOP").filter_map(|m| fits(&m).map(|k| (m, k))).collect();
+            fitting.sort_by(|(a, x), (b, y)| {
+                (!a.has_trains(), !a.named_station(), x).cmp(&(!b.has_trains(), !b.named_station(), y))
+            });
+            if let Some((m, _)) = fitting.into_iter().next() {
                 return Ok(Some(m));
             }
         }

@@ -1,0 +1,1985 @@
+{
+ "Hamburg-Sternschanze": [
+  {
+   "type": "STOP",
+   "tokens": [
+    [
+     0,
+     2E+1
+    ]
+   ],
+   "name": "Sternschanze (Messe)",
+   "id": "de-DELFI_de:02000:84950",
+   "lat": 53.56372,
+   "lon": 9.967204,
+   "level": 1,
+   "country": "DE",
+   "zip": "20357",
+   "tz": "Europe/Berlin",
+   "areas": [
+    {
+     "name": "Deutschland",
+     "adminLevel": 2,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Hamburg",
+     "adminLevel": 4,
+     "matched": false,
+     "unique": true,
+     "default": true
+    },
+    {
+     "name": "Altona",
+     "adminLevel": 9,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Sternschanze",
+     "adminLevel": 1E+1,
+     "matched": false,
+     "unique": false,
+     "default": false
+    }
+   ],
+   "score": -17.690635681152344,
+   "modes": [
+    "SUBURBAN",
+    "SUBWAY",
+    "BUS"
+   ],
+   "importance": 0.006831883918493986
+  },
+  {
+   "type": "STOP",
+   "tokens": [
+    [
+     0,
+     2E+1
+    ]
+   ],
+   "name": "Hamburg Hbf",
+   "id": "at-Railway-Current-Reference-Data-2026_de:02000:10950:3:254905",
+   "lat": 53.552383,
+   "lon": 10.007493,
+   "level": -1,
+   "country": "DE",
+   "zip": "20099",
+   "tz": "Europe/Berlin",
+   "areas": [
+    {
+     "name": "Deutschland",
+     "adminLevel": 2,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Hamburg",
+     "adminLevel": 4,
+     "matched": false,
+     "unique": true,
+     "default": true
+    },
+    {
+     "name": "Hamburg-Mitte",
+     "adminLevel": 9,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "St. Georg",
+     "adminLevel": 1E+1,
+     "matched": false,
+     "unique": false,
+     "default": false
+    }
+   ],
+   "score": -15.201135635375977,
+   "modes": [
+    "HIGHSPEED_RAIL",
+    "LONG_DISTANCE",
+    "COACH",
+    "NIGHT_RAIL",
+    "REGIONAL_RAIL",
+    "SUBURBAN",
+    "SUBWAY",
+    "BUS"
+   ],
+   "importance": 0.027639053761959076
+  },
+  {
+   "type": "STOP",
+   "tokens": [
+    [
+     0,
+     2E+1
+    ]
+   ],
+   "name": "U S Sternschanze",
+   "id": "de-DELFI_000018400420",
+   "lat": 53.563477,
+   "lon": 9.965497000000003,
+   "country": "DE",
+   "zip": "20357",
+   "tz": "Europe/Berlin",
+   "areas": [
+    {
+     "name": "Deutschland",
+     "adminLevel": 2,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Hamburg",
+     "adminLevel": 4,
+     "matched": false,
+     "unique": true,
+     "default": true
+    },
+    {
+     "name": "Altona",
+     "adminLevel": 9,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Sternschanze",
+     "adminLevel": 1E+1,
+     "matched": false,
+     "unique": false,
+     "default": false
+    }
+   ],
+   "score": -15.09999942779541,
+   "modes": [
+    "BUS"
+   ],
+   "importance": 0.000029800890843034722
+  },
+  {
+   "type": "STOP",
+   "tokens": [
+    [
+     0,
+     2E+1
+    ]
+   ],
+   "name": "Dt-Hiddesen, Sternschanze",
+   "id": "de-DELFI_de:05766:3219:0:1",
+   "lat": 51.92419,
+   "lon": 8.831076999999999,
+   "country": "DE",
+   "zip": "32760",
+   "tz": "Europe/Berlin",
+   "areas": [
+    {
+     "name": "Deutschland",
+     "adminLevel": 2,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Nordrhein-Westfalen",
+     "adminLevel": 4,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Regierungsbezirk Detmold",
+     "adminLevel": 5,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Kreis Lippe",
+     "adminLevel": 6,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Detmold",
+     "adminLevel": 8,
+     "matched": false,
+     "unique": true,
+     "default": true
+    },
+    {
+     "name": "Hiddesen",
+     "adminLevel": 1E+1,
+     "matched": false,
+     "unique": false,
+     "default": false
+    }
+   ],
+   "score": -13.84999942779541,
+   "modes": [
+    "BUS"
+   ],
+   "importance": 0.000015015728422440588
+  },
+  {
+   "type": "STOP",
+   "tokens": [
+    [
+     0,
+     2E+1
+    ]
+   ],
+   "name": "Hamburg-Altona",
+   "id": "at-Railway-Current-Reference-Data-2026_Pde:02000:80953",
+   "lat": 53.552692,
+   "lon": 9.935187,
+   "country": "DE",
+   "zip": "22765",
+   "tz": "Europe/Berlin",
+   "areas": [
+    {
+     "name": "Deutschland",
+     "adminLevel": 2,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Hamburg",
+     "adminLevel": 4,
+     "matched": false,
+     "unique": true,
+     "default": true
+    },
+    {
+     "name": "Altona",
+     "adminLevel": 9,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Altona-Nord",
+     "adminLevel": 1E+1,
+     "matched": false,
+     "unique": false,
+     "default": false
+    }
+   ],
+   "score": -13.345377922058105,
+   "modes": [
+    "HIGHSPEED_RAIL",
+    "LONG_DISTANCE",
+    "NIGHT_RAIL",
+    "REGIONAL_RAIL"
+   ],
+   "importance": 0.003783006453886628
+  },
+  {
+   "type": "STOP",
+   "tokens": [
+    [
+     0,
+     2E+1
+    ]
+   ],
+   "name": "Hamburg-Harburg",
+   "id": "de-DELFI_de:02000:8000147",
+   "lat": 53.45591,
+   "lon": 9.991700999999999,
+   "level": -1,
+   "country": "DE",
+   "zip": "21079",
+   "tz": "Europe/Berlin",
+   "areas": [
+    {
+     "name": "Deutschland",
+     "adminLevel": 2,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Hamburg",
+     "adminLevel": 4,
+     "matched": false,
+     "unique": true,
+     "default": true
+    },
+    {
+     "name": "Harburg",
+     "adminLevel": 9,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Harburg",
+     "adminLevel": 1E+1,
+     "matched": false,
+     "unique": false,
+     "default": false
+    }
+   ],
+   "score": -13.228446960449219,
+   "modes": [
+    "HIGHSPEED_RAIL",
+    "LONG_DISTANCE",
+    "NIGHT_RAIL",
+    "REGIONAL_RAIL",
+    "BUS"
+   ],
+   "importance": 0.004635137040168047
+  },
+  {
+   "type": "STOP",
+   "tokens": [
+    [
+     0,
+     2E+1
+    ]
+   ],
+   "name": "New Hamburg",
+   "id": "us-ny-MetroNorth_49",
+   "lat": 41.58745,
+   "lon": -73.94723000000002,
+   "country": "US",
+   "tz": "America/New_York",
+   "areas": [
+    {
+     "name": "United States",
+     "adminLevel": 2,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "New York",
+     "adminLevel": 4,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Dutchess County",
+     "adminLevel": 6,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Town of Poughkeepsie",
+     "adminLevel": 7,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "New Hamburg",
+     "adminLevel": 8,
+     "matched": false,
+     "unique": true,
+     "default": true
+    }
+   ],
+   "score": -13.122688293457031,
+   "modes": [
+    "REGIONAL_RAIL"
+   ],
+   "importance": 0.000678354175761342
+  },
+  {
+   "type": "STOP",
+   "tokens": [
+    [
+     0,
+     2E+1
+    ]
+   ],
+   "name": "Hamburg Way",
+   "id": "gb-dft-bods_2900W4606",
+   "lat": 52.772842000000004,
+   "lon": 0.42094618000000006,
+   "country": "GB",
+   "tz": "Europe/London",
+   "areas": [
+    {
+     "name": "United Kingdom",
+     "adminLevel": 2,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "England",
+     "adminLevel": 4,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Norfolk",
+     "adminLevel": 6,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "King's Lynn and West Norfolk",
+     "adminLevel": 8,
+     "matched": false,
+     "unique": true,
+     "default": true
+    }
+   ],
+   "score": -12.09999942779541,
+   "modes": [
+    "BUS"
+   ],
+   "importance": 0.000015765426724101417
+  },
+  {
+   "type": "STOP",
+   "tokens": [
+    [
+     0,
+     2E+1
+    ]
+   ],
+   "name": "Studio Hamburg",
+   "id": "de-DELFI_000016202226",
+   "lat": 53.5857,
+   "lon": 10.124767999999998,
+   "country": "DE",
+   "zip": "22045",
+   "tz": "Europe/Berlin",
+   "areas": [
+    {
+     "name": "Deutschland",
+     "adminLevel": 2,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Hamburg",
+     "adminLevel": 4,
+     "matched": false,
+     "unique": true,
+     "default": true
+    },
+    {
+     "name": "Wandsbek",
+     "adminLevel": 9,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Tonndorf",
+     "adminLevel": 1E+1,
+     "matched": false,
+     "unique": false,
+     "default": false
+    }
+   ],
+   "score": -11.34999942779541,
+   "modes": [
+    "BUS"
+   ],
+   "importance": 0.00010782177560031414
+  },
+  {
+   "type": "STOP",
+   "tokens": [
+    [
+     0,
+     2E+1
+    ]
+   ],
+   "name": "Hamburg Street",
+   "id": "us-md-MTA-raillink_s7012",
+   "lat": 39.278946000000005,
+   "lon": -76.6199,
+   "country": "US",
+   "tz": "America/New_York",
+   "areas": [
+    {
+     "name": "United States",
+     "adminLevel": 2,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Maryland",
+     "adminLevel": 4,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Baltimore",
+     "adminLevel": 6,
+     "matched": false,
+     "unique": true,
+     "default": true
+    }
+   ],
+   "score": -11.34999942779541,
+   "modes": [
+    "TRAM"
+   ],
+   "importance": 0.00015179661568254232
+  }
+ ],
+ "Bad Dürkheim Hbf": [
+  {
+   "type": "STOP",
+   "tokens": [
+    [
+     0,
+     3
+    ],
+    [
+     4,
+     9
+    ],
+    [
+     14,
+     3
+    ]
+   ],
+   "name": "Hauptbahnhof",
+   "id": "at-Railway-Current-Reference-Data-2026_de:08111:6115:1:1",
+   "lat": 48.784748,
+   "lon": 9.183216999999999,
+   "country": "DE",
+   "zip": "70173",
+   "tz": "Europe/Berlin",
+   "areas": [
+    {
+     "name": "Deutschland",
+     "adminLevel": 2,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Baden-Württemberg",
+     "adminLevel": 4,
+     "matched": true,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Regierungsbezirk Stuttgart",
+     "adminLevel": 5,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Stuttgart",
+     "adminLevel": 6,
+     "matched": false,
+     "unique": true,
+     "default": true
+    },
+    {
+     "name": "Stuttgart-Mitte",
+     "adminLevel": 9,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Hauptbahnhof",
+     "adminLevel": 1E+1,
+     "matched": false,
+     "unique": false,
+     "default": false
+    }
+   ],
+   "score": -19.585168838500977,
+   "modes": [
+    "HIGHSPEED_RAIL",
+    "LONG_DISTANCE",
+    "NIGHT_RAIL",
+    "REGIONAL_RAIL",
+    "SUBURBAN",
+    "SUBWAY",
+    "TRAM",
+    "BUS"
+   ],
+   "importance": 0.026997555047273636
+  },
+  {
+   "type": "STOP",
+   "tokens": [
+    [
+     0,
+     3
+    ],
+    [
+     4,
+     9
+    ],
+    [
+     14,
+     3
+    ]
+   ],
+   "name": "Bad Ems Hauptbahnhof",
+   "id": "de-DELFI_de:07141:050060",
+   "lat": 50.327652,
+   "lon": 7.728637,
+   "country": "DE",
+   "zip": "56130",
+   "tz": "Europe/Berlin",
+   "areas": [
+    {
+     "name": "Deutschland",
+     "adminLevel": 2,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Rheinland-Pfalz",
+     "adminLevel": 4,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Rhein-Lahn-Kreis",
+     "adminLevel": 6,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Bad Ems-Nassau",
+     "adminLevel": 7,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Bad Ems",
+     "adminLevel": 8,
+     "matched": true,
+     "unique": true,
+     "default": true
+    }
+   ],
+   "score": -18.90257453918457,
+   "modes": [
+    "REGIONAL_RAIL",
+    "BUS",
+    "ODM"
+   ],
+   "importance": 0.000566685339435935
+  },
+  {
+   "type": "STOP",
+   "tokens": [
+    [
+     0,
+     3
+    ],
+    [
+     4,
+     9
+    ],
+    [
+     14,
+     3
+    ]
+   ],
+   "name": "Ulm Hauptbahnhof",
+   "id": "at-Railway-Current-Reference-Data-2026_de:08421:1008:31:1",
+   "lat": 48.399345000000004,
+   "lon": 9.982933000000001,
+   "country": "DE",
+   "zip": "89073",
+   "tz": "Europe/Berlin",
+   "areas": [
+    {
+     "name": "Deutschland",
+     "adminLevel": 2,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Baden-Württemberg",
+     "adminLevel": 4,
+     "matched": true,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Regierungsbezirk Tübingen",
+     "adminLevel": 5,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Ulm",
+     "adminLevel": 6,
+     "matched": false,
+     "unique": true,
+     "default": true
+    },
+    {
+     "name": "Mitte",
+     "adminLevel": 1E+1,
+     "matched": false,
+     "unique": false,
+     "default": false
+    }
+   ],
+   "score": -18.218122482299805,
+   "modes": [
+    "HIGHSPEED_RAIL",
+    "LONG_DISTANCE",
+    "COACH",
+    "NIGHT_RAIL",
+    "REGIONAL_RAIL",
+    "TRAM",
+    "BUS",
+    "ODM"
+   ],
+   "importance": 0.00879815686494112
+  },
+  {
+   "type": "STOP",
+   "tokens": [
+    [
+     0,
+     3
+    ],
+    [
+     4,
+     9
+    ],
+    [
+     14,
+     3
+    ]
+   ],
+   "name": "Karlsruhe Hauptbahnhof",
+   "id": "de-DELFI_de:08212:90_G",
+   "lat": 48.99351500000001,
+   "lon": 8.402181,
+   "level": 1,
+   "country": "DE",
+   "zip": "76137",
+   "tz": "Europe/Berlin",
+   "areas": [
+    {
+     "name": "Deutschland",
+     "adminLevel": 2,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Baden-Württemberg",
+     "adminLevel": 4,
+     "matched": true,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Regierungsbezirk Karlsruhe",
+     "adminLevel": 5,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Karlsruhe",
+     "adminLevel": 6,
+     "matched": false,
+     "unique": true,
+     "default": true
+    },
+    {
+     "name": "Südweststadt",
+     "adminLevel": 1E+1,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Südweststadt Östlicher Teil",
+     "adminLevel": 11,
+     "matched": false,
+     "unique": false,
+     "default": false
+    }
+   ],
+   "score": -17.12508773803711,
+   "modes": [
+    "HIGHSPEED_RAIL",
+    "LONG_DISTANCE",
+    "COACH",
+    "NIGHT_RAIL",
+    "REGIONAL_RAIL",
+    "SUBURBAN",
+    "TRAM",
+    "BUS"
+   ],
+   "importance": 0.018285619094967842
+  },
+  {
+   "type": "STOP",
+   "tokens": [
+    [
+     0,
+     3
+    ],
+    [
+     4,
+     9
+    ],
+    [
+     14,
+     3
+    ]
+   ],
+   "name": "Mannheim, Hauptbahnhof",
+   "id": "at-Railway-Current-Reference-Data-2026_de:08222:2417:4:2",
+   "lat": 49.47941,
+   "lon": 8.469649000000002,
+   "country": "DE",
+   "zip": "68163",
+   "tz": "Europe/Berlin",
+   "areas": [
+    {
+     "name": "Deutschland",
+     "adminLevel": 2,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Baden-Württemberg",
+     "adminLevel": 4,
+     "matched": true,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Regierungsbezirk Karlsruhe",
+     "adminLevel": 5,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Mannheim",
+     "adminLevel": 6,
+     "matched": false,
+     "unique": true,
+     "default": true
+    },
+    {
+     "name": "Schwetzingerstadt/Oststadt",
+     "adminLevel": 9,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Schwetzingerstadt",
+     "adminLevel": 1E+1,
+     "matched": false,
+     "unique": false,
+     "default": false
+    }
+   ],
+   "score": -17.081632614135742,
+   "modes": [
+    "HIGHSPEED_RAIL",
+    "LONG_DISTANCE",
+    "COACH",
+    "NIGHT_RAIL",
+    "RIDE_SHARING",
+    "REGIONAL_RAIL",
+    "SUBURBAN",
+    "TRAM",
+    "BUS",
+    "ODM"
+   ],
+   "importance": 0.010766285471618176
+  },
+  {
+   "type": "STOP",
+   "tokens": [
+    [
+     0,
+     3
+    ],
+    [
+     4,
+     9
+    ],
+    [
+     14,
+     3
+    ]
+   ],
+   "name": "Aalen, Hauptbahnhof",
+   "id": "de-DELFI_de:08136:1000",
+   "lat": 48.841044999999994,
+   "lon": 10.09604,
+   "level": 0,
+   "country": "DE",
+   "zip": "73430",
+   "tz": "Europe/Berlin",
+   "areas": [
+    {
+     "name": "Deutschland",
+     "adminLevel": 2,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Baden-Württemberg",
+     "adminLevel": 4,
+     "matched": true,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Regierungsbezirk Stuttgart",
+     "adminLevel": 5,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Ostalbkreis",
+     "adminLevel": 6,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "VVG der Stadt Aalen",
+     "adminLevel": 7,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Aalen",
+     "adminLevel": 8,
+     "matched": false,
+     "unique": true,
+     "default": true
+    }
+   ],
+   "score": -17.0252628326416,
+   "modes": [
+    "LONG_DISTANCE",
+    "REGIONAL_RAIL",
+    "BUS"
+   ],
+   "importance": 0.0024994509294629097
+  },
+  {
+   "type": "STOP",
+   "tokens": [
+    [
+     0,
+     3
+    ],
+    [
+     4,
+     9
+    ],
+    [
+     14,
+     3
+    ]
+   ],
+   "name": "Freiburg Hauptbahnhof",
+   "id": "de-DELFI_de:08311:6508:3:1",
+   "lat": 47.996822,
+   "lon": 7.841403000000001,
+   "country": "DE",
+   "zip": "79098",
+   "tz": "Europe/Berlin",
+   "areas": [
+    {
+     "name": "Deutschland",
+     "adminLevel": 2,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Baden-Württemberg",
+     "adminLevel": 4,
+     "matched": true,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Regierungsbezirk Freiburg",
+     "adminLevel": 5,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Freiburg im Breisgau",
+     "adminLevel": 6,
+     "matched": false,
+     "unique": true,
+     "default": true
+    },
+    {
+     "name": "Altstadt",
+     "adminLevel": 1E+1,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Altstadt-Ring",
+     "adminLevel": 11,
+     "matched": false,
+     "unique": false,
+     "default": false
+    }
+   ],
+   "score": -16.754283905029297,
+   "modes": [
+    "HIGHSPEED_RAIL",
+    "LONG_DISTANCE",
+    "COACH",
+    "NIGHT_RAIL",
+    "REGIONAL_RAIL",
+    "SUBURBAN",
+    "TRAM",
+    "BUS"
+   ],
+   "importance": 0.00582005362957716
+  },
+  {
+   "type": "STOP",
+   "tokens": [
+    [
+     0,
+     3
+    ],
+    [
+     4,
+     9
+    ],
+    [
+     14,
+     3
+    ]
+   ],
+   "name": "Lörrach Hauptbahnhof",
+   "id": "ch-opentransportdataswiss26_Parent8014441",
+   "lat": 47.614056,
+   "lon": 7.665423,
+   "level": 0,
+   "country": "DE",
+   "zip": "79539",
+   "tz": "Europe/Berlin",
+   "areas": [
+    {
+     "name": "Deutschland",
+     "adminLevel": 2,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Baden-Württemberg",
+     "adminLevel": 4,
+     "matched": true,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Regierungsbezirk Freiburg",
+     "adminLevel": 5,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Landkreis Lörrach",
+     "adminLevel": 6,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "VVG der Stadt Lörrach",
+     "adminLevel": 7,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Lörrach",
+     "adminLevel": 8,
+     "matched": false,
+     "unique": true,
+     "default": true
+    },
+    {
+     "name": "Lörrach (Kernstadt)",
+     "adminLevel": 1E+1,
+     "matched": false,
+     "unique": false,
+     "default": false
+    }
+   ],
+   "score": -16.608945846557617,
+   "modes": [
+    "SUBURBAN",
+    "BUS"
+   ],
+   "importance": 0.002865683985874057
+  },
+  {
+   "type": "STOP",
+   "tokens": [
+    [
+     0,
+     3
+    ],
+    [
+     4,
+     9
+    ],
+    [
+     14,
+     3
+    ]
+   ],
+   "name": "Tübingen Hauptbahnhof",
+   "id": "eu-flixbus_dcbb2f42-9603-11e6-9066-549f350fcb0c",
+   "lat": 48.51602,
+   "lon": 9.054219999999999,
+   "level": 0,
+   "country": "DE",
+   "zip": "72072",
+   "tz": "Europe/Berlin",
+   "areas": [
+    {
+     "name": "Deutschland",
+     "adminLevel": 2,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Baden-Württemberg",
+     "adminLevel": 4,
+     "matched": true,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Regierungsbezirk Tübingen",
+     "adminLevel": 5,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Landkreis Tübingen",
+     "adminLevel": 6,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Tübingen",
+     "adminLevel": 8,
+     "matched": false,
+     "unique": true,
+     "default": true
+    },
+    {
+     "name": "Zentrum",
+     "adminLevel": 11,
+     "matched": false,
+     "unique": false,
+     "default": false
+    }
+   ],
+   "score": -16.57906150817871,
+   "modes": [
+    "COACH",
+    "RIDE_SHARING",
+    "REGIONAL_RAIL",
+    "BUS",
+    "ODM"
+   ],
+   "importance": 0.004208731930702925
+  },
+  {
+   "type": "STOP",
+   "tokens": [
+    [
+     0,
+     3
+    ],
+    [
+     4,
+     9
+    ],
+    [
+     14,
+     3
+    ]
+   ],
+   "name": "Heilbronn Hauptbahnhof",
+   "id": "de-DELFI_de:08121:26",
+   "lat": 49.143307,
+   "lon": 9.207714999999999,
+   "level": 0,
+   "country": "DE",
+   "zip": "74076",
+   "tz": "Europe/Berlin",
+   "areas": [
+    {
+     "name": "Deutschland",
+     "adminLevel": 2,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Baden-Württemberg",
+     "adminLevel": 4,
+     "matched": true,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Regierungsbezirk Stuttgart",
+     "adminLevel": 5,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Heilbronn",
+     "adminLevel": 6,
+     "matched": false,
+     "unique": true,
+     "default": true
+    },
+    {
+     "name": "Kernstadt",
+     "adminLevel": 1E+1,
+     "matched": false,
+     "unique": false,
+     "default": false
+    }
+   ],
+   "score": -16.504283905029297,
+   "modes": [
+    "HIGHSPEED_RAIL",
+    "COACH",
+    "REGIONAL_RAIL",
+    "BUS",
+    "ODM"
+   ],
+   "importance": 0.005931755527853966
+  }
+ ],
+ "Bad Dürkheim Bahnhof": [
+  {
+   "type": "STOP",
+   "tokens": [
+    [
+     0,
+     3
+    ],
+    [
+     4,
+     9
+    ],
+    [
+     14,
+     7
+    ]
+   ],
+   "name": "Bad Dürkheim, Bahnhof",
+   "id": "de-DELFI_de:07332:116",
+   "lat": 49.460632000000004,
+   "lon": 8.170701,
+   "country": "DE",
+   "zip": "67098",
+   "tz": "Europe/Berlin",
+   "areas": [
+    {
+     "name": "Deutschland",
+     "adminLevel": 2,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Rheinland-Pfalz",
+     "adminLevel": 4,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Landkreis Bad Dürkheim",
+     "adminLevel": 6,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Bad Dürkheim",
+     "adminLevel": 8,
+     "matched": false,
+     "unique": true,
+     "default": true
+    }
+   ],
+   "score": -30.12268829345703,
+   "modes": [
+    "REGIONAL_RAIL",
+    "TRAM",
+    "BUS",
+    "ODM"
+   ],
+   "importance": 0.00068387616192922
+  },
+  {
+   "type": "STOP",
+   "tokens": [
+    [
+     0,
+     3
+    ],
+    [
+     4,
+     9
+    ],
+    [
+     14,
+     7
+    ]
+   ],
+   "name": "Freinsheim, Bahnhof",
+   "id": "de-DELFI_de:07332:840_G",
+   "lat": 49.50149,
+   "lon": 8.205192,
+   "country": "DE",
+   "zip": "67251",
+   "tz": "Europe/Berlin",
+   "areas": [
+    {
+     "name": "Deutschland",
+     "adminLevel": 2,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Rheinland-Pfalz",
+     "adminLevel": 4,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Landkreis Bad Dürkheim",
+     "adminLevel": 6,
+     "matched": true,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Freinsheim",
+     "adminLevel": 7,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Freinsheim",
+     "adminLevel": 8,
+     "matched": false,
+     "unique": true,
+     "default": true
+    }
+   ],
+   "score": -25.149999618530273,
+   "modes": [
+    "REGIONAL_RAIL",
+    "BUS"
+   ],
+   "importance": 0.0011670490493997931
+  },
+  {
+   "type": "STOP",
+   "tokens": [
+    [
+     0,
+     3
+    ],
+    [
+     4,
+     9
+    ],
+    [
+     14,
+     7
+    ]
+   ],
+   "name": "Deidesheim, Bahnhof",
+   "id": "de-DELFI_de:07332:470:1:2",
+   "lat": 49.408474,
+   "lon": 8.192779,
+   "country": "DE",
+   "zip": "67146",
+   "tz": "Europe/Berlin",
+   "areas": [
+    {
+     "name": "Deutschland",
+     "adminLevel": 2,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Rheinland-Pfalz",
+     "adminLevel": 4,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Landkreis Bad Dürkheim",
+     "adminLevel": 6,
+     "matched": true,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Deidesheim",
+     "adminLevel": 7,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Deidesheim",
+     "adminLevel": 8,
+     "matched": false,
+     "unique": true,
+     "default": true
+    }
+   ],
+   "score": -24.87268829345703,
+   "modes": [
+    "REGIONAL_RAIL",
+    "BUS",
+    "ODM"
+   ],
+   "importance": 0.0006209652638062835
+  },
+  {
+   "type": "STOP",
+   "tokens": [
+    [
+     0,
+     3
+    ],
+    [
+     4,
+     9
+    ],
+    [
+     14,
+     7
+    ]
+   ],
+   "name": "Albsheim, Bahnhof",
+   "id": "de-DELFI_de:07332:3263:1:DB",
+   "lat": 49.580597,
+   "lon": 8.179267999999999,
+   "country": "DE",
+   "zip": "67283",
+   "tz": "Europe/Berlin",
+   "areas": [
+    {
+     "name": "Deutschland",
+     "adminLevel": 2,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Rheinland-Pfalz",
+     "adminLevel": 4,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Landkreis Bad Dürkheim",
+     "adminLevel": 6,
+     "matched": true,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Leiningerland",
+     "adminLevel": 7,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Obrigheim (Pfalz)",
+     "adminLevel": 8,
+     "matched": false,
+     "unique": true,
+     "default": true
+    },
+    {
+     "name": "Albsheim an der Eis",
+     "adminLevel": 9,
+     "matched": false,
+     "unique": false,
+     "default": false
+    }
+   ],
+   "score": -24.776287078857422,
+   "modes": [
+    "REGIONAL_RAIL"
+   ],
+   "importance": 0.0003048823564313352
+  },
+  {
+   "type": "STOP",
+   "tokens": [
+    [
+     0,
+     3
+    ],
+    [
+     4,
+     9
+    ],
+    [
+     14,
+     7
+    ]
+   ],
+   "name": "Erpolzheim, Bahnhof",
+   "id": "de-DELFI_de:07332:705:1:DB",
+   "lat": 49.488550000000004,
+   "lon": 8.210638,
+   "country": "DE",
+   "zip": "67167",
+   "tz": "Europe/Berlin",
+   "areas": [
+    {
+     "name": "Deutschland",
+     "adminLevel": 2,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Rheinland-Pfalz",
+     "adminLevel": 4,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Landkreis Bad Dürkheim",
+     "adminLevel": 6,
+     "matched": true,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Freinsheim",
+     "adminLevel": 7,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Erpolzheim",
+     "adminLevel": 8,
+     "matched": false,
+     "unique": true,
+     "default": true
+    }
+   ],
+   "score": -24.65257453918457,
+   "modes": [
+    "REGIONAL_RAIL"
+   ],
+   "importance": 0.0005869257147423923
+  },
+  {
+   "type": "STOP",
+   "tokens": [
+    [
+     0,
+     3
+    ],
+    [
+     4,
+     9
+    ],
+    [
+     14,
+     7
+    ]
+   ],
+   "name": "Asselheim, Bahnhof",
+   "id": "de-DELFI_de:07332:1003:1:DB",
+   "lat": 49.57621,
+   "lon": 8.161527,
+   "country": "DE",
+   "zip": "67269",
+   "tz": "Europe/Berlin",
+   "areas": [
+    {
+     "name": "Deutschland",
+     "adminLevel": 2,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Rheinland-Pfalz",
+     "adminLevel": 4,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Landkreis Bad Dürkheim",
+     "adminLevel": 6,
+     "matched": true,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Grünstadt",
+     "adminLevel": 8,
+     "matched": false,
+     "unique": true,
+     "default": true
+    },
+    {
+     "name": "Asselheim",
+     "adminLevel": 9,
+     "matched": false,
+     "unique": false,
+     "default": false
+    }
+   ],
+   "score": -24.526287078857422,
+   "modes": [
+    "REGIONAL_RAIL"
+   ],
+   "importance": 0.0003148880205117166
+  },
+  {
+   "type": "STOP",
+   "tokens": [
+    [
+     0,
+     3
+    ],
+    [
+     4,
+     9
+    ],
+    [
+     14,
+     7
+    ]
+   ],
+   "name": "Gönnheim, Bahnhof",
+   "id": "de-DELFI_de:07332:940:0:TrRiO",
+   "lat": 49.458206,
+   "lon": 8.232889,
+   "country": "DE",
+   "zip": "67161",
+   "tz": "Europe/Berlin",
+   "areas": [
+    {
+     "name": "Deutschland",
+     "adminLevel": 2,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Rheinland-Pfalz",
+     "adminLevel": 4,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Landkreis Bad Dürkheim",
+     "adminLevel": 6,
+     "matched": true,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Wachenheim an der Weinstraße",
+     "adminLevel": 7,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Gönnheim",
+     "adminLevel": 8,
+     "matched": false,
+     "unique": true,
+     "default": true
+    }
+   ],
+   "score": -24.350000381469727,
+   "modes": [
+    "TRAM",
+    "BUS"
+   ],
+   "importance": 0.000029094695491949096
+  },
+  {
+   "type": "STOP",
+   "tokens": [
+    [
+     0,
+     3
+    ],
+    [
+     4,
+     9
+    ],
+    [
+     14,
+     7
+    ]
+   ],
+   "name": "Helmbach, Bahnhof",
+   "id": "de-DELFI_de:07332:671:0:GeoBu",
+   "lat": 49.34347999999999,
+   "lon": 7.985933,
+   "country": "DE",
+   "zip": "67466",
+   "tz": "Europe/Berlin",
+   "areas": [
+    {
+     "name": "Deutschland",
+     "adminLevel": 2,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Rheinland-Pfalz",
+     "adminLevel": 4,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Landkreis Bad Dürkheim",
+     "adminLevel": 6,
+     "matched": true,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Lambrecht (Pfalz)",
+     "adminLevel": 7,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Esthal",
+     "adminLevel": 8,
+     "matched": false,
+     "unique": true,
+     "default": true
+    }
+   ],
+   "score": -24.350000381469727,
+   "modes": [
+    "ODM"
+   ],
+   "importance": 7.540491537838534E-7
+  },
+  {
+   "type": "STOP",
+   "tokens": [
+    [
+     0,
+     3
+    ],
+    [
+     4,
+     9
+    ],
+    [
+     14,
+     7
+    ]
+   ],
+   "name": "Elmstein, Bahnhof",
+   "id": "de-amarillo-bw_de:07332:680",
+   "lat": 49.34989399999999,
+   "lon": 7.942877,
+   "country": "DE",
+   "zip": "67471",
+   "tz": "Europe/Berlin",
+   "areas": [
+    {
+     "name": "Deutschland",
+     "adminLevel": 2,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Rheinland-Pfalz",
+     "adminLevel": 4,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Landkreis Bad Dürkheim",
+     "adminLevel": 6,
+     "matched": true,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Lambrecht (Pfalz)",
+     "adminLevel": 7,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Elmstein",
+     "adminLevel": 8,
+     "matched": false,
+     "unique": true,
+     "default": true
+    }
+   ],
+   "score": -24.350000381469727,
+   "modes": [],
+   "importance": 0
+  },
+  {
+   "type": "STOP",
+   "tokens": [
+    [
+     0,
+     3
+    ],
+    [
+     4,
+     9
+    ],
+    [
+     14,
+     7
+    ]
+   ],
+   "name": "Bockenheim, Bahnhof",
+   "id": "de-DELFI_de:07332:391",
+   "lat": 49.606922000000004,
+   "lon": 8.188036,
+   "country": "DE",
+   "zip": "67278",
+   "tz": "Europe/Berlin",
+   "areas": [
+    {
+     "name": "Deutschland",
+     "adminLevel": 2,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Rheinland-Pfalz",
+     "adminLevel": 4,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Landkreis Bad Dürkheim",
+     "adminLevel": 6,
+     "matched": true,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Leiningerland",
+     "adminLevel": 7,
+     "matched": false,
+     "unique": false,
+     "default": false
+    },
+    {
+     "name": "Bockenheim an der Weinstraße",
+     "adminLevel": 8,
+     "matched": false,
+     "unique": true,
+     "default": true
+    }
+   ],
+   "score": -24.276287078857422,
+   "modes": [
+    "REGIONAL_RAIL",
+    "BUS"
+   ],
+   "importance": 0.0003089194360654801
+  }
+ ]
+}

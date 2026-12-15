@@ -422,6 +422,41 @@ async fn stop_ignores_connecting_words_missing_from_stop_names() {
     assert_eq!(motis.stop("Frankfurt an der Oder Hbf").await.unwrap().id, "oder");
 }
 
+// Origin: recorded — Transitous geocoder for "Hamburg-Sternschanze", "Bad Dürkheim Hbf" and "Bad Dürkheim Bahnhof", queried 15 Dec 2026 (testdata/motis/geocode_hamburg_sternschanze_bad_duerkheim.json). "Hamburg-Sternschanze", DB's name, found no stop in a search Reinbek → Hamburg-Sternschanze that day.
+#[tokio::test]
+async fn stop_finds_a_stop_named_without_its_town() {
+    // Hamburg's stops go without the town: "Sternschanze (Messe)", in
+    // Hamburg. "Hamburg Hbf", next, is the town without the place. For
+    // "Bad Dürkheim Hbf", "Bad Ems Hauptbahnhof" names "Bad" only, in Bad Ems.
+    let answers: Value =
+        serde_json::from_str(include_str!("../testdata/motis/geocode_hamburg_sternschanze_bad_duerkheim.json"))
+            .unwrap();
+    let fake = Arc::new(Fake::default());
+    for (text, matches) in answers.as_object().unwrap() {
+        fake.geocode(text, matches.clone());
+    }
+    let motis = client(&fake).await;
+    let cases = [("Hamburg-Sternschanze", "Sternschanze (Messe)"), ("Bad Dürkheim Hbf", "Bad Dürkheim, Bahnhof")];
+    for (text, name) in cases {
+        assert_eq!(motis.stop(text).await.unwrap().name, name, "{text}");
+    }
+}
+
+// Origin: hunter's review of PR #177; data partly invented: Transitous geocoder for "Hamburg Altona", recorded 15 Dec 2026 (testdata/motis/geocode_hamburg_altona.json), answered "Hamburg-Altona" (the station's long-distance stop) first, then "Altona" (the S-Bahn stop, in Hamburg). Here the two are swapped, as the geocoder's order isn't promised: both have trains and neither is named a station, so only the whole name decides. The point: a stop matched through its town alone ("Altona" in Hamburg) comes after one naming every word.
+#[tokio::test]
+async fn a_stop_naming_every_word_comes_before_one_found_through_its_town() {
+    let recorded: Vec<Value> =
+        serde_json::from_str(include_str!("../testdata/motis/geocode_hamburg_altona.json")).unwrap();
+    let mut swapped = recorded.clone();
+    swapped.swap(0, 1);
+    for answer in [recorded, swapped] {
+        let fake = Arc::new(Fake::default());
+        fake.geocode("Hamburg Altona", Value::Array(answer));
+        let motis = client(&fake).await;
+        assert_eq!(motis.stop("Hamburg Altona").await.unwrap().name, "Hamburg-Altona");
+    }
+}
+
 // Origin: recorded — Mülheim an der Ruhr, Frankfurt am Main West, Immenstadt, Freiburg, Transitous geocoder, 2026-10-31 (abridged; 83c0b20, PR #30, Flourish finding 6246)
 #[tokio::test]
 async fn only_a_station_may_leave_out_the_connecting_words() {
