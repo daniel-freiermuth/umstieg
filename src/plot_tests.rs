@@ -11,7 +11,6 @@ use crate::timetable::{Access, CallIdx, FootpathIdx, StationIdx, Timetable, mete
 use crate::usable::{RideRun, Usable, Wait, Walk};
 use crate::zone::berlin;
 
-const MIN: SignedDuration = SignedDuration::from_mins(5);
 const UTC: &TimeZone = &TimeZone::UTC;
 
 fn station(tt: &Timetable, name: &str) -> StationIdx {
@@ -273,7 +272,6 @@ fn plot(usable: &Usable) -> Plot<'_> {
         subtitle: String::new(),
         about: Vec::new(),
         metric: Metric::RemainingTime,
-        min_transfer: MIN,
         zone: berlin(),
         back: None,
     }
@@ -331,7 +329,7 @@ fn rendered_data_is_consistent() {
         serde_json::json!({
             "origin": tt.origin, "destination": tt.destination,
             "start": minutes("07:00"), "end": minutes("15:00"),
-            "extra": 300, "missed_by": 5, "min_transfer": 5,
+            "extra": 300, "missed_by": 5,
         })
     );
 

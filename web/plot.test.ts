@@ -1498,6 +1498,62 @@ test("the switch follows the link: off with restrictions=off, and flipping it re
   expect(asked("best")).toBe(2);
 });
 
+const transferInput = (): HTMLInputElement =>
+  screen.getByRole<HTMLInputElement>("spinbutton", { name: /Time to change trains/ });
+/** The top line of the card of the listed connection leaving at `leaves` ("16:41"). */
+const topOf = (leaves: string): string | undefined =>
+  rows()
+    .map((r) => r.querySelector(".top")?.textContent.replace(/\s+/g, " ").trim())
+    .find((t) => t?.startsWith(leaves));
+
+// Origin: feature — the time needed to change trains as the panel's setting, kept in localStorage
+// (the user, 15 Dec 2026); recorded — the Altona → Harburg plot above. Review of PR #174 (hunter): the
+// plot went blank while the list was searched again.
+test("the time needed to change trains: kept for every plot; set, the list is found again with it and flags by it", async () => {
+  room = { width: 800, height: 500 };
+  localStorage.setItem("umstieg.transfer", "8");
+  await loadAltona(searchLink);
+  await waitFor(() => {
+    expect(title()).toMatch(/best connections$/);
+  });
+  expect(transferInput().value).toBe("8");
+  // The S1 to Hamburg Hbf, the RE3 from there: 3 minutes to change, 5 short of 8.
+  const at8 = ["28 best connections", "16:41 → 17:06 CET 25m 1 change min 3m ⚠"];
+  expect([title(), topOf("16:41")]).toEqual(at8);
+  const drawn = (): number => document.querySelectorAll("#plot > svg .hit").length;
+  const drawnAt8 = drawn();
+  expect(drawnAt8).toBeGreaterThan(0);
+  // While the list with 3 is searched, the plot keeps drawing the list before.
+  worker.holding.add("list");
+  await fireEvent.change(transferInput(), { target: { value: "3" } });
+  expect(localStorage.getItem("umstieg.transfer")).toBe("3");
+  expect(drawn()).toBe(drawnAt8);
+  release("list");
+  await waitFor(() => {
+    expect(asked("best")).toBe(2);
+  });
+  await waitFor(() => {
+    expect(busy()).toBe("false");
+  });
+  // Enough with 3: no longer flagged.
+  const at3 = "16:41 → 17:06 CET 25m 1 change min 3m";
+  expect([title(), topOf("16:41")]).toEqual(["28 best connections", at3]);
+  // Back: that list again, not searched anew; the link never says.
+  await fireEvent.change(transferInput(), { target: { value: "8" } });
+  expect([title(), topOf("16:41")]).toEqual(at8);
+  expect(asked("best")).toBe(2);
+  expect(location.pathname + location.search).toBe(searchLink);
+  // Review of PR #174 (hunter): drawing the best alone, no fallbacks are asked again on the way
+  // back, and the cards still change with the setting.
+  await fireEvent.change(document.querySelector<HTMLSelectElement>("#show") ?? fail("no #show"), {
+    target: { value: "best" },
+  });
+  await fireEvent.change(transferInput(), { target: { value: "3" } });
+  expect(topOf("16:41")).toBe(at3);
+  await fireEvent.change(transferInput(), { target: { value: "8" } });
+  expect([title(), topOf("16:41")]).toEqual(at8);
+});
+
 const picksShown = (): string[] =>
   [...document.querySelectorAll(".picks .pick span:first-child")].map((p) => p.textContent);
 const legs = (): string[] => [...document.querySelectorAll(".timeline .leg")].map((l) => l.textContent);

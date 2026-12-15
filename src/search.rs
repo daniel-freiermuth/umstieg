@@ -21,7 +21,7 @@ use crate::trafikverket::{self, Trafikverket};
 use crate::usable::{Pieces, Usable};
 use crate::{checked, complete, db, dead_ends, efa, fallback, plot, rough, timetable, zone};
 
-/// Upper limit of the options in minutes (`--min-transfer`, `--missed-by`):
+/// Upper limit of the options in minutes (`--missed-by`):
 /// a week, far beyond any search the timetable covers.
 const MAX_MINUTES: i64 = 7 * 24 * 60;
 /// Upper limit of `--extra-hours`, a week too.
@@ -171,9 +171,6 @@ pub struct SearchArgs {
     /// time: leave at most this many hours earlier than the latest possible departure).
     #[arg(long, default_value_t = 3.0, value_parser = extra_hours)]
     pub extra_hours: f64,
-    /// Changes shorter than this many minutes are flagged with ⚠.
-    #[arg(long, default_value_t = 5, value_parser = clap::value_parser!(i64).range(0..=MAX_MINUTES))]
-    pub min_transfer: i64,
     /// Also list changes the times (planned or live) miss by up to this many
     /// minutes (marked ✗): a train may still wait or delays shift. 0 = only feasible ones.
     #[arg(long, default_value_t = 5, value_parser = clap::value_parser!(i64).range(0..=MAX_MINUTES))]
@@ -310,7 +307,6 @@ pub async fn run(
     let at = if args.arrive_by { At::Arrival(time) } else { At::Departure(time) };
     // Options are range-checked by clap; checked again here for searches set up
     // in code, so that none of them can make the time arithmetic overflow.
-    let min_transfer = checked::minutes(args.min_transfer, "--min-transfer")?;
     let missed_by = checked::minutes(args.missed_by.max(0), "--missed-by")?;
     let extra = extra_time(args.extra_hours)?;
     events(Event::Stage("Finding stations"));
@@ -374,7 +370,6 @@ pub async fn run(
         with_db: db.is_some(),
         with_sj,
         zone,
-        min_transfer,
         plot,
     };
     blocking(events, move |updates| report.write(updates)).await
@@ -713,7 +708,6 @@ struct Report {
     with_sj: bool,
     /// Where every time is shown in: --time-zone, else the machine's.
     zone: TimeZone,
-    min_transfer: SignedDuration,
     plot: PlotPage,
 }
 
@@ -733,7 +727,6 @@ impl Report {
             with_db,
             with_sj,
             ref zone,
-            min_transfer,
             plot: PlotPage { back, .. },
         } = self;
         let tt = &built.timetable;
@@ -796,7 +789,6 @@ impl Report {
             subtitle: format!("{asked} · {summary}"),
             about,
             metric: plot::Metric::RemainingTime,
-            min_transfer,
             zone: zone.clone(),
             back,
         };

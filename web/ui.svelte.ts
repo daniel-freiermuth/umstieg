@@ -5,6 +5,7 @@
 import type { Card, ChangeFallbacks, Entry } from "./cards";
 import type { Order } from "./connections";
 import type { Strengths } from "./raptor";
+import { DEFAULT_TRANSFER } from "./transfer";
 
 /** The ⓘ card's content: the zone, the chosen height's meaning, what the search did. */
 export interface Legend {
@@ -70,6 +71,8 @@ export interface Panel {
   restricted: boolean;
   /** The list's order (`order=…` in the link; by departure without). */
   order: Order;
+  /** The time needed to change trains, in minutes (transfer.ts). */
+  transfer: number;
 }
 /** What the panel's clicks and hovers do. */
 export interface PanelActions {
@@ -86,6 +89,8 @@ export interface PanelActions {
   restrict: (on: boolean) => void;
   /** The list ordered otherwise. */
   reorder: (order: Order) => void;
+  /** The time needed to change trains set (whole minutes): the list, the picks' and the fallbacks found again with it. */
+  transfer: (minutes: number) => void;
 }
 
 /** A line of the tooltip under the name: muted, accented (a fallback's heading), or a warning (the missed ones' label). */
@@ -116,5 +121,6 @@ export const panel: Panel = $state({
   selection: null,
   restricted: true,
   order: "departure",
+  transfer: DEFAULT_TRANSFER,
 });
 export const tip: Tip = $state({ shown: false, swatch: null, name: "", sub: null, notes: [] });

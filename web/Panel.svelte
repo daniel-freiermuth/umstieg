@@ -14,6 +14,7 @@
   import { trainColor } from "./color";
   import { SvelteSet } from "svelte/reactivity";
   import { ORDERS, type Order } from "./connections";
+  import { MAX_TRANSFER, transferIn } from "./transfer";
   import type { Panel, PanelActions } from "./ui.svelte";
 
   const { panel, actions }: { panel: Panel; actions: PanelActions } = $props();
@@ -57,6 +58,25 @@
         actions.restrict(e.currentTarget.checked);
       }}
     /> Respect boarding/alighting restrictions
+  </label>
+  <label
+    class="switch"
+    title="How long you need to get from one train to the next at a station: shorter changes are flagged ⚠, and each change's chance of working counts from it. A walk taking longer counts in its place. Kept for every plot."
+  >
+    Time to change trains
+    <input
+      class="minutes"
+      type="number"
+      min="0"
+      max={MAX_TRANSFER}
+      step="1"
+      value={panel.transfer}
+      onchange={(e) => {
+        const minutes = transferIn(e.currentTarget.value);
+        if (minutes === null) e.currentTarget.value = String(panel.transfer);
+        else actions.transfer(minutes);
+      }}
+    /> min
   </label>
   {#if panel.drawFailed !== null}
     <div class="status failed">The plot's fallbacks are left out, their search failed: {panel.drawFailed}</div>
@@ -308,6 +328,9 @@
     gap: 6px;
     align-items: center;
     margin-bottom: 8px;
+  }
+  .minutes {
+    width: 4em;
   }
   .picks {
     margin-bottom: 10px;

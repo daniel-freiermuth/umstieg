@@ -4,6 +4,22 @@ What changed and why, newest first. How things work now is in
 [ARCHITECTURE.md](ARCHITECTURE.md); this file keeps what they replaced and
 what that cost. Numbers are as measured at the time.
 
+## Unreleased: the time needed to change trains is the panel's
+
+December 2026.
+
+### Before
+
+- Min transfer was a search field (`min_transfer`, CLI `--min-transfer`):
+  it only flagged shorter changes with ⚠, and changing it searched again.
+
+### Now
+
+- "Time to change trains" in the panel (5 minutes unless set, kept in the
+  browser for every plot) flags shorter changes; changing it needs no new
+  search. The search's Min transfer is gone; old links carrying
+  `min_transfer` still open, the value ignored.
+
 ## Unreleased: the plot draws the best connections and their first fallbacks
 
 December 2026.

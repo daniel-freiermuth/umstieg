@@ -39,7 +39,9 @@ const ground: Ground = structuredClone({
 
 // Origin: recorded — Mannheim Hbf → Frankfurt (Main) Hauptbahnhof, Transitous, 25 Oct 2026 (testdata/web/plot.json); feature: computations in a worker, c07965b (PR #155)
 test("the worker's list is McRAPTOR's on the page's data, through messages' copies", () => {
-  const answer = structuredClone(new Searches(ground).answer({ kind: "best", needs: [], restricted: true }));
+  const answer = structuredClone(
+    new Searches(ground).answer({ kind: "best", needs: [], restricted: true, minTransfer: plot.limits.minTransfer }),
+  );
   const direct = bestConnections(plot.pieces, plot.network, plot.limits, []);
   expect(answer).toEqual({ kind: "best", found: direct });
   expect(direct.map((c) => c.steps.flatMap((s) => (s.kind === "ride" ? [plot.trips[s.trip]] : [])))).toEqual([
@@ -55,11 +57,13 @@ test("the worker's list is McRAPTOR's on the page's data, through messages' copi
 // Origin: recorded — Mannheim Hbf → Frankfurt (Main) Hauptbahnhof, Transitous, 25 Oct 2026 (testdata/web/plot.json); feature: computations in a worker, c07965b (PR #155); several plans at once, for the plot drawing their fallbacks (this commit)
 test("the worker's fallbacks are fallback.ts's, for each plan one list per change, in order", () => {
   const searches = new Searches(ground);
-  const best = searches.answer({ kind: "best", needs: [], restricted: true });
+  const best = searches.answer({ kind: "best", needs: [], restricted: true, minTransfer: plot.limits.minTransfer });
   if (best.kind !== "best") throw new Error(best.kind);
   const plans = best.found;
   expect(plans).toHaveLength(2);
-  const answer = structuredClone(searches.answer({ kind: "fallbacks", plans, restricted: true }));
+  const answer = structuredClone(
+    searches.answer({ kind: "fallbacks", plans, restricted: true, minTransfer: plot.limits.minTransfer }),
+  );
   const fallbacks = new Fallbacks({ ...plot, clock: clockIn(plot.tz) });
   expect(answer).toEqual({
     kind: "fallbacks",
@@ -94,18 +98,18 @@ test("each request keeps to the restrictions or not, as it says", () => {
   );
   const searches = new Searches(structuredClone({ ...altona, tz: altona.tz }));
   const count = (restricted: boolean): number => {
-    const a = searches.answer({ kind: "best", needs: [], restricted });
+    const a = searches.answer({ kind: "best", needs: [], restricted, minTransfer: plot.limits.minTransfer });
     return a.kind === "best" ? a.found.length : -1;
   };
   expect([count(true), count(false), count(true)]).toEqual([28, 49, 28]);
   // A connection changing to the RE3 (82131) at Hamburg Hbf.
-  const listed = searches.answer({ kind: "best", needs: [], restricted: true });
+  const listed = searches.answer({ kind: "best", needs: [], restricted: true, minTransfer: plot.limits.minTransfer });
   const plan = (listed.kind === "best" ? listed.found : []).find((c) =>
     c.steps.some((s) => s.kind === "ride" && altona.trips[s.trip] === "RE3 (82131) → Uelzen"),
   );
   if (!plan) throw new Error("no connection with the RE3");
   const ices = (restricted: boolean): string[] => {
-    const a = searches.answer({ kind: "fallbacks", plans: [plan], restricted });
+    const a = searches.answer({ kind: "fallbacks", plans: [plan], restricted, minTransfer: plot.limits.minTransfer });
     return a.kind === "fallbacks" ? a.fallbacks.flat(2).flatMap((f) => (f.line.includes("ICE") ? [f.line] : [])) : [];
   };
   // Missing the RE3 at Hamburg Hbf: the ICE 683 left at Harburg only with the switch off.
