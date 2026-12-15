@@ -380,6 +380,62 @@ async fn s5_runs_a_minute_apart_are_one_trip_each() {
     assert_eq!(runs, [(false, two(false)), (true, two(true))], "(DB asked, trips' labels, numbers and board)");
 }
 
+/// With OpenBoards refusing the credentials, German stations have no DB
+/// boards: every train comes from the planners, so they merge as without
+/// DB, by number and only where nothing is lost.
+#[tokio::test]
+async fn with_openboards_refused_the_planners_trains_merge_as_without_db() {
+    // Origin: review — hunter's review of PR #177 (with OpenBoards refused, merge still ran with DB's rules); data in part invented: the recording of s5_runs_a_minute_apart_are_one_trip_each (Karlsruhe-Durlach → Marktplatz, 16 Dec 2026, queried 15 Dec), with Transitous's S5 85040 three minutes later at the Marktplatz than EFA's and running on two minutes to an invented stop, and every OpenBoards answer a 401, as DB answers an application not subscribed to it (review of PR #162). Invented because no recorded search builds other trips with DB refused than without DB: a copy with a stop of its own past the other copy's end, not anchored by it, loses nothing only by DB's rules. The point: with OpenBoards refused, the same trips as without DB.
+    let mut plan: serde_json::Value =
+        serde_json::from_str(include_str!("../testdata/motis/plan_durlach_marktplatz.json")).unwrap();
+    let mut extended = 0;
+    for leg in plan["itineraries"].as_array_mut().unwrap().iter_mut().flat_map(|i| i["legs"].as_array_mut().unwrap()) {
+        if leg["tripShortName"] != "85040" || !leg["to"]["name"].as_str().unwrap().starts_with("KA Marktplatz") {
+            continue;
+        }
+        // Three minutes later at the Marktplatz than EFA's copy, so the stop
+        // past it is no anchored one.
+        let shift = |t: &serde_json::Value, mins| {
+            json!((t.as_str().unwrap().parse::<Timestamp>().unwrap() + SignedDuration::from_mins(mins)).to_string())
+        };
+        let mut marktplatz = leg["to"].clone();
+        for field in ["arrival", "scheduledArrival"] {
+            marktplatz[field] = shift(&marktplatz[field], 3);
+        }
+        marktplatz["departure"] = marktplatz["arrival"].clone();
+        marktplatz["scheduledDeparture"] = marktplatz["scheduledArrival"].clone();
+        let later = shift(&marktplatz["arrival"], 2);
+        let mut beyond = leg["to"].clone();
+        beyond["name"] = json!("Karlsruhe Invented");
+        beyond["stopId"] = json!("de-DELFI_de:08212:99999");
+        beyond["lat"] = json!(49.0);
+        for field in ["arrival", "scheduledArrival"] {
+            beyond[field] = later.clone();
+        }
+        leg["intermediateStops"].as_array_mut().unwrap().push(marktplatz);
+        leg["to"] = beyond;
+        leg["endTime"] = later.clone();
+        leg["scheduledEndTime"] = later;
+        extended += 1;
+    }
+    assert!(extended > 0);
+    let mut recorded: serde_json::Value =
+        serde_json::from_str(include_str!("../testdata/db/answers_durlach_marktplatz.json")).unwrap();
+    let answers = recorded.as_object_mut().unwrap();
+    answers.retain(|key, _| !key.starts_with("/ob/"));
+    answers.insert("/ob/*".to_owned(), json!({ "status": 401, "body": "{}" }));
+    let built = timetables(
+        include_str!("../testdata/efa/trips_durlach_marktplatz.json"),
+        &plan.to_string(),
+        ("de-DELFI_de:08212:801", "Karlsruhe-Durlach"),
+        ("de-DELFI_de:08212:1003", "Karlsruhe Marktplatz"),
+        &recorded.to_string(),
+    )
+    .await;
+    let [(false, without), (true, refused)] = &built[..] else { panic!("without DB, then with") };
+    assert_eq!(format!("{refused:?}"), format!("{without:?}"));
+}
+
 /// Nürnberg Wacholderweg → Dianaplatz on 16 Dec 2026 from 07:45, asked on
 /// 15 Dec 2026 of EFA (vrn.de, `XML_TRIP_REQUEST2`), Transitous
 /// (`/api/v5/plan`, 30 minutes) and DB (the station lookups `build` makes;
@@ -486,7 +542,8 @@ fn line_58_six() -> Vec<(bool, Vec<Run>)> {
 /// EFA's journeys `efa` and Transitous's `plan` from `from` to `to` (stop id,
 /// name) through `timetable::build`: the trips without DB, and with DB asked.
 /// DB answers as `recorded`: a JSON object from request (`recorded_key`) to
-/// `{"status", "body"}`; what it lacks is 404.
+/// `{"status", "body"}`, "/ob/*" for every OpenBoards request it lacks; what
+/// it lacks is 404.
 async fn timetables(
     efa: &str,
     plan: &str,
@@ -508,7 +565,9 @@ async fn timetables(
             let uri = request.uri().clone();
             let path = uri.path_and_query().map_or_else(|| uri.path().to_owned(), ToString::to_string);
             let body = axum::body::to_bytes(request.into_body(), usize::MAX).await.unwrap();
-            recorded.get(&recorded_key(&path, &body)).map_or((StatusCode::NOT_FOUND, String::new()), |a| {
+            let key = recorded_key(&path, &body);
+            let every = key.starts_with("/ob/").then(|| recorded.get("/ob/*")).flatten();
+            recorded.get(&key).or(every).map_or((StatusCode::NOT_FOUND, String::new()), |a| {
                 let status = a["status"].as_u64().and_then(|s| u16::try_from(s).ok()).unwrap();
                 (StatusCode::from_u16(status).unwrap(), a["body"].as_str().unwrap().to_owned())
             })

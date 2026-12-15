@@ -199,6 +199,8 @@ pub struct Db {
     /// subscribed to it): German stations get no boards from then on, as
     /// Timetables' would lack the trains of their interchange areas.
     openboards_refused: AtomicBool,
+    /// Some station's board came (`visits`).
+    boarded: AtomicBool,
     credentials: Credentials,
     timetables_limits: Limits,
     openboards_limits: Limits,
@@ -226,6 +228,7 @@ impl Db {
             timetables: format!("{}{TIMETABLES}", base.trim_end_matches('/')),
             openboards: format!("{}{OPENBOARDS}", base.trim_end_matches('/')),
             openboards_refused: AtomicBool::new(false),
+            boarded: AtomicBool::new(false),
             credentials,
             timetables_limits: Limits::new(REQUESTS_PER_MINUTE, QUOTA_WINDOW, true),
             openboards_limits: Limits::new(OPENBOARDS_BURST, BURST_WINDOW, false),
@@ -237,6 +240,15 @@ impl Db {
             waited: Mutex::new(Duration::ZERO),
             waiting_until: Mutex::new(None),
         })
+    }
+
+    /// Whether a German station's board came: without, every train in Germany
+    /// comes from the planners. OpenBoards refusing the credentials leaves
+    /// German stations without; so do Timetables refusing them, as stations
+    /// then get no EVA. A foreign station's board (Timetables') lists DB's own
+    /// trains only and doesn't count.
+    pub fn boarded(&self) -> bool {
+        self.boarded.load(Ordering::Relaxed)
     }
 
     pub fn request_count(&self) -> usize {
@@ -506,17 +518,31 @@ impl Db {
         hours: &[Timestamp],
         seen: &(dyn Fn(Timestamp, &[Visit]) + Sync),
     ) -> Result<(Vec<Visit>, Coverage)> {
-        if !eva.starts_with("80") {
-            return Ok((self.timetables_visits(eva, hours, seen).await?, Coverage::default()));
+        if eva.starts_with("80") {
+            self.openboards_board_of(eva, hours, seen).await
+        } else {
+            Ok((self.timetables_visits(eva, hours, seen).await?, Coverage::default()))
         }
+    }
+
+    /// A German station's board, from OpenBoards unless it refused
+    /// (`OpenBoardsRefused`).
+    async fn openboards_board_of(
+        &self,
+        eva: &str,
+        hours: &[Timestamp],
+        seen: &(dyn Fn(Timestamp, &[Visit]) + Sync),
+    ) -> Result<(Vec<Visit>, Coverage)> {
         if self.openboards_refused.load(Ordering::Relaxed) {
-            return Err(anyhow::Error::msg(Refused));
+            return Err(anyhow::Error::msg(OpenBoardsRefused));
         }
-        let answer = self.openboards_visits(&self.openboards, eva, hours, seen).await;
-        if answer.as_ref().is_err_and(|e| e.downcast_ref::<Refused>().is_some()) {
-            self.openboards_refused.store(true, Ordering::Relaxed);
+        match self.openboards_visits(&self.openboards, eva, hours, seen).await {
+            Err(e) if e.downcast_ref::<Refused>().is_some() => {
+                self.openboards_refused.store(true, Ordering::Relaxed);
+                Err(e.context(OpenBoardsRefused))
+            }
+            answer => answer,
         }
-        answer
     }
 
     async fn timetables_visits(
@@ -588,6 +614,10 @@ impl Db {
             self.openboards_board(base, eva, board, window).await.with_context(|| format!("{board:?} {eva}"))
         });
         let answers: Vec<Option<openboards::Answer>> = futures::future::try_join_all(fetches).await?;
+        // An answer without a board (404, a window over a week past) isn't one.
+        if answers.iter().any(Option::is_some) {
+            self.boarded.store(true, Ordering::Relaxed);
+        }
 
         let mut halves = Vec::new();
         let mut coverage = Coverage::default();
@@ -649,11 +679,22 @@ impl Db {
 
 /// The API refused the credentials (401/403).
 #[derive(Debug)]
-pub struct Refused;
+struct Refused;
 
 impl std::fmt::Display for Refused {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("credentials refused")
+    }
+}
+
+/// OpenBoards refused the credentials: a German station has no board
+/// (`Db::visits`). Timetables refusing them is a `Refused` alone.
+#[derive(Debug)]
+pub struct OpenBoardsRefused;
+
+impl std::fmt::Display for OpenBoardsRefused {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("OpenBoards refused the credentials")
     }
 }
 
