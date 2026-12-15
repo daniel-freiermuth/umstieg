@@ -3,6 +3,7 @@
 // components call back into the script through `PanelActions`.
 
 import type { Card, ChangeFallbacks, Entry } from "./cards";
+import type { Strengths } from "./raptor";
 
 /** The ⓘ card's content: the zone, the chosen height's meaning, what the search did. */
 export interface Legend {
@@ -28,12 +29,16 @@ export interface ListRow {
   beaten: boolean;
   /** A change is missed (by up to the limit): it works only if a train waits. */
   missed: boolean;
+  /** What it is among the listed best for (tinted on its card). */
+  strengths: Strengths;
 }
 /** The selected connection: its card, its timeline, and its fallbacks per change. */
 export interface Selected {
   /** Its index in the page's connections (its trains hovered are emphasised in the plot). */
   i: number;
   card: Card;
+  /** What it is among the listed best for; null when not listed. */
+  strengths: Strengths | null;
   timeline: Entry[];
   /** How many the list has, to go back to; none shown below two. */
   all: number;

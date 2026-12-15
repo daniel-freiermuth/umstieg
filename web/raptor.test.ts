@@ -11,7 +11,7 @@ import {
   boardAt,
   callsOf,
 } from "./model";
-import { beats, bestConnections } from "./raptor";
+import { beats, bestConnections, strengths } from "./raptor";
 import { item } from "./util";
 
 // Times are minutes, in the data ms.
@@ -1805,5 +1805,70 @@ describe("bestConnections on random networks", () => {
     expect(bestKeys(allConnections(net, l, true))).toEqual([
       JSON.stringify({ dep: 10 * M, arr: 30 * M, changes: 1, slack: -4 * M, back: Infinity }),
     ]);
+  });
+});
+
+describe("strengths: what one of the best connections is kept for", () => {
+  // A connection by its times (minutes), changes and worst buffer (minutes; null: direct).
+  const conn = (dep: number, arr: number, changes: number, slack: number | null): Connection => ({
+    steps: [],
+    departure: dep * M,
+    arrival: arr * M,
+    changes,
+    slack: slack === null ? null : slack * M,
+  });
+  const h = (hh: number, mm: number): number => hh * 60 + mm;
+
+  // Origin: recorded — Worms Hbf → Heidelberg Hbf, Sat 5 Dec 2026 09:00, Transitous + EFA + DB,
+  // searched 5 Dec 2026 (testdata/web/plot-worms-heidelberg.json): of its 58 best connections the
+  // seven there by 11:04 from 09:18 on, as the page finds them (restricted). Feature: the user's
+  // request of 15 Dec 2026, tinting what a connection is among the best for.
+  test("the fastest for its times, the others for their buffer: a later train after a longer change", () => {
+    const fast = conn(h(9, 20), h(10, 32), 1, 5);
+    const early = conn(h(9, 18), h(10, 37), 1, 33);
+    const best = [
+      fast,
+      early,
+      conn(h(9, 44), h(10, 37), 1, 14),
+      conn(h(9, 49), h(10, 37), 1, 5),
+      conn(h(9, 44), h(11, 4), 1, 43),
+      conn(h(9, 49), h(11, 4), 1, 34),
+    ];
+    const long = conn(h(9, 18), h(11, 4), 1, 62);
+    best.push(long);
+    // Nothing leaves at 09:20 or later and is there by 10:32.
+    expect(strengths(fast, best)).toEqual({ times: true, changes: false, buffer: false });
+    // The 09:20 is there sooner, but with 5m to change; this one has 33m.
+    expect(strengths(early, best)).toEqual({ times: false, changes: false, buffer: true });
+    // Everything faster gives at most 43m; this one 1h02.
+    expect(strengths(long, best)).toEqual({ times: false, changes: false, buffer: true });
+  });
+
+  // Origin: recorded — Hamburg-Altona → Hamburg-Harburg, 6 Dec 2026 16:30, the box an hour long
+  // (testdata/web/plot-altona-harburg.json): two of its best leave at 16:53 and are there at 17:17,
+  // one with a change missed by 3m, the other with two changes, missed by 1m; a tie of the first
+  // (another way with the same figures) is no faster. Feature as above.
+  test("as fast, with fewer changes or a smaller miss: each kept for what it beats the other on; a tie is no rival", () => {
+    const one = conn(h(16, 53), h(17, 17), 1, -3);
+    const two = conn(h(16, 53), h(17, 17), 2, -1);
+    const best = [one, two, conn(h(16, 53), h(17, 17), 1, -3)];
+    expect(strengths(one, best)).toEqual({ times: false, changes: true, buffer: false });
+    expect(strengths(two, best)).toEqual({ times: false, changes: false, buffer: true });
+    expect(strengths(one, [one, conn(h(16, 53), h(17, 17), 1, -3)])).toEqual({
+      times: true,
+      changes: false,
+      buffer: false,
+    });
+  });
+
+  // Origin: data invented — no recorded pair has a faster connection with more than enough (1h30)
+  // to change and a slower one with still more: the 09:49 → 12:08 (1h43, recorded in Worms →
+  // Heidelberg above) against an invented 09:55 → 12:00 with 1h34. Point: 1h43 isn't tinted for
+  // beating 1h34, more than enough counting as enough.
+  test("more than enough buffer is no strength over enough", () => {
+    const faster = conn(h(9, 55), h(12, 0), 1, 94);
+    const slower = conn(h(9, 49), h(12, 8), 1, 103);
+    expect(strengths(slower, [faster, slower])).toEqual({ times: false, changes: false, buffer: false });
+    expect(strengths(faster, [faster, slower])).toEqual({ times: true, changes: false, buffer: false });
   });
 });

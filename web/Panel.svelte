@@ -77,6 +77,7 @@
       <div class="connection selected">
         <ConnectionCard
           card={s.card}
+          strengths={s.strengths}
           width={barWidth}
           ontrip={(trip: number | null) => {
             actions.selectedTrip(trip);
@@ -212,6 +213,7 @@
             <span class="face" aria-hidden="true">
               <ConnectionCard
                 card={row.card}
+                strengths={row.strengths}
                 width={barWidth}
                 note={row.beaten ? "beaten overall" : null}
                 ontrip={(trip: number | null) => {

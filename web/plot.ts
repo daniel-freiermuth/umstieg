@@ -37,7 +37,7 @@ import { restrictedIn, withRestrictions } from "./fields";
 import { Lanes, type Reply } from "./lanes";
 import { type Narrowed, type Picked, atHeights, narrow, pinAfter, reachedOver, toggle } from "./picks";
 import { connectionKey, metricIn, pickKey, picksIn, placeOf, selectedIn, withView } from "./permalink";
-import { beats } from "./raptor";
+import { beats, strengths } from "./raptor";
 import { type Answer, type Ask, type ToWorker, clockIn } from "./search";
 import SearchWorker from "./search.worker?worker&inline";
 import {
@@ -1856,6 +1856,8 @@ function renderPanel(): void {
   });
   // Without picks, the best connections; with picks, the best passing them all.
   const list = candidates ? candidates.chains : (listed ?? []);
+  // What each is among these best for: against them, not those the picks rule out.
+  const best = list.map((j) => item(found, j));
   if (pinned !== null) {
     const d = detailOf(pinned);
     const c = item(found, pinned);
@@ -1863,6 +1865,7 @@ function renderPanel(): void {
     panel.selection = {
       i: pinned,
       card: cardOf(c, D.names, D.trips, D.limits.minTransfer, clock),
+      strengths: list.includes(pinned) ? strengths(c, best) : null,
       timeline: timelineOf(c, D.names, D.trips, D.limits.minTransfer, clock),
       all: list.length,
       // Those making every change first, then those missing one, under the label.
@@ -1897,6 +1900,7 @@ function renderPanel(): void {
       route: route(c, names, trips, limits.minTransfer, clock),
       beaten,
       missed: chain.missed,
+      strengths: strengths(c, best),
     };
   });
   panel.more = list.length - shown.length;

@@ -5,17 +5,27 @@
   under them; the change stations. Phrasing elements only: the list's cards
   are buttons. `width` is the bar's in px, which its labels are fitted to;
   `ontrip` follows the mouse over the rides (a train, or null when left).
+  `strengths` tints, lightly green, what it is among the best for
+  (raptor.ts `strengths`): its times, its changes, its worst buffer.
 -->
 <script lang="ts">
   import { type Card, fit, waitLabels } from "./cards";
+  import type { Strengths } from "./raptor";
   import { trainColor } from "./color";
 
   const {
     card,
     width,
     note = null,
+    strengths = null,
     ontrip,
-  }: { card: Card; width: number; note?: string | null; ontrip: (trip: number | null) => void } = $props();
+  }: {
+    card: Card;
+    width: number;
+    note?: string | null;
+    strengths?: Strengths | null;
+    ontrip: (trip: number | null) => void;
+  } = $props();
 
   const placed = $derived(waitLabels(card.bar, width));
   const pct = (share: number): string => `${String(share * 100)}%`;
@@ -23,17 +33,22 @@
 
 <span class="top">
   <span class="times">
-    <span class="time">{card.departure.time}</span>
+    <span class="time" class:best={strengths?.times}>{card.departure.time}</span>
     {#if card.departure.zone !== card.arrival.zone}<span class="zone">{card.departure.zone}</span>{/if}
     <span class="arrow">→</span>
-    <span class="time">{card.arrival.time}</span>
+    <span class="time" class:best={strengths?.times}>{card.arrival.time}</span>
     <span class="zone">{card.arrival.zone}</span>
   </span>
   <span class="side">
     <span class="duration">{card.duration}</span>
     <span class="chips">
-      <span class="chip">{card.changes}</span>
-      {#if card.worst}<span class="chip {card.worst.level}">{card.worst.text}</span>{/if}
+      <span class="chip" class:best={strengths?.changes}>{card.changes}</span>
+      {#if card.worst}<span
+          class="chip {card.worst.level}"
+          class:best={strengths?.buffer && card.worst.level !== "missed"}
+        >
+          {card.worst.text}
+        </span>{/if}
     </span>
   </span>
 </span>
@@ -125,6 +140,16 @@
   .arrow {
     font-size: 18px;
     color: var(--muted);
+  }
+  /* What it is among the best for: a light green under the text. */
+  .time.best {
+    margin: 0 -3px;
+    padding: 0 3px;
+    border-radius: 5px;
+    background: color-mix(in srgb, var(--ok) 14%, transparent);
+  }
+  .chip.best {
+    background: color-mix(in srgb, var(--ok) 14%, transparent);
   }
   .side {
     display: flex;
