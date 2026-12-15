@@ -1433,7 +1433,40 @@ async fn fetch_boards(
         }
     }
     boards.extend(load_boards(boarders, &stations.list, wanted, motis.sketch(), warnings).await);
+    one_board_per_stop(&mut boards, &stations.list);
     boards
+}
+
+/// Each DB station's trains on one board. OpenBoards' boards are of an
+/// interchange area, so two of its stations boarded (Köln Messe/Deutz and
+/// "Köln Messe/Deutz Gl.11-12", which ICE paths name) would each list the
+/// other's trains, calling at both at once. A train goes on the board of the
+/// station it calls at if that lists it, else on the first board listing it:
+/// the boards of an area may cover different hours. A board keeps covering
+/// only the classes it still lists.
+fn one_board_per_stop(boards: &mut Boards, stations: &[Station]) {
+    let boarded: HashMap<&str, StationIdx> =
+        boards.keys().filter_map(|&i| Some((stations.get(i.0)?.eva.as_deref()?, i))).collect();
+    let mut order: Vec<StationIdx> = boards.keys().copied().collect();
+    order.sort_unstable();
+    // By (stop, trip): a train at a stop.
+    let mut owner: HashMap<(String, String), StationIdx> = HashMap::new();
+    for i in order {
+        for v in boards.get(&i).into_iter().flat_map(|(visits, _)| visits) {
+            let Some(stop) = v.stop.as_deref() else { continue };
+            let own = boarded.get(stop) == Some(&i);
+            let key = (stop.to_owned(), v.trip.clone());
+            if own || !owner.contains_key(&key) {
+                owner.insert(key, i);
+            }
+        }
+    }
+    for (i, (visits, coverage)) in boards.iter_mut() {
+        let moved: Vec<Visit> = visits
+            .extract_if(.., |v| v.stop.as_ref().is_some_and(|s| owner.get(&(s.clone(), v.trip.clone())) != Some(i)))
+            .collect();
+        coverage.drop_moved(&moved, visits);
+    }
 }
 
 /// A train known in full from a board feed, with its route's station names,
