@@ -236,10 +236,12 @@ async fn line_7s_tram_and_night_bus_stay_apart() {
         })
         .collect();
     let leaving = |t: &str| Some(t.parse::<Timestamp>().unwrap());
+    // From the station of Paradeplatz and Marktplatz (one station), boarded
+    // up to Marktplatz's minute after Paradeplatz's (`leg_calls`).
     let three = vec![
-        ("RNV 7", leaving("2026-12-03T22:31:00Z")),
-        ("RNV 7", leaving("2026-12-03T23:00:00Z")),
-        ("RNV 7", leaving("2026-12-04T00:00:00Z")),
+        ("RNV 7", leaving("2026-12-03T22:32:00Z")),
+        ("RNV 7", leaving("2026-12-03T23:01:00Z")),
+        ("RNV 7", leaving("2026-12-04T00:01:00Z")),
     ];
     assert_eq!(runs, [(false, three.clone()), (true, three)], "(DB asked, trips' lines and first departures)");
 }
@@ -463,13 +465,15 @@ async fn line_58_runs(efa: &str) -> Vec<(bool, Vec<Run>)> {
 fn line_58_six() -> Vec<(bool, Vec<Run>)> {
     let at = |t: &str| Some(format!("2026-12-16T{t}:00Z").parse::<Timestamp>().unwrap());
     // In UTC. The 07:28 CET run is EFA's alone: Transitous's half hour starts at 07:45 CET.
+    // Wacholderweg and Akeleiweg, 270 m apart, are one station, boarded up to
+    // Akeleiweg's minute after Wacholderweg's (`leg_calls`).
     let six: Vec<Run> = [
-        ("06:28", "06:34", None),
-        ("06:47", "06:53", Some(2_100_006)),
-        ("06:48", "06:54", Some(2_100_072)),
-        ("07:08", "07:14", Some(2_100_073)),
-        ("07:28", "07:34", Some(2_100_074)),
-        ("07:45", "07:51", Some(2_100_026)),
+        ("06:29", "06:34", None),
+        ("06:48", "06:53", Some(2_100_006)),
+        ("06:49", "06:54", Some(2_100_072)),
+        ("07:09", "07:14", Some(2_100_073)),
+        ("07:29", "07:34", Some(2_100_074)),
+        ("07:46", "07:51", Some(2_100_026)),
     ]
     .into_iter()
     .map(|(leaves, arrives, number)| (at(leaves), at(arrives), number.into_iter().collect()))

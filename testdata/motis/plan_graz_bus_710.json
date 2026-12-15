@@ -1,0 +1,116 @@
+{
+ "itineraries": [
+  {
+   "legs": [
+    {
+     "mode": "BUS",
+     "tripId": "20261214_22:53_at-PTA-Styria-Flex-2027_273.TA.94-710-V-j27-1.6.H",
+     "displayName": "710",
+     "routeShortName": "710",
+     "routeLongName": "Graz - Rohrbach - Hitzendorf - Stein - Söding-Mooskirchen Bahnhof",
+     "tripShortName": "",
+     "headsign": "Hitzendorf Busbahnhof",
+     "agencyName": "RegioBus Steiermark",
+     "startTime": "2026-12-14T21:53:00Z",
+     "endTime": "2026-12-14T22:01:00Z",
+     "from": {
+      "name": "Graz Hauptbahnhof",
+      "stopId": "at-PTA-Styria-Flex-2027_at:46:3040:0:43",
+      "tz": "Europe/Vienna",
+      "lat": 47.07299584000001,
+      "lon": 15.418342179999998,
+      "departure": "2026-12-14T21:53:00Z",
+      "scheduledDeparture": "2026-12-14T21:53:00Z",
+      "cancelled": false,
+      "pickupType": "NORMAL",
+      "dropoffType": "NORMAL"
+     },
+     "intermediateStops": [
+      {
+       "name": "Graz Köflacher Gasse/PVA",
+       "stopId": "at-PTA-Styria-Flex-2027_at:46:4049:0:8",
+       "tz": "Europe/Vienna",
+       "lat": 47.070725970000005,
+       "lon": 15.41380569,
+       "arrival": "2026-12-14T21:55:00Z",
+       "departure": "2026-12-14T21:55:00Z",
+       "scheduledArrival": "2026-12-14T21:55:00Z",
+       "scheduledDeparture": "2026-12-14T21:55:00Z",
+       "cancelled": false,
+       "pickupType": "NORMAL",
+       "dropoffType": "NOT_ALLOWED"
+      },
+      {
+       "name": "Graz Fachhochschule Joanneum",
+       "stopId": "at-PTA-Styria-Flex-2027_at:46:7960:0:2",
+       "tz": "Europe/Vienna",
+       "lat": 47.07018754999999,
+       "lon": 15.405918479999999,
+       "arrival": "2026-12-14T21:57:00Z",
+       "departure": "2026-12-14T21:57:00Z",
+       "scheduledArrival": "2026-12-14T21:57:00Z",
+       "scheduledDeparture": "2026-12-14T21:57:00Z",
+       "cancelled": false,
+       "pickupType": "NORMAL",
+       "dropoffType": "NOT_ALLOWED"
+      },
+      {
+       "name": "Graz Eggenberger Allee/tim",
+       "stopId": "at-PTA-Styria-Flex-2027_at:46:2992:0:3",
+       "tz": "Europe/Vienna",
+       "lat": 47.07055465,
+       "lon": 15.403250479999999,
+       "arrival": "2026-12-14T21:58:00Z",
+       "departure": "2026-12-14T21:58:00Z",
+       "scheduledArrival": "2026-12-14T21:58:00Z",
+       "scheduledDeparture": "2026-12-14T21:58:00Z",
+       "cancelled": false,
+       "pickupType": "NORMAL",
+       "dropoffType": "NOT_ALLOWED"
+      },
+      {
+       "name": "Graz Karl-Morre-Schule",
+       "stopId": "at-PTA-Styria-Flex-2027_at:46:30356:0:2",
+       "tz": "Europe/Vienna",
+       "lat": 47.066644849999996,
+       "lon": 15.400887910000002,
+       "arrival": "2026-12-14T21:59:00Z",
+       "departure": "2026-12-14T21:59:00Z",
+       "scheduledArrival": "2026-12-14T21:59:00Z",
+       "scheduledDeparture": "2026-12-14T21:59:00Z",
+       "cancelled": false,
+       "pickupType": "NORMAL",
+       "dropoffType": "NOT_ALLOWED"
+      },
+      {
+       "name": "Graz Kienzlkreuz",
+       "stopId": "at-PTA-Styria-Flex-2027_at:46:3893:0:2",
+       "tz": "Europe/Vienna",
+       "lat": 47.060231910000006,
+       "lon": 15.395722600000001,
+       "arrival": "2026-12-14T22:00:00Z",
+       "departure": "2026-12-14T22:00:00Z",
+       "scheduledArrival": "2026-12-14T22:00:00Z",
+       "scheduledDeparture": "2026-12-14T22:00:00Z",
+       "cancelled": false,
+       "pickupType": "NORMAL",
+       "dropoffType": "NOT_ALLOWED"
+      }
+     ],
+     "to": {
+      "name": "Graz Wetzelsdorfer Straße/Burenstraße",
+      "stopId": "at-PTA-Styria-Flex-2027_at:46:30684:0:4",
+      "tz": "Europe/Vienna",
+      "lat": 47.059711740000004,
+      "lon": 15.392659340000002,
+      "arrival": "2026-12-14T22:01:00Z",
+      "scheduledArrival": "2026-12-14T22:01:00Z",
+      "cancelled": false,
+      "pickupType": "NORMAL",
+      "dropoffType": "NORMAL"
+     }
+    }
+   ]
+  }
+ ]
+}

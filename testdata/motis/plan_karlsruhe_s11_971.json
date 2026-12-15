@@ -1,0 +1,197 @@
+{
+ "itineraries": [
+  {
+   "legs": [
+    {
+     "mode": "REGIONAL_RAIL",
+     "tripId": "20261216_08:51_de-KVV_971.T0.22-311-E-j27-2.29.H",
+     "displayName": "S11",
+     "routeShortName": "S11",
+     "routeLongName": "",
+     "tripShortName": "20017",
+     "headsign": "S11 Neureut Kirchfeld",
+     "agencyName": "Albtal-Verkehrs-Gesellschaft mbH",
+     "startTime": "2026-12-16T08:35:00Z",
+     "endTime": "2026-12-16T08:41:00Z",
+     "from": {
+      "name": "KA Hauptbahnhof (Vorplatz)",
+      "stopId": "de-KVV_de:08212:89:3:1",
+      "parentId": "de-KVV_Pde:08212:89",
+      "tz": "Europe/Berlin",
+      "lat": 48.99441,
+      "lon": 8.400092,
+      "departure": "2026-12-16T08:35:00Z",
+      "scheduledDeparture": "2026-12-16T08:35:00Z",
+      "cancelled": false,
+      "pickupType": "NORMAL",
+      "dropoffType": "NORMAL"
+     },
+     "intermediateStops": [
+      {
+       "name": "Karlsruhe Poststraße",
+       "stopId": "de-KVV_de:08212:98:2:2",
+       "parentId": "de-KVV_Pde:08212:98",
+       "tz": "Europe/Berlin",
+       "lat": 48.995247,
+       "lon": 8.403964,
+       "arrival": "2026-12-16T08:36:00Z",
+       "departure": "2026-12-16T08:36:00Z",
+       "scheduledArrival": "2026-12-16T08:36:00Z",
+       "scheduledDeparture": "2026-12-16T08:36:00Z",
+       "cancelled": false,
+       "pickupType": "NORMAL",
+       "dropoffType": "NORMAL"
+      },
+      {
+       "name": "Karlsruhe Augartenstraße",
+       "stopId": "de-KVV_de:08212:74:2:2",
+       "parentId": "de-KVV_Pde:08212:74",
+       "tz": "Europe/Berlin",
+       "lat": 48.998960000000004,
+       "lon": 8.40356,
+       "arrival": "2026-12-16T08:37:00Z",
+       "departure": "2026-12-16T08:38:00Z",
+       "scheduledArrival": "2026-12-16T08:37:00Z",
+       "scheduledDeparture": "2026-12-16T08:38:00Z",
+       "cancelled": false,
+       "pickupType": "NORMAL",
+       "dropoffType": "NORMAL"
+      },
+      {
+       "name": "Karlsruhe Kongresszentrum (U)",
+       "stopId": "de-KVV_de:08212:1013:4:4",
+       "parentId": "de-KVV_Pde:08212:1013",
+       "tz": "Europe/Berlin",
+       "lat": 49.002883999999995,
+       "lon": 8.403217999999999,
+       "arrival": "2026-12-16T08:38:00Z",
+       "departure": "2026-12-16T08:39:00Z",
+       "scheduledArrival": "2026-12-16T08:38:00Z",
+       "scheduledDeparture": "2026-12-16T08:39:00Z",
+       "cancelled": false,
+       "pickupType": "NORMAL",
+       "dropoffType": "NORMAL"
+      },
+      {
+       "name": "KA Ettlinger Tor/Staatstheater (U)",
+       "stopId": "de-KVV_de:08212:1012:4:4",
+       "parentId": "de-KVV_Pde:08212:1012",
+       "tz": "Europe/Berlin",
+       "lat": 49.005770000000005,
+       "lon": 8.403569000000001,
+       "arrival": "2026-12-16T08:40:00Z",
+       "departure": "2026-12-16T08:40:00Z",
+       "scheduledArrival": "2026-12-16T08:40:00Z",
+       "scheduledDeparture": "2026-12-16T08:40:00Z",
+       "cancelled": false,
+       "pickupType": "NORMAL",
+       "dropoffType": "NORMAL"
+      }
+     ],
+     "to": {
+      "name": "KA Marktplatz (Pyramide U)",
+      "stopId": "de-KVV_de:08212:1011:4:4",
+      "parentId": "de-KVV_Pde:08212:1011",
+      "tz": "Europe/Berlin",
+      "lat": 49.009007,
+      "lon": 8.403757,
+      "arrival": "2026-12-16T08:41:00Z",
+      "scheduledArrival": "2026-12-16T08:41:00Z",
+      "cancelled": false,
+      "pickupType": "NORMAL",
+      "dropoffType": "NORMAL"
+     }
+    }
+   ]
+  },
+  {
+   "legs": [
+    {
+     "mode": "REGIONAL_RAIL",
+     "tripId": "20261216_08:51_de-KVV_971.T0.22-311-E-j27-2.29.H",
+     "displayName": "S11",
+     "routeShortName": "S11",
+     "routeLongName": "",
+     "tripShortName": "20017",
+     "headsign": "S11 Neureut Kirchfeld",
+     "agencyName": "Albtal-Verkehrs-Gesellschaft mbH",
+     "startTime": "2026-12-16T08:36:00Z",
+     "endTime": "2026-12-16T08:41:00Z",
+     "from": {
+      "name": "Karlsruhe Poststraße",
+      "stopId": "de-KVV_de:08212:98:2:2",
+      "parentId": "de-KVV_Pde:08212:98",
+      "tz": "Europe/Berlin",
+      "lat": 48.995247,
+      "lon": 8.403964,
+      "departure": "2026-12-16T08:36:00Z",
+      "scheduledDeparture": "2026-12-16T08:36:00Z",
+      "cancelled": false,
+      "pickupType": "NORMAL",
+      "dropoffType": "NORMAL"
+     },
+     "intermediateStops": [
+      {
+       "name": "Karlsruhe Augartenstraße",
+       "stopId": "de-KVV_de:08212:74:2:2",
+       "parentId": "de-KVV_Pde:08212:74",
+       "tz": "Europe/Berlin",
+       "lat": 48.998960000000004,
+       "lon": 8.40356,
+       "arrival": "2026-12-16T08:37:00Z",
+       "departure": "2026-12-16T08:38:00Z",
+       "scheduledArrival": "2026-12-16T08:37:00Z",
+       "scheduledDeparture": "2026-12-16T08:38:00Z",
+       "cancelled": false,
+       "pickupType": "NORMAL",
+       "dropoffType": "NORMAL"
+      },
+      {
+       "name": "Karlsruhe Kongresszentrum (U)",
+       "stopId": "de-KVV_de:08212:1013:4:4",
+       "parentId": "de-KVV_Pde:08212:1013",
+       "tz": "Europe/Berlin",
+       "lat": 49.002883999999995,
+       "lon": 8.403217999999999,
+       "arrival": "2026-12-16T08:38:00Z",
+       "departure": "2026-12-16T08:39:00Z",
+       "scheduledArrival": "2026-12-16T08:38:00Z",
+       "scheduledDeparture": "2026-12-16T08:39:00Z",
+       "cancelled": false,
+       "pickupType": "NORMAL",
+       "dropoffType": "NORMAL"
+      },
+      {
+       "name": "KA Ettlinger Tor/Staatstheater (U)",
+       "stopId": "de-KVV_de:08212:1012:4:4",
+       "parentId": "de-KVV_Pde:08212:1012",
+       "tz": "Europe/Berlin",
+       "lat": 49.005770000000005,
+       "lon": 8.403569000000001,
+       "arrival": "2026-12-16T08:40:00Z",
+       "departure": "2026-12-16T08:40:00Z",
+       "scheduledArrival": "2026-12-16T08:40:00Z",
+       "scheduledDeparture": "2026-12-16T08:40:00Z",
+       "cancelled": false,
+       "pickupType": "NORMAL",
+       "dropoffType": "NORMAL"
+      }
+     ],
+     "to": {
+      "name": "KA Marktplatz (Pyramide U)",
+      "stopId": "de-KVV_de:08212:1011:4:4",
+      "parentId": "de-KVV_Pde:08212:1011",
+      "tz": "Europe/Berlin",
+      "lat": 49.009007,
+      "lon": 8.403757,
+      "arrival": "2026-12-16T08:41:00Z",
+      "scheduledArrival": "2026-12-16T08:41:00Z",
+      "cancelled": false,
+      "pickupType": "NORMAL",
+      "dropoffType": "NORMAL"
+     }
+    }
+   ]
+  }
+ ]
+}

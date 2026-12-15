@@ -1,0 +1,171 @@
+{
+ "itineraries": [
+  {
+   "legs": [
+    {
+     "mode": "TRAM",
+     "tripId": "20261216_08:03_de-DELFI_3520951254",
+     "displayName": "RNV 7",
+     "routeShortName": "RNV 7",
+     "routeLongName": "",
+     "tripShortName": "1700133",
+     "headsign": "Rheingönheim, Neubruch",
+     "agencyName": "RNV LU-MA (Strab)",
+     "startTime": "2026-12-16T07:29:00Z",
+     "endTime": "2026-12-16T07:35:00Z",
+     "from": {
+      "name": "Mannheim, Paradeplatz",
+      "stopId": "de-DELFI_de:08222:2451:2:B",
+      "tz": "Europe/Berlin",
+      "lat": 49.487106,
+      "lon": 8.465535000000003,
+      "departure": "2026-12-16T07:29:00Z",
+      "scheduledDeparture": "2026-12-16T07:29:00Z",
+      "cancelled": false,
+      "pickupType": "NORMAL",
+      "dropoffType": "NORMAL"
+     },
+     "intermediateStops": [
+      {
+       "name": "Mannheim, Schloss",
+       "stopId": "de-DELFI_de:08222:2462:1:TrRiS",
+       "tz": "Europe/Berlin",
+       "lat": 49.48473,
+       "lon": 8.463352,
+       "arrival": "2026-12-16T07:30:00Z",
+       "departure": "2026-12-16T07:30:00Z",
+       "scheduledArrival": "2026-12-16T07:30:00Z",
+       "scheduledDeparture": "2026-12-16T07:30:00Z",
+       "cancelled": false,
+       "pickupType": "NORMAL",
+       "dropoffType": "NORMAL"
+      },
+      {
+       "name": "Mannheim, Universität",
+       "stopId": "de-DELFI_de:08222:2471:1:3",
+       "tz": "Europe/Berlin",
+       "lat": 49.482193,
+       "lon": 8.463442000000002,
+       "arrival": "2026-12-16T07:32:00Z",
+       "departure": "2026-12-16T07:32:00Z",
+       "scheduledArrival": "2026-12-16T07:32:00Z",
+       "scheduledDeparture": "2026-12-16T07:32:00Z",
+       "cancelled": false,
+       "pickupType": "NORMAL",
+       "dropoffType": "NORMAL"
+      }
+     ],
+     "to": {
+      "name": "Ludwigsh., B. Pl. Bf LU Mitte",
+      "stopId": "de-DELFI_de:07314:2066:1:TrRiN",
+      "tz": "Europe/Berlin",
+      "lat": 49.479946,
+      "lon": 8.450811,
+      "arrival": "2026-12-16T07:35:00Z",
+      "scheduledArrival": "2026-12-16T07:35:00Z",
+      "cancelled": false,
+      "pickupType": "NORMAL",
+      "dropoffType": "NORMAL"
+     }
+    }
+   ]
+  },
+  {
+   "legs": [
+    {
+     "mode": "TRAM",
+     "tripId": "20261216_08:03_de-DELFI_3520951254",
+     "displayName": "RNV 7",
+     "routeShortName": "RNV 7",
+     "routeLongName": "",
+     "tripShortName": "1700133",
+     "headsign": "Rheingönheim, Neubruch",
+     "agencyName": "RNV LU-MA (Strab)",
+     "startTime": "2026-12-16T07:29:00Z",
+     "endTime": "2026-12-16T07:32:00Z",
+     "from": {
+      "name": "Mannheim, Paradeplatz",
+      "stopId": "de-DELFI_de:08222:2451:2:B",
+      "tz": "Europe/Berlin",
+      "lat": 49.487106,
+      "lon": 8.465535000000003,
+      "departure": "2026-12-16T07:29:00Z",
+      "scheduledDeparture": "2026-12-16T07:29:00Z",
+      "cancelled": false,
+      "pickupType": "NORMAL",
+      "dropoffType": "NORMAL"
+     },
+     "intermediateStops": [
+      {
+       "name": "Mannheim, Schloss",
+       "stopId": "de-DELFI_de:08222:2462:1:TrRiS",
+       "tz": "Europe/Berlin",
+       "lat": 49.48473,
+       "lon": 8.463352,
+       "arrival": "2026-12-16T07:30:00Z",
+       "departure": "2026-12-16T07:30:00Z",
+       "scheduledArrival": "2026-12-16T07:30:00Z",
+       "scheduledDeparture": "2026-12-16T07:30:00Z",
+       "cancelled": false,
+       "pickupType": "NORMAL",
+       "dropoffType": "NORMAL"
+      }
+     ],
+     "to": {
+      "name": "Mannheim, Universität",
+      "stopId": "de-DELFI_de:08222:2471:1:3",
+      "tz": "Europe/Berlin",
+      "lat": 49.482193,
+      "lon": 8.463442000000002,
+      "arrival": "2026-12-16T07:32:00Z",
+      "scheduledArrival": "2026-12-16T07:32:00Z",
+      "cancelled": false,
+      "pickupType": "NORMAL",
+      "dropoffType": "NORMAL"
+     }
+    }
+   ]
+  },
+  {
+   "legs": [
+    {
+     "mode": "TRAM",
+     "tripId": "20261216_08:03_de-DELFI_3520951254",
+     "displayName": "RNV 7",
+     "routeShortName": "RNV 7",
+     "routeLongName": "",
+     "tripShortName": "1700133",
+     "headsign": "Rheingönheim, Neubruch",
+     "agencyName": "RNV LU-MA (Strab)",
+     "startTime": "2026-12-16T07:32:00Z",
+     "endTime": "2026-12-16T07:35:00Z",
+     "from": {
+      "name": "Mannheim, Universität",
+      "stopId": "de-DELFI_de:08222:2471:1:3",
+      "tz": "Europe/Berlin",
+      "lat": 49.482193,
+      "lon": 8.463442000000002,
+      "departure": "2026-12-16T07:32:00Z",
+      "scheduledDeparture": "2026-12-16T07:32:00Z",
+      "cancelled": false,
+      "pickupType": "NORMAL",
+      "dropoffType": "NORMAL"
+     },
+     "intermediateStops": [],
+     "to": {
+      "name": "Ludwigsh., B. Pl. Bf LU Mitte",
+      "stopId": "de-DELFI_de:07314:2066:1:TrRiN",
+      "tz": "Europe/Berlin",
+      "lat": 49.479946,
+      "lon": 8.450811,
+      "arrival": "2026-12-16T07:35:00Z",
+      "scheduledArrival": "2026-12-16T07:35:00Z",
+      "cancelled": false,
+      "pickupType": "NORMAL",
+      "dropoffType": "NORMAL"
+     }
+    }
+   ]
+  }
+ ]
+}
