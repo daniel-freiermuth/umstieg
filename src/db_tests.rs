@@ -94,10 +94,16 @@ async fn answer(State(fake): State<Arc<Fake>>, request: Request) -> (StatusCode,
     fake.log.lock().unwrap().push(path.clone());
     // OpenBoards' boards by the window's start ("/ob/arrivals@15:30", else
     // "/ob/arrivals@15" for any start in that hour, else "/ob/arrivals" for
-    // any window): windows go out at once.
-    let start = serde_json::from_str::<serde_json::Value>(&body)
-        .ok()
+    // any window): windows go out at once. A board asked for the station
+    // alone (boardConfigurations NONE) is "/ob/arrivals+none…", as the API
+    // answers it with the station's trains alone.
+    let json = serde_json::from_str::<serde_json::Value>(&body).ok();
+    let start = json
+        .as_ref()
         .and_then(|json| json["timeWindow"]["timeStart"].as_str().and_then(|s| s.get(11..16)).map(str::to_owned));
+    let alone =
+        json.is_some_and(|json| json["stopPlaceOrStation"]["boardConfigurations"] == serde_json::json!(["NONE"]));
+    let path = if alone { format!("{path}+none") } else { path };
     if !body.is_empty() {
         fake.bodies.lock().unwrap().push(body);
     }
@@ -320,6 +326,7 @@ fn merging_a_change_keeps_the_plan_and_applies_live_data() {
         line: None,
         arrival: Some(Event { planned: Some(at("06:30")), planned_path: vec!["Fulda".to_owned()], ..Event::default() }),
         departure: None,
+        stop: None,
     };
     let change = Visit {
         starts: false,
@@ -337,6 +344,7 @@ fn merging_a_change_keeps_the_plan_and_applies_live_data() {
             ..Event::default()
         }),
         departure: Some(Event { changed: Some(at("06:45")), ..Event::default() }),
+        stop: None,
     };
     plan.merge(&change);
 
@@ -1239,6 +1247,39 @@ async fn windows_openboards_keeps_no_more_have_no_board() {
     let (visits, coverage) = db.visits("8000105", &[hour], &|_, _| {}).await.unwrap();
     assert!(visits.is_empty());
     assert!(!coverage.covers(hour, ProductClass::LongDistance));
+}
+
+// Origin: recorded — OpenBoards' München Hbf (8000261) departures 08:00–10:00, 16 Dec 2026, asked for its interchange area and for 8000261 alone (boardConfigurations NONE), queried 15 Dec 2026. A search München Hbf → Tutzing that day found no connection: the board asked for 8000261 alone lacked every train to Tutzing.
+#[tokio::test]
+async fn a_german_stations_board_is_its_interchange_areas() {
+    // The stand-in answers as OpenBoards did: the area's trains, or, asked
+    // with NONE, the main hall's alone. RB60 5512, RB65 59511 and RB6 5415
+    // leave from "München Hbf Gl.27-36", the S6 6630 and 6636 from "(tief)".
+    let fake = Arc::new(Fake::default());
+    for (hour, area, alone) in [
+        (
+            8,
+            include_str!("../testdata/openboards/departures_8000261_261216_08.json"),
+            include_str!("../testdata/openboards/departures_8000261_261216_08_none.json"),
+        ),
+        (
+            9,
+            include_str!("../testdata/openboards/departures_8000261_261216_09.json"),
+            include_str!("../testdata/openboards/departures_8000261_261216_09_none.json"),
+        ),
+    ] {
+        fake.on(&format!("/ob/departures@{hour:02}"), 200, area).on(
+            &format!("/ob/departures+none@{hour:02}"),
+            200,
+            alone,
+        );
+    }
+    let db = client_with_openboards(&fake).await;
+    let hours = [berlin_hour(2026, 12, 16, 8), berlin_hour(2026, 12, 16, 9)];
+    let (visits, _) = db.visits("8000261", &hours, &|_, _| {}).await.unwrap();
+    for number in [5512, 59511, 5415, 6630, 6636] {
+        assert!(visits.iter().any(|v| v.number == Some(number)), "{number}");
+    }
 }
 
 #[tokio::test]

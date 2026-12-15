@@ -118,6 +118,9 @@ pub struct Visit {
     /// The board says the train starts its run here. A change document's
     /// visit amends the plan's and never sets it (`merge`).
     pub starts: bool,
+    /// The EVA number of the DB station it calls at, where a board lists
+    /// several: OpenBoards' are of an interchange area (`openboards::request`).
+    pub stop: Option<String>,
 }
 
 impl Visit {
@@ -689,6 +692,22 @@ impl Coverage {
     /// Coverage of the given (time, class) pairs: a board's trains.
     pub fn of(entries: &[(Timestamp, ProductClass)]) -> Self {
         Self(entries.iter().map(|&(t, c)| (utc_hour(t), c)).collect())
+    }
+
+    /// Without the classes by the hour that only the `moved` trains showed,
+    /// as they went to another board: those `kept` still cover theirs.
+    pub fn drop_moved(&mut self, moved: &[Visit], kept: &[Visit]) {
+        let listed = |visits: &[Visit]| -> Vec<(i64, ProductClass)> {
+            let mut out = Vec::new();
+            for v in visits {
+                let Some(class) = v.class else { continue };
+                let hours = [&v.arrival, &v.departure].into_iter().flatten().filter_map(|e| e.planned.map(utc_hour));
+                out.extend(hours.map(|h| (h, class)));
+            }
+            out
+        };
+        let (moved, kept) = (listed(moved), listed(kept));
+        self.0.retain(|entry| !moved.contains(entry) || kept.contains(entry));
     }
 }
 

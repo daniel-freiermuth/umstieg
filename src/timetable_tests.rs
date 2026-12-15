@@ -9,7 +9,7 @@ use super::ProductClass::{LongDistance, Regional, SBahn};
 use super::{
     Access, Boards, Call, Footpath, ProductClass, Sighting, Station, Stations, Time, Trip, add_departures,
     angle_between, bearing, board_trip, change_points, db_places, fed_trip, finish, footpaths, from_motis, hours,
-    join_legs, merge, meters, propagate_delays, swedish, tv_station, whole_seconds,
+    join_legs, merge, meters, one_board_per_stop, propagate_delays, swedish, tv_station, whole_seconds,
 };
 use crate::db::{Coverage, Event, Visit};
 use crate::motis::{Itinerary, Leg, Mode, Place, Stop};
@@ -74,6 +74,7 @@ fn visit(run: &str, seq: u32, label: &str, class: Option<ProductClass>, arrival:
         line: None,
         arrival: event(arrival),
         departure: event(departure),
+        stop: None,
     }
 }
 
@@ -3455,6 +3456,206 @@ fn a_board_trains_stop_where_one_copys_ride_ends_and_the_nexts_starts_takes_both
     }
 }
 
+/// Transitous's rides München → Tutzing on 16 Dec 2026 08:00–10:00 (local)
+/// that the merged timetable lacks from München Hbf, with OpenBoards' München
+/// Hbf departures `muenchen` (08:00 and 09:00) and Tutzing's arrivals, as a
+/// search with those two boards merges them: DB's names, the classes each
+/// hour lists but those cut short.
+fn rides_missing_muenchen_tutzing(muenchen: [&str; 2]) -> Vec<String> {
+    use crate::openboards::{Board, hour_window, pair, parse};
+    let plan: serde_json::Value =
+        serde_json::from_str(include_str!("../testdata/motis/plan_muenchen_tutzing.json")).unwrap();
+    let itineraries = serde_json::from_value::<Vec<Itinerary>>(plan["itineraries"].clone()).unwrap();
+    let (mut stations, rough) = rough(&itineraries, false);
+    let (hbf, tutzing) = (index_of(&stations, "München Hbf"), index_of(&stations, "Tutzing"));
+    stations.list[hbf.0].board_name = Some("München Hbf".to_owned());
+    stations.list[tutzing.0].board_name = Some("Tutzing".to_owned());
+    let tutzing_arrivals = [
+        include_str!("../testdata/openboards/arrivals_8005927_261216_08.json"),
+        include_str!("../testdata/openboards/arrivals_8005927_261216_09.json"),
+    ];
+    let mut b = Boards::new();
+    for (station, board, answers) in [(hbf, Board::Departures, muenchen), (tutzing, Board::Arrivals, tutzing_arrivals)]
+    {
+        let mut halves = Vec::new();
+        let mut covered = Vec::new();
+        for (json, hour) in answers.into_iter().zip(["08", "09"]) {
+            let start = format!("2026-12-16T{hour}:00:00+01:00").parse().unwrap();
+            let answer = parse(json, board, hour_window(start).unwrap()).unwrap();
+            covered.extend(
+                answer.visits.iter().filter_map(|v| v.class).filter(|c| !answer.cut.contains(c)).map(|c| (start, c)),
+            );
+            halves.extend(answer.visits);
+        }
+        b.entry(station).or_default().0 = pair(halves);
+        cover(&mut b, station.0, &covered);
+    }
+    let trips = merge(&stations.list, &b, rough.trips, Vec::new(), false);
+    let by_time = |f: &str, l: &serde_json::Value| l[f].as_str().unwrap().parse::<Timestamp>().unwrap();
+    let end: Timestamp = "2026-12-16T09:00:00Z".parse().unwrap();
+    plan["itineraries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|i| i["legs"].as_array().unwrap())
+        .filter(|l| l["mode"] != "WALK" && by_time("endTime", l) < end)
+        .filter(|l| {
+            let number: u32 = l["tripShortName"].as_str().unwrap().parse().unwrap();
+            !trips.iter().any(|t| {
+                t.numbers.contains(&number)
+                    && t.call_at(hbf).and_then(|c| c.departure).is_some_and(|d| d.planned == by_time("startTime", l))
+                    && t.call_at(tutzing).and_then(|c| c.arrival).is_some_and(|a| a.planned == by_time("endTime", l))
+            })
+        })
+        .map(|l| format!("{} {}", l["routeShortName"].as_str().unwrap(), l["startTime"].as_str().unwrap()))
+        .collect()
+}
+
+// Origin: recorded — Transitous's `plan` München Hbf → Tutzing, 16 Dec 2026 from 08:00, with OpenBoards' München Hbf departures (asked for its interchange area, and for 8000261 alone with boardConfigurations NONE) and Tutzing arrivals 08:00–10:00, queried 15 Dec 2026. A search München Hbf → Tutzing (16 Dec, 08:00) found no connection: München Hbf's board, asked for 8000261 alone, lacked the trains of "München Hbf Gl.27-36" (8098261) and "München Hbf (tief)" (8098263).
+#[test]
+fn a_stations_board_holds_the_trains_of_its_other_db_stations() {
+    // RB60, RB65 and RB6 to Tutzing leave from Gl.27-36, the S6 from the
+    // S-Bahn station below (Transitous's "Hauptbahnhof (U, Tram)"): all of
+    // them within the hours asked, from München Hbf.
+    let area = [
+        include_str!("../testdata/openboards/departures_8000261_261216_08.json"),
+        include_str!("../testdata/openboards/departures_8000261_261216_09.json"),
+    ];
+    assert_eq!(rides_missing_muenchen_tutzing(area), Vec::<String>::new());
+    // The main hall's board alone has none of them.
+    let alone = [
+        include_str!("../testdata/openboards/departures_8000261_261216_08_none.json"),
+        include_str!("../testdata/openboards/departures_8000261_261216_09_none.json"),
+    ];
+    let missing = [
+        "S6 2026-12-16T07:10:00Z",
+        "RB60 2026-12-16T07:32:00Z",
+        "RB65 2026-12-16T08:00:00Z",
+        "S6 2026-12-16T08:10:00Z",
+        "RB6 2026-12-16T08:32:00Z",
+    ];
+    assert_eq!(rides_missing_muenchen_tutzing(alone), missing);
+}
+
+// Origin: review — hunter's review of PR #177 (a part of an interchange area boarded as a station of its own got the whole area's board); data recorded: OpenBoards' departures 08:00–09:00, 16 Dec 2026, of Köln Messe/Deutz (8003368) and "Köln Messe/Deutz Gl.11-12" (8073368), each asked for its interchange area, queried 15 Dec 2026. Frankfurt Hbf's ICE 626 names Gl.11-12 on its path (testdata/openboards/departures_8000105_261206_16.json), so a search can board both.
+#[test]
+fn two_boarded_stations_of_one_interchange_area_list_each_train_once() {
+    use crate::openboards::{Board, hour_window, pair, parse};
+    let answers = [
+        ("8003368", include_str!("../testdata/openboards/departures_8003368_261216_08.json")),
+        ("8073368", include_str!("../testdata/openboards/departures_8073368_261216_08.json")),
+    ];
+    let start: Timestamp = "2026-12-16T08:00:00+01:00".parse().unwrap();
+    let stations: Vec<Station> =
+        answers.iter().map(|&(eva, _)| Station { eva: Some(eva.to_owned()), ..station(eva, Some(eva)) }).collect();
+    let board_of = |stations: &[Station], boarded: &[usize]| {
+        let mut b = Boards::new();
+        for &i in boarded {
+            let answer = parse(answers[i].1, Board::Departures, hour_window(start).unwrap()).unwrap();
+            let covered: Vec<_> = answer.visits.iter().filter_map(|v| Some((start, v.class?))).collect();
+            b.entry(StationIdx(i)).or_default().0 = pair(answer.visits);
+            cover(&mut b, i, &covered);
+        }
+        one_board_per_stop(&mut b, stations);
+        b
+    };
+    let labels = |b: &Boards, i: usize| -> Vec<String> {
+        let mut l: Vec<String> = b[&StationIdx(i)].0.iter().map(Visit::label).collect();
+        l.sort();
+        l
+    };
+    // Alone, Gl.11-12's board lists the whole area's trains.
+    let area = labels(&board_of(&stations, &[1]), 1);
+    // Both boarded: the ICEs on Gl.11-12's, the REs and S-Bahn on the other.
+    let both = board_of(&stations, &[0, 1]);
+    let (main, ice) = (labels(&both, 0), labels(&both, 1));
+    let mut each = [main.clone(), ice.clone()].concat();
+    each.sort();
+    assert_eq!(each, area, "each train once");
+    assert!(ice.iter().all(|l| l.starts_with("ICE")) && ice.len() == 4, "{ice:?}");
+    assert!(main.iter().all(|l| !l.starts_with("ICE")), "{main:?}");
+    let covers = |i: usize, class| both[&StationIdx(i)].1.covers(start, class);
+    assert_eq!([covers(1, LongDistance), covers(1, Regional), covers(1, SBahn)], [true, false, false]);
+    assert_eq!([covers(0, LongDistance), covers(0, Regional), covers(0, SBahn)], [false, true, true]);
+}
+
+// Origin: review — hunter's review of PR #177 (the boards of one area cover different hours: a train listed only on the other board, in an hour its station's board wasn't asked for, was dropped from both); data recorded: OpenBoards' departures of Köln Messe/Deutz (8003368) 08:00–09:00 and of "Köln Messe/Deutz Gl.11-12" (8073368) 08:00–10:00, 16 Dec 2026, each asked for its interchange area, queried 15 Dec 2026. A discovered station's hours span its train's ride, a corridor station's its own.
+#[test]
+fn a_train_only_another_board_of_its_area_lists_stays_on_it() {
+    use crate::openboards::{Board, hour_window, pair, parse};
+    let boards = [
+        ("8003368", vec![("08", include_str!("../testdata/openboards/departures_8003368_261216_08.json"))]),
+        (
+            "8073368",
+            vec![
+                ("08", include_str!("../testdata/openboards/departures_8073368_261216_08.json")),
+                ("09", include_str!("../testdata/openboards/departures_8073368_261216_09.json")),
+            ],
+        ),
+    ];
+    let stations: Vec<Station> =
+        boards.iter().map(|(eva, _)| Station { eva: Some((*eva).to_owned()), ..station(eva, Some(eva)) }).collect();
+    let mut b = Boards::new();
+    for (i, (_, hours)) in boards.iter().enumerate() {
+        let mut visits = Vec::new();
+        for (hour, json) in hours {
+            let start = format!("2026-12-16T{hour}:00:00+01:00").parse().unwrap();
+            visits.extend(parse(json, Board::Departures, hour_window(start).unwrap()).unwrap().visits);
+        }
+        b.entry(StationIdx(i)).or_default().0 = pair(visits);
+    }
+    one_board_per_stop(&mut b, &stations);
+    let nine: Timestamp = "2026-12-16T09:00:00+01:00".parse().unwrap();
+    let at_nine = |i: usize| -> Vec<String> {
+        b[&StationIdx(i)]
+            .0
+            .iter()
+            .filter(|v| v.departure.as_ref().and_then(|e| e.planned) >= Some(nine))
+            .map(Visit::label)
+            .collect()
+    };
+    // 09:00–10:00: only Gl.11-12's board lists the area's REs and S-Bahn.
+    assert_eq!(at_nine(0), Vec::<String>::new());
+    let nine_on_gl = at_nine(1);
+    assert!(
+        nine_on_gl.iter().any(|l| l.starts_with("RE")) && nine_on_gl.iter().any(|l| l.starts_with('S')),
+        "{nine_on_gl:?}"
+    );
+    // 08:00–09:00 as with the same hours: the REs and S-Bahn on Köln Messe/Deutz's.
+    assert!(
+        b[&StationIdx(1)]
+            .0
+            .iter()
+            .filter(|v| v.departure.as_ref().and_then(|e| e.planned) < Some(nine))
+            .all(|v| v.label().starts_with("ICE"))
+    );
+}
+
+// Origin: mutant — cargo-mutants on PR #177 (`||` → `&&` in Coverage::drop_moved survived: in Köln no class is on both boards); data recorded: OpenBoards' departures 08:00–09:00, 16 Dec 2026, of München Hbf (8000261) and "München Hbf Gl.27-36" (8098261), each asked for its interchange area, queried 15 Dec 2026.
+#[test]
+fn a_board_handing_trains_of_a_class_over_still_covers_the_class_for_its_own() {
+    use crate::openboards::{Board, hour_window, pair, parse};
+    let answers = [
+        ("8000261", include_str!("../testdata/openboards/departures_8000261_261216_08.json")),
+        ("8098261", include_str!("../testdata/openboards/departures_8098261_261216_08.json")),
+    ];
+    let start: Timestamp = "2026-12-16T08:00:00+01:00".parse().unwrap();
+    let stations: Vec<Station> =
+        answers.iter().map(|&(eva, _)| Station { eva: Some(eva.to_owned()), ..station(eva, Some(eva)) }).collect();
+    let mut b = Boards::new();
+    for (i, (_, json)) in answers.iter().enumerate() {
+        let answer = parse(json, Board::Departures, hour_window(start).unwrap()).unwrap();
+        let covered: Vec<_> = answer.visits.iter().filter_map(|v| Some((start, v.class?))).collect();
+        b.entry(StationIdx(i)).or_default().0 = pair(answer.visits);
+        cover(&mut b, i, &covered);
+    }
+    one_board_per_stop(&mut b, &stations);
+    // The main hall hands Gl.27-36's RBs over and keeps its REs; Gl.27-36
+    // hands the main hall's ICEs over and keeps its own ICE.
+    let covers = |i: usize, class| b[&StationIdx(i)].1.covers(start, class);
+    assert_eq!([covers(0, Regional), covers(1, Regional), covers(0, LongDistance), covers(1, LongDistance)], [true; 4]);
+}
+
 // Origin: recorded — Mannheim Hbf → Neustadt-Böbig (EFA, vrn.de) and → Neustadt (Weinstr) Hbf (Transitous plan), 16 Dec 2026 from 13:20, with OpenBoards' Mannheim Hbf boards 13:00–14:00, queried 14 Dec 2026. As seen in a search Mannheim Paradeplatz → Bad Dürkheim, 16 Dec, where of the S1's stations only Mannheim Hbf had a board (hunter finding 6451).
 #[test]
 fn a_board_trains_stop_where_a_planners_ride_ends_takes_the_departure_of_a_copy_passing_it() {
@@ -4198,6 +4399,7 @@ fn coupled_db_runs_are_boarded_and_left_where_either_lets_passengers() {
             line: None,
             arrival: event(arrival.0, arrival.1),
             departure: event(departure.0, departure.1),
+            stop: None,
         }
     };
     let (nj, ic) = ("-5851721557238592488-2610242040", "7582314568044505717-2610242040");

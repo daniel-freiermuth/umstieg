@@ -34,14 +34,15 @@ impl Board {
     }
 }
 
-/// The request for `[start, end)` at `eva` alone, as Timetables' boards: not
-/// the other stops of its interchange area (Frankfurt Hbf's S-Bahn station
-/// 8098105), which the API adds unless told `NONE`. Names in German only, as
-/// Timetables gives them ("Frankfurt(Main)Süd").
+/// The request for `[start, end)` at `eva` and the other train stations of
+/// its interchange area, which DB gives EVA numbers of their own: München
+/// Hbf's regional trains to Tutzing leave from "München Hbf Gl.27-36"
+/// (8098261), its S-Bahn from "München Hbf (tief)" (8098263). Names in German
+/// only, as Timetables gives them ("Frankfurt(Main)Süd").
 pub fn request(eva: &str, start: Timestamp, end: Timestamp) -> String {
     let local = |t: Timestamp| t.to_zoned_datetime(zone::berlin()).strftime("%Y-%m-%dT%H:%M:%S%:z").to_string();
     serde_json::json!({
-        "stopPlaceOrStation": { "evaNumbers": [eva], "boardConfigurations": ["NONE"] },
+        "stopPlaceOrStation": { "evaNumbers": [eva] },
         "timeWindow": { "timeStart": local(start), "timeEnd": local(end) },
         "maxViaStops": MAX_VIA_STOPS,
         "maxEntriesPerTransportType": MAX_ENTRIES_PER_TYPE,
@@ -209,6 +210,7 @@ fn visit(entry: &Entry, board: Board, planned: Timestamp, names: &HashMap<&str, 
         // Its (changed) origin is this station: it starts here.
         starts: matches!(board, Board::Departures)
             && info.differing_origin.as_ref().unwrap_or(&info.origin).eva_number == entry.eva_number,
+        stop: Some(entry.eva_number.clone()),
     })
 }
 

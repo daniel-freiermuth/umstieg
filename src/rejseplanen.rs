@@ -403,6 +403,7 @@ impl Run {
                 departure: stop.departure.map(|m| event(m, path(after, true), changed.then(|| path(after, false)))),
                 // The whole run is known: its first stop is where it starts.
                 starts: i == 0 && stop.departure.is_some(),
+                stop: None,
             });
         }
         out

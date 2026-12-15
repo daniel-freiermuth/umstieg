@@ -42,13 +42,13 @@ fn names(path: &[&str]) -> Vec<String> {
 }
 
 #[test]
-fn the_request_asks_for_the_station_alone_for_the_window_with_all_via_stops_in_german() {
+fn the_request_asks_for_the_stations_area_for_the_window_with_all_via_stops_in_german() {
     let (start, end) = window(16);
     let body: serde_json::Value = serde_json::from_str(&request("8000105", start, end)).unwrap();
     assert_eq!(
         body,
         serde_json::json!({
-            "stopPlaceOrStation": { "evaNumbers": ["8000105"], "boardConfigurations": ["NONE"] },
+            "stopPlaceOrStation": { "evaNumbers": ["8000105"] },
             "timeWindow": { "timeStart": "2026-12-06T16:00:00+01:00", "timeEnd": "2026-12-06T17:00:00+01:00" },
             "maxViaStops": 100,
             "maxEntriesPerTransportType": 50,
