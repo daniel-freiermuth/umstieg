@@ -59,9 +59,7 @@ impl Builder {
         }
         self.stations.push(Station {
             name: name.to_owned(),
-            eva: None,
-            tv: None,
-            board_name: None,
+            idents: Vec::new(),
             position: None,
             stops: Vec::new(),
             motis_id: None,

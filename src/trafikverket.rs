@@ -16,11 +16,13 @@ use serde::Deserialize;
 use tokio::sync::{OnceCell, Semaphore};
 
 use crate::cache::DiskCache;
-use crate::timetable::ProductClass;
+use crate::timetable::{Ident, ProductClass};
 use crate::zone;
 
 /// The API (`--trafikverket-api` overrides it).
 pub const API: &str = "https://api.trafikinfo.trafikverket.se/v2/data.json";
+/// Trafikverket's name as a source: its `Ident`s'.
+pub const SOURCE: &str = "Trafikverket";
 /// No quota, but abuse gets keys revoked: a few requests at a time.
 const MAX_CONCURRENT_REQUESTS: usize = 4;
 /// Attempts per request on connection resets, 429 and 5xx.
@@ -58,6 +60,13 @@ pub struct Station {
     pub country: String,
     /// (lat, lon).
     pub position: Option<(f64, f64)>,
+}
+
+impl Station {
+    /// What Trafikverket knows it as: its signature and name.
+    pub fn ident(&self) -> Ident {
+        Ident { source: SOURCE, id: self.signature.clone(), name: Some(self.name.clone()) }
+    }
 }
 
 /// One run of a train: its number and the day its timetable starts.

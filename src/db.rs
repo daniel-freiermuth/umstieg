@@ -10,6 +10,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Duration;
 
 use anyhow::{Context, Result};
+use futures::future::BoxFuture;
 use jiff::Timestamp;
 use jiff::civil::DateTime;
 use tokio::sync::Semaphore;
@@ -18,7 +19,7 @@ use tokio::time::Instant;
 
 use crate::openboards;
 use crate::sync::lock;
-use crate::timetable::ProductClass;
+use crate::timetable::{BoardSource, Ident, Identified, ProductClass, Spot};
 use crate::zone;
 
 /// The DB API Marketplace (`--db-api` overrides it): Timetables under
@@ -28,6 +29,15 @@ pub const API: &str = "https://apis.deutschebahn.com/db-api-marketplace/apis";
 const TIMETABLES: &str = "/timetables/v1";
 /// The OpenBoards API under `API`: German stations' boards.
 const OPENBOARDS: &str = "/open-boards/v1";
+/// DB's name as a source: its `Ident`s', and in warnings.
+pub const SOURCE: &str = "DB";
+/// Germany's time zone: a planner's stop in another isn't DB's.
+const TIME_ZONE: &str = "Europe/Berlin";
+/// The warning when DB's OpenBoards refuses the credentials: German stations
+/// then have no DB boards (`Db::visits`).
+pub const OPENBOARDS_REFUSED: &str = "DB OpenBoards refused the credentials (is the application subscribed to it?): \
+    German stations get no DB boards, so there are no DB live times or cancellations there, and trains only DB \
+    lists are missing";
 /// Timetables' free plan quota: requests per `QUOTA_WINDOW`.
 pub const REQUESTS_PER_MINUTE: usize = 60;
 /// A minute; tests don't wait that long when a mistake makes them hit the quota.
@@ -208,6 +218,60 @@ pub struct Db {
     waited: Mutex<Duration>,
     /// The end of the quota wait going on, if one is.
     waiting_until: Mutex<Option<Instant>>,
+}
+
+/// DB's boards: German stations and those DB knows abroad, its trains'
+/// routes naming stations as DB does.
+impl BoardSource for Db {
+    fn name(&self) -> &'static str {
+        SOURCE
+    }
+
+    /// Once a German station's board came (`Db::boarded`): OpenBoards or
+    /// Timetables refusing the credentials, or no train station on the way,
+    /// leave the planners' trains to merge as without DB (hunter's reviews of
+    /// PR #177).
+    fn settles_copies(&self) -> bool {
+        self.boarded()
+    }
+
+    /// A planner's stop in Germany (or of no time zone), or any name on a
+    /// train's route, by DB's station lookup. A route's name DB doesn't know
+    /// is missing; a planner's stop not, as most of Germany's bus stops
+    /// aren't DB's.
+    fn identify<'a>(&'a self, place: Spot<'a>) -> BoxFuture<'a, Identified> {
+        Box::pin(async move {
+            if place.tz.is_some_and(|tz| tz != TIME_ZONE) {
+                return Identified::Not;
+            }
+            match self.resolve(place.name, place.stop_id, place.position).await {
+                Ok(Some(station)) => {
+                    Identified::Found(Ident { source: SOURCE, id: station.eva, name: Some(station.name) })
+                }
+                Ok(None) if place.name_only() => Identified::Missing(format!("DB has no station named {}", place.name)),
+                Ok(None) => Identified::Not,
+                Err(e) => Identified::Failed(format!("DB station lookup for {}: {e:#}", place.name)),
+            }
+        })
+    }
+
+    fn board<'a>(
+        &'a self,
+        id: &'a str,
+        hours: &'a [Timestamp],
+        seen: &'a (dyn Fn(Timestamp, &[Visit]) + Sync),
+    ) -> BoxFuture<'a, Result<(Vec<Visit>, Coverage)>> {
+        Box::pin(self.visits(id, hours, seen))
+    }
+
+    /// OpenBoards refusing the credentials is said once, not per station.
+    fn failure(&self, id: &str, e: &anyhow::Error) -> String {
+        if e.downcast_ref::<OpenBoardsRefused>().is_some() {
+            OPENBOARDS_REFUSED.to_owned()
+        } else {
+            format!("{SOURCE} board {id}: {e:#}")
+        }
+    }
 }
 
 impl Db {

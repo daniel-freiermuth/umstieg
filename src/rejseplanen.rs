@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
+use futures::future::BoxFuture;
 use jiff::civil::{Date, DateTime, Time};
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
@@ -18,11 +19,13 @@ use tokio::sync::{OnceCell, Semaphore};
 
 use crate::cache::DiskCache;
 use crate::db::{Coverage, Event, Visit, trip_key, utc_hour};
-use crate::timetable::ProductClass;
+use crate::timetable::{BoardSource, Ident, Identified, ProductClass, Spot};
 use crate::zone;
 
 /// The web app's backend (`--rejseplanen` overrides it; empty: not asked).
 pub const API: &str = "https://www.rejseplan.dk/gate";
+/// Rejseplanen's name as a source: its `Ident`s', and in warnings.
+pub const SOURCE: &str = "Rejseplanen";
 /// The client id the web app sends.
 const AID: &str = "nextgen";
 /// The interface version the web app speaks.
@@ -214,8 +217,16 @@ impl Rejseplanen {
     }
 
     /// Rejseplanen's rail station named `name` (as another feed names it:
-    /// DELFI's "Kolding st"), near `position` if known, else of the same place.
-    pub async fn station(&self, name: &str, position: Option<(f64, f64)>) -> Result<Option<String>> {
+    /// DELFI's "Kolding st"), near `position` if known, else of the same
+    /// place; if `exact`, by that very name, as a train's route names it
+    /// ("Flensburg" isn't Rejseplanen's "Flensburg St."). Its number and
+    /// Rejseplanen's name for it.
+    pub async fn station(
+        &self,
+        name: &str,
+        position: Option<(f64, f64)>,
+        exact: bool,
+    ) -> Result<Option<(String, String)>> {
         let res = self
             .ask(
                 "LocMatch",
@@ -227,17 +238,83 @@ impl Rejseplanen {
             let id = rail_station(loc.ext_id.as_deref()?)?;
             let at = loc.crd.map(|c| (f64::from(c.y) / 1e6, f64::from(c.x) / 1e6));
             let here = match (position, at) {
+                _ if exact => crate::db::station_key(&loc.name) == crate::db::station_key(name),
                 (Some(position), Some(at)) => crate::timetable::meters(position, at) <= SAME_STATION_METERS,
                 _ => crate::db::same_place(&loc.name, name),
             };
-            here.then_some(id)
+            here.then_some((id, loc.name))
         }))
+    }
+}
+
+/// Rejseplanen's boards: Danish stations, all of whose trains it has where
+/// DB has only its own. Its routes name stations its own way ("Rødekro
+/// St."), as Transitous does.
+impl BoardSource for Rejseplanen {
+    fn name(&self) -> &'static str {
+        SOURCE
+    }
+
+    fn settles_copies(&self) -> bool {
+        false
+    }
+
+    /// Danish stations only: elsewhere it lists only the Danish operators'
+    /// trains (its "Flensburg St.", 8600313, is DB's Flensburg, 8000103), and
+    /// its own numbers don't tell (Flensburg St.'s starts with 860 too, and so
+    /// does Transitous's id for it from Rejseplanen's feed). DB's EVA number
+    /// decides where DB knows the station; else the planner's stop id
+    /// (`danish`).
+    fn board_id<'a>(&self, station: &'a crate::timetable::Station) -> Option<&'a str> {
+        let danish = station
+            .id(crate::db::SOURCE)
+            .map_or_else(|| danish(None, station.motis_id.as_deref()), |eva| eva.starts_with("86"));
+        station.id(SOURCE).filter(|_| danish)
+    }
+
+    /// A Danish station: by the number in its Transitous id or, under another
+    /// feed's id (DELFI's "de-DELFI_000008601318", DB's number for Kolding
+    /// st), found by name near it; or a name on a train's route, found by
+    /// that very name. Looking it up by name only where its board is asked
+    /// for: a request (three, Rejseplanen down) for each Danish stop a train
+    /// passes would be many.
+    fn identify<'a>(&'a self, place: Spot<'a>) -> BoxFuture<'a, Identified> {
+        Box::pin(async move {
+            if let Some(id) = place.station_id.and_then(station_id) {
+                return Identified::Found(Ident { source: SOURCE, id, name: None });
+            }
+            let eva = place.idents.iter().find(|i| i.source == crate::db::SOURCE).map(|i| i.id.as_str());
+            let exact = place.name_only();
+            if !exact && !danish(eva, place.station_id) {
+                return Identified::Not;
+            }
+            if !place.board {
+                return Identified::Later;
+            }
+            match self.station(place.name, place.position, exact).await {
+                Ok(Some((id, name))) => Identified::Found(Ident { source: SOURCE, id, name: Some(name) }),
+                Ok(None) if exact => {
+                    Identified::Missing(format!("Rejseplanen has no rail station named {}", place.name))
+                }
+                Ok(None) => Identified::Missing(format!("Rejseplanen has no rail station {} there", place.name)),
+                Err(e) => Identified::Failed(format!("Rejseplanen station lookup for {}: {e:#}", place.name)),
+            }
+        })
+    }
+
+    fn board<'a>(
+        &'a self,
+        id: &'a str,
+        hours: &'a [Timestamp],
+        seen: &'a (dyn Fn(Timestamp, &[Visit]) + Sync),
+    ) -> BoxFuture<'a, Result<(Vec<Visit>, Coverage)>> {
+        Box::pin(self.visits(id, hours, seen))
     }
 }
 
 /// Rejseplanen's station for a Transitous stop: "dk-rejseplanen_000008600083"
 /// is Kolding St., 8600083.
-pub fn station_id(stop_id: &str) -> Option<String> {
+fn station_id(stop_id: &str) -> Option<String> {
     rail_station(stop_id.strip_prefix("dk-rejseplanen_")?.trim_start_matches('0'))
 }
 
@@ -251,7 +328,7 @@ fn rail_station(number: &str) -> Option<String> {
 /// Whether a station is Danish by its ids: DB's EVA numbers and the numbers
 /// in other feeds' ids for Danish stations start with 86 (Kolding St.: DB
 /// 8601318, DELFI's "de-DELFI_000008601318", Trafiklab's "se-Trafiklab_860000083").
-pub fn danish(eva: Option<&str>, stop_id: Option<&str>) -> bool {
+fn danish(eva: Option<&str>, stop_id: Option<&str>) -> bool {
     let number =
         stop_id.map(|id| id.rsplit(|c: char| !c.is_ascii_digit()).next().unwrap_or_default().trim_start_matches('0'));
     eva.is_some_and(|e| e.starts_with("86")) || number.is_some_and(|n| n.len() >= 7 && n.starts_with("86"))
