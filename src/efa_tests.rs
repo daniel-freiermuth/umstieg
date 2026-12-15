@@ -436,6 +436,45 @@ async fn with_openboards_refused_the_planners_trains_merge_as_without_db() {
     assert_eq!(format!("{refused:?}"), format!("{without:?}"));
 }
 
+/// The recording of `s5_runs_a_minute_apart_are_one_trip_each`: trams 1 and 2
+/// (EFA's "Straßenbahn 1" and "2", Transitous's `Verkehrsbetriebe Karlsruhe
+/// GmbH 1`) run from Durlach to the Marktplatz on the S5's and S4's tracks,
+/// two minutes ahead of an S-Bahn (tram 2 leaves at 07:21, S4 85404 at 07:23).
+/// Without a class they shared two times within two minutes with DB's board
+/// trains, so with DB asked four of the five trams went into an S-Bahn: gone
+/// as trams, and the S4 took tram 2's next two stops at 07:22 and 07:24,
+/// one before it left Durlach.
+#[tokio::test]
+async fn trams_two_minutes_ahead_of_an_s_bahn_stay_trams_with_db() {
+    // Origin: recorded — Karlsruhe-Durlach → Karlsruhe Marktplatz, 16 Dec 2026 from 07:12, EFA (vrn.de), Transitous, DB OpenBoards and Timetables, queried 15 Dec 2026; seen while re-recording it.
+    let built = timetables(
+        include_str!("../testdata/efa/trips_durlach_marktplatz.json"),
+        include_str!("../testdata/motis/plan_durlach_marktplatz.json"),
+        ("de-DELFI_de:08212:801", "Karlsruhe-Durlach"),
+        ("de-DELFI_de:08212:1003", "Karlsruhe Marktplatz"),
+        include_str!("../testdata/db/answers_durlach_marktplatz.json"),
+    )
+    .await;
+    let trams = |trips: &[crate::timetable::Trip]| -> Vec<(String, Option<Timestamp>)> {
+        let mut trams: Vec<_> = trips
+            .iter()
+            .filter(|t| t.class.is_none())
+            .map(|t| (t.label.clone(), t.calls.first().and_then(|c| c.departure).map(|d| d.planned)))
+            .collect();
+        trams.sort_unstable();
+        trams
+    };
+    let [(false, without), (true, with)] = &built[..] else { panic!("without DB, then with") };
+    assert_eq!(trams(without).len(), 5);
+    assert_eq!(trams(with), trams(without));
+    // Each S-Bahn calls in time order.
+    for t in with.iter().filter(|t| t.class.is_some()) {
+        let times: Vec<_> =
+            t.calls.iter().flat_map(|c| [c.arrival, c.departure]).flatten().map(|x| x.planned).collect();
+        assert!(times.is_sorted(), "{}: {times:?}", t.label);
+    }
+}
+
 /// Nürnberg Wacholderweg → Dianaplatz on 16 Dec 2026 from 07:45, asked on
 /// 15 Dec 2026 of EFA (vrn.de, `XML_TRIP_REQUEST2`), Transitous
 /// (`/api/v5/plan`, 30 minutes) and DB (the station lookups `build` makes;
