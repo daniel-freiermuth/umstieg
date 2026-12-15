@@ -6107,7 +6107,7 @@ async fn without_db_or_trafikverket_a_copy_merges_into_the_first_train_of_its_nu
     }
 }
 
-// Origin: review — merge paired copies' calls by the first call at a station, so two feeds' copies of a train calling at a station twice, or a ride on it next to its whole run, stayed two trips; data invented: the recorded loops come in one copy each (Pågatåg 1406 from Trafiklab, bus 150 from DELFI). Made up: an RE60 4711 S1, M, L1, L2, M, S2 from de-DELFI and de-VRN: whole runs, rides to the second M and from the first, and a layover at the first M longer than the loop back, each copy as `merge`'s base. Point: the copies are one train, S1 M L1 L2 M S2, with and without DB or Trafikverket.
+// Origin: review — merge paired copies' calls by the first call at a station, so two feeds' copies of a train calling at a station twice, or a ride on it next to its whole run, stayed two trips; and a feed's answers left at the first M and boarding at the second joined there as one call (M 08:05/08:21), which, as merge's base, kept the second visit's departure at the first once the other feed's copy added the loop, so the train left M at 08:21 for L1 at 08:09 and ran 12 minutes late; data invented: the recorded loops come in one copy each (Pågatåg 1406 from Trafiklab, bus 150 from DELFI). Made up: an RE60 4711 S1, M, L1, L2, M, S2 from de-DELFI and de-VRN: whole runs, rides to the second M and from the first, a layover at the first M longer than the loop back, and rides S1 → first M and second M → S2, each copy as `merge`'s base. Point: the copies are one train, S1 M L1 L2 M S2 at the whole run's times, with and without DB or Trafikverket.
 #[tokio::test]
 async fn copies_of_a_train_calling_twice_at_a_station_are_one_train() {
     // The RE passes M, runs the loop L1, L2 and passes M again.
@@ -6132,31 +6132,69 @@ async fn copies_of_a_train_calling_twice_at_a_station_are_one_train() {
         ("S2", "08:30", ""),
     ];
     let from_m_after_layover = [("M", "", "08:10"), ("L1", "08:12", "08:13"), ("L2", "08:15", "")];
+    // A ride to the first M, and another from the second: two answers.
+    let to_first_m = [("S1", "", "07:50"), ("M", "08:05", "")];
+    let from_second_m = [("M", "", "08:21"), ("S2", "08:30", "")];
+    let split: [&[_]; 2] = [&to_first_m, &from_second_m];
     let mut apart = Vec::new();
-    let cases = [
-        ("two feeds' whole runs", &whole[..], &whole[..]),
-        ("the whole run, then a ride to the second M", &whole, &to_m),
-        ("a ride to the second M, then the whole run", &to_m, &whole),
-        ("a ride from the first M, then the whole run", &from_m, &whole),
-        ("a ride from the first M after a layover, then the whole run", &from_m_after_layover, &layover),
-        ("the whole run, then a ride from the first M after a layover", &layover, &from_m_after_layover),
+    // (what, each copy's legs, the train's times)
+    let cases: [(_, &[&[_]], &[&[_]], &[_]); 8] = [
+        ("two feeds' whole runs", &[&whole], &[&whole], &whole),
+        ("the whole run, then a ride to the second M", &[&whole], &[&to_m], &whole),
+        ("a ride to the second M, then the whole run", &[&to_m], &[&whole], &whole),
+        ("a ride from the first M, then the whole run", &[&from_m], &[&whole], &whole),
+        (
+            "a ride from the first M after a layover, then the whole run",
+            &[&from_m_after_layover],
+            &[&layover],
+            &layover,
+        ),
+        (
+            "the whole run, then a ride from the first M after a layover",
+            &[&layover],
+            &[&from_m_after_layover],
+            &layover,
+        ),
+        ("rides to the first M and from the second, then the whole run", &split, &[&whole], &whole),
+        ("the whole run, then rides to the first M and from the second", &[&whole], &split, &whole),
     ];
     // The first copy is `merge`'s base: its id sorts first.
-    for (what, first, second) in cases {
-        let itineraries = [("20261024_07:50_de-DELFI_1", first), ("20261024_07:50_de-VRN_1", second)]
-            .map(|(id, stops)| Itinerary { legs: vec![service(id, Mode::RegionalRail, "RE60", Some("4711"), stops)] });
+    for (what, first, second, want) in cases {
+        let copy = |id, legs: &[&[_]]| {
+            legs.iter()
+                .map(|stops| Itinerary { legs: vec![service(id, Mode::RegionalRail, "RE60", Some("4711"), stops)] })
+                .collect::<Vec<_>>()
+        };
+        let itineraries = [copy("20261024_07:50_de-DELFI_1", first), copy("20261024_07:50_de-VRN_1", second)].concat();
         let built =
             super::build(&motis, super::Boarders::default(), None, &itineraries, &end("L1"), &end("M"), false).await;
         let (stations, rough) = rough(&itineraries, false);
         let merged = merge(&stations.list, &Boards::new(), rough.trips, Vec::new(), false);
+        let want: Vec<String> = want
+            .iter()
+            .map(|(s, a, d)| {
+                format!("{s} {}/{}", if a.is_empty() { "-" } else { a }, if d.is_empty() { "-" } else { d })
+            })
+            .collect();
         for (how, trips, names) in [
             ("without DB or Trafikverket", built.timetable.trips, built.timetable.stations),
             ("with them", finish(merged), stations.list),
         ] {
-            let stops: Vec<Vec<&str>> =
-                trips.iter().map(|t| t.calls.iter().map(|c| names[c.station.0].name.as_str()).collect()).collect();
-            if stops != [["S1", "M", "L1", "L2", "M", "S2"]] {
-                apart.push(format!("{what}, {how}: {stops:?}"));
+            // Planned times, and "late" where a delay was made up.
+            let hm = |t: Option<Time>| t.map_or_else(|| "-".to_owned(), |t| t.planned.strftime("%H:%M").to_string());
+            let late = |c: &Call| [c.arrival, c.departure].into_iter().flatten().any(|t| t.actual != t.planned);
+            let calls: Vec<Vec<String>> = trips
+                .iter()
+                .map(|t| {
+                    let call = |c: &Call| {
+                        let late = if late(c) { " late" } else { "" };
+                        format!("{} {}/{}{late}", names[c.station.0].name, hm(c.arrival), hm(c.departure))
+                    };
+                    t.calls.iter().map(call).collect()
+                })
+                .collect();
+            if calls != std::slice::from_ref(&want) {
+                apart.push(format!("{what}, {how}: {calls:?}"));
             }
         }
     }

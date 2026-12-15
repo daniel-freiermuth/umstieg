@@ -317,6 +317,34 @@ fn visit_of(calls: &[Call], copy: &[Call], call: &Call) -> Option<usize> {
     std::ptr::eq(copy.get(back)?, call).then_some(k)
 }
 
+/// Of a planner's `calls`, each one [`join_legs`] made of a leg ending at a
+/// station and the next starting there that is two visits by `copy`, another
+/// copy of the train: its arrival nearest one of the copy's calls there, its
+/// departure a later one. The copy shows the stops between, where the train
+/// went meanwhile: the call becomes two, the arrival's and the departure's.
+fn split_visits(calls: &mut Vec<Call>, copy: &[Call]) {
+    let nearest = |c: &Call, half: fn(&Call) -> Option<Time>| {
+        let t = half(c)?.planned;
+        let at = copy.iter().enumerate().filter(|(_, v)| v.station == c.station);
+        at.filter_map(|(k, v)| Some((k, half(v)?.planned.duration_since(t).abs()))).min_by_key(|&(_, gap)| gap)
+    };
+    let mut k = 0;
+    while let Some(c) = calls.get(k) {
+        let arrived = nearest(c, |c| c.arrival).map(|(at, _)| at);
+        let left = nearest(c, |c| c.departure).map(|(at, _)| at);
+        if !c.from_board && matches!((arrived, left), (Some(a), Some(l)) if a < l) {
+            let start = Call { arrival: None, access: Access { alight: None, ..c.access }, ..c.clone() };
+            if let Some(end) = calls.get_mut(k) {
+                end.departure = None;
+                end.access.board = None;
+            }
+            k = k.saturating_add(1);
+            calls.insert(k, start);
+        }
+        k = k.saturating_add(1);
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct Station {
     pub name: String,
@@ -2454,6 +2482,7 @@ fn merge(
                 // agree on the stops around it: Transitous' ICE 273 is 10 minutes
                 // off at Karlsruhe, so its Mannheim time would be too.
                 let from_feed = !trip.calls.iter().any(|c| c.from_board);
+                split_visits(&mut trip.calls, &motis.calls);
                 let anchors = anchors_of(trip, &motis.calls);
                 // A train cancelled at each of its board calls runs neither
                 // into the first nor out of the last: it is cancelled at the
