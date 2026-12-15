@@ -1368,7 +1368,7 @@ fn a_trip_calling_twice_at_a_station_keeps_both_visits() {
     );
 }
 
-// Origin: review — once a trip's repeat visits were kept, a ride passing two stops interned as one station (within 300 m) got two calls there in a row, and every ride through it was cut; add_trip matched calls by station alone since aac781a (direct commit, no PR); data invented: the recorded rides past such pairs (Mannheim's Universität and Schloss) are trams tested against their EFA copies; one leg shows the split for a bus and a train alike. Made up: a leg O, Marktplatz, Rathaus 200 m on, D. Point: the pair is one call and the ride O → D is listed.
+// Origin: review — once a trip's repeat visits were kept, a ride passing two stops interned as one station (within 300 m) got two calls there in a row, and every ride through it was cut; add_trip matched calls by station alone since aac781a (direct commit, no PR); data invented: no recorded train passes such a pair mid-ride (recorded buses and trams do, e.g. Borås bus 155 past Lorensbergsgatan and Borås Göta, 288 m apart); the train half needs a made-up leg, and the bus half rides the same leg so the two differ only in mode. Made up: a leg O, Marktplatz, Rathaus 200 m on, D. Point: the pair is one call and the ride O → D is listed.
 #[tokio::test]
 async fn a_ride_passes_two_stops_close_enough_to_be_one_station() {
     let motis = unused_motis();
@@ -1403,10 +1403,9 @@ async fn a_ride_passes_two_stops_close_enough_to_be_one_station() {
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
-// Origin: review — answers riding a trip past two stops interned as one station, or boarding it at either, split that station's call in two once add_trip stopped matching by station alone (as it had since aac781a, direct commit, no PR); data invented: no recorded search has two answers boarding one trip at the two stops of such a pair. Made up: a trip O, Marktplatz, Rathaus 200 m on, D, ridden through, from Marktplatz and from Rathaus, the answers in both orders. Point: the pair is one call, with the first stop's times and a departure where it lacks one.
-#[tokio::test]
-async fn answers_boarding_at_either_of_two_stops_close_enough_to_be_one_station_give_one_call() {
-    let motis = unused_motis();
+// Origin: review — a leg left at the second of two stops interned as one station kept the first stop's departure there, so another answer's leg boarding the train at that minute went before the station, whichever answer came first; data invented: recorded rides end at such pairs (1557 legs, buses, trams and on-demand) and recorded buses hop through such pairs in no minute (bus 204 at Dannike kyrka, Dannike affär and Dannike skola, all at 08:57), but no recorded trip has one answer left at such a pair and another boarding it elsewhere at the minute it leaves the pair's first stop. Made up: a train W, Marktplatz, Rathaus 200 m on, Y, Z, hopping from Marktplatz to Y in no minute; one answer rides W to Rathaus, another Y to Z, a third Marktplatz to Rathaus. Point: where a leg leaves the train it gives no departure, so the train runs Marktplatz, then Y, in either order.
+#[test]
+fn a_leg_left_at_two_stops_close_enough_to_be_one_station_gives_no_departure_there() {
     let marktplatz = (49.0, 8.4);
     let at_ = |name: &str, position: (f64, f64), arrival: &str, departure: &str| {
         let mut p = stop(name, arrival, departure);
@@ -1414,50 +1413,389 @@ async fn answers_boarding_at_either_of_two_stops_close_enough_to_be_one_station_
         p
     };
     // Rathaus, 200 m on, interns as Marktplatz's station.
-    let markt = |arrival: &str| at_("Marktplatz", marktplatz, arrival, "08:05");
-    let rathaus = |arrival: &str| at_("Rathaus", north(marktplatz, 200.0), arrival, "08:07");
-    let through = || ride("t", vec![stop("O", "", "08:00"), markt("08:05"), rathaus("08:07"), stop("D", "08:15", "")]);
-    let from_markt = || ride("t", vec![markt(""), stop("D", "08:15", "")]);
-    let from_rathaus = || ride("t", vec![rathaus(""), stop("D", "08:15", "")]);
-    // (what, the two answers' legs, the trip's calls with whether each stands
-    // for several stops in a row)
+    let rathaus = || at_("Rathaus", north(marktplatz, 200.0), "09:00", "");
+    let one = |places| Itinerary { legs: vec![ride("t", places)] };
+    let ending = || one(vec![stop("W", "", "08:50"), at_("Marktplatz", marktplatz, "09:00", "09:00"), rathaus()]);
+    let within = || one(vec![at_("Marktplatz", marktplatz, "", "09:00"), rathaus()]);
+    let starting = || one(vec![stop("Y", "", "09:00"), stop("Z", "09:10", "")]);
+    let (w, markt) = (("W", None, time("08:50")), ("Marktplatz", time("09:00"), None));
+    let (y, z) = (("Y", None, time("09:00")), ("Z", time("09:10"), None));
+    let cases = [
+        ("ending first", vec![ending(), starting()], vec![w, markt, y, z]),
+        ("starting first", vec![starting(), ending()], vec![w, markt, y, z]),
+        // A ride within the station says nothing of where the train runs.
+        ("within first", vec![within(), starting()], vec![y, z]),
+        ("starting before within", vec![starting(), within()], vec![y, z]),
+    ];
+    for (order, itineraries, want) in cases {
+        let (stations, rough) = rough(&itineraries, false);
+        let calls: Vec<_> = rough.trips["t"]
+            .calls
+            .iter()
+            .map(|c| (stations.list[c.station.0].name.as_str(), c.arrival, c.departure))
+            .collect();
+        assert_eq!(calls, want, "{order}");
+    }
+}
+
+// Origin: review — a leg left at the second of two stops interned as one station kept the first stop's boarding rule there (clearing it at the leg's last call went untested), so a no-pickup at the first stop barred boarding the train at the station where another answer boards it at the second; and a leg riding past both kept the first's rule, so the station couldn't be boarded from it alone; data invented: no recorded leg ends at such a pair with no pickup at the first stop (1557 recorded legs end at one, buses, trams and on-demand, none of them so), and no recorded leg passes one with pickup rules differing. Made up: a train W, Marktplatz (no pickup), Rathaus 200 m on, Z; one answer rides W to Rathaus, another Rathaus to Z, a third W to Z. Point: the station's one call can be boarded, in either order, and from the ride through.
+#[test]
+fn a_leg_left_at_two_stops_close_enough_to_be_one_station_says_nothing_of_boarding_there() {
+    let marktplatz = (49.0, 8.4);
+    let at_ = |name: &str, position: (f64, f64), arrival: &str, departure: &str| {
+        let mut p = stop(name, arrival, departure);
+        (p.lat, p.lon) = (Some(position.0), Some(position.1));
+        p
+    };
+    // Rathaus, 200 m on, interns as Marktplatz's station.
+    let rathaus = |arrival: &str, departure: &str| at_("Rathaus", north(marktplatz, 200.0), arrival, departure);
+    let one = |places| Itinerary { legs: vec![ride("t", places)] };
+    let ending = || {
+        let mut markt = at_("Marktplatz", marktplatz, "09:00", "09:01");
+        markt.pickup_type = Some(crate::motis::Rule::NotAllowed);
+        one(vec![stop("W", "", "08:50"), markt, rathaus("09:02", "")])
+    };
+    let starting = || one(vec![rathaus("", "09:03"), stop("Z", "09:10", "")]);
+    let want = [
+        ("W", None, time("08:50"), true),
+        ("Marktplatz", time("09:00"), time("09:03"), true),
+        ("Z", time("09:10"), None, true),
+    ];
+    for (order, itineraries) in [("ending first", [ending(), starting()]), ("starting first", [starting(), ending()])] {
+        let (stations, rough) = rough(&itineraries, false);
+        // Whichever answer is first names the station.
+        let name = |c: &Call| match stations.list[c.station.0].name.as_str() {
+            "Rathaus" => "Marktplatz",
+            name => name,
+        };
+        let calls: Vec<_> =
+            rough.trips["t"].calls.iter().map(|c| (name(c), c.arrival, c.departure, c.access.may_board())).collect();
+        assert_eq!(calls, want, "{order}");
+    }
+    let through = {
+        let mut markt = at_("Marktplatz", marktplatz, "09:00", "09:01");
+        markt.pickup_type = Some(crate::motis::Rule::NotAllowed);
+        one(vec![stop("W", "", "08:50"), markt, rathaus("09:02", "09:03"), stop("Z", "09:10", "")])
+    };
+    let (stations, rough) = rough(&[through], false);
+    let calls: Vec<_> = rough.trips["t"]
+        .calls
+        .iter()
+        .map(|c| (stations.list[c.station.0].name.as_str(), c.arrival, c.departure, c.access.may_board()))
+        .collect();
+    assert_eq!(
+        calls,
+        [("W", None, time("08:50"), true), ("Marktplatz", time("09:00"), time("09:03"), true), want[2]],
+        "through"
+    );
+}
+
+// Origin: maintainer — a leg's call for stops of one station is boarded up to the departure of the last stop that lets passengers on, left at the arrival of the first that lets them off; where every boarding stop comes before every drop-off stop that would leave the call after it is left, which every reader of a call's times assumes can't be, so such a station keeps the first stop's times; data invented: no recorded answer passes such a station (the maintainer's call, 15 Dec 2026). Made up: a train W, Marktplatz (no drop-off, 09:00), Rathaus 200 m on (no pickup, 09:01), Z. Point: the call is 09:00/09:00, not 09:01/09:00.
+#[test]
+fn a_station_boarded_only_before_it_may_be_left_keeps_its_first_stop_s_times() {
+    let marktplatz = (49.0, 8.4);
+    let at_ = |name: &str, position: (f64, f64), time: &str| {
+        let mut p = stop(name, time, time);
+        (p.lat, p.lon) = (Some(position.0), Some(position.1));
+        p
+    };
+    let mut markt = at_("Marktplatz", marktplatz, "09:00");
+    markt.dropoff_type = Some(crate::motis::Rule::NotAllowed);
+    // Rathaus, 200 m on, interns as Marktplatz's station.
+    let mut rathaus = at_("Rathaus", north(marktplatz, 200.0), "09:01");
+    rathaus.pickup_type = Some(crate::motis::Rule::NotAllowed);
+    let leg = ride("t", vec![stop("W", "", "08:50"), markt, rathaus, stop("Z", "09:10", "")]);
+    let (stations, rough) = rough(&[Itinerary { legs: vec![leg] }], false);
+    let calls: Vec<_> = rough.trips["t"]
+        .calls
+        .iter()
+        .map(|c| (stations.list[c.station.0].name.as_str(), c.arrival, c.departure))
+        .collect();
+    assert_eq!(
+        calls,
+        [("W", None, time("08:50")), ("Marktplatz", time("09:00"), time("09:00")), ("Z", time("09:10"), None)]
+    );
+}
+
+// Origin: mutant — kills join_legs' `earlier.departure.is_none() && later.arrival.is_none()` → `||` (cargo-mutants on this PR's diff); data invented: a leg's stop without times is dropped (`stops_without_times_are_skipped`), so a leg passing Marktplatz and an untimed Rathaus 200 m on lists the station once, unfolded; no recorded answer does so next to another boarding or left at Rathaus. Made up: a train W, Marktplatz, Rathaus, Z; one answer rides past Marktplatz, another boards at Rathaus (09:02), a third, past an untimed Marktplatz, is left at Rathaus (09:02). Point: the call stands for both stops and keeps Marktplatz's times, whichever answer comes first; the train isn't left at Rathaus's 09:02 after leaving the station at 09:01.
+#[test]
+fn a_leg_listing_one_stop_of_a_station_meets_another_at_the_other_as_one_call_of_several_stops() {
+    let marktplatz = (49.0, 8.4);
+    let at_ = |name: &str, position: (f64, f64), arrival: &str, departure: &str| {
+        let mut p = stop(name, arrival, departure);
+        (p.lat, p.lon) = (Some(position.0), Some(position.1));
+        p
+    };
+    // Rathaus, 200 m on, interns as Marktplatz's station.
+    let rathaus = |arrival: &str, departure: &str| at_("Rathaus", north(marktplatz, 200.0), arrival, departure);
+    let one = |places| Itinerary { legs: vec![ride("t", places)] };
+    let past = || {
+        one(vec![
+            stop("W", "", "08:50"),
+            at_("Marktplatz", marktplatz, "09:00", "09:01"),
+            rathaus("", ""),
+            stop("Z", "09:10", ""),
+        ])
+    };
+    let boarding = || one(vec![rathaus("", "09:02"), stop("Z", "09:10", "")]);
+    let left = || one(vec![stop("W", "", "08:50"), at_("Marktplatz", marktplatz, "", ""), rathaus("09:02", "")]);
+    let hm = |t: Option<Time>| t.map_or_else(|| "-".to_owned(), |t| t.planned.strftime("%H:%M").to_string());
+    let mut wrong = Vec::new();
+    for (order, itineraries, want) in [
+        ("past, then boarding", [past(), boarding()], ["W -/08:50", "Marktplatz 09:00/09:01 +", "Z 09:10/-"]),
+        ("boarding, then past", [boarding(), past()], ["W -/08:50", "Marktplatz 09:00/09:01 +", "Z 09:10/-"]),
+        ("past, then left", [past(), left()], ["W -/08:50", "Marktplatz 09:00/09:01 +", "Z 09:10/-"]),
+        ("left, then past", [left(), past()], ["W -/08:50", "Marktplatz 09:00/09:01 +", "Z 09:10/-"]),
+    ] {
+        let (stations, rough) = rough(&itineraries, false);
+        let call = |c: &Call| {
+            // Whichever answer is first names the station.
+            let name = match stations.list[c.station.0].name.as_str() {
+                "Rathaus" => "Marktplatz",
+                name => name,
+            };
+            let several = if c.several_stops { " +" } else { "" };
+            format!("{name} {}/{}{several}", hm(c.arrival), hm(c.departure))
+        };
+        let calls: Vec<String> = rough.trips["t"].calls.iter().map(call).collect();
+        if calls != want {
+            wrong.push(format!("{order}: {calls:?}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// The recorded ride on Graz's night bus 710 to Burenstraße, and an invented
+/// one on the same trip past it to Hitzendorf (origins at the tests).
+fn graz_bus_710() -> (Itinerary, Itinerary) {
+    let plan: serde_json::Value =
+        serde_json::from_str(include_str!("../testdata/motis/plan_graz_bus_710.json")).unwrap();
+    let itineraries: Vec<Itinerary> = serde_json::from_value(plan["itineraries"].clone()).unwrap();
+    let recorded = itineraries[0].clone();
+    let through = {
+        let mut leg = recorded.legs[0].clone();
+        let mut burenstrasse = leg.to.clone();
+        burenstrasse.departure = burenstrasse.arrival;
+        burenstrasse.scheduled_departure = burenstrasse.scheduled_arrival;
+        leg.intermediate_stops.push(burenstrasse);
+        let end: Timestamp = "2026-12-14T22:22:00Z".parse().unwrap();
+        leg.to = Place {
+            name: "Hitzendorf Busbahnhof".to_owned(),
+            stop_id: None,
+            lat: Some(47.0365),
+            lon: Some(15.2962),
+            arrival: Some(end),
+            scheduled_arrival: Some(end),
+            ..leg.to
+        };
+        leg.end_time = end;
+        Itinerary { legs: vec![leg] }
+    };
+    (recorded, through)
+}
+
+// Origin: recorded — RegioBus Steiermark's night bus 710 (at-PTA-Styria-Flex), 14 Dec 2026, from Graz Hauptbahnhof 21:53 UTC to Graz Wetzelsdorfer Straße/Burenstraße 22:01, past stops with no drop-off, the last of them Graz Kienzlkreuz (22:00, 240 m before Burenstraße: one station); Transitous plan answer Graz Hauptbahnhof → Graz P+R Webling, queried 14 Dec 2026 (testdata/motis/plan_graz_bus_710.json: cut down to the bus, the first of `itineraries[0]`'s 5 legs, of the answer's 5 itineraries); invented — a ride on the same trip past Burenstraße (leaving at its arrival minute) to Hitzendorf Busbahnhof 22:22, the trip's headsign, with Hitzendorf's position made up: no recorded answer rides through, and the point needs one; review — a leg left at the second of two stops of one station kept the first stop's drop-off rule there, so a no-drop-off at Kienzlkreuz barred leaving the bus where the planner's own ride leaves it; and a ride passing both stops still kept it, and kept it over the recorded ride's where its answer came first. Point: the ride the planner found is found, from the recorded ride, the ride through or both in either order.
+#[tokio::test]
+async fn a_leg_left_at_the_second_of_two_stops_of_one_station_may_be_left_there() {
+    use crate::reach::{At, Limits, Network, connections};
+    // The search's ends where the leg's are.
+    let at_place =
+        |place: &Place| Stop { id: place.name.clone(), name: place.name.clone(), position: place.lat.zip(place.lon) };
+    let (recorded, through) = graz_bus_710();
+    let bus = &recorded.legs[0];
+    let want = Some(vec!["RegioBus Steiermark 710 Graz Hauptbahnhof-Graz Wetzelsdorfer Straße/Burenstraße".to_owned()]);
+    for (case, answers) in [
+        ("recorded", vec![recorded.clone()]),
+        ("through", vec![through.clone()]),
+        ("recorded, then through", vec![recorded.clone(), through.clone()]),
+        ("through, then recorded", vec![through, recorded.clone()]),
+    ] {
+        let built = super::build(
+            &unused_motis(),
+            super::Boarders::default(),
+            None,
+            &answers,
+            &at_place(&bus.from),
+            &at_place(&bus.to),
+            false,
+        )
+        .await;
+        let tt = built.timetable;
+        let limits = Limits {
+            origin: tt.origin,
+            at: At::Departure("2026-12-14T21:53:00Z".parse().unwrap()),
+            extra: SignedDuration::from_hours(1),
+            missed_by: SignedDuration::ZERO,
+        };
+        let found = connections(&Network::new(&tt).unwrap(), &limits).unwrap();
+        let rides = found.map(|f| crate::testkit::drawn(&tt, &f.pieces.usable()));
+        assert_eq!(rides, want, "{case}");
+    }
+}
+
+// Origin: review — a leg's call for stops in a row at one station took a later stop's drop-off rule but kept the first stop's arrival, so Graz's night bus 710 counted as left at Kienzlkreuz's 22:00, where nobody may get off, a minute before it reaches Burenstraße, and a change to a bus leaving there at 22:00 was offered; maintainer — a ride through then kept Kienzlkreuz's departure, boarded at 22:00 before it was left at 22:01, while Burenstraße boards at 22:01 too; recorded — the 710 ride to Burenstraße (testdata/motis/plan_graz_bus_710.json, as in the test above); invented — the ride through to Hitzendorf of the test above, a ride on the same trip boarded at Kienzlkreuz (no recorded answer boards there; the point needs a ride boarding where the recorded one may not be left), and a bus 999 from Burenstraße to a made-up "Far Away" at 22:00 or 22:01 (no recorded bus leaves there then, and the point needs one). Point: the 710 is left at the station at Burenstraße's 22:01 whether ridden to it or through, also where another answer boards at Kienzlkreuz, in either order, so the 999 at 22:00 can't be reached and the one at 22:01 can; the ride through is there 22:01/22:01, boarded up to Burenstraße's departure, and keeps its later minutes.
+#[tokio::test]
+async fn a_bus_left_at_the_second_of_two_stops_of_one_station_is_left_at_its_minute() {
+    use crate::reach::{At, Limits, Network, connections};
+    let at_place =
+        |place: &Place| Stop { id: place.name.clone(), name: place.name.clone(), position: place.lat.zip(place.lon) };
+    let (recorded, through) = graz_bus_710();
+    let bus = &recorded.legs[0];
+    let boarding = {
+        let mut leg = through.legs[0].clone();
+        let at = leg.intermediate_stops.iter().position(|p| p.name == "Graz Kienzlkreuz").unwrap();
+        leg.from = leg.intermediate_stops.drain(..=at).next_back().unwrap();
+        leg.start_time = leg.from.scheduled_departure.unwrap();
+        Itinerary { legs: vec![leg] }
+    };
+    let far_away = Place {
+        name: "Far Away".to_owned(),
+        stop_id: None,
+        lat: Some(47.2),
+        lon: Some(15.0),
+        arrival: Some("2026-12-14T22:40:00Z".parse().unwrap()),
+        scheduled_arrival: Some("2026-12-14T22:40:00Z".parse().unwrap()),
+        ..bus.to.clone()
+    };
+    let onwards = |minute: &str| {
+        let start: Timestamp = format!("2026-12-14T22:{minute}:00Z").parse().unwrap();
+        let from = Place {
+            arrival: None,
+            scheduled_arrival: None,
+            departure: Some(start),
+            scheduled_departure: Some(start),
+            ..bus.to.clone()
+        };
+        let leg = Leg {
+            trip_id: Some(format!("999 at {minute}")),
+            display_name: Some("999".to_owned()),
+            route_short_name: Some("999".to_owned()),
+            route_long_name: None,
+            headsign: Some("Far Away".to_owned()),
+            from,
+            to: far_away.clone(),
+            start_time: start,
+            end_time: far_away.scheduled_arrival.unwrap(),
+            intermediate_stops: Vec::new(),
+            ..bus.clone()
+        };
+        Itinerary { legs: vec![leg] }
+    };
+    let hm = |t: Option<Timestamp>| t.map(|t| t.strftime("%H:%M").to_string());
+    for (case, rides) in [
+        ("recorded", vec![recorded.clone()]),
+        ("through", vec![through.clone()]),
+        ("boarding, then recorded", vec![boarding.clone(), recorded.clone()]),
+        ("recorded, then boarding", vec![recorded.clone(), boarding.clone()]),
+    ] {
+        for (minute, reached) in [("00", false), ("01", true)] {
+            let answers: Vec<Itinerary> = rides.iter().cloned().chain([onwards(minute)]).collect();
+            let built = super::build(
+                &unused_motis(),
+                super::Boarders::default(),
+                None,
+                &answers,
+                &at_place(&bus.from),
+                &at_place(&far_away),
+                false,
+            )
+            .await;
+            let tt = built.timetable;
+            let limits = Limits {
+                origin: tt.origin,
+                at: At::Departure("2026-12-14T21:53:00Z".parse().unwrap()),
+                extra: SignedDuration::from_hours(1),
+                missed_by: SignedDuration::ZERO,
+            };
+            let found = connections(&Network::new(&tt).unwrap(), &limits).unwrap();
+            assert_eq!(found.is_some(), reached, "{case}, the 999 at 22:{minute}");
+            if case == "through" {
+                let bus = tt.trips.iter().find(|t| t.label.ends_with("710")).unwrap();
+                let at = |c: &&Call| {
+                    ["Graz Kienzlkreuz", "Graz Wetzelsdorfer Straße/Burenstraße"]
+                        .contains(&tt.stations[c.station.0].name.as_str())
+                };
+                let station = bus.calls.iter().find(at).unwrap();
+                let end = bus.calls.last().unwrap();
+                assert_eq!(
+                    [hm(station.arrival_time()), hm(station.departure_time()), hm(end.arrival_time())],
+                    [Some("22:01".to_owned()), Some("22:01".to_owned()), Some("22:22".to_owned())],
+                    "{case}: left at the station, boarded there, at Hitzendorf"
+                );
+            }
+        }
+    }
+}
+
+// Origin: recorded — RNV 7 (DELFI), 16 Dec 2026, from Mannheim Paradeplatz 07:29 UTC past Mannheim Schloss and Mannheim Universität (282 m apart: one station) to Ludwigshafen Berliner Platz; Transitous plan answers queried 14 Dec 2026 10:39–10:41: Paradeplatz → Bad Dürkheim (riding through), Paradeplatz → Universität (left at Universität), Universität → Bad Dürkheim (boarding at Universität) (testdata/motis/plan_mannheim_rnv_7.json: each answer cut down to one itinerary's RNV 7 leg — `itineraries[4]` (5 legs) of each of the two Bad Dürkheim answers' 9, and `itineraries[8]` (1 leg) of the Paradeplatz → Universität answer's 18; the cut decides interning: whole, the Paradeplatz → Universität answer interns RNV 5's Universität platform, 380 m from Schloss, as a station of its own, RNV 7's Universität stop then joins it by name, and when that answer comes first Schloss and Universität are two stations, in 2 of the 6 orders). KVV's S11 971 (AVG), 16 Dec 2026, boarded at KA Hauptbahnhof (Vorplatz) 08:35 UTC and at Karlsruhe Poststraße (297 m on: one station) 08:36 UTC, on to KA Marktplatz (Pyramide U); Transitous plan answers of one search Heidelberg Bismarckplatz → KA Marktplatz, queried 14 Dec 2026, two boarding at each stop (testdata/motis/plan_karlsruhe_s11_971.json: one leg of each kind; the whole answers give one station in every order). Both files keep each leg's fields a leg is read by; review — answers riding a trip past two stops interned as one station, or boarding it at either, split that station's call in two once add_trip stopped matching by station alone (as it had since aac781a, direct commit, no PR)
+#[test]
+fn answers_boarding_at_either_of_two_stops_close_enough_to_be_one_station_give_one_call() {
+    let answers = |text: &str| -> Vec<Itinerary> {
+        let plan: serde_json::Value = serde_json::from_str(text).unwrap();
+        serde_json::from_value(plan["itineraries"].clone()).unwrap()
+    };
+    let rnv_7 = answers(include_str!("../testdata/motis/plan_mannheim_rnv_7.json"));
+    let s11 = answers(include_str!("../testdata/motis/plan_karlsruhe_s11_971.json"));
+    let answer = |label: &str| match label {
+        "through" => &rnv_7[0],
+        "left at Universität" => &rnv_7[1],
+        "boarding at Universität" => &rnv_7[2],
+        "boarding at Vorplatz" => &s11[0],
+        _ => &s11[1],
+    };
+    let hm = |t: Option<Time>| t.map_or_else(|| "-".to_owned(), |t| t.planned.strftime("%H:%M").to_string());
+    // A call marked "+" stands for several stops in a row. Times in UTC.
+    let past_universitat =
+        ["Mannheim, Paradeplatz -/07:29", "Mannheim, Schloss 07:30/07:32 +", "Ludwigsh., B. Pl. Bf LU Mitte 07:35/-"];
+    let from_vorplatz = [
+        "KA Hauptbahnhof (Vorplatz) -/08:36 +",
+        "Karlsruhe Augartenstraße 08:37/08:38",
+        "Karlsruhe Kongresszentrum (U) 08:38/08:39",
+        "KA Ettlinger Tor/Staatstheater (U) 08:40/08:40",
+        "KA Marktplatz (Pyramide U) 08:41/-",
+    ];
+    let (through, left, boarding) = ("through", "left at Universität", "boarding at Universität");
+    let (vorplatz, poststrasse) = ("boarding at Vorplatz", "boarding at Poststraße");
+    // (the answers in each order, the trip's calls)
     let cases = [
         (
-            "a ride through, and one boarding at Rathaus",
-            [through(), from_rathaus()],
             vec![
-                ("O", None, time("08:00"), false),
-                ("Marktplatz", time("08:05"), time("08:05"), true),
-                ("D", time("08:15"), None, false),
+                vec![through, left, boarding],
+                vec![through, boarding, left],
+                vec![left, through, boarding],
+                vec![left, boarding, through],
+                vec![boarding, through, left],
+                vec![boarding, left, through],
             ],
+            &past_universitat[..],
         ),
-        (
-            "rides boarding at Marktplatz and at Rathaus",
-            [from_markt(), from_rathaus()],
-            vec![("Marktplatz", None, time("08:05"), true), ("D", time("08:15"), None, false)],
-        ),
+        (vec![vec![vorplatz, poststrasse], vec![poststrasse, vorplatz]], &from_vorplatz[..]),
     ];
     let mut wrong = Vec::new();
-    for (what, [first, second], want) in cases {
-        for (order, legs) in [("in order", [first.clone(), second.clone()]), ("reversed", [second, first])] {
-            let itineraries = legs.map(|leg| Itinerary { legs: vec![leg] });
-            let built =
-                super::build(&motis, super::Boarders::default(), None, &itineraries, &end("O"), &end("D"), false).await;
-            let tt = built.timetable;
-            let calls: Vec<Vec<_>> = tt
-                .trips
+    for (orders, want) in cases {
+        for order in orders {
+            let itineraries: Vec<Itinerary> = order.iter().map(|&label| answer(label).clone()).collect();
+            // As `build` has planner answers: the legs joined once all are in, then merged.
+            let (stations, rough) = rough(&itineraries, false);
+            let trips = finish(merge(&stations.list, &Boards::new(), rough.trips, Vec::new(), false));
+            let calls: Vec<Vec<String>> = trips
                 .iter()
                 .map(|t| {
-                    // Whichever answer is first names the station.
-                    let name = |c: &Call| match tt.stations[c.station.0].name.as_str() {
-                        "Rathaus" => "Marktplatz",
-                        name => name,
+                    let call = |c: &Call| {
+                        // Whichever answer is first names the station.
+                        let name = match stations.list[c.station.0].name.as_str() {
+                            "Mannheim, Universität" => "Mannheim, Schloss",
+                            "Karlsruhe Poststraße" => "KA Hauptbahnhof (Vorplatz)",
+                            name => name,
+                        };
+                        let several = if c.several_stops { " +" } else { "" };
+                        format!("{name} {}/{}{several}", hm(c.arrival), hm(c.departure))
                     };
-                    t.calls.iter().map(|c| (name(c), c.arrival, c.departure, c.several_stops)).collect()
+                    t.calls.iter().map(call).collect()
                 })
                 .collect();
-            if calls != [want.clone()] {
-                wrong.push(format!("{what}, {order}: {calls:?}"));
+            if calls != [want] {
+                wrong.push(format!("{order:?}: {calls:#?}"));
             }
         }
     }
@@ -6199,6 +6537,90 @@ async fn copies_of_a_train_calling_twice_at_a_station_are_one_train() {
         }
     }
     assert!(apart.is_empty(), "{apart:#?}");
+}
+
+// Origin: mutant — kills split_visits' `v.station == c.station` → `!=` (cargo-mutants on this PR's diff); data invented: no recorded pair of copies has a stop longer than the hops either side of it. Made up: an RE60 4711 A, B, M, C, D from de-DELFI and de-VRN, standing 30 minutes at M, arriving 5 minutes after B's arrival and leaving 5 before C's departure. Point: a long stop is one visit; only the copy's calls at its station tell visits apart.
+#[test]
+fn copies_of_a_train_with_a_stop_longer_than_the_hops_beside_it_keep_it_one_call() {
+    let stops = [
+        ("A", "", "07:40"),
+        ("B", "07:55", "07:56"),
+        ("M", "08:00", "08:30"),
+        ("C", "08:34", "08:35"),
+        ("D", "08:50", ""),
+    ];
+    let itineraries = ["20261024_07:40_de-DELFI_1", "20261024_07:40_de-VRN_1"]
+        .map(|id| Itinerary { legs: vec![service(id, Mode::RegionalRail, "RE60", Some("4711"), &stops)] });
+    let (stations, rough) = rough(&itineraries, false);
+    let trips = finish(merge(&stations.list, &Boards::new(), rough.trips, Vec::new(), false));
+    let calls: Vec<Vec<_>> = trips
+        .iter()
+        .map(|t| t.calls.iter().map(|c| (stations.list[c.station.0].name.as_str(), c.arrival, c.departure)).collect())
+        .collect();
+    let want: Vec<_> = stops.iter().map(|&(s, a, d)| (s, time(a), time(d))).collect();
+    assert_eq!(calls, [want]);
+}
+
+// Origin: mutant — kills split_visits' new call keeping the joined call's `access` or its `alight` (cargo-mutants deleting either field, on this PR's diff); data invented: the recorded loops come in one copy each (Pågatåg 1406 from Trafiklab, bus 150 from DELFI). Made up: the RE60 4711 loop S1, M, L1, L2, M, S2 of `copies_of_a_train_calling_twice_at_a_station_are_one_train`; de-DELFI's answers left at the first M (drop-off normal, as planner answers give it) and boarding at the second, de-VRN's whole run letting no one off at the second M. Point: the second visit split from the joined call takes the copy's drop-off rule there, not the first visit's.
+#[test]
+fn a_call_split_into_two_visits_takes_the_copy_s_rule_at_the_second() {
+    use crate::motis::Rule;
+    let mut to_first_m = service(
+        "20261024_07:50_de-DELFI_1",
+        Mode::RegionalRail,
+        "RE60",
+        Some("4711"),
+        &[("S1", "", "07:50"), ("M", "08:05", "")],
+    );
+    to_first_m.to.dropoff_type = Some(Rule::Normal);
+    let mut from_second_m = service(
+        "20261024_07:50_de-DELFI_1",
+        Mode::RegionalRail,
+        "RE60",
+        Some("4711"),
+        &[("M", "", "08:21"), ("S2", "08:30", "")],
+    );
+    from_second_m.from.pickup_type = Some(Rule::Normal);
+    let mut whole = service(
+        "20261024_07:50_de-VRN_1",
+        Mode::RegionalRail,
+        "RE60",
+        Some("4711"),
+        &[
+            ("S1", "", "07:50"),
+            ("M", "08:05", "08:06"),
+            ("L1", "08:09", "08:10"),
+            ("L2", "08:15", "08:16"),
+            ("M", "08:20", "08:21"),
+            ("S2", "08:30", ""),
+        ],
+    );
+    whole.intermediate_stops[3].dropoff_type = Some(Rule::NotAllowed);
+    let itineraries = [to_first_m, from_second_m, whole].map(|leg| Itinerary { legs: vec![leg] });
+    let (stations, rough) = rough(&itineraries, false);
+    let trips = finish(merge(&stations.list, &Boards::new(), rough.trips, Vec::new(), false));
+    let hm = |t: Option<Time>| t.map_or_else(|| "-".to_owned(), |t| t.planned.strftime("%H:%M").to_string());
+    let calls: Vec<Vec<String>> = trips
+        .iter()
+        .map(|t| {
+            let call = |c: &Call| {
+                let shut = if c.access.may_alight() { "" } else { " no drop-off" };
+                format!("{} {}/{}{shut}", stations.list[c.station.0].name, hm(c.arrival), hm(c.departure))
+            };
+            t.calls.iter().map(call).collect()
+        })
+        .collect();
+    assert_eq!(
+        calls,
+        [[
+            "S1 -/07:50",
+            "M 08:05/08:06",
+            "L1 08:09/08:10",
+            "L2 08:15/08:16",
+            "M 08:20/08:21 no drop-off",
+            "S2 08:30/-"
+        ]]
+    );
 }
 
 /// A service under `id`: `mode`, named `name`, with train number `number`,

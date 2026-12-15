@@ -247,7 +247,8 @@ pub struct Call {
     /// authoritative there, elsewhere the last known delay is carried forward.
     pub from_board: bool,
     /// Whether the call stands for several stops in a row at this station
-    /// (Mannheim's Universität and Schloss); its times are the first's.
+    /// (Mannheim's Universität and Schloss); its arrival is the first's that
+    /// may be left, its departure the last's that may be boarded (`leg_calls`).
     pub several_stops: bool,
     pub access: Access,
     /// The train starts its run here, as its source says: a board (DB,
@@ -883,8 +884,13 @@ fn add_departures(
 /// reaches that call after the leg's end. It goes before the known calls the
 /// train leaves just ahead of that one too (at its start minute, the leg
 /// taking none): each runs on to the known call after it, so no leg comes
-/// between.
+/// between. A leg's last call has no departure ([`leg_calls`]), and a leg
+/// within one station (one call) says nothing of where the train runs: it
+/// adds nothing.
 fn add_trip(trips: &mut HashMap<String, Trip>, trip_id: &str, leg: &Leg, calls: Vec<Call>) {
+    if calls.len() < 2 {
+        return;
+    }
     let entry = trips.entry(trip_id.to_owned()).or_insert_with(|| Trip {
         label: leg.label(),
         numbers: leg.train_number().into_iter().collect(),
@@ -939,13 +945,15 @@ fn same_visit(a: &Call, b: &Call) -> bool {
             || meet(b, a))
 }
 
-/// `call`'s times where `known`, the same stop, lacks them.
+/// `call`'s times where `known`, the same stop, lacks them; `known` stands
+/// for several stops where either does.
 fn absorb(known: &mut Call, call: &Call) {
     known.arrival = known.arrival.or(call.arrival);
     known.departure = known.departure.or(call.departure);
     // Each leg says only the rules of the halves it rides.
     known.access.board = known.access.board.or(call.access.board);
     known.access.alight = known.access.alight.or(call.access.alight);
+    known.several_stops |= call.several_stops;
 }
 
 /// A trip's calls from all its legs, in time order, as one stop where a leg
@@ -975,7 +983,6 @@ fn join_legs(trips: &mut HashMap<String, Trip>) {
                 earlier.access.board = earlier.access.board.or(later.access.board);
                 earlier.several_stops = true;
             }
-            earlier.several_stops |= later.several_stops;
             true
         });
     }
@@ -1065,17 +1072,26 @@ fn leg_places(leg: &Leg) -> Vec<&Place> {
 }
 
 /// A MOTIS leg's stops as calls: no arrival where boarded, no departure where
-/// left. Of stops in a row at one station (Mannheim's tram stops Universität
-/// and Schloss, under 300 m apart) the first gives the call's times
-/// (`several_stops`): a ride boarded at Universität at 07:05 has no arrival
-/// there, not Schloss's at 07:06, and one boarded at Paradeplatz leaves at its
-/// minute, not Marktplatz's.
+/// left. Stops in a row at one station (Mannheim's tram stops Universität
+/// and Schloss, under 300 m apart) are one call (`several_stops`), left at
+/// the arrival of the first that lets passengers off and boarded up to the
+/// departure of the last that lets them on: Graz's night bus 710 lets no one
+/// off at Kienzlkreuz (22:00), but does 240 m on at Burenstraße (22:01), so a
+/// ride through is there 22:01/22:01. A ride boarded at Universität at 07:05
+/// has no arrival there, not Schloss's at 07:06; one left at the second has
+/// no departure there: the train runs on from it to stops the ride doesn't
+/// list. The station may be left, or boarded, where any of its stops lets the
+/// leg's passengers off, or on, whichever answer comes first; a leg's first
+/// stop says nothing of alighting, its last nothing of boarding, so a
+/// no-pickup at the first doesn't bar boarding where another answer boards at
+/// the second. A station only boarded before it may be left (no recorded
+/// answer has one) keeps the first stop's times.
 fn leg_calls(leg: &Leg, resolved: &HashMap<String, db::Station>, stations: &mut Stations) -> Vec<Call> {
     let places = leg_places(leg);
     let last = places.len().saturating_sub(1);
     // Ids of rail stops only: departures at a bus stop named "Berlin Hbf" lack the trains.
     let rail = leg.class().is_some();
-    let mut calls: Vec<Call> = places
+    let calls: Vec<Call> = places
         .iter()
         .enumerate()
         .map(|(k, p)| Call {
@@ -1102,13 +1118,35 @@ fn leg_calls(leg: &Leg, resolved: &HashMap<String, db::Station>, stations: &mut 
         // Stops passed without times (Limburg Süd for ICE 616) can't be used.
         .filter(|c| c.arrival.is_some() || c.departure.is_some())
         .collect();
-    calls.dedup_by(|next, first| {
-        let same = next.station == first.station;
-        if same {
-            first.several_stops = true;
-        }
-        same
-    });
+    // A rule barring the station is overruled by a later stop's there; a
+    // half the leg doesn't ride (`None`) only comes first, at the leg's first
+    // stop, and the leg's last stop's boarding is dropped below.
+    let permissive = |first: Option<bool>, next: Option<bool>| if first == Some(false) { next } else { first };
+    let mut calls: Vec<Call> = calls
+        .chunk_by(|a, b| a.station == b.station)
+        .filter_map(|stops| {
+            let (first, rest) = stops.split_first()?;
+            let mut call = first.clone();
+            if !rest.is_empty() {
+                call.several_stops = true;
+                let arrival = stops.iter().find(|c| c.access.may_alight()).map_or(first.arrival, |c| c.arrival);
+                let departure =
+                    stops.iter().rev().find(|c| c.access.may_board()).map_or(first.departure, |c| c.departure);
+                if arrival.zip(departure).is_none_or(|(a, d)| a.planned <= d.planned) {
+                    (call.arrival, call.departure) = (arrival, departure);
+                }
+                for next in rest {
+                    call.access.board = permissive(call.access.board, next.access.board);
+                    call.access.alight = permissive(call.access.alight, next.access.alight);
+                }
+            }
+            Some(call)
+        })
+        .collect();
+    if let [_, .., last] = &mut calls[..] {
+        last.departure = None;
+        last.access.board = None;
+    }
     calls
 }
 
