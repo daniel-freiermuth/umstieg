@@ -1,6 +1,7 @@
 // The search form's fields without the DOM: their description from the
 // server, where they go, what they start with and what is sent.
 
+import { ORDERS, type Order } from "./connections";
 import { type Decoder, array, boolean, field, nullable, object, oneOf, record, string } from "./decode";
 import { item } from "./util";
 
@@ -68,6 +69,26 @@ export function withRestrictions(href: string, restricted: boolean): string {
   const url = new URL(href);
   if (restricted) url.searchParams.delete(RESTRICTIONS);
   else url.searchParams.set(RESTRICTIONS, "off");
+  return url.href;
+}
+
+/**
+ * The search link's parameter for the list's order (`order=arrival`), none for the default (by
+ * departure). As the switch, no search value (src/serve.rs).
+ */
+export const ORDER = "order";
+
+/** The list's order the link's query (`location.search`) asks for: by departure unless it names another. */
+export function orderIn(search: string): Order {
+  const asked = new URLSearchParams(search).get(ORDER);
+  return ORDERS.find((o) => o === asked) ?? "departure";
+}
+
+/** The link `href` with the list's order: without the parameter for the default. */
+export function withOrder(href: string, order: Order): string {
+  const url = new URL(href);
+  if (order === "departure") url.searchParams.delete(ORDER);
+  else url.searchParams.set(ORDER, order);
   return url.href;
 }
 

@@ -405,11 +405,11 @@ fn dated_link(params: &[(String, String)], at: &str) -> Option<String> {
 
 /// The plot page's own link parameters: `restrictions=off`, its switch for
 /// boarding and alighting restrictions, `pick` and `select`, what is picked
-/// and selected in it, `metric`, the heights it shows, and `show`, how much
-/// it draws. No search values: the plot holds the trains either way, so
-/// flipping the switch, picking, selecting, switching the heights or what is
-/// drawn shows the same search.
-const PAGE_ONLY: [&str; 5] = ["restrictions", "pick", "select", "metric", "show"];
+/// and selected in it, `metric`, the heights it shows, `show`, how much it
+/// draws, and `order`, the list's order. No search values: the plot holds the
+/// trains either way, so flipping the switch, picking, selecting, switching
+/// the heights, what is drawn or the order shows the same search.
+const PAGE_ONLY: [&str; 6] = ["restrictions", "pick", "select", "metric", "show", "order"];
 
 /// The search's values without blanks, in a fixed order; not the page's own.
 fn search_key(params: &[(String, String)]) -> String {

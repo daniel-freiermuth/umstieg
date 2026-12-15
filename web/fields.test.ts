@@ -20,6 +20,8 @@ import {
   zoneOf,
   restrictedIn,
   withRestrictions,
+  orderIn,
+  withOrder,
 } from "./fields";
 
 const f = (name: string, kind: Kind, def = "", advanced = false): Field => ({
@@ -44,6 +46,21 @@ describe("the restrictions switch in the link", () => {
     expect(withRestrictions(off, true)).toBe(link);
     // Only "off" turns it off.
     expect(restrictedIn("?restrictions=on")).toBe(true);
+  });
+});
+
+// Origin: feature — the list's order chosen, in the link as the switch is (the user's request of 15 Dec 2026); data invented (a search link of the Harburg example)
+describe("the list's order in the link", () => {
+  const link = "http://localhost:8080/search?from=Hamburg-Harburg&to=Hamburg+Hbf&at=2026-10-24T10%3A40";
+
+  test("by departure unless the link names another order, and the link round-trips it", () => {
+    expect(orderIn(new URL(link).search)).toBe("departure");
+    const buffer = withOrder(link, "buffer");
+    expect(buffer).toBe(`${link}&order=buffer`);
+    expect(orderIn(new URL(buffer).search)).toBe("buffer");
+    expect(withOrder(buffer, "departure")).toBe(link);
+    // An order the page doesn't know: the default.
+    expect(orderIn("?order=price")).toBe("departure");
   });
 });
 

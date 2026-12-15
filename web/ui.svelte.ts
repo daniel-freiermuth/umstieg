@@ -3,6 +3,7 @@
 // components call back into the script through `PanelActions`.
 
 import type { Card, ChangeFallbacks, Entry } from "./cards";
+import type { Order } from "./connections";
 import type { Strengths } from "./raptor";
 
 /** The ⓘ card's content: the zone, the chosen height's meaning, what the search did. */
@@ -67,6 +68,8 @@ export interface Panel {
   selection: Selected | null;
   /** The switch: the searches keep to boarding and alighting restrictions (`restrictions=off` in the link: not). */
   restricted: boolean;
+  /** The list's order (`order=…` in the link; by departure without). */
+  order: Order;
 }
 /** What the panel's clicks and hovers do. */
 export interface PanelActions {
@@ -81,6 +84,8 @@ export interface PanelActions {
   back: () => void;
   /** The switch flipped: the list, the picks' and the fallbacks found again as it says. */
   restrict: (on: boolean) => void;
+  /** The list ordered otherwise. */
+  reorder: (order: Order) => void;
 }
 
 /** A line of the tooltip under the name: muted, accented (a fallback's heading), or a warning (the missed ones' label). */
@@ -110,5 +115,6 @@ export const panel: Panel = $state({
   more: 0,
   selection: null,
   restricted: true,
+  order: "departure",
 });
 export const tip: Tip = $state({ shown: false, swatch: null, name: "", sub: null, notes: [] });

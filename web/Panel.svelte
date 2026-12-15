@@ -5,13 +5,15 @@
   trains emphasises that train, clicking selects it) or the selected one:
   its card and its timeline, with the fallbacks behind each change as small
   bars (FallbackBar.svelte; hovering one emphasises it in the plot),
-  collapsed until the change is clicked. Written by plot.ts (`panel`).
+  collapsed until the change is clicked. The list's order is chosen above it.
+  Written by plot.ts (`panel`).
 -->
 <script lang="ts">
   import ConnectionCard from "./ConnectionCard.svelte";
   import FallbackBar from "./FallbackBar.svelte";
   import { trainColor } from "./color";
   import { SvelteSet } from "svelte/reactivity";
+  import { ORDERS, type Order } from "./connections";
   import type { Panel, PanelActions } from "./ui.svelte";
 
   const { panel, actions }: { panel: Panel; actions: PanelActions } = $props();
@@ -32,6 +34,14 @@
   const toggle = (k: number): void => {
     if (!expanded.open.delete(k)) expanded.open.add(k);
   };
+  /** Each order as the menu names it. */
+  const ORDER_NAMES: Record<Order, string> = {
+    departure: "departure",
+    arrival: "arrival",
+    duration: "duration",
+    changes: "fewest changes",
+    buffer: "most buffer",
+  };
 </script>
 
 <div class="panel" aria-busy={panel.busy}>
@@ -50,6 +60,20 @@
   </label>
   {#if panel.drawFailed !== null}
     <div class="status failed">The plot's fallbacks are left out, their search failed: {panel.drawFailed}</div>
+  {/if}
+  {#if !panel.selection}
+    <label class="order">
+      Order by
+      <select
+        value={panel.order}
+        onchange={(e) => {
+          const o = ORDERS.find((o) => o === e.currentTarget.value);
+          if (o) actions.reorder(o);
+        }}
+      >
+        {#each ORDERS as o (o)}<option value={o}>{ORDER_NAMES[o]}</option>{/each}
+      </select>
+    </label>
   {/if}
   {#if panel.picks.length}
     <div class="picks">
@@ -278,6 +302,12 @@
     align-items: center;
     margin-bottom: 8px;
     cursor: pointer;
+  }
+  .order {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    margin-bottom: 8px;
   }
   .picks {
     margin-bottom: 10px;

@@ -31,9 +31,9 @@ import {
   zoom,
 } from "./geometry";
 import type { Connection, Need } from "./model";
-import { type ListKey, duration, header, inListOrder, piecesOf, route, signature } from "./connections";
+import { type ListKey, type Order, duration, header, inListOrder, piecesOf, route, signature } from "./connections";
 import { type Alternative, arrive, fallbackLines, transfers } from "./fallback";
-import { restrictedIn, withRestrictions } from "./fields";
+import { orderIn, restrictedIn, withOrder, withRestrictions } from "./fields";
 import { Lanes, type Reply } from "./lanes";
 import { type Narrowed, type Picked, atHeights, narrow, pinAfter, reachedOver, toggle } from "./picks";
 import { connectionKey, metricIn, pickKey, picksIn, placeOf, selectedIn, withView } from "./permalink";
@@ -148,11 +148,25 @@ const departureOf = (i: number): number =>
 const arrivalOf = (i: number): number =>
   Math.max(...item(D.chains, i).pieces.map((pi) => item(D.pieces, pi).raw.at(-1)?.[0] ?? -Infinity));
 /** Connection `i`'s place in the list. */
-const listKey = (i: number): ListKey => ({
-  missed: item(D.chains, i).missed,
-  departure: departureOf(i),
-  arrival: arrivalOf(i),
-});
+const listKey = (i: number): ListKey => {
+  const c = item(found, i);
+  return {
+    missed: item(D.chains, i).missed,
+    departure: departureOf(i),
+    arrival: arrivalOf(i),
+    changes: c.changes,
+    slack: c.slack,
+  };
+};
+/** The list's order: as the link says, by departure unless it names another. */
+let order: Order = orderIn(location.search);
+/** The list last shown in `order`: sorted again only when either changes. */
+let ordered: { of: readonly number[]; order: Order; list: number[] } | null = null;
+function inOrder(list: readonly number[]): number[] {
+  if (ordered?.of !== list || ordered.order !== order)
+    ordered = { of: list, order, list: inListOrder(list, listKey, order) };
+  return ordered.list;
+}
 /**
  * The searches (McRAPTOR for the list and the picks, the selection's
  * fallbacks) run in a worker (search.worker.ts), so the page stays
@@ -333,8 +347,15 @@ const actions: PanelActions = {
     refresh();
   },
   restrict,
+  reorder: (o) => {
+    order = o;
+    panel.order = o;
+    history.replaceState(history.state, "", withOrder(location.href, o));
+    refresh();
+  },
 };
 panel.restricted = D.limits.restricted;
+panel.order = order;
 mount(Shell, { target: byId("shell", HTMLElement), props: { actions } });
 flushSync();
 const plotEl = byId("plot", HTMLDivElement);
@@ -1481,7 +1502,7 @@ function withBest(n: Narrowed | null): Candidates | null {
       (answer) => {
         if (answer.kind !== "best") return;
         const known = D.chains.length;
-        searched.set(key, inListOrder(answer.found.map(chainOf), listKey));
+        searched.set(key, answer.found.map(chainOf));
         applyPicks();
         if (D.chains.length > known) foundMore();
         else refresh();
@@ -1840,6 +1861,7 @@ function renderPanel(): void {
     failed,
     fbFailed,
     drawFailed,
+    order,
     // The selection's fallbacks found: on their own, as they may come while the list is searched.
     pinned !== null && D.details.has(pinned),
   ]);
@@ -1855,7 +1877,7 @@ function renderPanel(): void {
     selection: null,
   });
   // Without picks, the best connections; with picks, the best passing them all.
-  const list = candidates ? candidates.chains : (listed ?? []);
+  const list = inOrder(candidates ? candidates.chains : (listed ?? []));
   // What each is among these best for: against them, not those the picks rule out.
   const best = list.map((j) => item(found, j));
   if (pinned !== null) {
@@ -1926,7 +1948,7 @@ function askList(): void {
     { kind: "best", needs: [], restricted },
     (answer) => {
       if (answer.kind !== "best") return;
-      listed = inListOrder(answer.found.map(chainOf), listKey);
+      listed = answer.found.map(chainOf);
       lists.set(restricted, listed);
       // A selection from the list goes with it (with picks, theirs decide); the link's is selected if listed.
       if (!candidates) pinListed(listed);
@@ -1995,8 +2017,8 @@ for (const k of [linkedAt, ...D.metrics.keys()]) {
 if (metricIndex !== linkedAt) applyMetric(linkedAt);
 buildModel();
 // In the link's order.
-const order = [...new Set(linkedKeys.flatMap((key) => idOf.get(key) ?? []))];
-picks = order.flatMap((id) => picks.filter((p) => p.id === id));
+const inLink = [...new Set(linkedKeys.flatMap((key) => idOf.get(key) ?? []))];
+picks = inLink.flatMap((id) => picks.filter((p) => p.id === id));
 if (picks.length > 0) applyPicks();
 writeLink();
 askList();
