@@ -22,7 +22,7 @@ import { decodeData, load } from "./data";
 import { Fallbacks, arrive } from "./fallback";
 import { parseJson } from "./decode";
 import type { Connection } from "./model";
-import { bestConnections } from "./raptor";
+import { bestConnections, strengths } from "./raptor";
 import { clockIn } from "./search";
 import type { ListRow, Panel as PanelState, PanelActions, Selected, Tip } from "./ui.svelte";
 
@@ -56,6 +56,7 @@ function row(i: number, start: string, beaten: boolean): ListRow {
     route: route(c, names, trips, minTransfer, clock),
     beaten,
     missed: c.slack !== null && c.slack < 0,
+    strengths: strengths(c, listed),
   };
 }
 
@@ -131,10 +132,17 @@ test("the list: the picks under the title, each removed by a click; cards; the m
   ]);
   // The worst buffer's chip as it looks; a train colour under each block.
   expect([...container.querySelectorAll(".chip")].map((c) => c.className.replace(/ ?svelte-\w+/g, ""))).toEqual([
-    "chip",
-    "chip ok",
+    "chip best",
+    "chip ok best",
     "chip",
     "chip missed",
+  ]);
+  // Tinted, what each is among the best for: the 17:03 against those faster (the 17:23 → 20:20 with
+  // two changes, the 17:38 → 20:20 with 4m to change): fewer changes, more buffer; the 17:07, nothing
+  // leaves later and is there by 19:37: its times.
+  expect(cards.map((c) => texts(c, ".best"))).toEqual([
+    ["1 change", "min 55m"],
+    ["17:07", "19:37"],
   ]);
   expect(cards.map((c) => c.querySelectorAll(".colours > span").length)).toEqual([2, 3]);
   // Screen readers get the connection as text instead of its pieces.
@@ -226,6 +234,7 @@ const selection: Selected = {
   all: 28,
   changes: [fallbacks],
   failed: null,
+  strengths: strengths(first, listed),
 };
 const selected: PanelState = { ...picked, title: "Selected connection", picks: [], rows: [], selection };
 /** Every change's fallbacks opened (they come collapsed behind their change). */

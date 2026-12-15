@@ -111,7 +111,8 @@ interface Aboard {
   backs: (readonly [call: number, back: Back])[];
 }
 
-const capped = (slack: number | null): number => Math.min(slack ?? ENOUGH_BUFFER, ENOUGH_BUFFER);
+/** A worst buffer as the search weighs it: more than enough counts as enough, none (no change) as enough. */
+export const capped = (slack: number | null): number => Math.min(slack ?? ENOUGH_BUFFER, ENOUGH_BUFFER);
 
 /**
  * `a` beats `b`: no worse by departure, arrival, changes and worst buffer
@@ -124,6 +125,34 @@ export function beats(a: Connection, b: Connection): boolean {
     [b.departure, b.arrival, b.changes, capped(b.slack)],
   ] as const;
   return x.some((v, k) => v !== y[k]) && x[0] >= y[0] && x[1] <= y[1] && x[2] <= y[2] && x[3] >= y[3];
+}
+
+/** What a connection of the best ones is kept for: the cards tint these. */
+export interface Strengths {
+  times: boolean;
+  changes: boolean;
+  buffer: boolean;
+}
+
+/**
+ * Why `c` is among `best` (the best connections, `c` one of them): against
+ * those at least as fast (leaving no earlier, arriving no later; its ties
+ * aside). With none, its times; else what it beats some of them on, fewer
+ * changes or a bigger worst buffer (more than enough counting as enough).
+ */
+export function strengths(c: Connection, best: readonly Connection[]): Strengths {
+  const buffer = capped(c.slack);
+  const faster = best.filter(
+    (d) =>
+      d.departure >= c.departure &&
+      d.arrival <= c.arrival &&
+      (d.departure !== c.departure || d.arrival !== c.arrival || d.changes !== c.changes || capped(d.slack) !== buffer),
+  );
+  return {
+    times: faster.length === 0,
+    changes: faster.some((d) => d.changes > c.changes),
+    buffer: faster.some((d) => capped(d.slack) < buffer),
+  };
 }
 
 const covers = (a: number, b: number): boolean => (a & b) === b;
