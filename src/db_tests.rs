@@ -1283,13 +1283,14 @@ async fn a_german_stations_board_is_its_interchange_areas() {
 }
 
 #[tokio::test]
-async fn credentials_openboards_refuses_fall_back_to_timetables_for_german_stations() {
+async fn credentials_openboards_refuses_leave_german_stations_without_boards() {
     // An application subscribed to Timetables alone (review of PR #162): DB
     // answers 401 to products it isn't subscribed to (TrainRadar#97 saw it
     // the other way round, Timetables refusing an OpenBoards-only key). The
     // refusal is invented; Frankfurt(Main)Hbf's Timetables plan for 6 Dec
-    // 2026 16:00 is recorded. German stations then get Timetables' boards,
-    // and OpenBoards isn't asked again.
+    // 2026 16:00 is recorded. Timetables would board 8000105 alone, without
+    // its interchange area (review of PR #177): no stand-in, so the board
+    // fails as refused, and OpenBoards isn't asked again.
     let fake = Arc::new(Fake::default());
     for board in ["departures", "arrivals"] {
         fake.on(&format!("/ob/{board}"), 401, r#"{"httpCode":"401","moreInformation":"not subscribed"}"#);
@@ -1297,13 +1298,14 @@ async fn credentials_openboards_refuses_fall_back_to_timetables_for_german_stati
     fake.on("/plan/8000105/261206/16", 200, FRANKFURT_PLAN_16);
     let db = client_with_openboards(&fake).await;
     let hour = berlin_hour(2026, 12, 6, 16);
-    let (visits, coverage) = db.visits("8000105", &[hour], &|_, _| {}).await.unwrap();
-    assert_eq!(visits.len(), 54);
-    assert!(coverage.covers(hour, ProductClass::LongDistance));
+    let error = db.visits("8000105", &[hour], &|_, _| {}).await.unwrap_err();
+    assert!(error.downcast_ref::<Refused>().is_some(), "{error:#}");
     let asked = fake.count("/ob/");
     assert!(asked > 0);
-    db.visits("8000105", &[hour], &|_, _| {}).await.unwrap();
+    let error = db.visits("8000244", &[hour], &|_, _| {}).await.unwrap_err();
+    assert!(error.downcast_ref::<Refused>().is_some(), "{error:#}");
     assert_eq!(fake.count("/ob/"), asked, "OpenBoards isn't asked again");
+    assert_eq!(fake.count("/plan/"), 0, "nor Timetables");
 
     // Other failures stay failures: a bad request isn't a missing subscription.
     let fake = Arc::new(Fake::default());

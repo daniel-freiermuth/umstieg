@@ -423,7 +423,11 @@ access.
 plans; subscribe your application to OpenBoards and Timetables;
 `DB_CLIENT_ID`, `DB_API_KEY`) gives hourly station boards with live data.
 German stations' boards come from OpenBoards: planned and live in one answer,
-months ahead, at most 10 requests a second. Foreign stations' boards
+months ahead, at most 10 requests a second. A board is the station's
+interchange area's: München Hbf's holds the trains of "München Hbf Gl.27-36"
+and "München Hbf (tief)" too. If OpenBoards refuses the credentials, German
+stations get no DB boards and the search warns once: Timetables' boards lack
+those trains, so they are no stand-in. Foreign stations' boards
 (Kolding, Salzburg), which OpenBoards refuses, and station lookups come from
 Timetables, which knows boards only a day ahead and which DB switches off
 around mid-2027; requests to it stay under 60 per minute. Timetables' planned

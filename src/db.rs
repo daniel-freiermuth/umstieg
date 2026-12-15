@@ -192,7 +192,8 @@ pub struct Db {
     /// OpenBoards base URL, asked for German stations; `None`: Timetables for all.
     openboards: Option<String>,
     /// OpenBoards refused the credentials (401/403: the application isn't
-    /// subscribed to it); German stations go to Timetables from then on.
+    /// subscribed to it): German stations get no boards from then on, as
+    /// Timetables' would lack the trains of their interchange areas.
     openboards_refused: AtomicBool,
     credentials: Credentials,
     timetables_limits: Limits,
@@ -496,7 +497,11 @@ impl Db {
     /// abroad, where DB's board lists only its own trains (Odense st, Kolding
     /// st: RJ, ECE and the ICs to Germany, not DSB's ICs). `seen` gets each
     /// hour's planned trains (changes applied) as its board comes.
-    /// German stations come from OpenBoards if it is on, others from Timetables.
+    /// German stations come from OpenBoards if it is on, others from
+    /// Timetables. OpenBoards refusing the credentials is an error
+    /// (`Refused`), for every German station from then on: Timetables boards
+    /// a station's own EVA alone, without its interchange area's trains
+    /// (München Hbf's to Tutzing), so it is no stand-in.
     pub async fn visits(
         &self,
         eva: &str,
@@ -504,15 +509,15 @@ impl Db {
         seen: &(dyn Fn(Timestamp, &[Visit]) + Sync),
     ) -> Result<(Vec<Visit>, Coverage)> {
         match &self.openboards {
-            Some(base) if eva.starts_with("80") && !self.openboards_refused.load(Ordering::Relaxed) => {
-                match self.openboards_visits(base, eva, hours, seen).await {
-                    Err(e) if e.downcast_ref::<Refused>().is_some() => {
-                        self.openboards_refused.store(true, Ordering::Relaxed);
-                        tracing::warn!("DB OpenBoards refused the credentials ({e:#}); using Timetables instead");
-                        self.timetables_visits(eva, hours, seen).await
-                    }
-                    answer => answer,
+            Some(base) if eva.starts_with("80") => {
+                if self.openboards_refused.load(Ordering::Relaxed) {
+                    return Err(anyhow::Error::msg(Refused));
                 }
+                let answer = self.openboards_visits(base, eva, hours, seen).await;
+                if answer.as_ref().is_err_and(|e| e.downcast_ref::<Refused>().is_some()) {
+                    self.openboards_refused.store(true, Ordering::Relaxed);
+                }
+                answer
             }
             _ => self.timetables_visits(eva, hours, seen).await,
         }
@@ -654,7 +659,7 @@ impl Db {
 
 /// The API refused the credentials (401/403).
 #[derive(Debug)]
-struct Refused;
+pub struct Refused;
 
 impl std::fmt::Display for Refused {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {

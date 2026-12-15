@@ -1294,7 +1294,13 @@ async fn load_boards(
         let mut said = Vec::new();
         let db_board = async |eva: &str| {
             let db = boarders.db.ok_or_else(|| "no service for this board".to_owned())?;
-            db.visits(eva, &hours, &seen).await.map_err(|e| format!("DB board {eva}: {e:#}"))
+            db.visits(eva, &hours, &seen).await.map_err(|e| {
+                if e.downcast_ref::<db::Refused>().is_some() {
+                    OPENBOARDS_REFUSED.to_owned()
+                } else {
+                    format!("DB board {eva}: {e:#}")
+                }
+            })
         };
         let result = match (&source, boarders.rejseplanen) {
             (Source::Db(eva), _) => db_board(eva).await,
@@ -1323,11 +1329,19 @@ async fn load_boards(
             Ok(board) => {
                 boards.insert(idx, board);
             }
-            Err(warning) => warnings.push(warning),
+            // Said once, not for each German station.
+            Err(warning) if !warnings.contains(&warning) => warnings.push(warning),
+            Err(_) => {}
         }
     }
     boards
 }
+
+/// The warning when DB's OpenBoards refuses the credentials: German stations
+/// then have no DB boards (`db::Db::visits`).
+const OPENBOARDS_REFUSED: &str = "DB OpenBoards refused the credentials (is the application subscribed to it?): \
+    German stations get no DB boards, so there are no DB live times or cancellations there, and trains only DB \
+    lists are missing";
 
 /// Boards for corridor stations, plus stations where DB long-distance trains
 /// call before reaching the next corridor station (e.g. Frankfurt Süd when
