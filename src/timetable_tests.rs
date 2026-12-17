@@ -3804,8 +3804,8 @@ async fn danish_stations_take_rejseplanens_boards_others_dbs() {
     let source = async |boarders: super::Boarders<'_>, s: &Station| {
         let (source, warning) = boarders.source(s).await;
         let source = match source {
-            Some(super::Source::Db(eva)) => format!("db {eva}"),
-            Some(super::Source::Rejseplanen(id)) => format!("rejseplanen {id}"),
+            Some(super::Source::Db(_, eva)) => format!("db {eva}"),
+            Some(super::Source::Rejseplanen(_, id)) => format!("rejseplanen {id}"),
             None => "none".to_owned(),
         };
         (source, warning.is_some())
