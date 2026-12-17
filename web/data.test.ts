@@ -46,7 +46,6 @@ describe("decodeData", () => {
     expect(info).toMatch(/^U1 \(10001\) → Frankfurt \(Main\) Ginnheim Mitte/);
     expect(piece).toEqual({
       kind: "ride",
-      warn: false,
       trip: 3,
       pts: [
         [29881990, 2],
@@ -69,7 +68,6 @@ describe("decodeData", () => {
       patched(["pieces", 2], {
         kind: "ride",
         info: "U1 (10001) → Frankfurt (Main) Ginnheim Mitte",
-        warn: false,
         trip: 3,
         pts: [
           [29881990, 2],
@@ -100,7 +98,6 @@ describe("decodeData", () => {
       [patched(["about", 1], 1), "data.about[1]: expected a string"],
       [patched(["back"], 1), "data.back: expected a string"],
       [without("tz", []), "data.tz: expected a value"],
-      [without("warn", ["pieces", 5]), "data.pieces[5].warn: expected a value"],
       [without("end", ["limits"]), "data.limits.end: expected a value"],
       [patched(["limits", "extra"], "3"), "data.limits.extra: expected a number"],
     ];

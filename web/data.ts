@@ -42,7 +42,6 @@ export interface Metric {
 interface PieceData {
   kind: Kind;
   info: string;
-  warn: boolean;
   trip: number | null;
   pts: [number, number][];
   skips: number[];
@@ -69,7 +68,6 @@ const decodePiece: Decoder<PieceData> = (v, path) => {
   return {
     kind: field(o, "kind", oneOf(...kinds), path),
     info: field(o, "info", string, path),
-    warn: field(o, "warn", boolean, path),
     trip: field(o, "trip", nullable(number), path),
     pts: field(o, "pts", array(pair(number, number)), path),
     skips: field(o, "skips", array(number), path),
@@ -186,10 +184,11 @@ export function load(data: Data): Plot {
     restricted: true,
   };
   const pieces = rawPieces.map(
-    ({ kind, info, warn, trip, pts, skips, setdowns, no_board, no_alight, span, starts }): Piece => ({
+    ({ kind, info, trip, pts, skips, setdowns, no_board, no_alight, span, starts }): Piece => ({
       kind,
       info,
-      warn,
+      // A network piece is no tight change; the page marks its own chains' (connections.ts).
+      warn: false,
       trip,
       raw: pts.map(([m, s]) => [m * 60e3, s]),
       skips,

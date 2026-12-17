@@ -129,7 +129,7 @@ fn a_ride_has_a_point_per_arrival_and_departure_between_its_ends() {
     let pieces = super::network_pieces(&mut plot, &usable).unwrap();
     assert_eq!(pieces, [0]);
     let piece = &plot.pieces[0];
-    assert_eq!((piece.kind, piece.trip, piece.warn), ("ride", Some(ice), false));
+    assert_eq!((piece.kind, piece.trip), ("ride", Some(ice)));
     // Actual times; nothing beyond the alighting stop.
     assert_eq!(piece.pts, [pt(&tt, "08:00", "A"), pt(&tt, "09:00", "B"), pt(&tt, "09:07", "B"), pt(&tt, "10:04", "C")]);
     assert_eq!(piece.info, "ICE 1 → D · 08:00 UTC A → 10:04 UTC (+4) C");
