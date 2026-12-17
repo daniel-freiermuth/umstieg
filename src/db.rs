@@ -19,7 +19,7 @@ use tokio::time::Instant;
 
 use crate::openboards;
 use crate::sync::lock;
-use crate::timetable::{Ask, Board, BoardSource, Ident, Identified, ProductClass, Spot};
+use crate::timetable::{Ask, Board, BoardSource, Ident, Identified, ProductClass, Spot, Unboarded};
 use crate::zone;
 
 /// The DB API Marketplace (`--db-api` overrides it): Timetables under
@@ -255,10 +255,10 @@ impl BoardSource for Db {
         })
     }
 
-    fn board<'a>(&'a self, ask: &'a Ask<'a>) -> BoxFuture<'a, Result<Board>> {
+    fn board<'a>(&'a self, ask: &'a Ask<'a>) -> BoxFuture<'a, Result<Board, Unboarded>> {
         Box::pin(async move {
             let (visits, coverage) = self.visits(ask.id, ask.hours, ask.seen).await?;
-            Ok(Board { visits, coverage })
+            Ok(Board { visits, coverage, ..Board::default() })
         })
     }
 

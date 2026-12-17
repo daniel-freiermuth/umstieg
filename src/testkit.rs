@@ -608,3 +608,38 @@ pub async fn serve_recorded_trafikverket(stations: &'static str, announcements: 
     };
     serve(axum::Router::new().fallback(respond)).await
 }
+
+/// A Trafikverket run `ident` of `class` calling at `stops` (signatures)
+/// every ten minutes from 08:00, arriving and departing at once.
+pub fn tv_run(ident: &str, class: crate::timetable::ProductClass, stops: &[&str]) -> crate::trafikverket::Run {
+    let moment = |minute: usize| {
+        let planned = at("08:00") + SignedDuration::from_mins(i64::try_from(minute).unwrap() * 10);
+        Some(crate::timetable::Moment { planned, live: None, cancelled: false })
+    };
+    crate::trafikverket::Run {
+        key: crate::trafikverket::RunKey { ident: ident.to_owned(), date: String::new() },
+        product: None,
+        class,
+        stops: stops
+            .iter()
+            .enumerate()
+            .map(|(k, sig)| crate::trafikverket::Stop {
+                signature: (*sig).to_owned(),
+                arrival: moment(k),
+                departure: moment(k),
+            })
+            .collect(),
+    }
+}
+
+/// Trafikverket stations named by signature, at (lat, lon).
+pub fn tv_stations(list: &[(&str, (f64, f64))]) -> Vec<crate::trafikverket::Station> {
+    list.iter()
+        .map(|&(sig, position)| crate::trafikverket::Station {
+            signature: sig.to_owned(),
+            name: sig.to_owned(),
+            country: "SE".to_owned(),
+            position: Some(position),
+        })
+        .collect()
+}

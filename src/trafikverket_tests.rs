@@ -1,10 +1,11 @@
+use std::collections::HashSet;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use serde_json::json;
 
 use super::*;
-use crate::testkit::{self, Fault, TV_DATE, TvRun, TvWorld, at, serve_faulty};
+use crate::testkit::{self, Fault, TV_DATE, TvRun, TvWorld, at, serve_faulty, tv_run, tv_stations};
 
 fn announcement(ident: &str, sig: &str, activity: &str, hhmm: &str) -> serde_json::Value {
     json!({
@@ -352,4 +353,186 @@ async fn http_errors_fail_with_their_status() {
     let tv = Trafikverket::new(&url, "key", "umstieg-test").unwrap();
     let e = tv.board("G", at("06:00"), at("08:00")).await.unwrap_err().to_string();
     assert!(e.contains("400") && e.contains("bad query"), "{e}");
+}
+
+// ---- stations and change points
+
+/// Stand-in Göteborg C (position as on the map, roughly).
+const GOTEBORG: (f64, f64) = (57.709, 11.974);
+
+/// `p` moved `m` metres north.
+fn north(p: (f64, f64), m: f64) -> (f64, f64) {
+    (p.0 + m / 111_194.93, p.1)
+}
+
+// Origin: feature — Trafikverket stations match by position, then name, in Sweden only, 8148ecc (direct commit, no PR); data invented
+#[test]
+fn trafikverket_stations_match_by_position_then_name_in_sweden_only() {
+    let st = |sig: &str, name: &str, country: &str, position| Station {
+        signature: sig.to_owned(),
+        name: name.to_owned(),
+        country: country.to_owned(),
+        position: Some(position),
+    };
+    let list = [
+        st("G", "Göteborg C", "SE", GOTEBORG),
+        st("Gsv", "Göteborg Sävenäs", "SE", north(GOTEBORG, 500.0)),
+        st("Dk.kh", "Köpenhamn H", "DK", (55.672, 12.565)),
+    ];
+    let sig = |position, name| station(&list, position, name).map(|s| s.signature.as_str());
+    assert_eq!(sig(Some(north(GOTEBORG, 100.0)), "Göteborg Centralstation"), Some("G"), "the nearest");
+    assert_eq!(sig(Some(north(GOTEBORG, 400.0)), "x"), Some("Gsv"));
+    assert_eq!(sig(Some(north(GOTEBORG, 1200.0)), "x"), None, "600 m at most");
+    assert_eq!(sig(Some(north(GOTEBORG, 1200.0)), "Göteborg C"), Some("G"), "else by name");
+    assert_eq!(sig(None, "Göteborg C"), Some("G"));
+    assert_eq!(sig(Some((55.672, 12.565)), "Köpenhamn H"), None, "Danish stations list only Swedish trains");
+}
+
+// Origin: feature — junctions are stations runs reach from three directions, 8148ecc (direct commit, no PR); data invented
+#[test]
+fn junctions_are_stations_runs_reach_from_three_directions() {
+    // A star around J: north N, east E, south S, west W; T a through station
+    // on the north–south line; F far off the line between O and D. The runs'
+    // ends are boarded already: only junctions are left to find.
+    let stations = tv_stations(&[
+        ("J", (56.5, 15.0)),
+        ("N", (56.8, 15.0)),
+        ("NN", (56.9, 15.02)),
+        ("E", (56.5, 15.5)),
+        ("S", (56.2, 15.0)),
+        ("W", (56.5, 14.5)),
+        ("T", (56.65, 15.0)),
+        ("F", (56.5, 19.0)),
+        ("FE", (56.5, 19.5)),
+        ("FN", (56.8, 19.0)),
+        ("FS", (56.2, 19.0)),
+    ]);
+    let by_sig = stations.iter().map(|s| (s.signature.as_str(), s)).collect();
+    let line = Some(((57.5, 15.0), (55.5, 15.0)));
+    let ends = HashSet::from(["N", "NN", "E", "S", "W", "FE", "FN", "FS"]);
+    let found = |runs: &[Run], boarded: &HashSet<&str>| {
+        let mut sigs: Vec<String> = change_points(runs, &by_sig, line, boarded).into_keys().collect();
+        sigs.sort();
+        sigs
+    };
+    // North–south through T, plus an express skipping T: two directions at T.
+    let line_runs = [
+        tv_run("1", ProductClass::Regional, &["N", "T", "J", "S"]),
+        tv_run("2", ProductClass::LongDistance, &["NN", "J", "S"]),
+    ];
+    assert_eq!(found(&line_runs, &ends), Vec::<String>::new(), "J and T: north and south only");
+    let star = [
+        tv_run("1", ProductClass::Regional, &["N", "T", "J", "S"]),
+        tv_run("3", ProductClass::Regional, &["W", "J", "E"]),
+    ];
+    assert_eq!(found(&star, &ends), ["J"]);
+    let commuter = [
+        tv_run("1", ProductClass::Regional, &["N", "T", "J", "S"]),
+        tv_run("3", ProductClass::SBahn, &["W", "J", "E"]),
+    ];
+    assert_eq!(found(&commuter, &ends), Vec::<String>::new(), "commuter trains don't count");
+    let mut boarded = ends.clone();
+    boarded.insert("J");
+    assert_eq!(found(&star, &boarded), Vec::<String>::new(), "J's board is fetched already");
+    let far =
+        [tv_run("4", ProductClass::Regional, &["FN", "F", "FS"]), tv_run("5", ProductClass::Regional, &["F", "FE"])];
+    assert_eq!(found(&far, &ends), Vec::<String>::new(), "F is far off the line");
+
+    // The span: from the first run there to two hours after the last.
+    let spans = change_points(&star, &by_sig, line, &ends);
+    assert_eq!(spans["J"], (at("08:10"), at("10:20")));
+}
+
+// Origin: feature — termini of Trafikverket runs get boards after the junctions (from SJ's 06:04 Göteborg → Karlshamn via Emmaboda/Krösatåg, seen in a search), 8b6c23f (direct commit, no PR); data invented
+#[test]
+fn termini_nearest_the_destination_come_after_the_junctions() {
+    // From O in the north to D in the south; runs end at stations along the way.
+    let stations = tv_stations(&[
+        ("O", (57.5, 15.0)),
+        ("T1", (57.3, 15.0)),
+        ("T2", (57.1, 15.0)),
+        ("T3", (56.9, 15.0)),
+        ("T4", (56.7, 15.0)),
+        ("T5", (56.5, 15.0)),
+        ("T6", (56.3, 15.0)),
+        ("T7", (56.1, 15.0)),
+        ("Far", (56.5, 19.0)),
+        ("J", (56.0, 15.0)),
+        ("JW", (56.0, 14.5)),
+        ("JE", (56.0, 15.5)),
+        ("JS", (55.8, 15.0)),
+    ]);
+    let by_sig = stations.iter().map(|s| (s.signature.as_str(), s)).collect();
+    let line = Some(((57.5, 15.0), (55.5, 15.0)));
+    let boarded = HashSet::from(["O"]);
+    let mut runs: Vec<Run> = ["T1", "T2", "T3", "T4", "T5", "T6", "T7", "Far"]
+        .iter()
+        .map(|t| tv_run(t, ProductClass::Regional, &["O", t]))
+        .collect();
+    runs.push(tv_run("S", ProductClass::SBahn, &["O", "JS"]));
+    // J: three directions (west, east, north), and an end too; as a junction
+    // it takes none of the termini's places.
+    runs.push(tv_run("j1", ProductClass::Regional, &["JW", "J", "JE"]));
+    runs.push(tv_run("j2", ProductClass::Regional, &["T7", "J"]));
+    let mut found: Vec<String> = change_points(&runs, &by_sig, line, &boarded).into_keys().collect();
+    found.sort();
+    // J; then six termini, nearest D first: JE, JW, T7, T6, T5, T4. Not Far
+    // (off the line), not JS (only a commuter train ends there), not T1–T3.
+    assert_eq!(found, ["J", "JE", "JW", "T4", "T5", "T6", "T7"]);
+}
+
+// Origin: feature — bearings and angles, 8148ecc (direct commit, no PR); data invented
+#[test]
+fn bearings_and_angles() {
+    let o = (56.0, 15.0);
+    let close = |a: f64, b: f64| (a - b).abs() < 0.5;
+    assert!(close(bearing(o, (57.0, 15.0)), 0.0));
+    assert!(close(bearing(o, (56.0, 16.0)), 89.6));
+    assert!(close(bearing(o, (55.0, 15.0)), 180.0));
+    assert!(close(bearing(o, (56.0, 14.0)), 270.4));
+    assert!(close(bearing(o, (57.0, 16.0)), 28.5), "a degree of longitude is shorter up north");
+    assert!(close(bearing(o, (55.0, 14.0)), 209.9));
+    assert!(close(bearing(o, (57.0, 16.0)), 28.5), "a degree of longitude is shorter up north");
+    assert!(close(bearing(o, (55.0, 14.0)), 209.9));
+    assert_eq!(angle_between(10.0, 350.0), 20.0);
+    assert_eq!(angle_between(350.0, 10.0), 20.0);
+    assert_eq!(angle_between(90.0, 270.0), 180.0);
+    assert_eq!(angle_between(45.0, 45.0), 0.0);
+}
+
+// Origin: feature — Trafikverket's horizon is decided per board since Trafikverket is a board source (it used to be one question for all of Sweden's boards: any past the horizon made all of Sweden Transitous's); data invented: `world`'s SJ Regional 319 at Göteborg C, Trafikverket's horizon put at 24 Oct. Point: a board within the horizon comes with its trains' runs and covers its hours; one past it is not published (for Transitous's departures to stand in), and asks for no board.
+#[tokio::test]
+async fn a_board_within_the_horizon_comes_with_its_runs_one_past_it_is_not_published() {
+    let world = TvWorld::published_until(
+        vec![("G", "Göteborg C", "SE", 57.709, 11.974), ("Av", "Alvesta", "SE", 56.899, 14.556)],
+        vec![TvRun {
+            ident: "319",
+            product: "SJ Regional",
+            traffic: "Tåg",
+            stops: vec![("G", "", "06:04"), ("Av", "08:34", "")],
+        }],
+        Some("2026-10-24"),
+    );
+    let tv = Trafikverket::new(&testkit::serve_trafikverket(&world).await, "key", "umstieg-test").unwrap();
+    let boarding = Boarding::new(&tv, Sketch::default());
+    let station = timetable::Station {
+        name: "Göteborg C".to_owned(),
+        idents: vec![Ident { source: SOURCE, id: "G".to_owned(), name: Some("Göteborg C".to_owned()) }],
+        position: None,
+        stops: Vec::new(),
+        motis_id: None,
+    };
+    let seen = |_: Timestamp, _: &[crate::db::Visit]| {};
+    let today = [at("06:00")];
+    let ask = Ask { station: &station, id: "G", hours: &today, seen: &seen, discovered: false };
+    let board = boarding.board(&ask).await.unwrap();
+    let labels: Vec<&str> = board.runs.iter().map(|r| r.label.as_str()).collect();
+    assert_eq!(labels, ["SJ Regional 319"]);
+    assert!(board.coverage.covers(at("06:30"), ProductClass::Regional));
+
+    let tomorrow = [at("30:00")];
+    let ask = Ask { station: &station, id: "G", hours: &tomorrow, seen: &seen, discovered: false };
+    assert!(matches!(boarding.board(&ask).await, Err(Unboarded::Unpublished)));
+    let log = world.log();
+    assert_eq!(log, ["stations", "published 2026-10-24", "board G", "runs 319", "published 2026-10-25"]);
 }

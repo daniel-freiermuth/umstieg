@@ -381,9 +381,21 @@ fn report(tt: crate::timetable::Timetable) -> Outcome {
 
 /// [`report`] for the time `at`, the planner's first answer leaving and arriving then.
 fn report_with(tt: crate::timetable::Timetable, at: At, planner_first: Option<(Timestamp, Timestamp)>) -> Outcome {
+    let built = crate::timetable::Build {
+        timetable: tt,
+        discovered: Vec::new(),
+        warnings: Vec::new(),
+        boarded_by: std::collections::BTreeSet::new(),
+        stood_in: std::collections::BTreeSet::new(),
+    };
+    report_built(built, at, planner_first)
+}
+
+/// [`report_with`] for the build `built`.
+fn report_built(built: crate::timetable::Build, at: At, planner_first: Option<(Timestamp, Timestamp)>) -> Outcome {
     let args = search_args(&["A", "C"]);
     let limits = Limits { at, extra: SignedDuration::from_hours(1), missed_by: SignedDuration::from_mins(5) };
-    let net = Network::new(&tt).unwrap();
+    let net = Network::new(&built.timetable).unwrap();
     let (found, network) = match reach::connections(&net, &limits).unwrap() {
         Some(found) => (
             Some((found.pivot, found.time_box)),
@@ -393,13 +405,7 @@ fn report_with(tt: crate::timetable::Timetable, at: At, planner_first: Option<(T
     };
     let report = Report {
         args,
-        built: crate::timetable::Build {
-            timetable: tt,
-            discovered: Vec::new(),
-            warnings: Vec::new(),
-            trafikverket: false,
-            sweden_from_transitous: false,
-        },
+        built,
         found,
         network,
         limits,
@@ -506,6 +512,29 @@ fn without_a_connection_the_report_says_when_the_planners_first_leaves() {
     let told = no_connection(report_with(tt(), by, Some((at("18:26"), at("19:09")))));
     let added: Vec<&str> = told.lines().filter(|l| !plain.lines().any(|p| p == *l)).collect();
     assert!(matches!(added[..], [line] if line.contains("18:26") && line.contains("19:09")), "{told}");
+}
+
+// Origin: review — hunter on PR #188: the report said Trafikverket announces trains only about two weeks ahead, "in Sweden, Transitous's departures", also where Trafikverket's boards failed within that time, and of all of Sweden where only some stations' boards were past it; data invented: a timetable without a connection, built once with Trafikverket's boards failed and once with them unpublished, Transitous's departures standing in both times. Point: the horizon is said only where Trafikverket hadn't published a board, and of those stations.
+#[test]
+fn the_report_says_trafikverkets_horizon_only_where_it_had_not_published_a_board() {
+    let built = |stood_in: &[(&'static str, &'static str)]| {
+        let mut b = Builder::new();
+        b.trip("Bus 670", &[("A", "", "18:26"), ("C", "19:09", "")]);
+        crate::timetable::Build {
+            timetable: b.build("A", "C"),
+            discovered: Vec::new(),
+            warnings: Vec::new(),
+            boarded_by: std::collections::BTreeSet::from([crate::departures::SOURCE]),
+            stood_in: stood_in.iter().copied().collect(),
+        }
+    };
+    let by = At::Arrival(at("12:00"));
+    let failed = no_connection(report_built(built(&[]), by, None));
+    assert!(!failed.contains("two weeks ahead"), "{failed}");
+    let unpublished = [(crate::trafikverket::SOURCE, crate::departures::SOURCE)];
+    let past = no_connection(report_built(built(&unpublished), by, None));
+    let note = "Trafikverket announces trains about two weeks ahead: past that, Swedish stations' trains are Transitous's departures";
+    assert!(past.lines().any(|l| l == note), "{past}");
 }
 
 // Origin: feature — picked via ids pair up with via names, 8c732f6 (no PR); data invented
@@ -632,8 +661,8 @@ async fn changes_at_stops_filled_in_after_the_search_count() {
         timetable: tt,
         discovered: Vec::new(),
         warnings: Vec::new(),
-        trafikverket: false,
-        sweden_from_transitous: false,
+        boarded_by: std::collections::BTreeSet::new(),
+        stood_in: std::collections::BTreeSet::new(),
     };
     let limits = Limits {
         at: At::Departure(at("08:00")),

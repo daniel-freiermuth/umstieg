@@ -19,7 +19,7 @@ use tokio::sync::{OnceCell, Semaphore};
 
 use crate::cache::DiskCache;
 use crate::db::{Coverage, Event, Visit, trip_key, utc_hour};
-use crate::timetable::{Ask, Board, BoardSource, Ident, Identified, ProductClass, Spot};
+use crate::timetable::{Ask, Board, BoardSource, Ident, Identified, ProductClass, Spot, Unboarded};
 use crate::zone;
 
 /// The web app's backend (`--rejseplanen` overrides it; empty: not asked).
@@ -255,10 +255,6 @@ impl BoardSource for Rejseplanen {
         SOURCE
     }
 
-    fn settles_copies(&self) -> bool {
-        false
-    }
-
     /// Danish stations only: elsewhere it lists only the Danish operators'
     /// trains (its "Flensburg St.", 8600313, is DB's Flensburg, 8000103), and
     /// its own numbers don't tell (Flensburg St.'s starts with 860 too, and so
@@ -302,10 +298,10 @@ impl BoardSource for Rejseplanen {
         })
     }
 
-    fn board<'a>(&'a self, ask: &'a Ask<'a>) -> BoxFuture<'a, Result<Board>> {
+    fn board<'a>(&'a self, ask: &'a Ask<'a>) -> BoxFuture<'a, Result<Board, Unboarded>> {
         Box::pin(async move {
             let (visits, coverage) = self.visits(ask.id, ask.hours, ask.seen).await?;
-            Ok(Board { visits, coverage })
+            Ok(Board { visits, coverage, ..Board::default() })
         })
     }
 }
