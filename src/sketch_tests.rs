@@ -252,7 +252,7 @@ fn a_trafikverket_board_lists_its_runs_arriving_or_departing_live_times_first() 
 #[test]
 fn a_trafikverket_run_has_its_stops_at_known_stations_live_times_first() {
     let moment = |planned: &str, live: &str| {
-        Some(trafikverket::Moment {
+        Some(crate::timetable::Moment {
             planned: at(planned),
             live: (!live.is_empty()).then(|| at(live)),
             cancelled: false,
