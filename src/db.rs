@@ -17,6 +17,7 @@ use tokio::sync::Semaphore;
 // tokio's clock: tests pause and advance it instead of waiting out the quota.
 use tokio::time::Instant;
 
+use crate::board::{Coverage, Event, STATION_WORDS, Visit, fold, same_place, station_key, trip_key, utc_hour};
 use crate::openboards;
 use crate::sync::lock;
 use crate::timetable::{Ask, Board, BoardSource, Ident, Identified, ProductClass, Spot, Unboarded};
@@ -60,8 +61,6 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 /// Station lookups, `name\teva\tdb name` per line (empty eva: DB doesn't know
 /// it). Renamed when lookups pick differently, so earlier picks are asked again.
 const STATION_CACHE: &str = "stations-2.tsv";
-/// Last words of station names meaning "station", folded; "St." folds to "st".
-const STATION_WORDS: [&str; 5] = ["station", "stasjon", "resecentrum", "stn", "st"];
 
 /// DB API Marketplace app credentials (see `keys`).
 pub struct Credentials {
@@ -73,104 +72,6 @@ pub struct Credentials {
 pub struct Station {
     pub eva: String,
     pub name: String,
-}
-
-/// Arrival or departure of a train at a station.
-#[derive(Debug, Clone, Default)]
-pub struct Event {
-    pub planned: Option<Timestamp>,
-    pub changed: Option<Timestamp>,
-    pub cancelled: bool,
-    /// Hidden from travellers ("hi"): they may not board (a departure) or
-    /// alight (an arrival) here, though the train stops. `None`: the API
-    /// doesn't say (OpenBoards), so other feeds' rules decide.
-    pub hidden: Option<bool>,
-    /// Stations before (arrival) or after (departure) this one.
-    pub planned_path: Vec<String>,
-    pub changed_path: Option<Vec<String>>,
-}
-
-impl Event {
-    fn merge(&mut self, change: &Self) {
-        self.planned = self.planned.or(change.planned);
-        self.changed = change.changed.or(self.changed);
-        self.cancelled |= change.cancelled;
-        // As a cancellation: a change only ever says "hi" where it applies
-        // (ICE 1022 leaving Hamburg Hbf, 6 Dec 2026, in the plan and the change).
-        self.hidden = match (self.hidden, change.hidden) {
-            (Some(a), Some(b)) => Some(a || b),
-            (a, b) => a.or(b),
-        };
-        if self.planned_path.is_empty() {
-            self.planned_path.clone_from(&change.planned_path);
-        }
-        if change.changed_path.is_some() {
-            self.changed_path.clone_from(&change.changed_path);
-        }
-    }
-
-    pub fn path(&self) -> &[String] {
-        self.changed_path.as_deref().unwrap_or(&self.planned_path)
-    }
-}
-
-/// One train calling at one station.
-#[derive(Debug, Clone, Default)]
-pub struct Visit {
-    /// Identifies the train run across stations.
-    pub trip: String,
-    /// Position of this station in the run.
-    pub seq: u32,
-    pub number: Option<u32>,
-    /// Product class. Foreign trains may lack it.
-    pub class: Option<ProductClass>,
-    pub category: Option<String>,
-    pub line: Option<String>,
-    pub arrival: Option<Event>,
-    pub departure: Option<Event>,
-    /// The board says the train starts its run here. A change document's
-    /// visit amends the plan's and never sets it (`merge`).
-    pub starts: bool,
-    /// The EVA number of the DB station it calls at, where a board lists
-    /// several: OpenBoards' are of an interchange area (`openboards::request`).
-    pub stop: Option<String>,
-}
-
-impl Visit {
-    fn merge(&mut self, change: &Self) {
-        self.number = self.number.or(change.number);
-        self.class = self.class.or(change.class);
-        if self.category.is_none() {
-            self.category.clone_from(&change.category);
-        }
-        if self.line.is_none() {
-            self.line.clone_from(&change.line);
-        }
-        for (mine, theirs) in [(&mut self.arrival, &change.arrival), (&mut self.departure, &change.departure)] {
-            if let Some(theirs) = theirs {
-                mine.get_or_insert_with(Event::default).merge(theirs);
-            }
-        }
-    }
-
-    /// "ICE 378", "RE7 (11166)".
-    pub fn label(&self) -> String {
-        let number = self.number.map(|n| n.to_string()).unwrap_or_default();
-        match (&self.line, &self.category) {
-            // FlixTrain gives its line as "10": "FLX 1236", like "ICE 273". S-Bahn lines
-            // come as bare numbers too ("1" for S1) and keep them.
-            (Some(line), Some(category))
-                if self.number.is_some()
-                    && line.chars().all(|c| c.is_ascii_digit())
-                    && crate::timetable::is_long_distance(category) =>
-            {
-                format!("{category} {number}")
-            }
-            (Some(line), _) => format!("{line} ({number})"),
-            (None, Some(category)) => format!("{category} {number}"),
-            (None, None) => number,
-        }
-    }
 }
 
 /// How fast one API may be asked: requests at once, and per window.
@@ -663,19 +564,18 @@ impl Db {
         }
 
         let mut halves = Vec::new();
-        let mut coverage = Coverage::default();
+        let mut covered: Vec<(i64, ProductClass)> = Vec::new();
         let mut cut: Vec<(i64, ProductClass)> = Vec::new();
         for (&(_, hour), answer) in asks.iter().zip(answers) {
             let Some(answer) = answer else { continue };
             if wanted.contains(&utc_hour(hour)) {
-                coverage.0.extend(answer.visits.iter().filter_map(|v| Some((utc_hour(hour), v.class?))));
+                covered.extend(answer.visits.iter().filter_map(|v| Some((utc_hour(hour), v.class?))));
                 cut.extend(answer.cut.iter().map(|&c| (utc_hour(hour), c)));
             }
             halves.extend(answer.visits);
         }
-        coverage.0.retain(|entry| !cut.contains(entry));
-        coverage.0.sort();
-        coverage.0.dedup();
+        covered.retain(|entry| !cut.contains(entry));
+        let coverage = Coverage::hours(covered);
         let hour_of = |e: &Option<Event>| e.as_ref().and_then(|e| e.planned).map(utc_hour);
         let in_hour = |v: &Visit, h: i64| hour_of(&v.arrival) == Some(h) || hour_of(&v.departure) == Some(h);
         let visits: Vec<Visit> =
@@ -755,56 +655,9 @@ fn parse_station_cache(text: &str) -> HashMap<String, Option<Station>> {
         .collect()
 }
 
-/// (UTC hour, class) pairs a fetched board contains: if a board lists trains of
-/// a class for an hour, a train of that class missing from it does not call there.
-/// Not keyed by `slot`: the night clocks go back, one slot spans two UTC hours.
-#[derive(Debug, Clone, Default)]
-pub struct Coverage(Vec<(i64, ProductClass)>);
-
-impl Coverage {
-    pub fn covers(&self, at: Timestamp, class: ProductClass) -> bool {
-        let hour = utc_hour(at);
-        self.0.iter().any(|&(h, c)| h == hour && c == class)
-    }
-
-    /// Coverage of the given (time, class) pairs: a board's trains.
-    pub fn of(entries: &[(Timestamp, ProductClass)]) -> Self {
-        Self(entries.iter().map(|&(t, c)| (utc_hour(t), c)).collect())
-    }
-
-    /// Without the classes by the hour that only the `moved` trains showed,
-    /// as they went to another board: those `kept` still cover theirs.
-    pub fn drop_moved(&mut self, moved: &[Visit], kept: &[Visit]) {
-        let listed = |visits: &[Visit]| -> Vec<(i64, ProductClass)> {
-            let mut out = Vec::new();
-            for v in visits {
-                let Some(class) = v.class else { continue };
-                let hours = [&v.arrival, &v.departure].into_iter().flatten().filter_map(|e| e.planned.map(utc_hour));
-                out.extend(hours.map(|h| (h, class)));
-            }
-            out
-        };
-        let (moved, kept) = (listed(moved), listed(kept));
-        self.0.retain(|entry| !moved.contains(entry) || kept.contains(entry));
-    }
-}
-
-/// Hours since the epoch, the UTC hour `t` falls in.
-pub fn utc_hour(t: Timestamp) -> i64 {
-    t.as_second().div_euclid(3600)
-}
-
 /// "YYMMDD/HH" in German local time, the API's hour slot format.
 pub fn slot(t: Timestamp) -> String {
     zone::berlin().to_datetime(t).strftime("%y%m%d/%H").to_string()
-}
-
-/// A train run as both APIs name it: its number and the planned start of the
-/// run (`YYMMDDHHmm`, German local time). Timetables' run ids differ from
-/// OpenBoards' journey ids, so a train boarded through both (Flensburg on
-/// OpenBoards, Kolding on Timetables) is one run only by this.
-pub fn trip_key(number: u32, start: &str) -> String {
-    format!("{number}@{start}")
 }
 
 /// Candidate search patterns for the DB station search, best first.
@@ -838,48 +691,6 @@ fn without_station_word(name: &str) -> Option<&str> {
     let (stem, last) = name.trim().trim_end_matches('.').rsplit_once(' ')?;
     let stem = stem.trim_end();
     (!stem.is_empty() && STATION_WORDS.contains(&fold(last).as_str())).then_some(stem)
-}
-
-/// Lowercase ASCII-ish form so that "Koebenhavn H" and "København H" compare equal.
-pub fn fold(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for c in s.chars().flat_map(char::to_lowercase) {
-        match c {
-            'ä' | 'æ' => out.push_str("ae"),
-            'ö' | 'ø' => out.push_str("oe"),
-            'ü' => out.push_str("ue"),
-            'å' => out.push_str("aa"),
-            'ß' => out.push_str("ss"),
-            c if c.is_alphanumeric() => out.push(c),
-            _ => out.push(' '),
-        }
-    }
-    out.split_whitespace().collect::<Vec<_>>().join(" ")
-}
-
-/// A station's name as feeds agree on it: folded, without words for
-/// "station" ("Landskrona St.", "Emmaboda station", "Karlshamn Resecentrum")
-/// and with the central station as "C" ("Malmö Centralstation", "Göteborg
-/// Central").
-pub fn station_key(name: &str) -> String {
-    let folded = fold(name);
-    let mut key = folded.as_str();
-    for word in STATION_WORDS {
-        key = key.strip_suffix(word).and_then(|k| k.strip_suffix(' ')).unwrap_or(key);
-    }
-    let central = [" centralstation", " centralen", " central"].iter().find_map(|s| key.strip_suffix(s));
-    central.map_or_else(|| key.to_owned(), |base| format!("{base} c"))
-}
-
-/// Guards against wrong EVA guesses: the DB name must contain the place's first word or vice versa.
-pub fn same_place(db_name: &str, place_name: &str) -> bool {
-    let (db, place) = (fold(db_name), fold(place_name));
-    let first = |s: &str| s.split_whitespace().next().map(str::to_owned).unwrap_or_default();
-    let (db_first, place_first) = (first(&db), first(&place));
-    if db_first.is_empty() || place_first.is_empty() {
-        return false;
-    }
-    db.contains(&place_first) || place.contains(&db_first)
 }
 
 /// German and many European stop ids end in the 7-digit UIC/EVA number (80xxxxx, 86xxxxx, …).

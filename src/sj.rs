@@ -231,9 +231,11 @@ fn stop_id(station: &SjStation) -> String {
 }
 
 fn place(station: &SjStation, stations: &[trafikverket::Station]) -> Place {
-    let key = crate::db::station_key(&station.name);
-    let position =
-        stations.iter().find(|s| s.country == "SE" && crate::db::station_key(&s.name) == key).and_then(|s| s.position);
+    let key = crate::board::station_key(&station.name);
+    let position = stations
+        .iter()
+        .find(|s| s.country == "SE" && crate::board::station_key(&s.name) == key)
+        .and_then(|s| s.position);
     Place {
         name: station.name.clone(),
         stop_id: Some(stop_id(station)),

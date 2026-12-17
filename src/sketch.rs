@@ -7,7 +7,7 @@ use std::sync::Arc;
 use jiff::Timestamp;
 use serde::Serialize;
 
-use crate::db::{self, Visit};
+use crate::board::{self, Visit};
 use crate::motis::{self, Itinerary, Leg};
 use crate::timetable::Timetable;
 use crate::trafikverket;
@@ -139,7 +139,7 @@ pub fn onward(center: Option<(f64, f64)>, from: Timestamp, until: Timestamp, leg
 
 /// An hour of a DB board at `station`, if it has a position.
 pub fn board_hour(station: &crate::timetable::Station, hour: Timestamp, visits: &[Visit]) -> Option<Item> {
-    let actual = |e: &Option<db::Event>| secs(e.as_ref().and_then(|e| e.changed.or(e.planned)));
+    let actual = |e: &Option<board::Event>| secs(e.as_ref().and_then(|e| e.changed.or(e.planned)));
     Some(Item::Asked {
         place: place(&station.name, station.position)?,
         span: Some((hour.as_second(), hour.as_second().saturating_add(3600))),

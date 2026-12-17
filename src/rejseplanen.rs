@@ -17,8 +17,8 @@ use jiff::{SignedDuration, Timestamp};
 use serde::Deserialize;
 use tokio::sync::{OnceCell, Semaphore};
 
+use crate::board::{Coverage, Event, Visit, trip_key, utc_hour};
 use crate::cache::DiskCache;
-use crate::db::{Coverage, Event, Visit, trip_key, utc_hour};
 use crate::timetable::{Ask, Board, BoardSource, Ident, Identified, ProductClass, Spot, Unboarded};
 use crate::zone;
 
@@ -238,9 +238,9 @@ impl Rejseplanen {
             let id = rail_station(loc.ext_id.as_deref()?)?;
             let at = loc.crd.map(|c| (f64::from(c.y) / 1e6, f64::from(c.x) / 1e6));
             let here = match (position, at) {
-                _ if exact => crate::db::station_key(&loc.name) == crate::db::station_key(name),
+                _ if exact => crate::board::station_key(&loc.name) == crate::board::station_key(name),
                 (Some(position), Some(at)) => crate::timetable::meters(position, at) <= SAME_STATION_METERS,
-                _ => crate::db::same_place(&loc.name, name),
+                _ => crate::board::same_place(&loc.name, name),
             };
             here.then_some((id, loc.name))
         }))

@@ -175,7 +175,7 @@ fn pick_hubs(baseline: &[Itinerary], q: &Query) -> Vec<Stop> {
 
     // Feeds of different countries name the same station alike but with
     // different ids ("Lund C", "Lund Centralstation"): one hub for it.
-    let key = |name: &str| crate::db::station_key(name);
+    let key = |name: &str| crate::board::station_key(name);
     let mut names: HashSet<String> = [key(&q.origin.name), key(&q.destination.name)].into();
     let mut hubs = Vec::new();
     for stop in &q.vias {

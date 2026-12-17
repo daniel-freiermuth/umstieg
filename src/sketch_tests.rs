@@ -186,10 +186,10 @@ fn station(name: &str, position: Option<(f64, f64)>) -> crate::timetable::Statio
 // Origin: feature — a DB board hour lists its trains, live times first, d6caa8b (PR #115); data invented
 #[test]
 fn a_db_board_hour_lists_its_trains_live_times_first() {
-    let event = |planned: &str, changed: &str| db::Event {
+    let event = |planned: &str, changed: &str| board::Event {
         planned: (!planned.is_empty()).then(|| at(planned)),
         changed: (!changed.is_empty()).then(|| at(changed)),
-        ..db::Event::default()
+        ..board::Event::default()
     };
     let visits = [
         Visit {
