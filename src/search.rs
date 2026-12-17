@@ -309,7 +309,7 @@ pub async fn run(
     events(Event::Stage("Finding stations"));
     let (origin, destination, vias) = stations(&motis, args).await?;
     // Drawn first, before the planner's answer says which departures are searched: the time given.
-    sketch.draw_all(|| sketch::ends(&origin, &destination, time, time));
+    sketch.draw_all(|| sketch::ends(&origin, &destination, time));
     let asked = || feeds.so_far(&motis);
 
     events(Event::Stage("Asking Transitous and EFA for rough routes"));

@@ -23,12 +23,11 @@ export interface Place {
   name: string;
   at: LatLon;
 }
-/** Where the search goes, and when it may leave (Unix seconds). */
+/** Where the search goes, and the time asked (Unix seconds). */
 export interface Ends {
   from: Place;
   to: Place;
-  depart_from: number;
-  depart_until: number;
+  at: number;
 }
 /** A train an asked station's answer lists: [train id, arrival, departure]. */
 export type Seen = [id: string, arrival: number | null, departure: number | null];
@@ -109,8 +108,7 @@ export const decodeItem: Decoder<Item> = (v, path) => {
         kind,
         from: field(o, "from", place, path),
         to: field(o, "to", place, path),
-        depart_from: field(o, "depart_from", number, path),
-        depart_until: field(o, "depart_until", number, path),
+        at: field(o, "at", number, path),
       };
     case "asked":
       return {
@@ -175,7 +173,7 @@ export function apply(picture: Picture, it: Item): Effect {
   };
   switch (it.kind) {
     case "ends":
-      picture.ends = { from: it.from, to: it.to, depart_from: it.depart_from, depart_until: it.depart_until };
+      picture.ends = { from: it.from, to: it.to, at: it.at };
       return null;
     case "asked":
       if (picture.timetable === null) {
