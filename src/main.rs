@@ -1,3 +1,4 @@
+mod board;
 mod cache;
 mod checked;
 mod complete;

@@ -9,8 +9,8 @@ use std::marker::PhantomData;
 use futures::future::{BoxFuture, join_all};
 use jiff::{RoundMode, SignedDuration, Timestamp, TimestampRound, Unit};
 
+use crate::board::{self, Coverage, Event, Visit};
 use crate::checked;
-use crate::db::{self, Coverage, Event, Visit};
 use crate::motis::{Itinerary, Leg, Motis, Place, Stop};
 use crate::sketch::{self, Sketch};
 
@@ -484,7 +484,7 @@ impl Stations {
         for (i, s) in list.iter().enumerate() {
             let i = StationIdx(i);
             for name in std::iter::once(s.name.as_str()).chain(s.source_names()) {
-                by_key.insert(format!("name:{}", db::station_key(name)), i);
+                by_key.insert(format!("name:{}", board::station_key(name)), i);
             }
             for ident in &s.idents {
                 by_key.insert(ident.key(), i);
@@ -498,7 +498,7 @@ impl Stations {
     fn claim(&mut self, idx: StationIdx, ident: Ident, position: Option<(f64, f64)>) {
         let Some(st) = self.list.get_mut(idx.0) else { return };
         if let Some(name) = &ident.name {
-            self.by_key.insert(format!("name:{}", db::station_key(name)), idx);
+            self.by_key.insert(format!("name:{}", board::station_key(name)), idx);
         }
         self.by_key.insert(ident.key(), idx);
         st.idents.retain(|i| i.source != ident.source);
@@ -525,8 +525,8 @@ impl Stations {
             }
             let Some((source, any)) = board_of(st) else { continue };
             let known = st.idents.iter().find(|i| i.source == source).and_then(|i| i.name.clone());
-            if let Some(name) = known.filter(|n| any || !db::same_place(n, &st.name)) {
-                self.by_key.insert(format!("name:{}", db::station_key(&name)), idx);
+            if let Some(name) = known.filter(|n| any || !board::same_place(n, &st.name)) {
+                self.by_key.insert(format!("name:{}", board::station_key(&name)), idx);
                 st.name = name;
             }
         }
@@ -538,7 +538,7 @@ impl Stations {
     /// they get a footpath instead; alike named (two local feeds'
     /// "Hauptbahnhof") they are different places.
     fn intern(&mut self, s: Sighting<'_>) -> StationIdx {
-        let name_key = format!("name:{}", db::station_key(s.name));
+        let name_key = format!("name:{}", board::station_key(s.name));
         let id_keys: Vec<String> = s.idents.iter().map(Ident::key).collect();
         let compatible = |st: &Station| s.idents.iter().all(|i| st.id(i.source).is_none_or(|id| id == i.id));
         let by_id = id_keys.iter().find_map(|k| Some((k.clone(), *self.by_key.get(k)?)));
@@ -760,7 +760,7 @@ async fn corridor_idents(
     // Each station once, by its first name, with the sources waiting.
     let mut later: BTreeMap<StationIdx, (&str, Vec<&'static str>)> = BTreeMap::new();
     for (name, said) in said_of {
-        let Some(&idx) = stations.by_key.get(&format!("name:{}", db::station_key(name))) else { continue };
+        let Some(&idx) = stations.by_key.get(&format!("name:{}", board::station_key(name))) else { continue };
         if !corridor.contains_key(&idx) {
             continue;
         }
@@ -1781,7 +1781,7 @@ async fn fetch_boards(
     // up; discovered if a source has its board. A stop MOTIS lacks is no
     // error; failing to ask is, as the station then has no position or id.
     let lookups = between.iter().map(|((at, name), _)| async move {
-        let stop = motis.find_stop(name).await.map(|(stop, _)| stop.filter(|s| db::same_place(&s.name, name)));
+        let stop = motis.find_stop(name).await.map(|(stop, _)| stop.filter(|s| board::same_place(&s.name, name)));
         let at_stop = stop.as_ref().ok().and_then(Option::as_ref);
         (route_station(boarders, *at, name, at_stop).await, stop)
     });
@@ -2857,7 +2857,7 @@ fn same_times(base: &Trip, other: &Trip) -> bool {
 /// Whether a route names the station `name`, as feeds name one station
 /// (`station_key`): DB's "Kolding st" is Rejseplanen's "Kolding St.".
 fn named_on(route: &HashSet<String>, name: &str) -> bool {
-    route.contains(name) || route.iter().any(|r| db::station_key(r) == db::station_key(name))
+    route.contains(name) || route.iter().any(|r| board::station_key(r) == board::station_key(name))
 }
 
 /// Whether two planners' copies are named as one service: by the line, or

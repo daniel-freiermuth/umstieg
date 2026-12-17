@@ -7,8 +7,8 @@ use jiff::{SignedDuration, Timestamp};
 use serde::Deserialize;
 use tokio::sync::Semaphore;
 
+use crate::board::fold;
 use crate::cache::DiskCache;
-use crate::db::fold;
 use crate::sketch::{self, Sketch};
 use crate::timetable::{Access, ProductClass};
 use crate::zone;
@@ -540,8 +540,8 @@ impl Motis {
         // Central"); one name in two places is two.
         for m in matches {
             let area = m.areas.into_iter().find(|a| a.default).map(|a| a.name);
-            let key = crate::db::station_key(&m.name);
-            if found.iter().all(|s| crate::db::station_key(&s.name) != key || s.area != area) {
+            let key = crate::board::station_key(&m.name);
+            if found.iter().all(|s| crate::board::station_key(&s.name) != key || s.area != area) {
                 found.push(Suggestion { name: m.name, id: m.id, area });
             }
         }

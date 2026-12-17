@@ -11,7 +11,7 @@ use super::{
     add_departures, board_trip, finish, footpaths, from_motis, hours, join_legs, merge, meters, one_board_per_stop,
     places, propagate_delays, run_trip, whole_seconds,
 };
-use crate::db::{Coverage, Event, Visit};
+use crate::board::{Coverage, Event, Visit};
 use crate::motis::{Itinerary, Leg, Mode, Place, Stop};
 use crate::testkit::{Builder, at, time, tv_run, tv_stations};
 use crate::timetable::StationIdx;

@@ -9,7 +9,7 @@ use anyhow::{Context, Result};
 use jiff::{SignedDuration, Timestamp};
 use serde::Deserialize;
 
-use crate::db::{Event, Visit, trip_key};
+use crate::board::{Event, Visit, trip_key};
 use crate::timetable::{ProductClass, is_long_distance};
 use crate::zone;
 

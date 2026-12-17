@@ -522,7 +522,7 @@ async fn a_board_within_the_horizon_comes_with_its_runs_one_past_it_is_not_publi
         stops: Vec::new(),
         motis_id: None,
     };
-    let seen = |_: Timestamp, _: &[crate::db::Visit]| {};
+    let seen = |_: Timestamp, _: &[crate::board::Visit]| {};
     let today = [at("06:00")];
     let ask = Ask { station: &station, id: "G", hours: &today, seen: &seen, discovered: false };
     let board = boarding.board(&ask).await.unwrap();

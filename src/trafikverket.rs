@@ -16,9 +16,9 @@ use jiff::{SignedDuration, Timestamp};
 use serde::Deserialize;
 use tokio::sync::{OnceCell, Semaphore};
 
+use crate::board::Coverage;
 use crate::cache::DiskCache;
 use crate::checked;
-use crate::db::Coverage;
 use crate::sketch::{self, Sketch};
 use crate::sync::lock;
 use crate::timetable::{
@@ -788,7 +788,7 @@ fn station<'a>(list: &'a [Station], position: Option<(f64, f64)>, name: &str) ->
             .min_by(|a, b| a.1.total_cmp(&b.1))
             .map(|(s, _)| s)
     });
-    near.or_else(|| swedish.clone().find(|s| crate::db::station_key(&s.name) == crate::db::station_key(name)))
+    near.or_else(|| swedish.clone().find(|s| crate::board::station_key(&s.name) == crate::board::station_key(name)))
 }
 
 /// What long-distance and regional runs show of a station.
