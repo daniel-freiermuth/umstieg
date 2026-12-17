@@ -271,18 +271,17 @@ fn plot(usable: &Usable) -> Plot<'_> {
         title: String::new(),
         subtitle: String::new(),
         about: Vec::new(),
-        metric: Metric::RemainingTime,
         zone: berlin(),
         back: None,
     }
 }
 
 /// The page's data, drawing every connection of `tt`.
-fn render_data(tt: &Timetable, metric: Metric) -> anyhow::Result<Value> {
+fn render_data(tt: &Timetable) -> anyhow::Result<Value> {
     let net = Network::new(tt)?;
     let usable = drawn(&net);
     // Shown in Berlin, whatever the stations' zones (here none).
-    let plot = Plot { title: "A → C".to_owned(), back: Some("/?from=A&to=C".to_owned()), metric, ..plot(&usable) };
+    let plot = Plot { title: "A → C".to_owned(), back: Some("/?from=A&to=C".to_owned()), ..plot(&usable) };
     Ok(embedded_json(&render(&net, &plot)?, "data"))
 }
 
@@ -318,7 +317,7 @@ fn indexes(v: &Value) -> Vec<usize> {
 #[test]
 fn rendered_data_is_consistent() {
     let tt = located();
-    let data = render_data(&tt, Metric::Axis).unwrap();
+    let data = render_data(&tt).unwrap();
     assert_eq!(data["back"], "/?from=A&to=C");
     assert_eq!(data["title"], "A → C");
     assert_eq!(data["tz"], "Europe/Berlin", "the zone of the plot's time axis");
@@ -339,7 +338,6 @@ fn rendered_data_is_consistent() {
     assert_eq!(units, ["min", "min", "km", "km", "%"]);
     let axis = &data["metrics"][3]["description"];
     assert_eq!(axis, "distance left along the start–goal axis", "the page's legend explains the metric");
-    assert_eq!(data["metrics"][idx(&data["metric"])]["id"], "axis");
     for m in data["metrics"].as_array().unwrap() {
         assert_eq!(m["heights"].as_array().unwrap().len(), tt.stations.len());
         assert_eq!(m["heights"][tt.destination.0], 0.0, "{}", m["id"]);
@@ -372,15 +370,29 @@ fn rendered_data_is_consistent() {
 
 // Origin: feature — only the requested metric must be computable, aac781a (exhaustive tests, no PR); data invented
 #[test]
-fn only_the_requested_metric_must_be_computable() {
+fn metrics_that_cannot_be_computed_are_left_out() {
     let mut tt = located();
     tt.stations[tt.origin.0].position = None;
-    let err = render_data(&tt, Metric::Ratio).unwrap_err().to_string();
-    assert!(err.contains("Ratio"), "{err}");
-    let data = render_data(&tt, Metric::FastestReal).unwrap();
+    let data = render_data(&tt).unwrap();
     let ids: Vec<&str> = data["metrics"].as_array().unwrap().iter().map(|m| m["id"].as_str().unwrap()).collect();
     assert_eq!(ids, ["remaining-time", "fastest-real"]);
-    assert_eq!(data["metric"], 1);
+}
+
+/// The remaining time is the plot's own metric, the one the page shows first:
+/// if it can't be computed, there is no plot.
+// Origin: review — the plot's own metric must be computable, after the requested metric was dropped; data invented
+#[test]
+fn no_plot_without_the_remaining_time() {
+    let mut tt = located();
+    // A walk to a station that doesn't exist: the remaining time fails on it.
+    tt.footpaths.push(crate::timetable::Footpath {
+        from: tt.origin,
+        to: StationIdx(tt.stations.len()),
+        duration: SignedDuration::from_mins(5),
+    });
+    // Past the check `Network::new` makes, as a timetable gone wrong would be.
+    let net = Network { tt: &tt };
+    assert!(render(&net, &plot(&Usable::default())).is_err());
 }
 
 // Origin: feature — time heights rounded to hundredths, aac781a (exhaustive tests, no PR); data invented
@@ -393,7 +405,7 @@ fn time_heights_are_rounded_to_hundredths() {
     let arrival = tt.trips[0].calls[1].arrival.as_mut().unwrap();
     arrival.actual += SignedDuration::from_secs(20);
     arrival.planned += SignedDuration::from_secs(20);
-    let data = render_data(&tt, Metric::FastestReal).unwrap();
+    let data = render_data(&tt).unwrap();
     assert_eq!(data["metrics"][1]["heights"][tt.origin.0], 10.33);
     // Remaining ride time counts whole minutes, as the plot draws them.
     assert_eq!(data["metrics"][0]["heights"][tt.origin.0], 10.0);
@@ -410,7 +422,7 @@ proptest::proptest! {
     #[test]
     fn remaining_time_never_rises_or_falls_faster_than_the_clock(spec in testkit::spec(true, true)) {
         let tt = testkit::timetable(&spec);
-        let data = render_data(&tt, Metric::RemainingTime).unwrap();
+        let data = render_data(&tt).unwrap();
         let heights = &data["metrics"][0]["heights"];
         for piece in data["pieces"].as_array().unwrap().iter().filter(|p| p["kind"] != "wait") {
             for pair in piece["pts"].as_array().unwrap().windows(2) {

@@ -13,8 +13,7 @@ export interface Data {
   about: string[];
   back: string | null;
   tz: string; // the user's zone every time is shown in: "Europe/Berlin"
-  metrics: Metric[];
-  metric: number; // index into metrics shown first
+  metrics: Metric[]; // the plot's own, shown first, first
   stations: number[]; // station ids with a row
   names: string[]; // station names by id
   trips: string[]; // "ICE 378 → Berlin Hbf" by trip id
@@ -89,7 +88,6 @@ export const decodeData: Decoder<Data> = (v, path) => {
     back: field(o, "back", nullable(string), path),
     tz: field(o, "tz", string, path),
     metrics: field(o, "metrics", array(decodeMetric), path),
-    metric: field(o, "metric", number, path),
     stations: field(o, "stations", array(number), path),
     names: field(o, "names", array(string), path),
     trips: field(o, "trips", array(string), path),

@@ -783,7 +783,6 @@ impl Report {
             usable: &network,
             subtitle: format!("{asked} · {summary}"),
             about,
-            metric: plot::Metric::RemainingTime,
             zone: zone.clone(),
             back,
         };
