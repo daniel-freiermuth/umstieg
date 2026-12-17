@@ -3,6 +3,7 @@ mod checked;
 mod complete;
 mod db;
 mod dead_ends;
+mod departures;
 mod efa;
 mod fallback;
 mod http;

@@ -442,8 +442,8 @@ only (Kolding st: RJ and ECE, not DSB's ICs), so there it rules out none.
 times, and a train's whole run in one request; four requests at a time, no
 quota. Its station list is cached in `~/.cache/umstieg/trafikverket/` for a
 week; with a key, it is also what tells whether a search passes through
-Sweden. It announces trains about two weeks ahead; past that, Transitous's
-departures stand in, and the ⓘ says so.
+Sweden. It announces trains about two weeks ahead; at a station whose board
+reaches past that, Transitous's departures stand in, and the ⓘ says so.
 
 **SJ**'s connection search, the one sj.se uses, is asked when a search
 passes through Sweden: from the origin, or where the rough routes enter

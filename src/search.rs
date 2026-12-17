@@ -19,7 +19,7 @@ use crate::sketch::{self, Sketch};
 use crate::text::{clock, clock_from, duration, moment};
 use crate::trafikverket::{self, Trafikverket};
 use crate::usable::{Pieces, Usable};
-use crate::{checked, complete, db, dead_ends, efa, fallback, plot, rough, timetable, zone};
+use crate::{checked, complete, db, dead_ends, departures, efa, fallback, plot, rough, timetable, zone};
 
 /// Upper limit of the options in minutes (`--missed-by`):
 /// a week, far beyond any search the timetable covers.
@@ -319,15 +319,14 @@ pub async fn run(
     let mut rough = ticking(rough::collect(&motis, efa, &query, first_slice), events, asked).await?;
     let with_sj = with_sj(&feeds, &query, &mut rough, events, asked).await;
     events(Event::Stage("Building the timetable from station boards (DB, Trafikverket, Rejseplanen)"));
-    let boards = timetable::build(
-        &motis,
-        timetable::Boarders::default().then(rejseplanen).then(db),
-        tv,
-        &rough.itineraries,
-        &query.origin,
-        &query.destination,
-        args.all_stops,
-    );
+    // Trafikverket's boards in Sweden, Transitous's departures where it
+    // hasn't published its trains yet.
+    let tv_boards = tv.map(|tv| trafikverket::Boarding::new(tv, sketch.clone()));
+    let stand_in = tv.map(|tv| departures::Departures::new(&motis, tv));
+    let boarders =
+        timetable::Boarders::default().then(rejseplanen).then(tv_boards.as_ref()).then(stand_in.as_ref()).then(db);
+    let boards =
+        timetable::build(&motis, boarders, &rough.itineraries, &query.origin, &query.destination, args.all_stops);
     let mut built = ticking(boards, events, asked).await;
     if args.planned {
         built.timetable.ignore_delays();
@@ -745,9 +744,11 @@ impl Report {
         if !built.discovered.is_empty() {
             about.push(format!("stations found along trains' routes: {}", built.discovered.join(", ")));
         }
-        if built.sweden_from_transitous {
-            about
-                .push("Trafikverket announces trains about two weeks ahead: in Sweden, Transitous's departures".into());
+        if built.stood_in.contains(&(trafikverket::SOURCE, departures::SOURCE)) {
+            about.push(
+                "Trafikverket announces trains about two weeks ahead: past that, Swedish stations' trains are Transitous's departures"
+                    .into(),
+            );
         }
         let Some((pivot, time_box)) = found else {
             let later = later(planner_first, zone);
@@ -759,7 +760,7 @@ impl Report {
         if with_db {
             about.push("Deutsche Bahn OpenBoards and Timetables APIs.".into());
         }
-        if built.trafikverket {
+        if built.boarded_by.contains(trafikverket::SOURCE) {
             about.push("Trafikverket open data (CC0).".into());
         }
         if with_sj {
