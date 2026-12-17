@@ -135,6 +135,11 @@ describe("load", () => {
       restricted: true,
     });
   });
+
+  // Origin: recorded — Mannheim Hbf → Frankfurt (Main) Hauptbahnhof, Transitous, 25 Oct 2026 (testdata/web/plot.json), whose waits 1, 3 and 9 still carry the `"warn": true` of a server before 4d9e0c0
+  test("no network piece is a tight change, whatever an older recording says", () => {
+    expect(load(fresh()).pieces.filter((p) => p.warn)).toEqual([]);
+  });
 });
 
 describe("applyHeights", () => {
