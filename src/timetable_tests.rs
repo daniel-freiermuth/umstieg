@@ -1623,7 +1623,6 @@ async fn a_leg_left_at_the_second_of_two_stops_of_one_station_may_be_left_there(
         .await;
         let tt = built.timetable;
         let limits = Limits {
-            origin: tt.origin,
             at: At::Departure("2026-12-14T21:53:00Z".parse().unwrap()),
             extra: SignedDuration::from_hours(1),
             missed_by: SignedDuration::ZERO,
@@ -1703,7 +1702,6 @@ async fn a_bus_left_at_the_second_of_two_stops_of_one_station_is_left_at_its_min
             .await;
             let tt = built.timetable;
             let limits = Limits {
-                origin: tt.origin,
                 at: At::Departure("2026-12-14T21:53:00Z".parse().unwrap()),
                 extra: SignedDuration::from_hours(1),
                 missed_by: SignedDuration::ZERO,
@@ -1842,7 +1840,6 @@ async fn a_ride_to_a_loops_second_visit_survives_the_whole_run_from_another_answ
             .collect();
         assert_eq!(viol, ["Viöl Burmeister", "Viöl ZOB", "Viöl Burmeister", "Viöl Abzw. Hochviöl"], "{what}");
         let limits = Limits {
-            origin: tt.origin,
             at: At::Departure("2026-12-21T12:00:00Z".parse().unwrap()),
             extra: SignedDuration::from_hours(1),
             missed_by: SignedDuration::ZERO,

@@ -255,12 +255,8 @@ pub fn drawn(tt: &Timetable, usable: &crate::usable::Usable) -> Vec<String> {
 /// "RE 1 A-C" per run.
 pub fn ridden(tt: &Timetable, after: &str) -> Vec<String> {
     use crate::reach::{At, Limits, Network, connections};
-    let limits = Limits {
-        origin: tt.origin,
-        at: At::Departure(at(after)),
-        extra: SignedDuration::from_hours(12),
-        missed_by: SignedDuration::ZERO,
-    };
+    let limits =
+        Limits { at: At::Departure(at(after)), extra: SignedDuration::from_hours(12), missed_by: SignedDuration::ZERO };
     let Some(found) = connections(&Network::new(tt).unwrap(), &limits).unwrap() else { return Vec::new() };
     drawn(tt, &found.pieces.usable())
         .into_iter()

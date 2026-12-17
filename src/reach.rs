@@ -51,8 +51,6 @@ pub enum At {
 }
 
 pub struct Limits {
-    /// Where connections start; they never come back to it.
-    pub origin: StationIdx,
     pub at: At,
     /// The tolerance: how much later than the earliest arrival connections
     /// may arrive (leaving after a time), or how much earlier than the latest
@@ -297,10 +295,10 @@ pub struct Found {
 /// fastest, so a late fast connection never shrinks the box it is in. They
 /// keep to the boarding and alighting restrictions, the drawing doesn't.
 pub fn connections(net: &Network<'_>, limits: &Limits) -> Result<Option<Found>> {
-    let graph = Graph::new(net, Some(limits.origin))?;
+    let graph = Graph::new(net, Some(net.tt.origin))?;
     let firsts = match limits.at {
-        At::Departure(after) => graph.firsts(limits.origin, after, Timestamp::MAX)?,
-        At::Arrival(by) => graph.firsts(limits.origin, Timestamp::MIN, by)?,
+        At::Departure(after) => graph.firsts(net.tt.origin, after, Timestamp::MAX)?,
+        At::Arrival(by) => graph.firsts(net.tt.origin, Timestamp::MIN, by)?,
     };
     let pivot_with = |missed_by| {
         let tails = graph.backward(missed_by, Latest::Any, None, true)?;
@@ -321,11 +319,11 @@ pub fn connections(net: &Network<'_>, limits: &Limits) -> Result<Option<Found>> 
         At::Arrival(by) => TimeBox { start: checked::earlier_or_min(pivot, limits.extra), end: by },
     };
     let starts = graph
-        .firsts(limits.origin, time_box.start, time_box.end)?
+        .firsts(net.tt.origin, time_box.start, time_box.end)?
         .into_iter()
         .map(|(boarding, leaves)| {
             let now = graph.boarding(boarding)?.departure;
-            Ok(Start { boarding, from: limits.origin, leaves, head: Head { deadline: time_box.end, now } })
+            Ok(Start { boarding, from: net.tt.origin, leaves, head: Head { deadline: time_box.end, now } })
         })
         .collect::<Result<Vec<_>>>()?;
 
