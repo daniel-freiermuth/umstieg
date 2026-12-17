@@ -175,7 +175,7 @@ pub fn tv_board(
 
 /// A Trafikverket run's train: its stops at stations `position` knows.
 pub fn tv_run(run: &trafikverket::Run, position: impl Fn(&str) -> Option<(f64, f64)>) -> Item {
-    let time = |m: Option<trafikverket::Moment>| m.map(|m| m.live.unwrap_or(m.planned).as_second());
+    let time = |m: Option<crate::timetable::Moment>| m.map(|m| m.live.unwrap_or(m.planned).as_second());
     let stops = run
         .stops
         .iter()

@@ -52,8 +52,6 @@ const MAX_DETOUR: f64 = 1.5;
 /// At a discovered station, onward trains are looked for this long after the
 /// last train of a run found there.
 const TV_ONWARD: SignedDuration = SignedDuration::from_hours(2);
-/// Countries whose stops Trafikverket's runs keep; German stops are DB's.
-const TV_COUNTRIES: [&str; 3] = ["SE", "DK", "NO"];
 /// Categories of long-distance trains, for feeds that give no product class or
 /// a generic one: EFA files ICE 273 under "Zug", DB gives `FlixTrain` none.
 const LONG_DISTANCE: [&str; 11] = ["ICE", "IC", "EC", "ECE", "EN", "NJ", "RJ", "RJX", "TGV", "FLX", "ICD"];
@@ -724,7 +722,7 @@ pub async fn build(
             let ends = (origin_idx, destination_idx);
             let found = swedish(tv, motis, &mut stations, &rough.corridor, ends, &mut discovered, &mut warnings).await;
             for (idx, coverage) in found.coverage {
-                boards.entry(idx).or_insert((Vec::new(), coverage));
+                boards.entry(idx).or_insert_with(|| Board { coverage, ..Board::default() });
             }
             add_departures(&mut rough, &found.departures, &identified, &mut stations);
             sweden_from_transitous = found.from_transitous;
@@ -1301,8 +1299,8 @@ pub fn add_stops(tt: &mut Timetable, trip: TripIdx, leg: &Leg) -> Option<Vec<Cal
     Some(remap)
 }
 
-/// Fetched DB boards per station index.
-type Boards = HashMap<StationIdx, (Vec<Visit>, Coverage)>;
+/// Fetched boards per station index.
+type Boards = HashMap<StationIdx, Board>;
 
 /// Hour starts covering `[lo - margin, hi + margin]`, capped.
 fn hours(lo: Timestamp, hi: Timestamp) -> Vec<Timestamp> {
@@ -1372,6 +1370,57 @@ pub enum Identified {
     Later,
 }
 
+/// A station's board as its source gives it.
+#[derive(Debug, Default)]
+pub struct Board {
+    /// Its trains (DB's, Rejseplanen's), each joined with its visits on the
+    /// other boards by `Visit::trip`.
+    pub visits: Vec<Visit>,
+    /// Which product classes it covers per hour: all of a covered hour's
+    /// trains of a class are on it.
+    pub coverage: Coverage,
+}
+
+/// A station's board asked of its source (`BoardSource::board`).
+pub struct Ask<'a> {
+    /// The source's id for it (`BoardSource::board_id`).
+    pub id: &'a str,
+    pub hours: &'a [Timestamp],
+    /// Gets each hour's trains as its board comes.
+    pub seen: &'a (dyn Fn(Timestamp, &[Visit]) + Sync),
+}
+
+/// A train's whole run as a board source announces it (Trafikverket):
+/// its stops in time order, at the source's stations.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Run {
+    pub label: String,
+    /// Train numbers; a run can change number on the way.
+    pub numbers: Vec<u32>,
+    pub class: Option<ProductClass>,
+    pub headsign: Option<String>,
+    pub stops: Vec<RunStop>,
+}
+
+/// A stop of a [`Run`]: the events the source announces there.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RunStop {
+    /// The station as the source knows it; the run's route names it by its name.
+    pub ident: Ident,
+    pub position: Option<(f64, f64)>,
+    pub arrival: Option<Moment>,
+    pub departure: Option<Moment>,
+}
+
+/// An arrival or departure of a [`Run`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Moment {
+    pub planned: Timestamp,
+    /// Actual time once passed, else the forecast, if there is one.
+    pub live: Option<Timestamp>,
+    pub cancelled: bool,
+}
+
 /// A service listing stations' trains by the hour (DB, Rejseplanen): which
 /// stations it has, and their boards. Its trains join other sources' by
 /// `Visit::trip`, "number@start"; its trains' routes name stations as its
@@ -1394,15 +1443,9 @@ pub trait BoardSource: Sync {
     fn board_id<'a>(&self, station: &'a Station) -> Option<&'a str> {
         station.id(self.name())
     }
-    /// Trains at its station `id` during `hours`, and which product classes
-    /// the board covers per hour: all of a covered hour's trains of a class
-    /// are on it. `seen` gets each hour's trains as its board comes.
-    fn board<'a>(
-        &'a self,
-        id: &'a str,
-        hours: &'a [Timestamp],
-        seen: &'a (dyn Fn(Timestamp, &[Visit]) + Sync),
-    ) -> BoxFuture<'a, anyhow::Result<(Vec<Visit>, Coverage)>>;
+    /// The board `ask` is for: the trains at its station during its hours,
+    /// and which product classes the board covers per hour.
+    fn board<'a>(&'a self, ask: &'a Ask<'a>) -> BoxFuture<'a, anyhow::Result<Board>>;
     /// The warning when its board of `id` fails with `e`; one alike for every
     /// station is said once.
     fn failure(&self, id: &str, e: &anyhow::Error) -> String {
@@ -1503,12 +1546,13 @@ async fn load_boards(
         let mut said = Vec::new();
         let mut next = Some(source);
         while let Some(Source { at, id }) = next.take() {
-            let Some(source) = boarders.sources.get(at) else { break };
-            match source.board(&id, &hours, &seen).await {
+            let (Some(source), Some(station)) = (boarders.sources.get(at), stations.get(idx.0)) else { break };
+            let ask = Ask { id: &id, hours: &hours, seen: &seen };
+            match source.board(&ask).await {
                 Ok(board) => return (idx, Some((board, at)), said),
                 Err(e) => said.push(source.failure(&id, &e)),
             }
-            next = stations.get(idx.0).and_then(|s| boarders.source(s, at.saturating_add(1)));
+            next = boarders.source(station, at.saturating_add(1));
         }
         (idx, None, said)
     });
@@ -1554,9 +1598,9 @@ async fn fetch_boards(
         .collect();
     // A route's names are its source's: (source, name).
     let mut between: HashMap<(usize, String), (usize, Timestamp, Timestamp)> = HashMap::new();
-    for (idx, (visits, _)) in &boards {
+    for (idx, board) in &boards {
         let Some(&at) = by.get(idx) else { continue };
-        for visit in visits.iter().filter(|v| v.class == Some(ProductClass::LongDistance)) {
+        for visit in board.visits.iter().filter(|v| v.class == Some(ProductClass::LongDistance)) {
             let Some(departure) = &visit.departure else { continue };
             let Some(t_from) = departure.planned else { continue };
             let path = departure.path();
@@ -1567,7 +1611,7 @@ async fn fetch_boards(
             };
             let t_to = boards
                 .get(&next_idx)
-                .and_then(|(later, _)| later.iter().find(|w| w.trip == visit.trip))
+                .and_then(|later| later.visits.iter().find(|w| w.trip == visit.trip))
                 .and_then(|w| w.arrival.as_ref()?.planned)
                 // Only a range to fetch boards for; past representable time it is open-ended.
                 .unwrap_or_else(|| checked::later_or_max(t_from, SignedDuration::from_hours(1)));
@@ -1672,7 +1716,7 @@ fn one_board_per_stop(
     // By (stop, trip): a train at a stop.
     let mut owner: HashMap<(String, String), StationIdx> = HashMap::new();
     for i in order {
-        for v in boards.get(&i).into_iter().flat_map(|(visits, _)| visits) {
+        for v in boards.get(&i).into_iter().flat_map(|b| &b.visits) {
             let Some(stop) = v.stop.as_deref() else { continue };
             let own = boarded.get(stop) == Some(&i);
             let key = (stop.to_owned(), v.trip.clone());
@@ -1681,11 +1725,12 @@ fn one_board_per_stop(
             }
         }
     }
-    for (i, (visits, coverage)) in boards.iter_mut() {
-        let moved: Vec<Visit> = visits
+    for (i, board) in boards.iter_mut() {
+        let moved: Vec<Visit> = board
+            .visits
             .extract_if(.., |v| v.stop.as_ref().is_some_and(|s| owner.get(&(s.clone(), v.trip.clone())) != Some(i)))
             .collect();
-        coverage.drop_moved(&moved, visits);
+        board.coverage.drop_moved(&moved, &board.visits);
     }
 }
 
@@ -1946,7 +1991,7 @@ async fn swedish(
     }
     let line =
         stations.list.get(ends.0.0).and_then(|s| s.position).zip(stations.list.get(ends.1.0).and_then(|s| s.position));
-    let sources = Board { list: &list, by_sig: &by_sig, boarded: &boarded };
+    let sources = Sweden { list: &list, by_sig: &by_sig, boarded: &boarded };
     // Past Trafikverket's horizon, in either round of boards, Transitous's
     // departures stand in for all of Sweden.
     match from_trafikverket(tv, motis.sketch(), stations, &sources, &first, line, warnings).await {
@@ -1971,7 +2016,7 @@ async fn from_trafikverket(
     tv: &Trafikverket,
     sketch: &Sketch,
     stations: &mut Stations,
-    at: &Board<'_>,
+    at: &Sweden<'_>,
     first: &HashMap<String, (Timestamp, Timestamp)>,
     line: Option<((f64, f64), (f64, f64))>,
     warnings: &mut Vec<String>,
@@ -2012,7 +2057,7 @@ async fn from_trafikverket(
         listed.extend(more);
     }
 
-    let trips = runs.iter().map(|run| fed_trip(run, by_sig, stations)).collect();
+    let trips = runs.iter().map(|run| run_trip(&run.timetable_run(by_sig), stations)).collect();
     let mut coverage = Vec::new();
     for (sig, seen) in &listed {
         let idx = at
@@ -2057,7 +2102,7 @@ async fn published(tv: &Trafikverket, spans: &[(Timestamp, Timestamp)]) -> anyho
 
 /// Where Swedish boards are: Trafikverket's stations, by signature, and the
 /// corridor's (signature → station index), whose Transitous ids are known.
-struct Board<'a> {
+struct Sweden<'a> {
     list: &'a [trafikverket::Station],
     by_sig: &'a HashMap<&'a str, &'a trafikverket::Station>,
     boarded: &'a HashMap<String, StationIdx>,
@@ -2071,7 +2116,7 @@ struct Board<'a> {
 /// other feeds' trains all stay.
 async fn from_departures(
     motis: &Motis,
-    at: &Board<'_>,
+    at: &Sweden<'_>,
     stations: &Stations,
     first: &HashMap<String, (Timestamp, Timestamp)>,
     line: Option<((f64, f64), (f64, f64))>,
@@ -2095,7 +2140,7 @@ async fn from_departures(
 /// keeps, each up to its last stop, into `departures`. The signatures answered.
 async fn departures_at(
     motis: &Motis,
-    at: &Board<'_>,
+    at: &Sweden<'_>,
     stations: &Stations,
     wanted: &HashMap<String, (Timestamp, Timestamp)>,
     keep: impl Fn(&Leg) -> bool,
@@ -2129,7 +2174,7 @@ async fn departures_at(
 /// stations nearby (any country; others left out, one per station).
 fn onward_run(leg: &Leg, list: &[trafikverket::Station]) -> trafikverket::Run {
     let moment = |planned: Option<Timestamp>, live: Option<Timestamp>, cancelled: bool| {
-        planned.or(live).map(|planned| trafikverket::Moment { planned, live, cancelled })
+        planned.or(live).map(|planned| Moment { planned, live, cancelled })
     };
     let mut stops: Vec<trafikverket::Stop> = Vec::new();
     for p in std::iter::once(&leg.from).chain(&leg.intermediate_stops).chain(std::iter::once(&leg.to)) {
@@ -2256,11 +2301,9 @@ fn angle_between(a: f64, b: f64) -> f64 {
     d.min(360.0 - d)
 }
 
-/// A Trafikverket run as a train, its stops interned; stops in countries
-/// other feeds' boards cover (Germany) are left out.
-fn fed_trip(run: &trafikverket::Run, by_sig: &HashMap<&str, &trafikverket::Station>, stations: &mut Stations) -> Fed {
-    let time =
-        |m: Option<trafikverket::Moment>| m.map(|m| Time { planned: m.planned, actual: m.live.unwrap_or(m.planned) });
+/// A board source's whole run as a train, its stops interned.
+fn run_trip(run: &Run, stations: &mut Stations) -> Fed {
+    let time = |m: Option<Moment>| m.map(|m| Time { planned: m.planned, actual: m.live.unwrap_or(m.planned) });
     let mut calls = Vec::new();
     let mut planned = Signature::new();
     let mut route = HashSet::new();
@@ -2270,22 +2313,19 @@ fn fed_trip(run: &trafikverket::Run, by_sig: &HashMap<&str, &trafikverket::Stati
     // A known new end with no new start yet: as for DB's trains in `merge`.
     let mut open = false;
     for stop in &run.stops {
-        let Some(station) = by_sig.get(stop.signature.as_str()) else { continue };
-        if !TV_COUNTRIES.contains(&station.country.as_str()) {
-            continue;
-        }
+        let name = stop.ident.name.as_deref().unwrap_or(&stop.ident.id);
         let idx = stations.intern(Sighting {
-            name: &station.name,
-            idents: &[station.ident()],
-            position: station.position,
+            name,
+            idents: std::slice::from_ref(&stop.ident),
+            position: stop.position,
             ..Sighting::default()
         });
-        route.insert(station.name.clone());
+        route.insert(name.to_owned());
         // A train turned short: its arrival at the new end runs, the departure
         // is cancelled (and the reverse at a new start). Only a stop cancelled
         // both ways is one the train doesn't call at.
         let cancelled = [stop.arrival, stop.departure].into_iter().flatten().all(|m| m.cancelled);
-        let running = |m: Option<trafikverket::Moment>| m.filter(|m| cancelled || !m.cancelled);
+        let running = |m: Option<Moment>| m.filter(|m| cancelled || !m.cancelled);
         // Trafikverket announces only some events: a stop where the train
         // starts again may have no arrival, and one without an arrival is the
         // origin only if nothing came before it.
@@ -2331,12 +2371,11 @@ fn fed_trip(run: &trafikverket::Run, by_sig: &HashMap<&str, &trafikverket::Stati
     if open && let Some(end) = end {
         gaps.push((Some(end), Timestamp::MAX, None));
     }
-    let headsign = run.stops.last().and_then(|s| by_sig.get(s.signature.as_str())).map(|s| s.name.clone());
     let trip = Trip {
-        label: run.label(),
-        numbers: run.number().into_iter().collect(),
-        class: Some(run.class),
-        headsign,
+        label: run.label.clone(),
+        numbers: run.numbers.clone(),
+        class: run.class,
+        headsign: run.headsign.clone(),
         calls,
         transitous: false,
     };
@@ -2373,8 +2412,8 @@ type Joined = (Vec<Trip>, Vec<HashSet<String>>, Vec<Known>, Vec<Vec<Gap>>, Vec<C
 /// DB trains from the boards, one per trip in trip id order.
 fn db_trips(stations: &[Station], boards: &Boards) -> Vec<Fed> {
     let mut runs: HashMap<&str, Vec<(StationIdx, &Visit)>> = HashMap::new();
-    for (&idx, (visits, _)) in boards {
-        for v in visits {
+    for (&idx, board) in boards {
+        for v in &board.visits {
             runs.entry(v.trip.as_str()).or_default().push((idx, v));
         }
     }
@@ -2417,7 +2456,7 @@ fn board_trip(stations: &[Station], mut calls: Vec<(StationIdx, &Visit)>) -> Fed
     let mut numbers: Vec<u32> = calls.iter().filter_map(|(_, v)| v.number).collect();
     numbers.sort_unstable();
     numbers.dedup();
-    // As in `fed_trip`: IRIS cancels a short turn's events one by one, so
+    // As in `run_trip`: IRIS cancels a short turn's events one by one, so
     // only a stop cancelled both ways isn't called at.
     let mut board_calls: Vec<Call> = calls
         .iter()
@@ -2614,7 +2653,7 @@ fn merge(
     }
     let covered = |call: &Call, class: Option<ProductClass>| {
         let (Some(class), Some(t)) = (class, call.planned()) else { return false };
-        boards.get(&call.station).is_some_and(|(_, coverage)| coverage.covers(t, class))
+        boards.get(&call.station).is_some_and(|b| b.coverage.covers(t, class))
     };
     // Feeds disagree on train numbers ("ICE 76" vs " (2558)"); the same
     // timetable at two stations identifies the same train too.

@@ -7,9 +7,9 @@ use proptest::prelude::*;
 
 use super::ProductClass::{LongDistance, Regional, SBahn};
 use super::{
-    Access, Boards, Call, Footpath, Ident, ProductClass, Sighting, Station, Stations, Time, Trip, add_departures,
-    angle_between, bearing, board_trip, change_points, fed_trip, finish, footpaths, from_motis, hours, join_legs,
-    merge, meters, one_board_per_stop, places, propagate_delays, swedish, tv_station, whole_seconds,
+    Access, Board, Boards, Call, Footpath, Ident, ProductClass, Sighting, Station, Stations, Time, Trip,
+    add_departures, angle_between, bearing, board_trip, change_points, finish, footpaths, from_motis, hours, join_legs,
+    merge, meters, one_board_per_stop, places, propagate_delays, run_trip, swedish, tv_station, whole_seconds,
 };
 use crate::db::{Coverage, Event, Visit};
 use crate::motis::{Itinerary, Leg, Mode, Place, Stop};
@@ -106,13 +106,13 @@ fn path_after(mut visits: Vec<(usize, Visit)>, station: usize, path: &[&str]) ->
 fn boards(visits: impl IntoIterator<Item = (usize, Visit)>) -> Boards {
     let mut out = Boards::new();
     for (station, v) in visits {
-        out.entry(StationIdx(station)).or_default().0.push(v);
+        out.entry(StationIdx(station)).or_default().visits.push(v);
     }
     out
 }
 
 fn cover(boards: &mut Boards, station: usize, entries: &[(Timestamp, ProductClass)]) {
-    boards.entry(StationIdx(station)).or_default().1 = Coverage::of(entries);
+    boards.entry(StationIdx(station)).or_default().coverage = Coverage::of(entries);
 }
 
 fn call(station: usize, from_board: bool, arrival: &str, departure: &str) -> Call {
@@ -3516,7 +3516,7 @@ fn rides_missing_muenchen_tutzing(muenchen: [&str; 2]) -> Vec<String> {
             );
             halves.extend(answer.visits);
         }
-        b.entry(station).or_default().0 = pair(halves);
+        b.entry(station).or_default().visits = pair(halves);
         cover(&mut b, station.0, &covered);
     }
     let trips = merge(&stations.list, &b, rough.trips, Vec::new(), false);
@@ -3581,14 +3581,14 @@ fn two_boarded_stations_of_one_interchange_area_list_each_train_once() {
         for &i in boarded {
             let answer = parse(answers[i].1, Board::Departures, hour_window(start).unwrap()).unwrap();
             let covered: Vec<_> = answer.visits.iter().filter_map(|v| Some((start, v.class?))).collect();
-            b.entry(StationIdx(i)).or_default().0 = pair(answer.visits);
+            b.entry(StationIdx(i)).or_default().visits = pair(answer.visits);
             cover(&mut b, i, &covered);
         }
         one_board_per_stop(&mut b, stations, |_| Some(crate::db::SOURCE));
         b
     };
     let labels = |b: &Boards, i: usize| -> Vec<String> {
-        let mut l: Vec<String> = b[&StationIdx(i)].0.iter().map(Visit::label).collect();
+        let mut l: Vec<String> = b[&StationIdx(i)].visits.iter().map(Visit::label).collect();
         l.sort();
         l
     };
@@ -3602,7 +3602,7 @@ fn two_boarded_stations_of_one_interchange_area_list_each_train_once() {
     assert_eq!(each, area, "each train once");
     assert!(ice.iter().all(|l| l.starts_with("ICE")) && ice.len() == 4, "{ice:?}");
     assert!(main.iter().all(|l| !l.starts_with("ICE")), "{main:?}");
-    let covers = |i: usize, class| both[&StationIdx(i)].1.covers(start, class);
+    let covers = |i: usize, class| both[&StationIdx(i)].coverage.covers(start, class);
     assert_eq!([covers(1, LongDistance), covers(1, Regional), covers(1, SBahn)], [true, false, false]);
     assert_eq!([covers(0, LongDistance), covers(0, Regional), covers(0, SBahn)], [false, true, true]);
 }
@@ -3629,13 +3629,13 @@ fn a_train_only_another_board_of_its_area_lists_stays_on_it() {
             let start = format!("2026-12-16T{hour}:00:00+01:00").parse().unwrap();
             visits.extend(parse(json, Board::Departures, hour_window(start).unwrap()).unwrap().visits);
         }
-        b.entry(StationIdx(i)).or_default().0 = pair(visits);
+        b.entry(StationIdx(i)).or_default().visits = pair(visits);
     }
     one_board_per_stop(&mut b, &stations, |_| Some(crate::db::SOURCE));
     let nine: Timestamp = "2026-12-16T09:00:00+01:00".parse().unwrap();
     let at_nine = |i: usize| -> Vec<String> {
         b[&StationIdx(i)]
-            .0
+            .visits
             .iter()
             .filter(|v| v.departure.as_ref().and_then(|e| e.planned) >= Some(nine))
             .map(Visit::label)
@@ -3651,7 +3651,7 @@ fn a_train_only_another_board_of_its_area_lists_stays_on_it() {
     // 08:00–09:00 as with the same hours: the REs and S-Bahn on Köln Messe/Deutz's.
     assert!(
         b[&StationIdx(1)]
-            .0
+            .visits
             .iter()
             .filter(|v| v.departure.as_ref().and_then(|e| e.planned) < Some(nine))
             .all(|v| v.label().starts_with("ICE"))
@@ -3672,13 +3672,13 @@ fn a_board_handing_trains_of_a_class_over_still_covers_the_class_for_its_own() {
     for (i, (_, json)) in answers.iter().enumerate() {
         let answer = parse(json, Board::Departures, hour_window(start).unwrap()).unwrap();
         let covered: Vec<_> = answer.visits.iter().filter_map(|v| Some((start, v.class?))).collect();
-        b.entry(StationIdx(i)).or_default().0 = pair(answer.visits);
+        b.entry(StationIdx(i)).or_default().visits = pair(answer.visits);
         cover(&mut b, i, &covered);
     }
     one_board_per_stop(&mut b, &stations, |_| Some(crate::db::SOURCE));
     // The main hall hands Gl.27-36's RBs over and keeps its REs; Gl.27-36
     // hands the main hall's ICEs over and keeps its own ICE.
-    let covers = |i: usize, class| b[&StationIdx(i)].1.covers(start, class);
+    let covers = |i: usize, class| b[&StationIdx(i)].coverage.covers(start, class);
     assert_eq!([covers(0, Regional), covers(1, Regional), covers(0, LongDistance), covers(1, LongDistance)], [true; 4]);
 }
 
@@ -3904,7 +3904,7 @@ async fn a_danish_station_whose_rejseplanen_board_fails_gets_dbs() {
         let boarders = super::Boarders::default().then(rejseplanen).then(Some(&db));
         let boards =
             super::fetch_boards(&motis, &boarders, &mut stations, &corridor, &mut discovered, &mut warnings).await;
-        let mut labels: Vec<String> = boards[&kolding].0.iter().map(Visit::label).collect();
+        let mut labels: Vec<String> = boards[&kolding].visits.iter().map(Visit::label).collect();
         labels.sort_unstable();
         assert_eq!(labels, ["IC 5755", "RJ 383"], "{warnings:?}");
     }
@@ -4229,7 +4229,7 @@ async fn a_station_named_on_both_sources_routes_takes_its_board_once_all_its_nam
     let boards = super::fetch_boards(&motis, &boarders, &mut stations, &corridor, &mut discovered, &mut warnings).await;
     let tinglev = stations.list.iter().position(|s| s.id(crate::db::SOURCE) == Some("8600139")).unwrap();
     assert_eq!(stations.list[tinglev].id(crate::rejseplanen::SOURCE), Some("8600097"), "{warnings:?}");
-    let (visits, _) = &boards[&StationIdx(tinglev)];
+    let visits = &boards[&StationIdx(tinglev)].visits;
     assert!(!visits.is_empty(), "Rejseplanen's board, not DB's (empty)");
     // Rejseplanen lacking DB's bare name says nothing then (hunter on #180).
     assert!(!warnings.iter().any(|w| w.contains("Tinglev")), "{warnings:?}");
@@ -4489,8 +4489,8 @@ async fn rejseplanens_boards_keep_the_stops_they_name_and_names_db_lacks_warn_no
     let (mut discovered, mut warnings) = (Vec::new(), Vec::new());
     let boarders = super::Boarders::default().then(Some(&rp)).then(Some(&db));
     let boards = super::fetch_boards(&motis, &boarders, &mut stations, &corridor, &mut discovered, &mut warnings).await;
-    assert!(boards[&kolding].0.iter().any(|v| v.label() == "IC 863"), "{warnings:?}");
-    assert!(boards[&bramming].0.iter().any(|v| v.label() == "IC 863"), "{warnings:?}");
+    assert!(boards[&kolding].visits.iter().any(|v| v.label() == "IC 863"), "{warnings:?}");
+    assert!(boards[&bramming].visits.iter().any(|v| v.label() == "IC 863"), "{warnings:?}");
     assert!(discovered.contains(&"Vejen St.".to_owned()), "{discovered:?}");
     assert_eq!(warnings, Vec::<String>::new());
     assert!(asked_db.lock().unwrap().contains(&"/timetables/v1/station/Vejen".to_owned()));
@@ -4920,7 +4920,7 @@ fn a_copy_keeps_its_stops_past_where_trafikverket_announces_the_train() {
     let stations = tv_stations(&[("Mc", (55.609, 13.000)), ("Tri", (55.594, 13.001)), ("Hie", (55.563, 12.975))]);
     let by_sig = stations.iter().map(|s| (s.signature.as_str(), s)).collect();
     let moment = |hhmm: &str| {
-        (!hhmm.is_empty()).then(|| crate::trafikverket::Moment { planned: at(hhmm), live: None, cancelled: false })
+        (!hhmm.is_empty()).then(|| crate::timetable::Moment { planned: at(hhmm), live: None, cancelled: false })
     };
     let stop = |sig: &str, arrival: &str, departure: &str| crate::trafikverket::Stop {
         signature: sig.to_owned(),
@@ -4941,7 +4941,7 @@ fn a_copy_keeps_its_stops_past_where_trafikverket_announces_the_train() {
             stops: announced.iter().map(|&(sig, a, d)| stop(sig, a, d)).collect(),
         };
         let mut interned = Stations::default();
-        let fed = fed_trip(&run, &by_sig, &mut interned);
+        let fed = run_trip(&run.timetable_run(&by_sig), &mut interned);
         let airport = interned.intern(Sighting { name: "Københavns Lufthavn St.", ..Sighting::default() });
         let copenhagen = interned.intern(Sighting {
             name: "København H",
@@ -4976,7 +4976,7 @@ fn trafikverket_runs_keep_their_announced_events_and_take_a_copys_other_rules() 
     let stations = tv_stations(&[sigs[0], sigs[1], sigs[2], sigs[3], ("Mc", (55.61, 13.0))]);
     let by_sig = stations.iter().map(|s| (s.signature.as_str(), s)).collect();
     let moment = |hhmm: &str| {
-        (!hhmm.is_empty()).then(|| crate::trafikverket::Moment { planned: at(hhmm), live: None, cancelled: false })
+        (!hhmm.is_empty()).then(|| crate::timetable::Moment { planned: at(hhmm), live: None, cancelled: false })
     };
     let stop = |sig: &str, arrival: &str, departure: &str| crate::trafikverket::Stop {
         signature: sig.to_owned(),
@@ -4996,7 +4996,7 @@ fn trafikverket_runs_keep_their_announced_events_and_take_a_copys_other_rules() 
         ],
     };
     let mut interned = Stations::default();
-    let fed = fed_trip(&run, &by_sig, &mut interned);
+    let fed = run_trip(&run.timetable_run(&by_sig), &mut interned);
     // What Trafikverket says itself: an event left unannounced may not be used.
     // Announced departing with nothing before: Stockholm C, where 3943 starts; Södertälje syd only departs too.
     let starts: Vec<bool> = fed.0.calls.iter().map(|c| c.starts).collect();
@@ -5578,7 +5578,8 @@ async fn junction_boards_cover_nothing_when_their_runs_fail() {
     let (emmaboda, karlskrona) = (index_of(&stations, "Emmaboda"), index_of(&stations, "Karlskrona C"));
     let motis =
         motis_trip("Krösatågen 7200", Some(Regional), &[(emmaboda.0, "", "09:40"), (karlskrona.0, "10:15", "")]);
-    let boards: Boards = found.coverage.into_iter().map(|(idx, coverage)| (idx, (Vec::new(), coverage))).collect();
+    let boards: Boards =
+        found.coverage.into_iter().map(|(idx, coverage)| (idx, Board { coverage, ..Board::default() })).collect();
     let trips = merge(&stations.list, &boards, raw(vec![("m", motis)]), found.trips, false);
     let kt = trips.iter().find(|t| t.label == "Krösatågen 7200").expect("the Transitous train");
     assert_eq!(calls_of(kt).len(), 2);
@@ -5611,7 +5612,8 @@ async fn junction_boards_cover_no_hour_of_their_unfetched_commuter_runs() {
     // Emmaboda's commuter train (Pendeltåg 8000) is on its board but its run
     // is not fetched: Transitous's copy, whatever its class, keeps its stops.
     let (emmaboda, nybro) = (index_of(&stations, "Emmaboda"), index_of(&stations, "Nybro"));
-    let boards: Boards = found.coverage.into_iter().map(|(idx, coverage)| (idx, (Vec::new(), coverage))).collect();
+    let boards: Boards =
+        found.coverage.into_iter().map(|(idx, coverage)| (idx, Board { coverage, ..Board::default() })).collect();
     for class in [SBahn, Regional] {
         let motis = motis_trip("Pendeltåg 8000", Some(class), &[(emmaboda.0, "", "09:45"), (nybro.0, "10:00", "")]);
         let trips = merge(&stations.list, &boards, raw(vec![("m", motis)]), found.trips.clone(), false);
@@ -5661,7 +5663,8 @@ async fn boards_are_asked_about_whole_hours() {
 
     // Transitous's copy of 1062 keeps its stop at Karlshamn.
     let copenhagen = index_of(&stations, "Köpenhamn H");
-    let boards: Boards = found.coverage.into_iter().map(|(idx, coverage)| (idx, (Vec::new(), coverage))).collect();
+    let boards: Boards =
+        found.coverage.into_iter().map(|(idx, coverage)| (idx, Board { coverage, ..Board::default() })).collect();
     let motis =
         motis_trip("Öresundståg 1062", Some(Regional), &[(destination.0, "", "11:45"), (copenhagen.0, "13:30", "")]);
     let trips = merge(&stations.list, &boards, raw(vec![("m", motis)]), found.trips, false);
@@ -5711,7 +5714,8 @@ async fn boards_cover_utc_hours_on_the_night_clocks_go_back() {
 
     // Transitous's copy of 1062 keeps its stop at Karlshamn at 01:30 UTC.
     let copenhagen = index_of(&stations, "Köpenhamn H");
-    let boards: Boards = found.coverage.into_iter().map(|(idx, coverage)| (idx, (Vec::new(), coverage))).collect();
+    let boards: Boards =
+        found.coverage.into_iter().map(|(idx, coverage)| (idx, Board { coverage, ..Board::default() })).collect();
     let motis =
         motis_trip("Öresundståg 1062", Some(Regional), &[(destination.0, "", "25:30"), (copenhagen.0, "27:30", "")]);
     let trips = merge(&stations.list, &boards, raw(vec![("m", motis)]), found.trips, false);
@@ -5819,7 +5823,7 @@ fn stations_with_different_trafikverket_signatures_stay_apart() {
 fn tv_run(ident: &str, class: ProductClass, stops: &[&str]) -> crate::trafikverket::Run {
     let moment = |minute: usize| {
         let planned = at("08:00") + SignedDuration::from_mins(i64::try_from(minute).unwrap() * 10);
-        Some(crate::trafikverket::Moment { planned, live: None, cancelled: false })
+        Some(crate::timetable::Moment { planned, live: None, cancelled: false })
     };
     crate::trafikverket::Run {
         key: crate::trafikverket::RunKey { ident: ident.to_owned(), date: String::new() },
@@ -5899,19 +5903,42 @@ fn junctions_are_stations_runs_reach_from_three_directions() {
     assert_eq!(spans["J"], (at("08:10"), at("10:20")));
 }
 
+// Origin: mutant — cargo-mutants on PR #188 (run_trip's stops interned without their signature, or without their position, survived); data invented: Stockholm C and City as in `stations_with_different_trafikverket_signatures_stay_apart` (City placed 200 m north), a feed's "Stockholm C, Arlanda Express" at Stockholm C without a signature (named so that no name joins it), and a run from Stockholm C to City. Point: a run's stop is the station at its position though named otherwise, and a stop of another signature next to it stays a station of its own.
+#[test]
+fn a_runs_stops_are_stations_by_position_and_signature() {
+    let (cst, sci) = ((59.330, 18.058), north((59.330, 18.058), 200.0));
+    let tv = |sig: &str, name: &str, position| crate::trafikverket::Station {
+        signature: sig.to_owned(),
+        name: name.to_owned(),
+        country: "SE".to_owned(),
+        position: Some(position),
+    };
+    let list = [tv("Cst", "Stockholm C", cst), tv("Sci", "Stockholm City", sci)];
+    let by_sig = list.iter().map(|s| (s.signature.as_str(), s)).collect();
+    let mut stations = Stations::default();
+    let feed =
+        stations.intern(Sighting { name: "Stockholm C, Arlanda Express", position: Some(cst), ..Sighting::default() });
+    let run = tv_run("2412", SBahn, &["Cst", "Sci"]).timetable_run(&by_sig);
+    let (trip, ..) = run_trip(&run, &mut stations);
+    let at: Vec<StationIdx> = trip.calls.iter().map(|c| c.station).collect();
+    assert_eq!(at[0], feed, "Stockholm C is the feed's station there");
+    assert_ne!(at[1], feed, "Stockholm City, 200 m off, is another");
+    assert_eq!(stations.list[at[1].0].name, "Stockholm City");
+}
+
 // Origin: bug — a Trafikverket stop cancelled only one way was a cancelled stop, 39ac4dd (PR #32, Flourish finding 6251); data invented
 #[test]
 fn a_train_turned_short_can_be_left_at_its_new_end_and_boarded_at_its_new_start() {
     let stations = tv_stations(&[("A", (57.0, 15.0)), ("B", (56.8, 15.0)), ("C", (56.6, 15.0)), ("D", (56.4, 15.0))]);
     let by_sig = stations.iter().map(|s| (s.signature.as_str(), s)).collect();
     let mut run = tv_run("1", Regional, &["A", "B", "C", "D"]);
-    let cancel = |m: &mut Option<crate::trafikverket::Moment>| m.as_mut().unwrap().cancelled = true;
+    let cancel = |m: &mut Option<crate::timetable::Moment>| m.as_mut().unwrap().cancelled = true;
     // Trafikverket's short turn: B's arrival runs, its departure is cancelled;
     // the train starts again at C, whose arrival is cancelled.
     cancel(&mut run.stops[1].departure);
     cancel(&mut run.stops[2].arrival);
     let mut interned = Stations::default();
-    let (trip, ..) = fed_trip(&run, &by_sig, &mut interned);
+    let (trip, ..) = run_trip(&run.timetable_run(&by_sig), &mut interned);
     let calls: Vec<_> = trip.calls.iter().map(|c| (c.cancelled, c.arrival_time(), c.departure_time())).collect();
     assert_eq!(
         calls[1..3],
@@ -5923,7 +5950,7 @@ fn a_train_turned_short_can_be_left_at_its_new_end_and_boarded_at_its_new_start(
     let mut both = tv_run("2", Regional, &["A", "B", "C"]);
     cancel(&mut both.stops[1].arrival);
     cancel(&mut both.stops[1].departure);
-    let (trip, ..) = fed_trip(&both, &by_sig, &mut interned);
+    let (trip, ..) = run_trip(&both.timetable_run(&by_sig), &mut interned);
     assert!(
         trip.calls[1].cancelled && trip.calls[1].departure.is_some(),
         "a stop cancelled both ways is ridden through"
@@ -5942,7 +5969,7 @@ fn tv_journeys(run: &crate::trafikverket::Run) -> [Vec<String>; 3] {
     ]);
     let by_sig = stations.iter().map(|s| (s.signature.as_str(), s)).collect();
     let mut interned = Stations::default();
-    let fed = fed_trip(run, &by_sig, &mut interned);
+    let fed = run_trip(&run.timetable_run(&by_sig), &mut interned);
     let mut b = Builder::new();
     b.stations = interned.list;
     b.trips = merge(&b.stations, &Boards::new(), HashMap::new(), vec![fed], false);
@@ -5957,7 +5984,7 @@ fn tv_journeys(run: &crate::trafikverket::Run) -> [Vec<String>; 3] {
 // Origin: bug — a Trafikverket run cancelled over a middle section stayed one trip, 389e104 (PR #48, Flourish finding 6348); data invented
 #[test]
 fn a_train_turned_short_isnt_ridden_across_the_stretch_it_doesnt_run() {
-    type Moment = Option<crate::trafikverket::Moment>;
+    type Moment = Option<crate::timetable::Moment>;
     type Shape = fn(&mut Moment, &mut Moment);
     let cancel = |m: &mut Moment| m.as_mut().unwrap().cancelled = true;
     // Turned at B, X not served, started again at C. A stop has only the
@@ -5999,18 +6026,18 @@ fn a_train_turned_short_isnt_ridden_across_the_stretch_it_doesnt_run() {
 fn a_train_only_cut_short_runs_nowhere_past_its_new_end() {
     let stations = tv_stations(&[("A", (57.0, 15.0)), ("B", (56.8, 15.0)), ("C", (56.6, 15.0))]);
     let by_sig = stations.iter().map(|s| (s.signature.as_str(), s)).collect();
-    let cancel = |m: &mut Option<crate::trafikverket::Moment>| m.as_mut().unwrap().cancelled = true;
+    let cancel = |m: &mut Option<crate::timetable::Moment>| m.as_mut().unwrap().cancelled = true;
     // Turned at B, C cancelled both ways: no new start, it ends at B.
     let mut run = tv_run("1", Regional, &["A", "B", "C"]);
     cancel(&mut run.stops[1].departure);
     cancel(&mut run.stops[2].arrival);
     cancel(&mut run.stops[2].departure);
-    let (.., gaps, _) = fed_trip(&run, &by_sig, &mut Stations::default());
+    let (.., gaps, _) = run_trip(&run.timetable_run(&by_sig), &mut Stations::default());
     assert_eq!(gaps, [(Some(at("08:10")), Timestamp::MAX, None)], "nothing after B");
     // Turned at B, C's arrival announced and running: it starts again at C.
     let mut run = tv_run("1", Regional, &["A", "B", "C"]);
     cancel(&mut run.stops[1].departure);
-    let (trip, .., gaps, _) = fed_trip(&run, &by_sig, &mut Stations::default());
+    let (trip, .., gaps, _) = run_trip(&run.timetable_run(&by_sig), &mut Stations::default());
     assert_eq!(gaps, [(Some(at("08:10")), at("08:20"), None)], "not B to C");
     // C, where it starts again, is where its run starts (review of PR #174).
     assert_eq!(trip.calls.iter().map(|c| c.starts).collect::<Vec<_>>(), [false, false, true]);

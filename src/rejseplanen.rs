@@ -19,7 +19,7 @@ use tokio::sync::{OnceCell, Semaphore};
 
 use crate::cache::DiskCache;
 use crate::db::{Coverage, Event, Visit, trip_key, utc_hour};
-use crate::timetable::{BoardSource, Ident, Identified, ProductClass, Spot};
+use crate::timetable::{Ask, Board, BoardSource, Ident, Identified, ProductClass, Spot};
 use crate::zone;
 
 /// The web app's backend (`--rejseplanen` overrides it; empty: not asked).
@@ -302,13 +302,11 @@ impl BoardSource for Rejseplanen {
         })
     }
 
-    fn board<'a>(
-        &'a self,
-        id: &'a str,
-        hours: &'a [Timestamp],
-        seen: &'a (dyn Fn(Timestamp, &[Visit]) + Sync),
-    ) -> BoxFuture<'a, Result<(Vec<Visit>, Coverage)>> {
-        Box::pin(self.visits(id, hours, seen))
+    fn board<'a>(&'a self, ask: &'a Ask<'a>) -> BoxFuture<'a, Result<Board>> {
+        Box::pin(async move {
+            let (visits, coverage) = self.visits(ask.id, ask.hours, ask.seen).await?;
+            Ok(Board { visits, coverage })
+        })
     }
 }
 

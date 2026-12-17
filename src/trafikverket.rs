@@ -3,7 +3,7 @@
 //! DB's boards are in Germany. A train's whole run comes in one request, so
 //! its stops between the stations asked about are known too.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write as _;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -16,7 +16,7 @@ use serde::Deserialize;
 use tokio::sync::{OnceCell, Semaphore};
 
 use crate::cache::DiskCache;
-use crate::timetable::{Ident, ProductClass};
+use crate::timetable::{self, Ident, Moment, ProductClass, RunStop};
 use crate::zone;
 
 /// The API (`--trafikverket-api` overrides it).
@@ -35,6 +35,8 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 const RUNS_PER_REQUEST: usize = 40;
 /// The station list hardly changes: kept a week.
 const STATIONS_TTL: Duration = Duration::from_hours(168);
+/// Countries whose stops its runs keep; German stops are DB's.
+const COUNTRIES: [&str; 3] = ["SE", "DK", "NO"];
 /// Products of long-distance trains; other trains are regional,
 /// commuter trains ("Pendeltåg") S-Bahn.
 const LONG_DISTANCE: [&str; 10] = [
@@ -89,15 +91,6 @@ pub struct Seen {
     pub class: ProductClass,
 }
 
-/// Arrival or departure.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Moment {
-    pub planned: Timestamp,
-    /// Actual time once passed, else the forecast, if there is one.
-    pub live: Option<Timestamp>,
-    pub cancelled: bool,
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Stop {
     pub signature: String,
@@ -123,6 +116,33 @@ impl Run {
 
     pub fn number(&self) -> Option<u32> {
         self.key.ident.parse().ok()
+    }
+
+    /// As a timetable's run: its stops at the stations of `by_sig` in the
+    /// countries other feeds' boards don't cover (Germany's are DB's),
+    /// headed for its last stop's station.
+    pub fn timetable_run(&self, by_sig: &HashMap<&str, &Station>) -> timetable::Run {
+        let stops = self
+            .stops
+            .iter()
+            .filter_map(|stop| {
+                let station =
+                    by_sig.get(stop.signature.as_str()).filter(|s| COUNTRIES.contains(&s.country.as_str()))?;
+                Some(RunStop {
+                    ident: station.ident(),
+                    position: station.position,
+                    arrival: stop.arrival,
+                    departure: stop.departure,
+                })
+            })
+            .collect();
+        timetable::Run {
+            label: self.label(),
+            numbers: self.number().into_iter().collect(),
+            class: Some(self.class),
+            headsign: self.stops.last().and_then(|s| by_sig.get(s.signature.as_str())).map(|s| s.name.clone()),
+            stops,
+        }
     }
 }
 
