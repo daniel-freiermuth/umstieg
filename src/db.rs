@@ -5,8 +5,8 @@
 
 use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use anyhow::{Context, Result};
@@ -163,9 +163,6 @@ impl Visit {
     }
 }
 
-/// Planned visits of one station-hour, keyed by their id (`"<run>-<YYMMDDHHmm>-<seq>"`).
-type Board = Arc<Vec<(String, Visit)>>;
-
 /// How fast one API may be asked: requests at once, and per window.
 struct Limits {
     permits: Semaphore,
@@ -206,8 +203,6 @@ pub struct Db {
     openboards_limits: Limits,
     cache_dir: Option<PathBuf>,
     stations: Mutex<HashMap<String, Option<Station>>>,
-    plans: Mutex<HashMap<(String, String), Board>>,
-    changes: Mutex<HashMap<String, Arc<HashMap<String, Visit>>>>,
     requests: AtomicUsize,
     /// Time spent waiting for the per-minute quota.
     waited: Mutex<Duration>,
@@ -234,8 +229,6 @@ impl Db {
             openboards_limits: Limits::new(OPENBOARDS_BURST, BURST_WINDOW, false),
             cache_dir,
             stations: Mutex::new(stations),
-            plans: Mutex::new(HashMap::new()),
-            changes: Mutex::new(HashMap::new()),
             requests: AtomicUsize::new(0),
             waited: Mutex::new(Duration::ZERO),
             waiting_until: Mutex::new(None),
@@ -460,13 +453,10 @@ impl Db {
         Ok(found)
     }
 
-    /// Planned board for one hour (`slot` = "YYMMDD/HH"), cached on disk:
-    /// plans for a day are fixed, changes come separately.
-    async fn plan(&self, eva: &str, slot: &str) -> Result<Board> {
-        let key = (eva.to_owned(), slot.to_owned());
-        if let Some(hit) = lock(&self.plans).get(&key) {
-            return Ok(hit.clone());
-        }
+    /// Planned board for one hour (`slot` = "YYMMDD/HH"), its visits keyed by
+    /// their id (`"<run>-<YYMMDDHHmm>-<seq>"`), cached on disk: plans for a
+    /// day are fixed, changes come separately.
+    async fn plan(&self, eva: &str, slot: &str) -> Result<Vec<(String, Visit)>> {
         let file =
             self.cache_dir.as_ref().map(|d| d.join("db-plan").join(format!("{eva}_{}.xml", slot.replace('/', "_"))));
         let cached = file.as_ref().and_then(|f| std::fs::read_to_string(f).ok());
@@ -481,25 +471,18 @@ impl Db {
             }
             xml
         };
-        let board = Arc::new(match xml {
+        Ok(match xml {
             Some(xml) => parse_visits(&xml)?,
             None => Vec::new(),
-        });
-        lock(&self.plans).insert(key, board.clone());
-        Ok(board)
+        })
     }
 
-    /// All known changes at a station, keyed by visit id. Live; never cached on disk.
-    async fn changes(&self, eva: &str) -> Result<Arc<HashMap<String, Visit>>> {
-        if let Some(hit) = lock(&self.changes).get(eva) {
-            return Ok(hit.clone());
-        }
-        let visits = Arc::new(match self.get(&format!("/fchg/{eva}")).await? {
+    /// All known changes at a station, keyed by visit id. Live; never cached.
+    async fn changes(&self, eva: &str) -> Result<HashMap<String, Visit>> {
+        Ok(match self.get(&format!("/fchg/{eva}")).await? {
             Some(xml) => parse_visits(&xml)?.into_iter().collect(),
             None => HashMap::new(),
-        });
-        lock(&self.changes).insert(eva.to_owned(), visits.clone());
-        Ok(visits)
+        })
     }
 
     /// Trains at `eva` during the given hours, with live changes applied.
@@ -556,20 +539,19 @@ impl Db {
         for hour in hours {
             let slot = slot(*hour);
             let (mut ids, mut visits) = (Vec::new(), Vec::new());
-            for (id, visit) in self.plan(eva, &slot).await?.iter() {
-                let mut visit = visit.clone();
-                if let Some(change) = changes.get(id) {
+            for (id, mut visit) in self.plan(eva, &slot).await? {
+                if let Some(change) = changes.get(&id) {
                     visit.merge(change);
                 }
-                ids.push(id.clone());
+                ids.push(id);
                 visits.push(visit);
             }
             seen(*hour, &visits);
             by_id.extend(ids.into_iter().zip(visits));
         }
         // Trains added after planning (diversions, extra trains) come with full data.
-        for (id, change) in changes.iter() {
-            if change.number.is_none() || by_id.contains_key(id) {
+        for (id, change) in changes {
+            if change.number.is_none() || by_id.contains_key(&id) {
                 continue;
             }
             let in_hours = [&change.arrival, &change.departure]
@@ -578,7 +560,7 @@ impl Db {
                 .filter_map(|e| e.planned)
                 .any(|t| hours.iter().any(|h| slot(*h) == slot(t)));
             if in_hours {
-                by_id.insert(id.clone(), change.clone());
+                by_id.insert(id, change);
             }
         }
         Ok(by_id.into_values().collect())

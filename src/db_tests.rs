@@ -1013,9 +1013,9 @@ async fn added_trains_only_within_the_asked_hours() {
     assert!(visits.is_empty());
 }
 
-// Origin: feature — plan disk cache, changes once per client, aac781a; data real (recorded Mannheim Hbf board), served as an invented Austrian EVA's (8100912) since Timetables boards only foreign stations now
+// Origin: feature — plan disk cache, aac781a (in-memory plan and change caches dropped); data real (recorded Mannheim Hbf board), served as an invented Austrian EVA's (8100912) since Timetables boards only foreign stations now
 #[tokio::test]
-async fn plans_are_cached_on_disk_changes_fetched_once_per_client() {
+async fn plans_are_cached_on_disk() {
     let fake = Arc::new(Fake::default());
     fake.on("/plan/8100912/261024/08", 200, PLAN).on("/fchg/8100912", 200, "<timetable/>");
     let db = client(&fake).await;
@@ -1023,8 +1023,6 @@ async fn plans_are_cached_on_disk_changes_fetched_once_per_client() {
     let (second, _) = db.visits("8100912", &[at("06:00")], &|_, _| {}).await.unwrap();
     assert_eq!((first.len(), second.len()), (6, 6));
     assert_eq!(fake.count("/plan/8100912/261024/08"), 1);
-    assert_eq!(fake.count("/plan/8100912/261024/09"), 1, "an empty hour is asked once too");
-    assert_eq!(fake.count("/fchg/"), 1);
 
     // Another client (another run): planned boards come from disk, changes are live.
     let other = Arc::new(Fake::default());
@@ -1053,8 +1051,6 @@ async fn an_unwritable_cache_still_answers() {
     assert_eq!(station.eva, "8100913");
     let (visits, _) = db.visits("8100913", &[at("06:00")], &|_, _| {}).await.unwrap();
     assert_eq!(visits.len(), 6);
-    db.visits("8100913", &[at("06:00")], &|_, _| {}).await.unwrap();
-    assert_eq!(fake.count("/plan/8100913/261024/08"), 1, "the board is still kept in memory");
 }
 
 // Origin: feature — concurrent cache writes, aac781a; data invented
