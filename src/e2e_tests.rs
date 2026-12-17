@@ -905,12 +905,7 @@ async fn a_search_draws_its_ends_answers_timetable_and_the_trains_it_asks_about_
     assert!(in_order(&kinds), "{kinds:?}");
 
     let place = |s: &Station| Place { name: s.name.to_owned(), at: s.position };
-    let ends = Item::Ends {
-        from: place(&AMSEL),
-        to: place(&ZIELHAFEN),
-        depart_from: berlin("08:00").as_second(),
-        depart_until: berlin("08:00").as_second(),
-    };
+    let ends = Item::Ends { from: place(&AMSEL), to: place(&ZIELHAFEN), at: berlin("08:00").as_second() };
     assert_eq!(drawn[0], ends);
     let timetable = kinds.iter().position(|&k| k == "timetable").unwrap();
     let (answers, after) = (&drawn[1..timetable], &drawn[timetable + 1..]);

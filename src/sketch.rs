@@ -45,8 +45,8 @@ pub struct Call(pub usize, pub Option<i64>, pub Option<i64>);
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Item {
-    /// The search's ends and departure window.
-    Ends { from: Place, to: Place, depart_from: i64, depart_until: i64 },
+    /// The search's ends and the time asked.
+    Ends { from: Place, to: Place, at: i64 },
     /// A station asked about, the time range asked for, and the trains listed there.
     Asked { place: Place, span: Option<(i64, i64)>, seen: Vec<Seen> },
     /// A train's stops as one answer has them.
@@ -100,13 +100,8 @@ fn secs(t: Option<Timestamp>) -> Option<i64> {
 }
 
 /// The search's ends, if both have positions.
-pub fn ends(from: &motis::Stop, to: &motis::Stop, depart_from: Timestamp, depart_until: Timestamp) -> Option<Item> {
-    Some(Item::Ends {
-        from: place(&from.name, from.position)?,
-        to: place(&to.name, to.position)?,
-        depart_from: depart_from.as_second(),
-        depart_until: depart_until.as_second(),
-    })
+pub fn ends(from: &motis::Stop, to: &motis::Stop, at: Timestamp) -> Option<Item> {
+    Some(Item::Ends { from: place(&from.name, from.position)?, to: place(&to.name, to.position)?, at: at.as_second() })
 }
 
 /// A transit leg's train: its stops with positions. `None` for walks.

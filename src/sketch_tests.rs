@@ -50,10 +50,10 @@ fn leg(trip_id: Option<&str>, from: serde_json::Value, stops: Vec<serde_json::Va
 #[test]
 fn items_serialize_as_the_page_reads_them() {
     let place = |name: &str| Place { name: name.to_owned(), at: (49.47935, 8.46895) };
-    let ends = Item::Ends { from: place("A"), to: place("B"), depart_from: 10, depart_until: 20 };
+    let ends = Item::Ends { from: place("A"), to: place("B"), at: 10 };
     assert_eq!(
         json_of(&ends),
-        r#"{"kind":"ends","from":{"name":"A","at":[49.47935,8.46895]},"to":{"name":"B","at":[49.47935,8.46895]},"depart_from":10,"depart_until":20}"#
+        r#"{"kind":"ends","from":{"name":"A","at":[49.47935,8.46895]},"to":{"name":"B","at":[49.47935,8.46895]},"at":10}"#
     );
     let asked =
         Item::Asked { place: place("A"), span: Some((1, 2)), seen: vec![Seen("db:x".to_owned(), None, Some(3))] };
@@ -103,16 +103,15 @@ fn a_sketch_hands_on_what_it_draws_and_builds_nothing_when_off() {
 fn ends_need_both_positions() {
     let stop = |name: &str, position| motis::Stop { id: name.to_owned(), name: name.to_owned(), position };
     let (a, b) = (stop("A", Some((49.479_354_9, 8.468_946))), stop("B", Some((-1.0, -2.000_004))));
-    let ends = ends(&a, &b, at("08:00"), at("09:00"));
+    let ends = ends(&a, &b, at("08:00"));
     let expected = Item::Ends {
         from: Place { name: "A".to_owned(), at: (49.47935, 8.46895) },
         to: Place { name: "B".to_owned(), at: (-1.0, -2.0) },
-        depart_from: at("08:00").as_second(),
-        depart_until: at("09:00").as_second(),
+        at: at("08:00").as_second(),
     };
     assert_eq!(ends, Some(expected));
-    assert_eq!(super::ends(&a, &stop("C", None), at("08:00"), at("09:00")), None);
-    assert_eq!(super::ends(&stop("C", None), &b, at("08:00"), at("09:00")), None);
+    assert_eq!(super::ends(&a, &stop("C", None), at("08:00")), None);
+    assert_eq!(super::ends(&stop("C", None), &b, at("08:00")), None);
 }
 
 // Origin: feature — a leg's train with its stops, live times first, d6caa8b (PR #115); data invented

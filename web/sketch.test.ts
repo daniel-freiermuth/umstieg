@@ -28,9 +28,9 @@ describe("decodeItem", () => {
     expect(
       decode(
         '{"kind":"ends","from":{"name":"Mannheim Hbf","at":[49.47935,8.46895]},' +
-          '"to":{"name":"København H","at":[55.6727,12.56497]},"depart_from":100,"depart_until":200}',
+          '"to":{"name":"København H","at":[55.6727,12.56497]},"at":100}',
       ),
-    ).toEqual({ kind: "ends", from: mannheim, to: kobenhavn, depart_from: 100, depart_until: 200 });
+    ).toEqual({ kind: "ends", from: mannheim, to: kobenhavn, at: 100 });
     expect(
       decode(
         '{"kind":"asked","place":{"name":"Mannheim Hbf","at":[49.47935,8.46895]},"span":[100,3700],' +
@@ -85,7 +85,7 @@ describe("decodeItem", () => {
     const place = '{"name":"A","at":[1,2]}';
     const cases: [string, string][] = [
       ['{"kind":"plan"}', "item.kind: expected one of ends, asked, train, timetable, asked_train"],
-      [`{"kind":"ends","from":${place},"to":${place},"depart_from":1}`, "item.depart_until: expected a value"],
+      [`{"kind":"ends","from":${place},"to":${place}}`, "item.at: expected a value"],
       [`{"kind":"ends","from":{"name":"A","at":[1]},"to":${place}}`, "item.from.at: expected a pair"],
       [`{"kind":"asked","place":${place},"span":[1],"seen":[]}`, "item.span: expected a pair"],
       [`{"kind":"asked","place":${place},"span":null,"seen":[["a",1]]}`, "item.seen[0]: expected 3 values"],
@@ -167,11 +167,11 @@ describe("addStop", () => {
   });
 });
 
-const ends: Ends = { from: mannheim, to: kobenhavn, depart_from: 100, depart_until: 200 };
+const ends: Ends = { from: mannheim, to: kobenhavn, at: 100 };
 
 describe("apply", () => {
   // Origin: feature — the progress page's sketch of what the search has seen, d6caa8b (PR #115); data invented
-  test("the ends and departure window", () => {
+  test("the ends and the time asked", () => {
     const picture = emptyPicture();
     expect(apply(picture, { kind: "ends", ...ends })).toBeNull();
     expect(picture.ends).toEqual(ends);

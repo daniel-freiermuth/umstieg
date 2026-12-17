@@ -139,7 +139,7 @@ function targetRanges(): void {
     }
   }
   if (times.length === 0 && ends === null) return;
-  const window: [number, number] = ends ? [ends.depart_from, ends.depart_until] : [Infinity, -Infinity];
+  const window: [number, number] = ends ? [ends.at, ends.at] : [Infinity, -Infinity];
   tTarget = spread(times, CUT, window);
   const goal: [number, number] = picture.timetable
     ? [0, 0]
