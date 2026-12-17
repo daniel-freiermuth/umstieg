@@ -293,9 +293,9 @@ impl Db {
         self.send(&self.timetables_limits, "GET", &url, request).await
     }
 
-    /// OpenBoards' `board` at `base` for the JSON `body`.
-    async fn post(&self, base: &str, board: openboards::Board, body: &str) -> Result<Option<String>> {
-        let url = format!("{base}{}", board.path());
+    /// OpenBoards' `board` for the JSON `body`.
+    async fn post(&self, board: openboards::Board, body: &str) -> Result<Option<String>> {
+        let url = format!("{}{}", self.openboards, board.path());
         let request = || {
             self.http
                 .post(&url)
@@ -519,7 +519,7 @@ impl Db {
         if self.openboards_refused.load(Ordering::Relaxed) {
             return Err(anyhow::Error::msg(OpenBoardsRefused));
         }
-        match self.openboards_visits(&self.openboards, eva, hours, seen).await {
+        match self.openboards_visits(eva, hours, seen).await {
             Err(e) if e.downcast_ref::<Refused>().is_some() => {
                 self.openboards_refused.store(true, Ordering::Relaxed);
                 Err(e.context(OpenBoardsRefused))
@@ -574,7 +574,6 @@ impl Db {
     /// too, for the visits at the edges.
     async fn openboards_visits(
         &self,
-        base: &str,
         eva: &str,
         hours: &[Timestamp],
         seen: &(dyn Fn(Timestamp, &[Visit]) + Sync),
@@ -593,7 +592,7 @@ impl Db {
         }
         let fetches = asks.iter().map(|&(board, hour)| async move {
             let window = openboards::hour_window(hour)?;
-            self.openboards_board(base, eva, board, window).await.with_context(|| format!("{board:?} {eva}"))
+            self.openboards_board(eva, board, window).await.with_context(|| format!("{board:?} {eva}"))
         });
         let answers: Vec<Option<openboards::Answer>> = futures::future::try_join_all(fetches).await?;
         // An answer without a board (404, a window over a week past) isn't one.
@@ -632,7 +631,6 @@ impl Db {
     /// then. `None`: no board (404).
     async fn openboards_board(
         &self,
-        base: &str,
         eva: &str,
         board: openboards::Board,
         window: (Timestamp, Timestamp),
@@ -641,7 +639,7 @@ impl Db {
         let mut windows = vec![window];
         let mut asked = false;
         while let Some((start, end)) = windows.pop() {
-            let Some(json) = self.post(base, board, &openboards::request(eva, start, end)).await? else {
+            let Some(json) = self.post(board, &openboards::request(eva, start, end)).await? else {
                 continue;
             };
             asked = true;
