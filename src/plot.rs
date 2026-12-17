@@ -21,7 +21,7 @@ use crate::usable::Usable;
 
 /// How a station's height is computed; all are "remaining", goal = 0.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
-pub enum Metric {
+enum Metric {
     /// Fastest possible remaining ride time, ignoring waits, every stretch
     /// ridden either way (minutes). No ride or walk changes height by more
     /// than its duration: at most 45°, the fastest way down at exactly 45°.
@@ -75,7 +75,7 @@ fn heights(net: &Network<'_>, metric: Metric) -> Result<PerStation<Option<f64>>>
         Metric::Ratio => |a, b, _| 100.0 * b / (a + b).max(f64::EPSILON),
     };
     let (Some(start), Some(goal)) = (tt.station(tt.origin)?.position, tt.station(tt.destination)?.position) else {
-        bail!("--metric {metric:?} needs coordinates of origin and destination");
+        bail!("{metric:?} needs coordinates of origin and destination");
     };
     let km = |a, b| meters(a, b) / 1000.0;
     let total = km(start, goal);
@@ -138,10 +138,9 @@ struct Data {
     back: Option<String>,
     /// The time zone every time is shown in: "Europe/Berlin".
     tz: String,
-    /// Every metric computable here; the page switches between them.
+    /// Every metric computable here, the plot's own (the remaining time,
+    /// shown first) first; the page switches between them.
     metrics: Vec<MetricOut>,
-    /// Index into `metrics` shown first.
-    metric: usize,
     /// Stations with a row: where connections board, alight or walk.
     stations: Vec<StationIdx>,
     /// Names of all stations, indexed by the station ids in piece points.
@@ -174,7 +173,7 @@ struct LimitsOut {
 
 #[derive(Serialize)]
 struct MetricOut {
-    /// The `--metric` value.
+    /// The metric's id, as the page's link names it.
     id: String,
     unit: &'static str,
     description: &'static str,
@@ -259,32 +258,27 @@ pub struct Plot<'a> {
     pub subtitle: String,
     /// What was searched and where the data comes from, line by line.
     pub about: Vec<String>,
-    pub metric: Metric,
     /// Where every time is shown in.
     pub zone: TimeZone,
     /// Link back to the search form that produced the plot.
     pub back: Option<String>,
 }
 
-/// Every metric that can be computed, and the index of `requested` among them:
-/// only the requested metric must work; others are offered if they do.
-fn metrics(net: &Network<'_>, requested: Metric) -> Result<(Vec<MetricOut>, usize)> {
+/// Every metric that can be computed: the remaining time, the plot's own,
+/// must work; others are offered if they do.
+fn metrics(net: &Network<'_>) -> Result<Vec<MetricOut>> {
     let mut metrics = Vec::new();
-    let mut shown = 0;
     for &m in Metric::value_variants() {
         let heights = match heights(net, m) {
             Ok(h) => h,
-            Err(e) if m == requested => return Err(e),
+            Err(e) if m == Metric::RemainingTime => return Err(e),
             Err(_) => continue,
         };
-        if m == requested {
-            shown = metrics.len();
-        }
         let id = m.to_possible_value().map(|v| v.get_name().to_owned()).unwrap_or_default();
         let heights = heights.map(|h| h.map(|h| (h * 100.0).round() / 100.0));
         metrics.push(MetricOut { id, unit: m.unit(), description: m.description(), heights });
     }
-    Ok((metrics, shown))
+    Ok(metrics)
 }
 
 /// The usable rides, waits and walks as pieces (indexes into the builder's).
@@ -389,7 +383,7 @@ fn network_pieces(builder: &mut Builder<'_>, usable: &Usable) -> Result<Vec<usiz
 /// network), as an HTML page; the page finds the best connections itself.
 pub fn render(net: &Network<'_>, plot: &Plot<'_>) -> Result<String> {
     let tt = net.tt;
-    let (metrics, shown) = metrics(net, plot.metric)?;
+    let metrics = metrics(net)?;
     let mut builder = Builder {
         tt,
         zone: &plot.zone,
@@ -409,7 +403,6 @@ pub fn render(net: &Network<'_>, plot: &Plot<'_>) -> Result<String> {
         back: plot.back.clone(),
         tz: plot.zone.iana_name().context("the time zone has no IANA name")?.to_owned(),
         metrics,
-        metric: shown,
         stations,
         names: tt.stations.iter().map(|s| s.name.clone()).collect(),
         trips: tt

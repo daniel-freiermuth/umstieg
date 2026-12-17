@@ -446,11 +446,11 @@ function pin(i: number | null): void {
   pinned = i;
   writeLink();
 }
-/** The link names the picks, the selection (the link's own while its list is searched) and the metric unless the plot's own. */
+/** The link names the picks, the selection (the link's own while its list is searched) and the metric unless the plot's own (the first). */
 function writeLink(): void {
   const selected = pinned === null ? linked : connectionKey(item(found, pinned), D.names, D.trips);
   const keys = picks.flatMap((p) => (p.need === null ? [] : [pickKey(p.need, D.names, D.trips)]));
-  const metric = metricIndex === D.metric ? null : item(D.metrics, metricIndex).id;
+  const metric = metricIndex === 0 ? null : item(D.metrics, metricIndex).id;
   const href = withView(location.href, keys, selected, metric);
   if (href !== location.href) history.replaceState(history.state, "", href);
 }
@@ -495,7 +495,7 @@ function el<K extends keyof SVGElementTagNameMap>(
 /** A station's colour: its band's, its leader's, its tick's. By station, not position, so it stays put when zooming. */
 const bandColor = (s: number): string => `hsl(${String((s * 47) % 360)}, 60%, 50%)`;
 
-let metricIndex = D.metric;
+let metricIndex = 0; // the plot's own
 let allRows: Row[] = []; // stations with a row at the heights shown, top to bottom
 let rows: Row[] = []; // those of what is drawn; of these, `rowStationsShown` get a row
 let full: Domain = { t0: Infinity, t1: -Infinity, y0: 0, y1: 0 };
@@ -592,7 +592,7 @@ D.metrics.forEach((m, k) => {
 });
 // The link's metric, if the plot has it: the picks it names were made at its heights.
 const linkedMetric = D.metrics.findIndex((m) => m.id === metricIn(location.search));
-metricSelect.value = String(linkedMetric >= 0 ? linkedMetric : D.metric);
+metricSelect.value = String(linkedMetric >= 0 ? linkedMetric : 0);
 metricSelect.addEventListener("change", () => {
   applyMetric(+metricSelect.value);
   buildModel();
