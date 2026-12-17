@@ -338,7 +338,7 @@ pub async fn run(
     }
 
     events(Event::Stage("Finding what the connections use"));
-    let limits = Limits { origin: built.timetable.origin, at, extra, missed_by };
+    let limits = Limits { at, extra, missed_by };
     let completing = async |tt: &mut timetable::Timetable, wanted: &[timetable::TripIdx]| {
         ticking(complete_stops(&motis, tt, wanted, events, &sketch), events, asked).await;
     };

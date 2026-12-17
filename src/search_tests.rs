@@ -382,8 +382,7 @@ fn report(tt: crate::timetable::Timetable) -> Outcome {
 /// [`report`] for the time `at`, the planner's first answer leaving and arriving then.
 fn report_with(tt: crate::timetable::Timetable, at: At, planner_first: Option<(Timestamp, Timestamp)>) -> Outcome {
     let args = search_args(&["A", "C"]);
-    let limits =
-        Limits { origin: tt.origin, at, extra: SignedDuration::from_hours(1), missed_by: SignedDuration::from_mins(5) };
+    let limits = Limits { at, extra: SignedDuration::from_hours(1), missed_by: SignedDuration::from_mins(5) };
     let net = Network::new(&tt).unwrap();
     let (found, network) = match reach::connections(&net, &limits).unwrap() {
         Some(found) => (
@@ -637,7 +636,6 @@ async fn changes_at_stops_filled_in_after_the_search_count() {
         sweden_from_transitous: false,
     };
     let limits = Limits {
-        origin: built.timetable.origin,
         at: At::Departure(at("08:00")),
         extra: SignedDuration::from_hours(1),
         missed_by: SignedDuration::from_mins(5),
@@ -704,7 +702,6 @@ fn the_changes_in_a_dead_end_get_no_fallbacks() {
     }
     let tt = b.build("Göteborg C", "Hamburg");
     let limits = Limits {
-        origin: tt.origin,
         at: At::Departure(at("08:00")),
         extra: SignedDuration::from_hours(1),
         missed_by: SignedDuration::from_mins(5),
@@ -738,7 +735,6 @@ fn a_fallback_through_a_dead_end_does_not_bring_it_back() {
     b.trip("RE 9", &[("Göteborg C", "", "10:05"), ("Hamburg", "15:10", "")]);
     let tt = b.build("Göteborg C", "Hamburg");
     let limits = Limits {
-        origin: tt.origin,
         at: At::Departure(at("08:00")),
         extra: SignedDuration::from_hours(1),
         missed_by: SignedDuration::from_mins(5),

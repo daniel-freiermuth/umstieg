@@ -13,19 +13,19 @@ const fn min(m: i64) -> SignedDuration {
 }
 
 /// Connections leaving at `after` or later, arriving by `extra` minutes after the earliest arrival.
-fn departing(tt: &Timetable, after: &str, extra: i64) -> Limits {
-    Limits { origin: tt.origin, at: At::Departure(at(after)), extra: min(extra), missed_by: SignedDuration::ZERO }
+fn departing(after: &str, extra: i64) -> Limits {
+    Limits { at: At::Departure(at(after)), extra: min(extra), missed_by: SignedDuration::ZERO }
 }
 
 /// Connections arriving by `by`, leaving at most `extra` minutes before the latest departure.
-fn arriving(tt: &Timetable, by: &str, extra: i64) -> Limits {
-    Limits { origin: tt.origin, at: At::Arrival(at(by)), extra: min(extra), missed_by: SignedDuration::ZERO }
+fn arriving(by: &str, extra: i64) -> Limits {
+    Limits { at: At::Arrival(at(by)), extra: min(extra), missed_by: SignedDuration::ZERO }
 }
 
 /// Leaving at `after` or later, in a generous box (twelve hours after the
 /// earliest arrival); tests narrow what they check.
-fn limits(tt: &Timetable, after: &str) -> Limits {
-    departing(tt, after, 12 * 60)
+fn limits(after: &str) -> Limits {
+    departing(after, 12 * 60)
 }
 
 fn station(tt: &Timetable, name: &str) -> StationIdx {
@@ -87,7 +87,7 @@ fn a_late_fast_connection_sets_the_box_and_is_in_it() {
     b.trip("RE 3", &[("A", "", "09:00"), ("D", "12:01", "")]);
     let tt = b.build("A", "D");
     let expected = ("11:00".to_owned(), "08:00–12:00".to_owned(), strings(&["ICE 2 A-D", "RE 1 A-D"]));
-    assert_eq!(boxed(&tt, &departing(&tt, "08:00", 60)), Some(expected));
+    assert_eq!(boxed(&tt, &departing("08:00", 60)), Some(expected));
 }
 
 /// No window: RE 2 leaves almost three hours after 08:00 and counts, as it
@@ -103,7 +103,7 @@ fn a_connection_leaving_long_after_the_time_given_counts_if_it_arrives_in_the_bo
     b.trip("RE 3", &[("A", "", "11:00"), ("D", "12:01", "")]);
     let tt = b.build("A", "D");
     let expected = ("09:00".to_owned(), "08:00–12:00".to_owned(), strings(&["ICE 1 A-D", "RE 2 A-D"]));
-    assert_eq!(boxed(&tt, &departing(&tt, "08:00", 180)), Some(expected));
+    assert_eq!(boxed(&tt, &departing("08:00", 180)), Some(expected));
 }
 
 /// Arriving by 12:00: RE 2 is the latest departure still getting there by
@@ -120,7 +120,7 @@ fn arriving_by_a_time_the_box_runs_from_the_latest_departure_less_the_tolerance(
     b.trip("RE 5", &[("A", "", "11:00"), ("D", "12:05", "")]);
     let tt = b.build("A", "D");
     let expected = ("10:30".to_owned(), "09:30–12:00".to_owned(), strings(&["ICE 1 A-D", "RE 2 A-D", "RE 4 A-D"]));
-    assert_eq!(boxed(&tt, &arriving(&tt, "12:00", 60)), Some(expected));
+    assert_eq!(boxed(&tt, &arriving("12:00", 60)), Some(expected));
 }
 
 /// The latest departure misses no change where one such connection gets
@@ -134,10 +134,10 @@ fn arriving_by_a_time_the_latest_departure_misses_a_change_only_if_nothing_else_
     b.trip("RE 2", &[("B", "", "09:00"), ("D", "09:30", "")]);
     b.trip("RE 3", &[("A", "", "08:30"), ("D", "09:45", "")]);
     let tt = b.build("A", "D");
-    let limits = Limits { missed_by: min(5), ..arriving(&tt, "10:00", 0) };
+    let limits = Limits { missed_by: min(5), ..arriving("10:00", 0) };
     let expected = ("08:30".to_owned(), "08:30–10:00".to_owned(), strings(&["RE 1 A-B", "RE 2 B-D", "RE 3 A-D"]));
     assert_eq!(boxed(&tt, &limits), Some(expected));
-    let limits = Limits { missed_by: min(5), ..arriving(&tt, "09:40", 0) };
+    let limits = Limits { missed_by: min(5), ..arriving("09:40", 0) };
     let expected = ("08:40".to_owned(), "08:40–09:40".to_owned(), strings(&["RE 1 A-B", "RE 2 B-D"]));
     assert_eq!(boxed(&tt, &limits), Some(expected));
 }
@@ -152,7 +152,7 @@ fn the_box_includes_both_ends() {
         b.trip(label, &[("A", "", dep), ("D", arr, "")]);
     }
     let tt = b.build("A", "D");
-    assert_eq!(rides(&tt, &departing(&tt, "08:00", 60)), ["RE 2 A-D", "RE 3 A-D"]);
+    assert_eq!(rides(&tt, &departing("08:00", 60)), ["RE 2 A-D", "RE 3 A-D"]);
 }
 
 /// Every arrival on the way counts, not only the last: RE 5 and RB 6 get to
@@ -176,7 +176,7 @@ fn arrivals_are_at_most_the_tolerance_after_the_earliest_arrival() {
         (75, &["RB 6 B-D", "RE 2 A-D", "RE 3 A-D", "RE 4 A-D", "RE 5 A-B"]),
     ];
     for (extra, expected) in cases {
-        let limits = departing(&tt, "08:00", extra);
+        let limits = departing("08:00", extra);
         assert_eq!(found(&tt, &limits).0, some("09:00"));
         assert_eq!(rides(&tt, &limits), expected, "extra {extra} min");
     }
@@ -213,7 +213,7 @@ fn the_earliest_arrival_counts_connections_leaving_at_the_time_given_or_later() 
     ];
     for (b, earliest, drawn) in cases {
         let tt = b.build("A", "D");
-        assert_eq!(found(&tt, &departing(&tt, "08:00", 0)), (some(earliest), strings(drawn)));
+        assert_eq!(found(&tt, &departing("08:00", 0)), (some(earliest), strings(drawn)));
     }
 }
 
@@ -226,7 +226,7 @@ fn a_train_catching_up_its_delay_counts() {
     b.trip("ICE 2", &[("C", "", "08:21+10"), ("D", "09:21+4", "")]);
     let tt = b.build("A", "D");
     let expected = strings(&["ICE 2 C-D", "RE 1 A-C", "wait C 08:30-08:31"]);
-    assert_eq!(found(&tt, &departing(&tt, "08:00", 0)), (some("09:25"), expected));
+    assert_eq!(found(&tt, &departing("08:00", 0)), (some("09:25"), expected));
 }
 
 /// Merged data can lack a departure time at a stop in the middle: the train
@@ -238,7 +238,7 @@ fn a_stop_without_departure_time_is_ridden_through() {
     b.trip("RE 1", &[("A", "", "08:00"), ("B", "08:30", ""), ("D", "09:00", "")]);
     b.walk("B", "W", 1);
     let tt = b.build("A", "D");
-    assert_eq!(rides(&tt, &limits(&tt, "08:00")), ["RE 1 A-D"]);
+    assert_eq!(rides(&tt, &limits("08:00")), ["RE 1 A-D"]);
     let (a, bb) = (station(&tt, "A"), station(&tt, "B"));
     let fastest = fastest_journeys(&tt).unwrap();
     assert_eq!((fastest[a], fastest[bb]), (Some(min(60)), None));
@@ -265,13 +265,10 @@ fn the_box_boards_trains_only_where_passengers_may_the_network_anywhere() {
     // 82116's 11:05. ICE 686 is drawn in it all the same: the page may be
     // told to ignore the rule.
     let both = strings(&["ICE 686 Harburg-Hamburg Hbf", "ME 82116 Harburg-Hamburg Hbf"]);
-    assert_eq!(
-        boxed(&tt, &departing(&tt, "10:44", 0)),
-        Some(("11:05".to_owned(), "10:44–11:05".to_owned(), both.clone()))
-    );
+    assert_eq!(boxed(&tt, &departing("10:44", 0)), Some(("11:05".to_owned(), "10:44–11:05".to_owned(), both.clone())));
     // Arriving by 11:00, the latest departure is RE 14508's 10:43, not ICE 686's 10:46.
     let by_eleven = strings(&["ICE 686 Harburg-Hamburg Hbf", "RE 14508 Harburg-Hamburg Hbf"]);
-    assert_eq!(boxed(&tt, &arriving(&tt, "11:00", 0)), Some(("10:43".to_owned(), "10:43–11:00".to_owned(), by_eleven)));
+    assert_eq!(boxed(&tt, &arriving("11:00", 0)), Some(("10:43".to_owned(), "10:43–11:00".to_owned(), by_eleven)));
     // So for fallbacks: from Harburg after RE 14508 left.
     let (net, harburg) = (Network::new(&tt).unwrap(), station(&tt, "Harburg"));
     let spread = Spread { extra: min(0), missed_by: min(0) };
@@ -291,7 +288,7 @@ fn the_box_leaves_trains_only_where_passengers_may() {
     b.access(ice, "Harburg", Access { board: Some(true), alight: Some(false) });
     let tt = b.build("Hamburg Hbf", "Harburg");
     // The only train can't be left at Harburg: no connection.
-    assert_eq!(found(&tt, &limits(&tt, "18:40")), (None, Vec::new()));
+    assert_eq!(found(&tt, &limits("18:40")), (None, Vec::new()));
 }
 
 /// A train that may not be left at the destination is ridden past it, to come
@@ -320,7 +317,7 @@ fn a_train_not_to_be_left_at_the_destination_is_ridden_past_it_and_back() {
     let tt = b.build("Hamburg Hbf", "Harburg");
     assert_eq!(fastest_journeys(&tt).unwrap()[station(&tt, "Hamburg Hbf")], Some(min(51)));
     assert_eq!(
-        boxed(&tt, &departing(&tt, "17:00", 0)),
+        boxed(&tt, &departing("17:00", 0)),
         Some((
             "17:52".to_owned(),
             "17:00–17:52".to_owned(),
@@ -367,7 +364,7 @@ fn any_number_of_changes_counts() {
     b.trip("ICE 5", &[("A", "", "08:10"), ("D", "09:40", "")]);
     let tt = b.build("A", "D");
     let expected = ["IC 4 A-C", "ICE 5 A-D", "RB 1 A-B", "RB 2 B-C", "RB 3 C-D"];
-    assert_eq!(rides(&tt, &departing(&tt, "08:00", 10)), expected);
+    assert_eq!(rides(&tt, &departing("08:00", 10)), expected);
 }
 
 // Origin: feature — round-based reachability passes replace the enumeration, 30421c0 (PR #144); data invented
@@ -376,8 +373,8 @@ fn no_connection_means_nothing_found() {
     let mut b = Builder::new();
     b.trip("RE 1", &[("D", "", "08:00"), ("A", "09:00", "")]);
     let tt = b.build("A", "D");
-    assert!(connections(&Network::new(&tt).unwrap(), &limits(&tt, "08:00")).unwrap().is_none());
-    assert!(connections(&Network::new(&tt).unwrap(), &arriving(&tt, "12:00", 60)).unwrap().is_none());
+    assert!(connections(&Network::new(&tt).unwrap(), &limits("08:00")).unwrap().is_none());
+    assert!(connections(&Network::new(&tt).unwrap(), &arriving("12:00", 60)).unwrap().is_none());
 }
 
 /// A change missed by up to `missed_by` counts: its wait runs back from the
@@ -400,7 +397,7 @@ fn changes_missed_by_up_to_missed_by_count() {
         (6, &["ICE 1 A-B", "RE 54 B-D", "RE 55 B-D", "RE 56 B-D", "RE 60 B-D", "RE 61 B-D", "wait B 08:54-09:01"]),
     ];
     for (missed_by, expected) in cases {
-        let limits = Limits { missed_by: min(missed_by), ..limits(&tt, "08:00") };
+        let limits = Limits { missed_by: min(missed_by), ..limits("08:00") };
         assert_eq!(found(&tt, &limits).1, expected, "missed by {missed_by}");
     }
 }
@@ -416,7 +413,7 @@ fn missed_changes_dont_add_up_a_train_is_caught_at_most_missed_by_before_the_lat
     // Left 4 minutes before the latest time reached (08:20 at B): still caught.
     b.trip("RE 4", &[("C", "", "08:16"), ("D", "08:40", "")]);
     let tt = b.build("A", "D");
-    let limits = Limits { missed_by: min(5), ..limits(&tt, "08:00") };
+    let limits = Limits { missed_by: min(5), ..limits("08:00") };
     assert_eq!(rides(&tt, &limits), ["ICE 1 A-B", "RB 2 B-C", "RE 4 C-D"]);
 }
 
@@ -434,7 +431,7 @@ fn of_two_ways_to_a_place_with_the_same_trains_the_one_that_reached_an_earlier_t
     b.trip("RB 5", &[("E", "", "08:12"), ("C", "08:38", "")]);
     b.trip("RE 6", &[("C", "", "08:34"), ("D", "09:00", "")]);
     let tt = b.build("A", "D");
-    let limits = Limits { missed_by: min(5), ..limits(&tt, "08:00") };
+    let limits = Limits { missed_by: min(5), ..limits("08:00") };
     assert_eq!(rides(&tt, &limits), ["RB 5 E-C", "RE 4 A-E", "RE 6 C-D"]);
 }
 
@@ -450,7 +447,7 @@ fn a_connection_may_pass_a_station_twice_but_never_the_origin() {
     b.trip("RB 3", &[("B", "", "08:40"), ("A", "09:00", ""), ("D", "09:30", "")]);
     let tt = b.build("A", "D");
     let expected = ["RB 1 A-C", "RB 2 C-D", "wait B 08:30-09:41", "wait C 09:00-09:10"];
-    assert_eq!(found(&tt, &limits(&tt, "08:00")).1, expected);
+    assert_eq!(found(&tt, &limits("08:00")).1, expected);
 }
 
 /// A walk may take several footpaths in a row, the shortest way: B to B4
@@ -483,7 +480,7 @@ fn walks_may_follow_walks_the_shortest_way() {
         "walk B3-B4 08:33",
         "walk C-D 08:20",
     ];
-    assert_eq!(found(&tt, &limits(&tt, "08:00")), (some("08:35"), strings(&expected)));
+    assert_eq!(found(&tt, &limits("08:00")), (some("08:35"), strings(&expected)));
 }
 
 /// RE 1 straight to D in 60 min, or RE 2 to C and a 21-minute walk: one minute later.
@@ -500,7 +497,7 @@ fn direct_or_walk() -> Timetable {
 fn a_walk_into_the_destination_arrives_when_it_ends() {
     let tt = direct_or_walk();
     for (extra, expected) in [(0, &["RE 1 A-D"][..]), (1, &["RE 1 A-D", "RE 2 A-C", "walk C-D 08:40"])] {
-        assert_eq!(found(&tt, &departing(&tt, "08:00", extra)).1, expected, "extra {extra}");
+        assert_eq!(found(&tt, &departing("08:00", extra)).1, expected, "extra {extra}");
     }
 }
 
@@ -509,8 +506,7 @@ fn a_walk_into_the_destination_arrives_when_it_ends() {
 fn extreme_limits_saturate_instead_of_overflowing() {
     let tt = direct_or_walk();
     let all = strings(&["RE 1 A-D", "RE 2 A-C", "walk C-D 08:40"]);
-    let extreme =
-        |at| Limits { at, extra: SignedDuration::MAX, missed_by: SignedDuration::MAX, ..limits(&tt, "08:00") };
+    let extreme = |at| Limits { at, extra: SignedDuration::MAX, missed_by: SignedDuration::MAX };
     assert_eq!(found(&tt, &extreme(At::Departure(at("08:00")))), (some("09:00"), all.clone()));
     assert_eq!(found(&tt, &extreme(At::Departure(Timestamp::MIN))), (some("09:00"), all.clone()));
     assert_eq!(found(&tt, &extreme(At::Arrival(Timestamp::MAX))), (some("08:00"), all));
@@ -523,7 +519,7 @@ fn a_walk_too_long_to_end_is_never_taken() {
     for fp in &mut tt.footpaths {
         fp.duration = SignedDuration::MAX;
     }
-    assert_eq!(found(&tt, &limits(&tt, "08:00")).1, ["RE 1 A-D"]);
+    assert_eq!(found(&tt, &limits("08:00")).1, ["RE 1 A-D"]);
     // Walking all the way: as long as the walk.
     assert_eq!(fastest_journeys(&tt).unwrap()[station(&tt, "C")], Some(SignedDuration::MAX));
 }
@@ -551,7 +547,7 @@ fn cancelled_stops_are_ridden_through_but_not_boarded_or_left() {
     let re7 = b.trip("RE 7", &[("A", "", "08:03"), ("D", "08:50", "")]);
     b.cancel(re7, "D");
     let tt = b.build("A", "D");
-    assert_eq!(found(&tt, &limits(&tt, "08:00")), (some("09:30"), strings(&["ICE 1 A-D"])));
+    assert_eq!(found(&tt, &limits("08:00")), (some("09:30"), strings(&["ICE 1 A-D"])));
 }
 
 /// No detour rule: ICE 774 to Frankfurt or Kassel and on with ICE 772, which
@@ -568,7 +564,7 @@ fn detours_count() {
     b.trip("ICE 772", &stops("08:30", ("09:10", "09:15"), ("10:30", "10:32"), ("Hamburg", "12:00", "")));
     b.trip("ICE 770", &stops("07:50", ("08:30", "08:35"), ("10:20", "10:22"), ("Hamburg", "12:10", "")));
     let tt = b.build("Mannheim", "Hamburg");
-    let limits = limits(&tt, "08:00");
+    let limits = limits("08:00");
     assert_eq!(rides(&tt, &limits), ["ICE 770 Kassel-Hamburg", "ICE 772 Mannheim-Hamburg", "ICE 774 Mannheim-Kassel"]);
     assert_eq!(waits(&tt, &limits), ["wait Frankfurt 08:40-09:15", "wait Kassel 10:00-10:32"]);
 }
@@ -595,7 +591,7 @@ fn same_trains_changing_at_different_stations_are_all_drawn() {
         "wait Lu Hbf 08:20-08:30",
         "wait Lu Mitte 08:24-08:34",
     ];
-    assert_eq!(found(&tt, &limits(&tt, "08:00")).1, expected);
+    assert_eq!(found(&tt, &limits("08:00")).1, expected);
 }
 
 /// RE 2 gets to C at 08:30 too, as RE 1 does: changing onto it there is a
@@ -609,7 +605,7 @@ fn changing_onto_a_train_arriving_with_the_one_left_draws_the_wait() {
     b.trip("RE 2", &[("B", "", "08:05"), ("C", "08:30", "08:35"), ("D", "09:00", "")]);
     let tt = b.build("A", "D");
     let expected = ["RE 1 A-C", "RE 2 C-D", "wait C 08:30-08:35"];
-    assert_eq!(found(&tt, &limits(&tt, "08:00")), (some("09:00"), strings(&expected)));
+    assert_eq!(found(&tt, &limits("08:00")), (some("09:00"), strings(&expected)));
 }
 
 /// Staying on RE 2 at C is no change, so no wait is drawn there, although
@@ -624,7 +620,7 @@ fn staying_on_a_train_is_no_change_even_where_a_train_past_the_destination_arriv
     b.trip("RE 3", &[("A", "", "08:00"), ("D", "08:30", "08:31"), ("C", "08:50", "")]);
     let tt = b.build("A", "D");
     let expected = ["RE 1 A-B", "RE 2 B-D", "RE 3 A-D", "wait B 08:05-08:10"];
-    assert_eq!(found(&tt, &limits(&tt, "08:00")), (some("08:30"), strings(&expected)));
+    assert_eq!(found(&tt, &limits("08:00")), (some("08:30"), strings(&expected)));
 }
 
 /// Missed connections count even when nothing else gets there.
@@ -636,7 +632,7 @@ fn missed_connections_count_when_they_are_all_there_is() {
     b.trip("RE 2", &[("B", "", "08:58"), ("D", "09:30", "")]);
     let tt = b.build("A", "D");
     for (missed_by, expected) in [(0, (None, &[][..])), (2, (some("09:30"), &["ICE 1 A-B", "RE 2 B-D"]))] {
-        let limits = Limits { missed_by: min(missed_by), ..departing(&tt, "08:00", 0) };
+        let limits = Limits { missed_by: min(missed_by), ..departing("08:00", 0) };
         assert_eq!((found(&tt, &limits).0, rides(&tt, &limits)), (expected.0, strings(expected.1)), "{missed_by}");
     }
 }
@@ -656,10 +652,10 @@ fn the_box_is_built_on_when_a_connection_has_arrived_everywhere_also_missing_a_c
     b.trip("RE 1", &[("A", "", "08:52+13"), ("B", "08:52+13", "")]);
     b.trip("RB 2", &[("B", "", "08:44+15"), ("D", "08:44+15", "")]);
     let tt = b.build("A", "D");
-    let leaving = Limits { missed_by: min(6), ..departing(&tt, "09:00", 0) };
+    let leaving = Limits { missed_by: min(6), ..departing("09:00", 0) };
     let expected = ("09:05".to_owned(), "09:00–09:05".to_owned(), strings(&["RB 2 B-D", "RE 1 A-B"]));
     assert_eq!(boxed(&tt, &leaving), Some(expected));
-    let arriving = Limits { missed_by: min(6), ..arriving(&tt, "08:59", 0) };
+    let arriving = Limits { missed_by: min(6), ..arriving("08:59", 0) };
     assert_eq!(boxed(&tt, &arriving), None);
 }
 
@@ -692,7 +688,7 @@ fn nothing_leaves_the_destination() {
         }
         b.trip("RB 3", &[("C", "", "09:19"), ("D", "09:20", "")]);
         let tt = b.build("A", "D");
-        let limits = Limits { missed_by: min(7), ..departing(&tt, "08:30", 0) };
+        let limits = Limits { missed_by: min(7), ..departing("08:30", 0) };
         let expected = if how == "through a cancelled stop" {
             (some("09:20"), strings(&["RB 3 C-D", "RB 4 B-C", "RE 1 A-B"]))
         } else {
@@ -736,7 +732,7 @@ fn the_earliest_arrival_may_pass_a_station_twice() {
     ];
     for (b, missed_by, extra, earliest, expected) in cases {
         let tt = b.build("A", "D");
-        let limits = Limits { missed_by: min(missed_by), ..departing(&tt, "08:00", extra) };
+        let limits = Limits { missed_by: min(missed_by), ..departing("08:00", extra) };
         assert_eq!((found(&tt, &limits).0, rides(&tt, &limits)), (earliest, strings(expected)), "{expected:?}");
     }
 }
@@ -751,7 +747,7 @@ fn a_train_leaving_at_the_end_of_the_box_still_counts() {
     b.trip("RE 2", &[("B", "", "08:20+10"), ("D", "08:24+6", "")]);
     let tt = b.build("A", "D");
     let expected = strings(&["RE 1 A-B", "RE 2 B-D", "wait B 08:30-08:30"]);
-    assert_eq!(found(&tt, &departing(&tt, "08:00", 0)), (some("08:30"), expected));
+    assert_eq!(found(&tt, &departing("08:00", 0)), (some("08:30"), expected));
 }
 
 /// The walk to W ends right at the box's end (ICE 1 at 08:30, and 30
@@ -765,7 +761,7 @@ fn a_walk_ending_at_the_end_of_the_box_still_counts() {
     b.walk("B", "W", 10);
     b.trip("RB 3", &[("W", "", "08:57"), ("D", "09:00", "")]);
     let tt = b.build("A", "D");
-    let limits = Limits { missed_by: min(5), ..departing(&tt, "08:00", 30) };
+    let limits = Limits { missed_by: min(5), ..departing("08:00", 30) };
     let expected = ["ICE 1 A-D", "RB 3 W-D", "RE 2 A-B", "wait W 08:57-09:00", "walk B-W 08:50"];
     assert_eq!(found(&tt, &limits), (some("08:30"), strings(&expected)));
 }
@@ -866,7 +862,7 @@ fn connections_can_start_with_a_walk() {
     // Bus 1 arrives first; walking to RE 3's stop at T leaves at 08:11.
     let expected =
         ["Bus 1 T-D", "RE 3 A-D", "wait T 08:05-08:05", "wait T 08:16-08:16", "walk A-T 08:00", "walk A-T 08:11"];
-    assert_eq!(found(&tt, &limits(&tt, "08:00")), (some("09:00"), strings(&expected)));
+    assert_eq!(found(&tt, &limits("08:00")), (some("09:00"), strings(&expected)));
 
     // Bus 5 is two walks away (A-T-U), Bus 4 too (A-T-T2); after RE 3 reaches
     // T at 08:20 a walk doesn't start the clock again (Bus 4 has left by then).
@@ -890,7 +886,7 @@ fn connections_can_start_with_a_walk() {
         "walk T-T2 08:13",
         "walk T-U 08:08",
     ];
-    assert_eq!(found(&tt, &limits(&tt, "08:00")), (some("09:00"), strings(&expected)));
+    assert_eq!(found(&tt, &limits("08:00")), (some("09:00"), strings(&expected)));
 
     // A walk straight to the destination is no connection, nor two.
     let mut b = Builder::new();
@@ -899,7 +895,7 @@ fn connections_can_start_with_a_walk() {
     b.walk("M", "D", 1);
     b.trip("RE 1", &[("A", "", "08:05"), ("D", "09:00", "")]);
     let tt = b.build("A", "D");
-    assert_eq!(found(&tt, &limits(&tt, "08:00")), (some("09:00"), strings(&["RE 1 A-D"])));
+    assert_eq!(found(&tt, &limits("08:00")), (some("09:00"), strings(&["RE 1 A-D"])));
 }
 
 /// Fallbacks from two places at once, each in its own box: from B after
@@ -1289,7 +1285,6 @@ proptest! {
         let net = Network::new(&tt).unwrap();
         let time = at("08:00") + min(time);
         let limits = Limits {
-            origin: tt.origin,
             at: if arrive { At::Arrival(time) } else { At::Departure(time) },
             extra: min(extra),
             missed_by: min(missed_by),

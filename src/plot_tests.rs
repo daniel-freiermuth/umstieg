@@ -255,7 +255,6 @@ fn located() -> Timetable {
 /// What every connection leaving at 07:00 or later, within five hours of the earliest arrival, uses.
 fn drawn(net: &Network<'_>) -> Usable {
     let limits = Limits {
-        origin: net.tt.origin,
         at: At::Departure(at("07:00")),
         extra: SignedDuration::from_hours(5),
         missed_by: SignedDuration::ZERO,
