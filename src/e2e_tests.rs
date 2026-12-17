@@ -732,21 +732,21 @@ struct Searched {
 }
 
 impl Searched {
-    /// The drawn network's pieces: their kind, info and warning flag.
-    fn network(&self) -> Vec<(&str, &str, bool)> {
+    /// The drawn network's pieces: their kind and info.
+    fn network(&self) -> Vec<(&str, &str)> {
         let pieces = self.data["pieces"].as_array().unwrap_or_else(|| panic!("no plot:\n{}", self.text));
         self.data["network"]
             .as_array()
             .unwrap()
             .iter()
             .map(|i| &pieces[usize::try_from(i.as_u64().unwrap()).unwrap()])
-            .map(|p| (p["kind"].as_str().unwrap(), p["info"].as_str().unwrap(), p["warn"].as_bool().unwrap()))
+            .map(|p| (p["kind"].as_str().unwrap(), p["info"].as_str().unwrap()))
             .collect()
     }
 
     /// The infos of the network's rides: "ICE 101 · 09:10 CET Bergstadt Hbf → 10:30 CET Zielhafen Hbf".
     fn rides(&self) -> Vec<&str> {
-        self.network().into_iter().filter(|&(kind, _, _)| kind == "ride").map(|(_, info, _)| info).collect()
+        self.network().into_iter().filter(|&(kind, _)| kind == "ride").map(|(_, info)| info).collect()
     }
 
     /// Whether a ride in the network has an info containing `part`.
@@ -756,7 +756,7 @@ impl Searched {
 
     /// The infos of every piece in the network, one per line, for messages.
     fn drawn(&self) -> String {
-        self.network().iter().map(|(kind, info, _)| format!("{kind} {info}")).collect::<Vec<_>>().join("\n")
+        self.network().iter().map(|(kind, info)| format!("{kind} {info}")).collect::<Vec<_>>().join("\n")
     }
 }
 
@@ -831,7 +831,7 @@ async fn live_search_draws_every_train_ridden_with_its_delays() {
         found.drawn()
     );
     // The tram's stop is a walk from the station.
-    assert!(found.network().contains(&("walk", "walk 8m to Bergstadt Hbf", false)), "{}", found.drawn());
+    assert!(found.network().contains(&("walk", "walk 8m to Bergstadt Hbf")), "{}", found.drawn());
     assert!(text.ends_with("\nData: Transitous, https://transitous.org/sources/ — live data where available.\nDeutsche Bahn OpenBoards and Timetables APIs.\n"), "{text}");
 }
 
@@ -983,7 +983,7 @@ async fn detours_are_drawn() {
     let _serial = SERIAL.lock().await;
     let stand_in = StandIn::start(Efa::Working).await;
     let found = search(&stand_in, &[], true).await.unwrap();
-    assert!(found.network().contains(&("wait", "at Kreuzhausen", false)), "{}", found.drawn());
+    assert!(found.network().contains(&("wait", "at Kreuzhausen")), "{}", found.drawn());
 }
 
 /// S1 31103 reaches Bergstadt at 09:12, ICE 101 leaves at 09:10: the

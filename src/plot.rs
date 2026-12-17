@@ -188,7 +188,6 @@ struct MetricOut {
 struct Piece {
     kind: &'static str,
     info: String,
-    warn: bool,
     /// Index into `Data::trips` for rides: hovering works per train and stop-to-stop
     /// stretch, so overlapping rides of the same train count as one line.
     trip: Option<TripIdx>,
@@ -335,7 +334,6 @@ fn network_pieces(builder: &mut Builder<'_>, usable: &Usable) -> Result<Vec<usiz
         out.push(builder.intern(Piece {
             kind: "ride",
             info,
-            warn: false,
             trip: Some(run.trip),
             pts,
             skips,
@@ -353,7 +351,6 @@ fn network_pieces(builder: &mut Builder<'_>, usable: &Usable) -> Result<Vec<usiz
         out.push(builder.intern(Piece {
             kind: "wait",
             info,
-            warn: false,
             trip: None,
             pts,
             skips: Vec::new(),
@@ -373,7 +370,6 @@ fn network_pieces(builder: &mut Builder<'_>, usable: &Usable) -> Result<Vec<usiz
         out.push(builder.intern(Piece {
             kind: "walk",
             info,
-            warn: false,
             trip: None,
             pts,
             skips: Vec::new(),
