@@ -1245,33 +1245,33 @@ pub struct Boarders<'a> {
     pub rejseplanen: Option<&'a Rejseplanen>,
 }
 
-/// Where a station's board comes from.
-enum Source {
+/// Where a station's board comes from, with the service asked for it.
+enum Source<'a> {
     /// DB, by EVA number.
-    Db(String),
+    Db(&'a Db, String),
     /// Rejseplanen, by its station number: Danish stations, all of whose
     /// trains it has, where DB has only its own.
-    Rejseplanen(String),
+    Rejseplanen(&'a Rejseplanen, String),
 }
 
-impl Boarders<'_> {
+impl<'a> Boarders<'a> {
     /// Where `station`'s board comes from: Rejseplanen for a Danish station,
     /// by the number in its Transitous id or, under another feed's id
     /// (DELFI's "de-DELFI_000008601318", DB's number for Kolding st), found
     /// by name near it; else DB, by EVA number. Also a warning if the lookup
     /// failed: DB's board then, if any.
-    async fn source(self, station: &Station) -> (Option<Source>, Option<String>) {
-        let db = || self.db.and_then(|_| station.eva.clone()).map(Source::Db);
+    async fn source(self, station: &Station) -> (Option<Source<'a>>, Option<String>) {
+        let db = || Some(Source::Db(self.db?, station.eva.clone()?));
         let Some(rp) = self.rejseplanen else { return (db(), None) };
         let stop_id = station.motis_id.as_deref();
         if let Some(id) = stop_id.and_then(rejseplanen::station_id) {
-            return (Some(Source::Rejseplanen(id)), None);
+            return (Some(Source::Rejseplanen(rp, id)), None);
         }
         if !rejseplanen::danish(station.eva.as_deref(), stop_id) {
             return (db(), None);
         }
         match rp.station(&station.name, station.position).await {
-            Ok(Some(id)) => (Some(Source::Rejseplanen(id)), None),
+            Ok(Some(id)) => (Some(Source::Rejseplanen(rp, id)), None),
             Ok(None) => (db(), Some(format!("Rejseplanen has no rail station {} there", station.name))),
             Err(e) => (db(), Some(format!("Rejseplanen station lookup for {}: {e:#}", station.name))),
         }
@@ -1283,7 +1283,7 @@ impl Boarders<'_> {
 async fn load_boards(
     boarders: Boarders<'_>,
     stations: &[Station],
-    wanted: Vec<(StationIdx, Source, Vec<Timestamp>)>,
+    wanted: Vec<(StationIdx, Source<'_>, Vec<Timestamp>)>,
     sketch: &Sketch,
     warnings: &mut Vec<String>,
 ) -> Boards {
@@ -1294,8 +1294,7 @@ async fn load_boards(
             }
         };
         let mut said = Vec::new();
-        let db_board = async |eva: &str| {
-            let db = boarders.db.ok_or_else(|| "no service for this board".to_owned())?;
+        let db_board = async |db: &Db, eva: &str| {
             db.visits(eva, &hours, &seen).await.map_err(|e| {
                 if e.downcast_ref::<db::OpenBoardsRefused>().is_some() {
                     OPENBOARDS_REFUSED.to_owned()
@@ -1304,23 +1303,22 @@ async fn load_boards(
                 }
             })
         };
-        let result = match (&source, boarders.rejseplanen) {
-            (Source::Db(eva), _) => db_board(eva).await,
-            (Source::Rejseplanen(id), Some(rp)) => match rp.visits(id, &hours, &seen).await {
+        let result = match source {
+            Source::Db(db, eva) => db_board(db, &eva).await,
+            Source::Rejseplanen(rp, id) => match rp.visits(&id, &hours, &seen).await {
                 Ok(board) => Ok(board),
                 // DB's board then, if DB knows the station: its own trains at least.
                 Err(e) => {
                     let failed = format!("Rejseplanen board {id}: {e:#}");
-                    match stations.get(idx.0).and_then(|s| s.eva.as_deref()).filter(|_| boarders.db.is_some()) {
-                        Some(eva) => {
+                    match boarders.db.zip(stations.get(idx.0).and_then(|s| s.eva.as_deref())) {
+                        Some((db, eva)) => {
                             said.push(failed);
-                            db_board(eva).await
+                            db_board(db, eva).await
                         }
                         None => Err(failed),
                     }
                 }
             },
-            (Source::Rejseplanen(_), None) => Err("no service for this board".to_owned()),
         };
         (idx, result, said)
     });
@@ -1369,7 +1367,7 @@ async fn fetch_boards(
     // Rejseplanen's by its names, which DB may not know ("Rødekro St."):
     // those are no stations to warn about.
     let from_db: HashSet<StationIdx> =
-        wanted.iter().filter(|(_, source, _)| matches!(source, Source::Db(_))).map(|(idx, _, _)| *idx).collect();
+        wanted.iter().filter(|(_, source, _)| matches!(source, Source::Db(..))).map(|(idx, _, _)| *idx).collect();
     let mut boards = load_boards(boarders, &stations.list, wanted, motis.sketch(), warnings).await;
     let Some(db) = boarders.db else { return boards };
 
