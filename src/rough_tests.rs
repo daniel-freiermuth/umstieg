@@ -11,6 +11,7 @@ use jiff::civil::DateTime;
 use serde_json::{Value, json};
 
 use super::*;
+use crate::efa::Efa;
 use crate::testkit::{self, at};
 
 const PLAN: &str = include_str!("../testdata/motis/plan_neustadt_goeteborg.json");
@@ -99,15 +100,6 @@ fn windows_reaching_past_representable_time_end_there() {
     let kept =
         departing(vec![itinerary(vec![leg(Some("t"), o, d, "08:00", "09:00")])], at("08:00"), SignedDuration::MAX);
     assert_eq!(kept.len(), 1);
-    let end = Timestamp::MAX;
-    assert_eq!(starts(end - SignedDuration::from_mins(90), SignedDuration::MAX, SLICE).len(), 2);
-}
-
-// Origin: bug — `--window 0` asked nothing, 7fc2b23 (PR #11, Flourish finding 6143); data invented
-#[test]
-fn a_zero_window_still_asks_at_its_time() {
-    assert_eq!(starts(at("08:00"), SignedDuration::ZERO, SLICE), vec![at("08:00")]);
-    assert_eq!(starts(at("08:00"), SignedDuration::ZERO, EFA_STEP), vec![at("08:00")]);
 }
 
 // ---- the departures the box can hold ----
@@ -431,7 +423,7 @@ fn corridor() -> FakeMotis {
 async fn collect_adds_halves_through_hubs() {
     let (motis, fake) = fake_motis(corridor()).await;
     let q = query(stop("o", "Origin"), stop("d", "Dest"), Vec::new(), 2);
-    let rough = collect(&motis, None, &q, None).await.unwrap();
+    let rough = collect(&Planners::new(&motis), &q, None).await.unwrap();
 
     assert_eq!(rough.hubs, ["Hub", "Elsewhere"], "padded answers still show the corridor");
     assert!(rough.warnings.is_empty(), "{:?}", rough.warnings);
@@ -465,7 +457,7 @@ async fn the_estimates_answer_is_the_first_slice_not_asked_again() {
     // Earliest arrival 10:00, shortest trip 1:00 (C1 13:00–14:00): 08:00 to 10:00.
     assert_eq!((found.time, found.span), (at("08:00"), SignedDuration::from_hours(2)));
     let q = Query { origin, destination, time: found.time, span: found.span, vias: Vec::new(), auto_hubs: 2 };
-    collect(&motis, None, &q, found.first_slice).await.unwrap();
+    collect(&Planners::new(&motis), &q, found.first_slice).await.unwrap();
     let main: Vec<String> = fake.asked().into_iter().filter(|a| (&*a.0, &*a.1) == ("o", "d")).map(|a| a.2).collect();
     assert_eq!(main, ["08:00", "09:00"], "each slice once, the first being the estimate's");
 }
@@ -489,7 +481,7 @@ async fn hours_without_departures_are_not_asked() {
     assert_eq!(found.time.checked_add(found.span).unwrap(), utc("2026-12-06T10:36:00Z"));
     // The recorded pair only: no hubs.
     let q = Query { origin, destination, time: found.time, span: found.span, vias: Vec::new(), auto_hubs: 0 };
-    let rough = collect(&motis, None, &q, found.first_slice).await;
+    let rough = collect(&Planners::new(&motis), &q, found.first_slice).await;
     let mut asked: Vec<String> = fake.log.lock().unwrap().iter().map(|q| q["time"].clone()).collect();
     asked.sort();
     // Saturday 23:00 (the estimate's), then the first departure it shows,
@@ -544,12 +536,12 @@ async fn the_planners_first_whole_answer_is_kept_even_after_the_window() {
         .route(vec![leg(Some("Y1"), O, X, "08:30", "09:00")]);
     let (motis, _) = fake_motis(fake).await;
     let q = query(stop("o", "Origin"), stop("d", "Dest"), Vec::new(), 2);
-    let rough = collect(&motis, None, &q, None).await.unwrap();
+    let rough = collect(&Planners::new(&motis), &q, None).await.unwrap();
     assert_eq!(rough.first, Some((at("13:00"), at("14:00"))));
     assert_eq!(trips(&rough.itineraries), BTreeSet::from(["Y1".to_owned()]), "only the half leaves in the window");
 
     let (motis, _) = fake_motis(corridor()).await;
-    let rough = collect(&motis, None, &q, None).await.unwrap();
+    let rough = collect(&Planners::new(&motis), &q, None).await.unwrap();
     assert_eq!(rough.first, Some((at("08:10"), at("10:00"))));
 }
 
@@ -558,7 +550,7 @@ async fn the_planners_first_whole_answer_is_kept_even_after_the_window() {
 async fn failing_hubs_become_warnings_failing_baselines_errors() {
     let (motis, _) = fake_motis(corridor().fail("o", "x")).await;
     let q = query(stop("o", "Origin"), stop("d", "Dest"), Vec::new(), 2);
-    let rough = collect(&motis, None, &q, None).await.unwrap();
+    let rough = collect(&Planners::new(&motis), &q, None).await.unwrap();
     assert_eq!(rough.warnings.len(), 1);
     assert!(
         rough.warnings[0].starts_with("hub Elsewhere: ") && rough.warnings[0].contains("500"),
@@ -568,7 +560,7 @@ async fn failing_hubs_become_warnings_failing_baselines_errors() {
     assert!(trips(&rough.itineraries).contains("L1"), "the other hub still counts");
 
     let (motis, _) = fake_motis(corridor().fail("o", "d")).await;
-    assert!(collect(&motis, None, &q, None).await.is_err());
+    assert!(collect(&Planners::new(&motis), &q, None).await.is_err());
 }
 
 // Origin: feature — EFA asked between German stops, its failures only warn, aac781a; data invented (real stop ids, hand-made journeys)
@@ -600,7 +592,7 @@ async fn efa_is_asked_between_german_stops_and_its_failures_only_warn() {
     )
     .await;
     let q = query(stop(origin.0, origin.1), stop(destination.0, destination.1), Vec::new(), 2);
-    let rough = collect(&motis, Some(&efa), &q, None).await.unwrap();
+    let rough = collect(&Planners::new(&motis).then(Some(&efa)), &q, None).await.unwrap();
 
     assert_eq!(rough.hubs, ["LU Berliner Platz", "København H"]);
     let ids: Vec<&str> = rough.itineraries.iter().flat_map(|i| &i.legs).filter_map(|l| l.trip_id.as_deref()).collect();
@@ -632,7 +624,7 @@ async fn with_no_planner_answer_efa_journeys_within_tolerance_and_margin_are_kep
     let (efa, _) =
         fake_efa(FakeEfa::default().journey(o, d, 1, "09:13", "10:05").journey(o, d, 2, "09:43", "10:35")).await;
     let q = Query { origin, destination, time: found.time, span: found.span, vias: Vec::new(), auto_hubs: 0 };
-    let rough = collect(&motis, Some(&efa), &q, found.first_slice).await.unwrap();
+    let rough = collect(&Planners::new(&motis).then(Some(&efa)), &q, found.first_slice).await.unwrap();
     // 08:00 + 0:30 + the hour's margin: departures until 09:30.
     assert_eq!(trips(&rough.itineraries), BTreeSet::from(["efa:tram:1:20261024".to_owned()]));
 }

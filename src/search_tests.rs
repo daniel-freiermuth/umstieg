@@ -413,7 +413,7 @@ fn report_built(built: crate::timetable::Build, at: At, planner_first: Option<(T
         planner_first,
         requests: "0 Transitous requests".to_owned(),
         with_db: false,
-        with_sj: false,
+        credits: Vec::new(),
         zone: TimeZone::UTC,
         plot: PlotPage { back: None, sketch: crate::sketch::Sketch::default() },
     };
@@ -602,13 +602,8 @@ async fn sj_adds_rough_routes_only_through_sweden_and_its_failures_are_warnings(
     let working = testkit::serve(router).await;
     let refusing =
         testkit::serve(axum::Router::new().fallback(|| async { (axum::http::StatusCode::FORBIDDEN, "no") })).await;
-    let feeds = |url: &str| super::Feeds {
-        efa: None,
-        db: None,
-        tv: None,
-        sj: Some(crate::sj::Sj::new(url, "t").unwrap()),
-        rejseplanen: None,
-    };
+    let motis = crate::motis::Motis::new("http://unused.test", "t").unwrap();
+    let sj = |url: &str| crate::sj::Sj::new(url, "t").unwrap();
     let stop = |id: &str| crate::plan::Stop { id: id.to_owned(), name: id.to_owned(), position: None };
     let query = |from: &str, to: &str| crate::rough::Query {
         origin: stop(from),
@@ -618,28 +613,41 @@ async fn sj_adds_rough_routes_only_through_sweden_and_its_failures_are_warnings(
         vias: Vec::new(),
         auto_hubs: 0,
     };
-    let empty = || crate::rough::Rough { itineraries: Vec::new(), first: None, hubs: Vec::new(), warnings: Vec::new() };
+    let empty = || crate::rough::Rough {
+        itineraries: Vec::new(),
+        first: None,
+        hubs: Vec::new(),
+        warnings: Vec::new(),
+        credits: Vec::new(),
+    };
     let sweden = query("se-Trafiklab_740000002", "se-Trafiklab_740000073");
+    // What the plot credits (`Report::write` adds them to the ⓘ as they are).
+    let more = async |sj: Option<&crate::sj::Sj>, query: &crate::rough::Query, rough: &mut crate::rough::Rough| {
+        let through = sj.map(|sj| crate::sj::Through::new(sj, None));
+        let planners = crate::plan::Planners::new(&motis).then(through.as_ref());
+        super::more(&planners, query, rough, &|_: Event<'_>| {}, String::new).await;
+        rough.credits.clone()
+    };
+    let none: [&str; 0] = [];
 
-    let (events, asked) = (|_: Event<'_>| {}, String::new);
     let mut rough = empty();
-    assert!(super::with_sj(&feeds(&working), &sweden, &mut rough, &events, asked).await);
+    assert_eq!(more(Some(&sj(&working)), &sweden, &mut rough).await, ["SJ's connection search (sj.se)."]);
     assert_eq!((rough.itineraries.len(), rough.warnings.len()), (2, 0));
 
-    let germany = feeds(&working);
+    let germany = sj(&working);
     let mut rough = empty();
-    assert!(!super::with_sj(&germany, &query("de-DELFI_a", "de-DELFI_b"), &mut rough, &events, asked).await);
-    assert_eq!((rough.itineraries.len(), germany.sj.as_ref().unwrap().request_count()), (0, 0), "not asked");
+    assert_eq!(more(Some(&germany), &query("de-DELFI_a", "de-DELFI_b"), &mut rough).await, none);
+    assert_eq!((rough.itineraries.len(), germany.request_count()), (0, 0), "not asked");
 
     // Another search: the one above is cached.
     let mut rough = empty();
     let elsewhere = query("se-Trafiklab_740000002", "se-Trafiklab_740000077");
-    assert!(!super::with_sj(&feeds(&refusing), &elsewhere, &mut rough, &events, asked).await);
+    assert_eq!(more(Some(&sj(&refusing)), &elsewhere, &mut rough).await, none);
     assert!(rough.itineraries.is_empty());
     assert!(rough.warnings.len() == 1 && rough.warnings[0].starts_with("SJ: "), "{:?}", rough.warnings);
 
-    let off = super::Feeds { efa: None, db: None, tv: None, sj: None, rejseplanen: None };
-    assert!(!super::with_sj(&off, &sweden, &mut empty(), &events, asked).await);
+    // Transitous alone credits nothing more.
+    assert_eq!(more(None, &sweden, &mut empty()).await, none);
 }
 
 /// A change at a stop filled in from Transitous counts like any other: FLX 1,

@@ -40,6 +40,19 @@ fn dhids_from_delfi_stop_ids() {
     }
 }
 
+// Origin: feature — no panic paths: windows past representable time end there, e51b80d; data invented
+#[test]
+fn request_times_past_representable_time_end_there() {
+    let end = Timestamp::MAX;
+    assert_eq!(starts(end - SignedDuration::from_mins(90), SignedDuration::MAX).len(), 2);
+}
+
+// Origin: bug — `--window 0` asked nothing, 7fc2b23 (PR #11, Flourish finding 6143); data invented
+#[test]
+fn a_zero_window_still_asks_at_its_time() {
+    assert_eq!(starts(at("08:00"), SignedDuration::ZERO), vec![at("08:00")]);
+}
+
 // Origin: feature — EFA product classes map to MOTIS modes, aac781a; data invented
 #[test]
 fn product_classes_map_to_motis_modes() {
@@ -132,7 +145,7 @@ async fn efa_s_line_from_kvv_and_db_data_is_one_trip() {
     );
 
     let motis = crate::motis::Motis::new("http://127.0.0.1:9", "umstieg-test").unwrap();
-    let end = |id: &str, name: &str| crate::plan::Stop { id: id.to_owned(), name: name.to_owned(), position: None };
+    let end = |id: &str, name: &str| Stop { id: id.to_owned(), name: name.to_owned(), position: None };
     let (from, to) = (end("de:08212:1001", "KA Durlacher Tor/KIT-Campus Süd (U)"), end("de:08231:11", "Pforzheim Hbf"));
     let built = crate::timetable::build(&motis, crate::timetable::Boarders::default(), &all, &from, &to, false).await;
     let labels: Vec<&str> = built.timetable.trips.iter().map(|t| t.label.as_str()).collect();
@@ -592,7 +605,7 @@ async fn timetables(
     let mut all = itineraries(efa);
     let plan: serde_json::Value = serde_json::from_str(plan).unwrap();
     all.extend(serde_json::from_value::<Vec<Itinerary>>(plan["itineraries"].clone()).unwrap());
-    let end = |(id, name): (&str, &str)| crate::plan::Stop { id: id.to_owned(), name: name.to_owned(), position: None };
+    let end = |(id, name): (&str, &str)| Stop { id: id.to_owned(), name: name.to_owned(), position: None };
     let (from, to) = (end(from), end(to));
     let recorded: HashMap<String, serde_json::Value> = serde_json::from_str(recorded).unwrap();
     let recorded = Arc::new(recorded);

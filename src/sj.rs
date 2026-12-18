@@ -10,12 +10,13 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
+use futures::future::BoxFuture;
 use jiff::civil::Date;
 use jiff::{SignedDuration, Timestamp};
 use serde::Deserialize;
 
 use crate::cache::DiskCache;
-use crate::plan::{Itinerary, Leg, Mode, Place};
+use crate::plan::{self, Itinerary, Leg, Mode, More, Place, Planner, Stop};
 use crate::rough::Query;
 use crate::trafikverket;
 use crate::zone;
@@ -155,6 +156,48 @@ impl Sj {
         let text = self.cache.get_or_fetch(&format!("{} {from} {to} {date}", self.base), fetch).await?;
         let answer: Answer = serde_json::from_str(&text).context("SJ's departures")?;
         Ok(answer.travels.into_iter().flat_map(|t| t.departures).collect())
+    }
+}
+
+/// SJ as a planner: asked only for more, its connections between where the
+/// other planners' routes enter and leave Sweden ([`rough`]), its stops placed
+/// by Trafikverket's station list where `tv` is asked.
+pub struct Through<'a> {
+    sj: &'a Sj,
+    tv: Option<&'a trafikverket::Trafikverket>,
+}
+
+impl<'a> Through<'a> {
+    pub const fn new(sj: &'a Sj, tv: Option<&'a trafikverket::Trafikverket>) -> Self {
+        Self { sj, tv }
+    }
+}
+
+impl Planner for Through<'_> {
+    fn name(&self) -> &'static str {
+        "SJ"
+    }
+
+    fn plan<'a>(
+        &'a self,
+        _from: &'a Stop,
+        _to: &'a Stop,
+        _time: Timestamp,
+        _window: SignedDuration,
+        _known: Option<Vec<Itinerary>>,
+    ) -> Option<BoxFuture<'a, plan::Answer>> {
+        None
+    }
+
+    fn more<'a>(&'a self, q: &'a Query, itineraries: &'a [Itinerary]) -> Option<More<'a>> {
+        swedish_ends(q, itineraries)?;
+        let answer = async move {
+            let mut notes = Vec::new();
+            let found = rough(self.sj, self.tv, q, itineraries, &mut notes).await;
+            plan::Answer { found, notes }
+        };
+        let stage = "Asking SJ for connections through Sweden";
+        Some(More { stage, credit: "SJ's connection search (sj.se).", answer: Box::pin(answer) })
     }
 }
 
