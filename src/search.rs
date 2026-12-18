@@ -11,7 +11,8 @@ use jiff::{SignedDuration, Timestamp};
 use tokio::sync::mpsc::UnboundedSender;
 
 use crate::keys::Keys;
-use crate::motis::{Motis, Stop};
+use crate::motis::Motis;
+use crate::plan::Stop;
 use crate::reach::{self, At, Limits, Network, TimeBox};
 use crate::rejseplanen::{self, Rejseplanen};
 use crate::sj::{self, Sj};

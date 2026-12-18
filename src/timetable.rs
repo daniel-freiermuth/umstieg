@@ -11,7 +11,8 @@ use jiff::{RoundMode, SignedDuration, Timestamp, TimestampRound, Unit};
 
 use crate::board::{self, Coverage, Event, Visit};
 use crate::checked;
-use crate::motis::{Itinerary, Leg, Motis, Place, Stop};
+use crate::motis::Motis;
+use crate::plan::{Itinerary, Leg, Place, Stop};
 use crate::sketch::{self, Sketch};
 
 /// Same train number within this time difference at a shared station = same train.

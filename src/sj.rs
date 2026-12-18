@@ -15,7 +15,7 @@ use jiff::{SignedDuration, Timestamp};
 use serde::Deserialize;
 
 use crate::cache::DiskCache;
-use crate::motis::{Itinerary, Leg, Mode, Place};
+use crate::plan::{Itinerary, Leg, Mode, Place};
 use crate::rough::Query;
 use crate::trafikverket;
 use crate::zone;

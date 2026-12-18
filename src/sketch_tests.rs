@@ -101,7 +101,7 @@ fn a_sketch_hands_on_what_it_draws_and_builds_nothing_when_off() {
 // Origin: feature — ends need both positions, d6caa8b (PR #115); data invented
 #[test]
 fn ends_need_both_positions() {
-    let stop = |name: &str, position| motis::Stop { id: name.to_owned(), name: name.to_owned(), position };
+    let stop = |name: &str, position| plan::Stop { id: name.to_owned(), name: name.to_owned(), position };
     let (a, b) = (stop("A", Some((49.479_354_9, 8.468_946))), stop("B", Some((-1.0, -2.000_004))));
     let ends = ends(&a, &b, at("08:00"));
     let expected = Item::Ends {

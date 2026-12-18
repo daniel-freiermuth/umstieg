@@ -10,7 +10,8 @@ use jiff::{SignedDuration, Timestamp};
 
 use crate::checked;
 use crate::efa::{self, Efa};
-use crate::motis::{Itinerary, Leg, Motis, Stop};
+use crate::motis::Motis;
+use crate::plan::{Itinerary, Leg, Stop};
 use crate::reach::At;
 
 /// How far past the latest hub arrival we look for onward connections.

@@ -609,7 +609,7 @@ async fn sj_adds_rough_routes_only_through_sweden_and_its_failures_are_warnings(
         sj: Some(crate::sj::Sj::new(url, "t").unwrap()),
         rejseplanen: None,
     };
-    let stop = |id: &str| crate::motis::Stop { id: id.to_owned(), name: id.to_owned(), position: None };
+    let stop = |id: &str| crate::plan::Stop { id: id.to_owned(), name: id.to_owned(), position: None };
     let query = |from: &str, to: &str| crate::rough::Query {
         origin: stop(from),
         destination: stop(to),

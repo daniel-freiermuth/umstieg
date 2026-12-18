@@ -7,7 +7,8 @@ use futures::future::BoxFuture;
 use jiff::{SignedDuration, Timestamp};
 
 use crate::checked;
-use crate::motis::{Leg, Motis};
+use crate::motis::Motis;
+use crate::plan::Leg;
 use crate::timetable::{self, Ask, Board, BoardSource, ChangePoint, Moment, ProductClass, Unboarded};
 use crate::trafikverket::{self, Trafikverket};
 

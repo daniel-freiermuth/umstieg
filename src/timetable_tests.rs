@@ -12,7 +12,7 @@ use super::{
     places, propagate_delays, run_trip, whole_seconds,
 };
 use crate::board::{Coverage, Event, Visit};
-use crate::motis::{Itinerary, Leg, Mode, Place, Stop};
+use crate::plan::{Itinerary, Leg, Mode, Place, Stop};
 use crate::testkit::{Builder, at, time, tv_run, tv_stations};
 use crate::timetable::StationIdx;
 
@@ -1489,7 +1489,7 @@ fn a_leg_left_at_two_stops_close_enough_to_be_one_station_says_nothing_of_boardi
     let one = |places| Itinerary { legs: vec![ride("t", places)] };
     let ending = || {
         let mut markt = at_("Marktplatz", marktplatz, "09:00", "09:01");
-        markt.pickup_type = Some(crate::motis::Rule::NotAllowed);
+        markt.pickup_type = Some(crate::plan::Rule::NotAllowed);
         one(vec![stop("W", "", "08:50"), markt, rathaus("09:02", "")])
     };
     let starting = || one(vec![rathaus("", "09:03"), stop("Z", "09:10", "")]);
@@ -1511,7 +1511,7 @@ fn a_leg_left_at_two_stops_close_enough_to_be_one_station_says_nothing_of_boardi
     }
     let through = {
         let mut markt = at_("Marktplatz", marktplatz, "09:00", "09:01");
-        markt.pickup_type = Some(crate::motis::Rule::NotAllowed);
+        markt.pickup_type = Some(crate::plan::Rule::NotAllowed);
         one(vec![stop("W", "", "08:50"), markt, rathaus("09:02", "09:03"), stop("Z", "09:10", "")])
     };
     let (stations, rough) = rough(&[through], false);
@@ -1537,10 +1537,10 @@ fn a_station_boarded_only_before_it_may_be_left_keeps_its_first_stop_s_times() {
         p
     };
     let mut markt = at_("Marktplatz", marktplatz, "09:00");
-    markt.dropoff_type = Some(crate::motis::Rule::NotAllowed);
+    markt.dropoff_type = Some(crate::plan::Rule::NotAllowed);
     // Rathaus, 200 m on, interns as Marktplatz's station.
     let mut rathaus = at_("Rathaus", north(marktplatz, 200.0), "09:01");
-    rathaus.pickup_type = Some(crate::motis::Rule::NotAllowed);
+    rathaus.pickup_type = Some(crate::plan::Rule::NotAllowed);
     let leg = ride("t", vec![stop("W", "", "08:50"), markt, rathaus, stop("Z", "09:10", "")]);
     let (stations, rough) = rough(&[Itinerary { legs: vec![leg] }], false);
     let calls: Vec<_> = rough.trips["t"]
@@ -7654,7 +7654,7 @@ fn copies_of_a_train_with_a_stop_longer_than_the_hops_beside_it_keep_it_one_call
 // Origin: mutant — kills split_visits' new call keeping the joined call's `access` or its `alight` (cargo-mutants deleting either field, on this PR's diff); data invented: the recorded loops come in one copy each (Pågatåg 1406 from Trafiklab, bus 150 from DELFI). Made up: the RE60 4711 loop S1, M, L1, L2, M, S2 of `copies_of_a_train_calling_twice_at_a_station_are_one_train`; de-DELFI's answers left at the first M (drop-off normal, as planner answers give it) and boarding at the second, de-VRN's whole run letting no one off at the second M. Point: the second visit split from the joined call takes the copy's drop-off rule there, not the first visit's.
 #[test]
 fn a_call_split_into_two_visits_takes_the_copy_s_rule_at_the_second() {
-    use crate::motis::Rule;
+    use crate::plan::Rule;
     let mut to_first_m = service(
         "20261024_07:50_de-DELFI_1",
         Mode::RegionalRail,
