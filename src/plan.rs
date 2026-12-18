@@ -1,11 +1,104 @@
-//! What the planners answer, whichever they are: itineraries of legs between
-//! places, in MOTIS's shape (Transitous's answers parse into it directly;
-//! EFA's and SJ's are turned into it), and the stops they are asked between.
+//! The journey planners (Transitous, EFA, SJ), whose answers the rough
+//! routes are made of, and what they answer, whichever they are: itineraries
+//! of legs between places, in MOTIS's shape (Transitous's answers parse into
+//! it directly; EFA's and SJ's are turned into it), and the stops they are
+//! asked between.
 
+use anyhow::Result;
+use futures::future::BoxFuture;
 use jiff::{SignedDuration, Timestamp};
 use serde::Deserialize;
 
+use crate::rough::Query;
 use crate::timetable::{Access, ProductClass};
+
+/// A journey planner: itineraries between two stops, which the rough routes
+/// are made of ([`crate::rough::collect`]).
+pub trait Planner: Sync {
+    /// Its name, as warnings call it ("SJ: …").
+    fn name(&self) -> &'static str;
+    /// Its itineraries from `from` to `to` for the departures in `[time,
+    /// time + window]`, if it serves these stops (EFA: German ones only).
+    /// It may answer others too: MOTIS pads an answer with later
+    /// departures, which still show the corridor; the rough routes keep the
+    /// itineraries departing in the window. `known`: its answer for the hour
+    /// from `time`, if already asked.
+    fn plan<'a>(
+        &'a self,
+        from: &'a Stop,
+        to: &'a Stop,
+        time: Timestamp,
+        window: SignedDuration,
+        known: Option<Vec<Itinerary>>,
+    ) -> Option<BoxFuture<'a, Answer>>;
+    /// More itineraries for `q`, from what the planners answered
+    /// (`itineraries`), if it has any to ask for: SJ's connections between
+    /// where they enter and leave Sweden. None by default.
+    fn more<'a>(&'a self, q: &'a Query, itineraries: &'a [Itinerary]) -> Option<More<'a>> {
+        let _ = (q, itineraries);
+        None
+    }
+}
+
+/// A planner's answer: what it found, and what failed on the way without
+/// failing it (EFA's hours, Trafikverket's station list for SJ's positions).
+pub struct Answer {
+    pub found: Result<Vec<Itinerary>>,
+    pub notes: Vec<String>,
+}
+
+impl From<Result<Vec<Itinerary>>> for Answer {
+    fn from(found: Result<Vec<Itinerary>>) -> Self {
+        Self { found, notes: Vec::new() }
+    }
+}
+
+/// What a planner asks for more ([`Planner::more`]): the stage the search
+/// shows meanwhile, what the plot credits it with where what it finds is
+/// among the rough routes, and the answer.
+pub struct More<'a> {
+    pub stage: &'static str,
+    pub credit: &'static str,
+    pub answer: BoxFuture<'a, Answer>,
+}
+
+/// The planners asked: the primary first, whose answers between the
+/// search's ends give the hubs (Transitous's), then the others in order.
+pub struct Planners<'a> {
+    primary: &'a dyn Planner,
+    others: Vec<&'a dyn Planner>,
+}
+
+impl<'a> Planners<'a> {
+    /// `primary` alone.
+    pub fn new<P: Planner>(primary: &'a P) -> Self {
+        Self { primary, others: Vec::new() }
+    }
+
+    /// `planner`, if asked, after those so far.
+    #[must_use]
+    pub fn then<P: Planner>(mut self, planner: Option<&'a P>) -> Self {
+        if let Some(planner) = planner {
+            self.others.push(planner);
+        }
+        self
+    }
+
+    /// The one whose answers give the hubs.
+    pub fn primary(&self) -> &'a dyn Planner {
+        self.primary
+    }
+
+    /// The others, in order.
+    pub fn others(&self) -> impl Iterator<Item = &'a dyn Planner> {
+        self.others.iter().copied()
+    }
+
+    /// All of them, the primary first.
+    pub fn iter(&self) -> impl Iterator<Item = &'a dyn Planner> {
+        std::iter::once(self.primary).chain(self.others())
+    }
+}
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]

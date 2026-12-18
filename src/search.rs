@@ -12,7 +12,7 @@ use tokio::sync::mpsc::UnboundedSender;
 
 use crate::keys::Keys;
 use crate::motis::Motis;
-use crate::plan::Stop;
+use crate::plan::{More, Planners, Stop};
 use crate::reach::{self, At, Limits, Network, TimeBox};
 use crate::rejseplanen::{self, Rejseplanen};
 use crate::sj::{self, Sj};
@@ -317,8 +317,10 @@ pub async fn run(
     let departures = rough::departures(&motis, &origin, &destination, at, extra);
     let rough::Departures { time: from, span, first_slice } = ticking(departures, events, asked).await?;
     let query = rough::Query { origin, destination, time: from, span, vias, auto_hubs: args.hubs };
-    let mut rough = ticking(rough::collect(&motis, efa, &query, first_slice), events, asked).await?;
-    let with_sj = with_sj(&feeds, &query, &mut rough, events, asked).await;
+    let through_sweden = feeds.sj.as_ref().map(|sj| sj::Through::new(sj, tv));
+    let planners = Planners::new(&motis).then(efa).then(through_sweden.as_ref());
+    let mut rough = ticking(rough::collect(&planners, &query, first_slice), events, asked).await?;
+    more(&planners, &query, &mut rough, events, asked).await;
     events(Event::Stage("Building the timetable from station boards (DB, Trafikverket, Rejseplanen)"));
     // Trafikverket's boards in Sweden, Transitous's departures where it
     // hasn't published its trains yet.
@@ -365,7 +367,7 @@ pub async fn run(
         planner_first: rough.first,
         requests,
         with_db: db.is_some(),
-        with_sj,
+        credits: rough.credits,
         zone,
         plot,
     };
@@ -646,31 +648,21 @@ impl Feeds {
     }
 }
 
-/// SJ's connections through Sweden added to the rough routes; `true` if
-/// there are any. A failure is a warning: SJ is an extra source.
-async fn with_sj(
-    feeds: &Feeds,
+/// What the planners find more from the rough routes (SJ's connections
+/// through Sweden), each in turn under the stage it names. A failure is a
+/// warning: these are extra sources.
+async fn more(
+    planners: &Planners<'_>,
     query: &rough::Query,
     rough: &mut rough::Rough,
     events: &(dyn Fn(Event<'_>) + Sync),
-    asked: impl Fn() -> String,
-) -> bool {
-    let Some(sj) = &feeds.sj else { return false };
-    if sj::swedish_ends(query, &rough.itineraries).is_none() {
-        return false;
-    }
-    events(Event::Stage("Asking SJ for connections through Sweden"));
-    let found = sj::rough(sj, feeds.tv.as_ref(), query, &rough.itineraries, &mut rough.warnings);
-    match ticking(found, events, asked).await {
-        Ok(found) => {
-            let any = !found.is_empty();
-            rough.itineraries.extend(found);
-            any
-        }
-        Err(e) => {
-            rough.warnings.push(format!("SJ: {e:#}"));
-            false
-        }
+    asked: impl Fn() -> String + Copy,
+) {
+    for planner in planners.iter() {
+        let Some(More { stage, credit, answer }) = planner.more(query, &rough.itineraries) else { continue };
+        events(Event::Stage(stage));
+        let answer = ticking(answer, events, asked).await;
+        rough.add_more(planner, credit, answer);
     }
 }
 
@@ -699,8 +691,9 @@ struct Report {
     /// "12 Transitous requests, 3 EFA requests, …".
     requests: String,
     with_db: bool,
-    /// SJ's connections are among the rough routes.
-    with_sj: bool,
+    /// What the planners that found more are credited with ("SJ's
+    /// connection search (sj.se).").
+    credits: Vec<&'static str>,
     /// Where every time is shown in: --time-zone, else the machine's.
     zone: TimeZone,
     plot: PlotPage,
@@ -720,7 +713,7 @@ impl Report {
             planner_first,
             requests,
             with_db,
-            with_sj,
+            credits,
             ref zone,
             plot: PlotPage { back, .. },
         } = self;
@@ -764,9 +757,7 @@ impl Report {
         if built.boarded_by.contains(trafikverket::SOURCE) {
             about.push("Trafikverket open data (CC0).".into());
         }
-        if with_sj {
-            about.push("SJ's connection search (sj.se).".into());
-        }
+        about.extend(credits.into_iter().map(str::to_owned));
 
         let net = Network::new(tt)?;
         let tolerance = duration(limits.extra);

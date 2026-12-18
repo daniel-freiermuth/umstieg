@@ -7,11 +7,13 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
+use futures::future::{BoxFuture, join_all};
 use jiff::{SignedDuration, Timestamp};
 use serde::Deserialize;
 
 use crate::cache::DiskCache;
-use crate::plan::{Itinerary, Leg, Mode, Place, Rule};
+use crate::checked;
+use crate::plan::{Answer, Itinerary, Leg, Mode, Place, Planner, Rule, Stop};
 use crate::sketch::{self, Sketch};
 use crate::zone;
 
@@ -23,6 +25,8 @@ const ATTEMPTS: u32 = 3;
 const BACKOFF: Duration = if cfg!(test) { Duration::from_millis(1) } else { Duration::from_secs(1) };
 /// A request still unanswered after this is given up on.
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(60);
+/// EFA answers with several trips per request; ask it this often across the departures.
+const STEP: SignedDuration = SignedDuration::from_hours(1);
 /// Trip ids of EFA runs start with this; the timetable prefers their times.
 pub const TRIP_PREFIX: &str = "efa:";
 
@@ -119,7 +123,7 @@ pub struct Efa {
 
 /// EFA addresses German stops by their DHID ("de:07332:116"), which DELFI
 /// stop ids in Transitous carry ("de-DELFI_de:07332:116_G").
-pub fn dhid(stop_id: &str) -> Option<String> {
+fn dhid(stop_id: &str) -> Option<String> {
     let id = stop_id.strip_prefix("de-DELFI_")?;
     let id = id.strip_suffix("_G").unwrap_or(id);
     id.starts_with("de:").then(|| id.to_owned())
@@ -195,6 +199,53 @@ impl Efa {
         }
         bail!("GET {url}: no attempts left")
     }
+}
+
+/// EFA as a planner, between German stops (by DHID). Asked every `STEP`
+/// across the window, without skipping empty hours as Transitous's slices
+/// do: EFA answers journeys whose first train leaves before the time asked
+/// (RNV 4 at 04:13 for 05:00), so the time it answers from is not the first
+/// departure, and its first departure doesn't show that the hours before it
+/// are empty. Failures only cost coverage: each is a note.
+impl Planner for Efa {
+    fn name(&self) -> &'static str {
+        "EFA"
+    }
+
+    fn plan<'a>(
+        &'a self,
+        from: &'a Stop,
+        to: &'a Stop,
+        time: Timestamp,
+        window: SignedDuration,
+        _known: Option<Vec<Itinerary>>,
+    ) -> Option<BoxFuture<'a, Answer>> {
+        let (from, to) = (dhid(&from.id)?, dhid(&to.id)?);
+        Some(Box::pin(async move {
+            let (mut found, mut notes) = (Vec::new(), Vec::new());
+            for result in join_all(starts(time, window).into_iter().map(|t| self.trips(&from, &to, t))).await {
+                match result {
+                    Ok(trips) => found.extend(trips),
+                    Err(e) => notes.push(format!("EFA {from} → {to}: {e:#}")),
+                }
+            }
+            Answer { found: Ok(found), notes }
+        }))
+    }
+}
+
+/// Request times `STEP` apart across the window, the first at its start even
+/// when it is empty. Its end saturates: a window reaching past representable
+/// time just ends there.
+fn starts(time: Timestamp, window: SignedDuration) -> Vec<Timestamp> {
+    let end = checked::later_or_max(time, window);
+    let mut starts = Vec::new();
+    let mut t = Some(time);
+    while let Some(at) = t.filter(|&at| at == time || at < end) {
+        starts.push(at);
+        t = at.checked_add(STEP).ok();
+    }
+    starts
 }
 
 /// MOTIS mode for an EFA product class; `None` for walks.
