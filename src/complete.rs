@@ -9,7 +9,8 @@
 use anyhow::{Context, Result};
 use jiff::SignedDuration;
 
-use crate::motis::{Leg, Motis};
+use crate::motis::Motis;
+use crate::plan::Leg;
 use crate::timetable::{Timetable, TripIdx};
 use crate::usable::RideRun;
 

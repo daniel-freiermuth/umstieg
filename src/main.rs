@@ -12,6 +12,7 @@ mod keys;
 mod motis;
 mod openboards;
 mod page;
+mod plan;
 mod plot;
 mod reach;
 mod rejseplanen;

@@ -8,7 +8,7 @@ use jiff::SignedDuration;
 use jiff::civil::date;
 
 use super::*;
-use crate::motis::Stop;
+use crate::plan::Stop;
 use crate::testkit;
 
 const DEPARTURES: &str = include_str!("../testdata/sj/departures.json");

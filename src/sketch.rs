@@ -8,7 +8,7 @@ use jiff::Timestamp;
 use serde::Serialize;
 
 use crate::board::{self, Visit};
-use crate::motis::{self, Itinerary, Leg};
+use crate::plan::{self, Itinerary, Leg};
 use crate::timetable::Timetable;
 use crate::trafikverket;
 
@@ -100,7 +100,7 @@ fn secs(t: Option<Timestamp>) -> Option<i64> {
 }
 
 /// The search's ends, if both have positions.
-pub fn ends(from: &motis::Stop, to: &motis::Stop, at: Timestamp) -> Option<Item> {
+pub fn ends(from: &plan::Stop, to: &plan::Stop, at: Timestamp) -> Option<Item> {
     Some(Item::Ends { from: place(&from.name, from.position)?, to: place(&to.name, to.position)?, at: at.as_second() })
 }
 
