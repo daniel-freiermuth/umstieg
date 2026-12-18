@@ -318,7 +318,7 @@ pub async fn run(
     let rough::Departures { time: from, span, first_slice } = ticking(departures, events, asked).await?;
     let query = rough::Query { origin, destination, time: from, span, vias, auto_hubs: args.hubs };
     let through_sweden = feeds.sj.as_ref().map(|sj| sj::Through::new(sj, tv));
-    let planners = Planners::new(&motis).then(efa).then(through_sweden.as_ref());
+    let planners = Planners::new(&motis).ahead(efa).then(through_sweden.as_ref());
     let mut rough = ticking(rough::collect(&planners, &query, first_slice), events, asked).await?;
     more(&planners, &query, &mut rough, events, asked).await;
     events(Event::Stage("Building the timetable from station boards (DB, Trafikverket, Rejseplanen)"));
@@ -328,8 +328,16 @@ pub async fn run(
     let stand_in = tv.map(|tv| departures::Departures::new(&motis, tv));
     let boarders =
         timetable::Boarders::default().then(rejseplanen).then(tv_boards.as_ref()).then(stand_in.as_ref()).then(db);
-    let boards =
-        timetable::build(&motis, boarders, &rough.itineraries, &query.origin, &query.destination, args.all_stops);
+    let precedence = planners.precedence();
+    let boards = timetable::build(
+        &motis,
+        boarders,
+        &rough.itineraries,
+        &precedence,
+        &query.origin,
+        &query.destination,
+        args.all_stops,
+    );
     let mut built = ticking(boards, events, asked).await;
     if args.planned {
         built.timetable.ignore_delays();

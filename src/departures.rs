@@ -7,7 +7,7 @@ use futures::future::BoxFuture;
 use jiff::{SignedDuration, Timestamp};
 
 use crate::checked;
-use crate::motis::Motis;
+use crate::motis::{self, Motis};
 use crate::plan::Leg;
 use crate::timetable::{self, Ask, Board, BoardSource, ChangePoint, Moment, ProductClass, Unboarded};
 use crate::trafikverket::{self, Trafikverket};
@@ -54,7 +54,7 @@ impl BoardSource for Departures<'_> {
             let until = checked::later_or_max(last, SignedDuration::from_hours(1));
             let stations = self.tv.stations().await?;
             let center = stations.iter().find(|s| s.signature == ask.id).and_then(|s| s.position);
-            let legs = self.motis.onward(ask.station.motis_id.as_deref(), center, from, until).await?;
+            let legs = self.motis.onward(ask.station.id(motis::SOURCE), center, from, until).await?;
             let keep = |leg: &Leg| leg.class().is_some_and(|class| !ask.discovered || class != ProductClass::SBahn);
             Ok(Board { legs: legs.into_iter().filter(keep).collect(), ..Board::default() })
         })

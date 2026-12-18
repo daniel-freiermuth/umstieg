@@ -254,6 +254,9 @@ fn route(stops: &[(&str, &str)]) -> Itinerary {
         headsign: None,
         agency_name: None,
         intermediate_stops: places[1..places.len().saturating_sub(1)].to_vec(),
+        planner: "",
+        run: None,
+        named_number: None,
     };
     Itinerary { legs: vec![leg] }
 }
@@ -404,4 +407,50 @@ fn modes_follow_sj_s_transport_methods() {
     for (method, modality, mode) in cases {
         assert_eq!(ride(&leg(method, modality), &[]).mode.as_str(), mode, "{method} {modality}");
     }
+}
+
+// Origin: mutant — `<impl Planner for Motis>::name` → "" survived cargo-mutants on PR #190 (Transitous's place in the planners' precedence untested). Recorded: SJ's SJ Regional 319 Göteborg C 06:04 → Emmaboda 09:27, 30 Oct 2026 (testdata/sj/departures.json). Invented: Transitous's copy of it, the same stops and planned times, 8 minutes late at Emmaboda, as no recorded search has both copies. The point: SJ answers planned times only, so where SJ's and Transitous's copies of a train meet, Transitous's live times stand.
+#[tokio::test]
+async fn where_sj_and_transitous_copies_of_a_train_meet_transitous_s_live_times_stand() {
+    let found = itineraries_of(&fixture(), swedish("06:00"), swedish("07:00"), &[]);
+    let sj_319 = found[0].legs[0].clone();
+    assert_eq!((sj_319.label(), sj_319.to.arrival), ("SJ Regional 319".to_owned(), Some(swedish("09:27"))));
+    let place = |p: &Place, (field, scheduled): (&str, &str), planned: &str, live: &str| serde_json::json!({ "name": p.name, "stopId": p.stop_id, field: swedish(live), scheduled: swedish(planned) });
+    let mut transitous: Leg = serde_json::from_value(serde_json::json!({
+        "mode": "REGIONAL_RAIL",
+        "from": place(&sj_319.from, ("departure", "scheduledDeparture"), "06:04", "06:04"),
+        "to": place(&sj_319.to, ("arrival", "scheduledArrival"), "09:27", "09:35"),
+        "startTime": swedish("06:04"),
+        "endTime": swedish("09:35"),
+        "tripId": "20261030_05:04_se-Trafiklab_14010000000319",
+        "tripShortName": "319",
+        "displayName": "SJ Regional",
+    }))
+    .unwrap();
+    crate::motis::identify(&mut transitous);
+
+    let motis = crate::motis::Motis::new("http://127.0.0.1:9", "umstieg-test").unwrap();
+    let sj = Sj::new("http://127.0.0.1:9", "umstieg-test").unwrap();
+    let through = Through::new(&sj, None);
+    // The precedence a search has: Transitous's copies ahead of SJ's.
+    let precedence = plan::Planners::new(&motis).then(Some(&through)).precedence();
+    let end = |p: &Place| Stop { id: p.stop_id.clone().unwrap(), name: p.name.clone(), position: None };
+    let itineraries = [Itinerary { legs: vec![sj_319.clone()] }, Itinerary { legs: vec![transitous] }];
+    let built = crate::timetable::build(
+        &motis,
+        crate::timetable::Boarders::default(),
+        &itineraries,
+        &precedence,
+        &end(&sj_319.from),
+        &end(&sj_319.to),
+        false,
+    )
+    .await;
+    let trains: Vec<_> = built.timetable.trips.iter().filter(|t| t.numbers.contains(&319)).collect();
+    let arrives = |t: &crate::timetable::Trip| t.calls.last().and_then(|c| c.arrival).map(|a| (a.planned, a.actual));
+    assert_eq!(
+        trains.iter().map(|t| arrives(t)).collect::<Vec<_>>(),
+        [Some((swedish("09:27"), swedish("09:35")))],
+        "one train, late at Emmaboda"
+    );
 }

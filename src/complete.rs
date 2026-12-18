@@ -9,7 +9,7 @@
 use anyhow::{Context, Result};
 use jiff::SignedDuration;
 
-use crate::motis::Motis;
+use crate::motis::{self, Motis};
 use crate::plan::Leg;
 use crate::timetable::{Timetable, TripIdx};
 use crate::usable::RideRun;
@@ -54,7 +54,7 @@ pub async fn lookup(motis: &Motis, tt: &Timetable, trip: TripIdx) -> Result<Opti
     let t = tt.trip(trip)?;
     let anchor = t.calls.iter().find_map(|c| {
         let departure = c.departure?.planned;
-        let id = tt.stations.get(c.station.0)?.motis_id.clone()?;
+        let id = tt.stations.get(c.station.0)?.id(motis::SOURCE)?.to_owned();
         Some((id, departure))
     });
     let Some((stop, departure)) = anchor else {

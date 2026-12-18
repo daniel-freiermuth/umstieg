@@ -64,22 +64,36 @@ pub struct More<'a> {
 
 /// The planners asked: the primary first, whose answers between the
 /// search's ends give the hubs (Transitous's), then the others in order.
+/// Their precedence is another order: where their copies of a train meet,
+/// the first's times win (EFA's ahead of Transitous's).
 pub struct Planners<'a> {
     primary: &'a dyn Planner,
-    others: Vec<&'a dyn Planner>,
+    /// Those before the primary in precedence, and those after it.
+    ahead: Vec<&'a dyn Planner>,
+    behind: Vec<&'a dyn Planner>,
 }
 
 impl<'a> Planners<'a> {
     /// `primary` alone.
     pub fn new<P: Planner>(primary: &'a P) -> Self {
-        Self { primary, others: Vec::new() }
+        Self { primary, ahead: Vec::new(), behind: Vec::new() }
+    }
+
+    /// `planner`, if asked, ahead of the primary in precedence, after those
+    /// already ahead of it.
+    #[must_use]
+    pub fn ahead<P: Planner>(mut self, planner: Option<&'a P>) -> Self {
+        if let Some(planner) = planner {
+            self.ahead.push(planner);
+        }
+        self
     }
 
     /// `planner`, if asked, after those so far.
     #[must_use]
     pub fn then<P: Planner>(mut self, planner: Option<&'a P>) -> Self {
         if let Some(planner) = planner {
-            self.others.push(planner);
+            self.behind.push(planner);
         }
         self
     }
@@ -89,14 +103,19 @@ impl<'a> Planners<'a> {
         self.primary
     }
 
-    /// The others, in order.
+    /// The others, those ahead of the primary first.
     pub fn others(&self) -> impl Iterator<Item = &'a dyn Planner> {
-        self.others.iter().copied()
+        self.ahead.iter().chain(&self.behind).copied()
     }
 
     /// All of them, the primary first.
     pub fn iter(&self) -> impl Iterator<Item = &'a dyn Planner> {
         std::iter::once(self.primary).chain(self.others())
+    }
+
+    /// Their names ([`Planner::name`]) by precedence.
+    pub fn precedence(&self) -> Vec<&'static str> {
+        self.ahead.iter().chain([&self.primary]).chain(&self.behind).map(|p| p.name()).collect()
     }
 }
 
@@ -244,6 +263,20 @@ pub struct Leg {
     /// source doesn't say (stop times' rides, EFA, SJ).
     #[serde(default)]
     pub trip_from: Option<Place>,
+    /// Its planner ([`Planner::name`]), whose precedence ranks the copies of
+    /// its train in the timetable; set by the planner, not by MOTIS's JSON.
+    #[serde(skip)]
+    pub planner: &'static str,
+    /// Its run as a source listing each run once names it: the source and
+    /// the run ("no-Entur" and its trip id; EFA's "efa:ddb" and the run
+    /// without the day it is boarded on). Another run of that source at the
+    /// very times is a train of its own, never a copy. `None` where unknown.
+    #[serde(skip)]
+    pub run: Option<(String, String)>,
+    /// The number a rail train without a number of its own still names: EFA's
+    /// "ICE 273", a `FlixTrain`'s Transitous trip id.
+    #[serde(skip)]
+    pub named_number: Option<u32>,
 }
 
 impl Leg {
