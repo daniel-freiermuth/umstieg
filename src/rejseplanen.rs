@@ -264,7 +264,7 @@ impl BoardSource for Rejseplanen {
     fn board_id<'a>(&self, station: &'a crate::timetable::Station) -> Option<&'a str> {
         let danish = station
             .id(crate::db::SOURCE)
-            .map_or_else(|| danish(None, station.motis_id.as_deref()), |eva| eva.starts_with("86"));
+            .map_or_else(|| danish(None, station.id(crate::motis::SOURCE)), |eva| eva.starts_with("86"));
         station.id(SOURCE).filter(|_| danish)
     }
 

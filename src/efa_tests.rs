@@ -53,6 +53,34 @@ fn a_zero_window_still_asks_at_its_time() {
     assert_eq!(starts(at("08:00"), SignedDuration::ZERO), vec![at("08:00")]);
 }
 
+// Origin: mutant — kills cargo-mutants misses in planner_number, ad45b65 (PR #24); data invented
+#[test]
+fn a_numberless_rail_train_is_numbered_by_its_name_but_never_0() {
+    let named = |name: &str, mode: &str, number: Option<&str>| {
+        let mut ride: Leg = serde_json::from_value(json!({
+            "mode": mode,
+            "from": { "name": "A" },
+            "to": { "name": "B" },
+            "startTime": "2026-10-24T08:00:00Z",
+            "endTime": "2026-10-24T09:00:00Z",
+            "displayName": name,
+            "tripShortName": number,
+        }))
+        .unwrap();
+        identify(&mut ride, "ddb:98X82:A:R:j26:110".to_owned());
+        ride.named_number
+    };
+    let cases = [
+        ("a train named by its category", named("ICE 273", "LONG_DISTANCE", None), Some(273)),
+        ("a train named by its category and 0", named("Zug 0", "REGIONAL_RAIL", None), None),
+        ("a train with a number of its own", named("RE 60", "REGIONAL_RAIL", Some("4711")), None),
+        ("a bus: its number is a line", named("Bus 712", "BUS", None), None),
+    ];
+    for (what, number, expected) in cases {
+        assert_eq!(number, expected, "{what}");
+    }
+}
+
 // Origin: feature — EFA product classes map to MOTIS modes, aac781a; data invented
 #[test]
 fn product_classes_map_to_motis_modes() {
@@ -147,7 +175,16 @@ async fn efa_s_line_from_kvv_and_db_data_is_one_trip() {
     let motis = crate::motis::Motis::new("http://127.0.0.1:9", "umstieg-test").unwrap();
     let end = |id: &str, name: &str| Stop { id: id.to_owned(), name: name.to_owned(), position: None };
     let (from, to) = (end("de:08212:1001", "KA Durlacher Tor/KIT-Campus Süd (U)"), end("de:08231:11", "Pforzheim Hbf"));
-    let built = crate::timetable::build(&motis, crate::timetable::Boarders::default(), &all, &from, &to, false).await;
+    let built = crate::timetable::build(
+        &motis,
+        crate::timetable::Boarders::default(),
+        &all,
+        &[NAME, crate::motis::SOURCE],
+        &from,
+        &to,
+        false,
+    )
+    .await;
     let labels: Vec<&str> = built.timetable.trips.iter().map(|t| t.label.as_str()).collect();
     assert_eq!(labels.iter().filter(|l| l.starts_with("S5")).count(), 1, "{labels:?}");
 }
@@ -604,7 +641,10 @@ async fn timetables(
 ) -> Vec<(bool, Vec<crate::timetable::Trip>)> {
     let mut all = itineraries(efa);
     let plan: serde_json::Value = serde_json::from_str(plan).unwrap();
-    all.extend(serde_json::from_value::<Vec<Itinerary>>(plan["itineraries"].clone()).unwrap());
+    // As the Transitous client parses them, identified as Transitous's.
+    let mut answers: Vec<Itinerary> = serde_json::from_value(plan["itineraries"].clone()).unwrap();
+    answers.iter_mut().flat_map(|i| &mut i.legs).for_each(crate::motis::identify);
+    all.extend(answers);
     let end = |(id, name): (&str, &str)| Stop { id: id.to_owned(), name: name.to_owned(), position: None };
     let (from, to) = (end(from), end(to));
     let recorded: HashMap<String, serde_json::Value> = serde_json::from_str(recorded).unwrap();
@@ -625,15 +665,25 @@ async fn timetables(
     };
     let base = testkit::serve(Router::new().fallback(answer)).await;
     let motis = crate::motis::Motis::new(&base, "umstieg-test").unwrap();
+    // The planners' precedence as a search has it: EFA's copies ahead of Transitous's.
+    let efa = Efa::new(&base, "umstieg-test").unwrap();
+    let precedence = crate::plan::Planners::new(&motis).ahead(Some(&efa)).precedence();
     let credentials = crate::db::Credentials { client_id: "id".to_owned(), api_key: "key".to_owned() };
     let db = crate::db::Db::new(&base, credentials, "umstieg-test").unwrap();
     let mut built = Vec::new();
     for db in [None, Some(&db)] {
-        let trips =
-            crate::timetable::build(&motis, crate::timetable::Boarders::default().then(db), &all, &from, &to, false)
-                .await
-                .timetable
-                .trips;
+        let trips = crate::timetable::build(
+            &motis,
+            crate::timetable::Boarders::default().then(db),
+            &all,
+            &precedence,
+            &from,
+            &to,
+            false,
+        )
+        .await
+        .timetable
+        .trips;
         built.push((db.is_some(), trips));
     }
     built

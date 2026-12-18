@@ -13,6 +13,9 @@ use crate::plan::{Itinerary, Leg, Mode, Place, Stop};
 use crate::sketch::{self, Sketch};
 use crate::zone;
 
+/// Its name as a planner, and the source of the planners' stop ids for a
+/// station (`timetable::Station::idents`), Transitous's mostly.
+pub const SOURCE: &str = "Transitous";
 /// Parallel requests against the API. Transitous is volunteer-run; keep it light.
 const MAX_CONCURRENT_REQUESTS: usize = 2;
 /// Attempts per request on 429 Too Many Requests and transport errors.
@@ -111,7 +114,7 @@ impl StopTime {
         let to = stops.pop()?;
         let start_time = self.place.departure.or(self.place.scheduled_departure)?;
         let end_time = to.arrival.or(to.scheduled_arrival)?;
-        Some(Leg {
+        let mut leg = Leg {
             mode: self.mode,
             from: self.place,
             to,
@@ -126,8 +129,42 @@ impl StopTime {
             agency_name: self.agency_name,
             intermediate_stops: stops,
             trip_from: None,
-        })
+            planner: SOURCE,
+            run: None,
+            named_number: None,
+        };
+        identify(&mut leg);
+        Some(leg)
     }
+}
+
+/// `leg` as Transitous's: its planner, its run (the feed, which lists each
+/// run once, and the trip id) and, for a rail train without a number of its
+/// own, the number a `FlixTrain`'s trip id has.
+pub fn identify(leg: &mut Leg) {
+    leg.planner = SOURCE;
+    let Some(id) = leg.trip_id.as_deref() else { return };
+    let Some((feed, trip)) = feed_trip(id) else { return };
+    let named = (leg.train_number().is_none() && leg.class().is_some()).then(|| flixtrain_number(feed, trip));
+    let run = (feed.to_owned(), id.to_owned());
+    leg.named_number = named.flatten();
+    leg.run = Some(run);
+}
+
+/// A Transitous trip id's feed and the feed's own id for the trip: "eu-flixbus"
+/// and "FLX10-1240-0744112026-RB#HH-00" in
+/// "20261102_07:44_eu-flixbus_FLX10-1240-0744112026-RB#HH-00".
+fn feed_trip(trip_id: &str) -> Option<(&str, &str)> {
+    let mut parts = trip_id.splitn(4, '_');
+    let (_date, _time, feed, trip) = (parts.next()?, parts.next()?, parts.next()?, parts.next()?);
+    Some((feed, trip))
+}
+
+/// The train number in the `eu-flixbus` feed's id for a train: 1240 in
+/// "FLX10-1240-0744112026-RB#HH-00".
+fn flixtrain_number(feed: &str, trip: &str) -> Option<u32> {
+    let number = (feed == "eu-flixbus").then(|| trip.split('-').nth(1)).flatten()?;
+    number.parse().ok().filter(|&n| n > 0)
 }
 
 #[derive(Deserialize)]
@@ -381,7 +418,8 @@ impl Motis {
     async fn plan_query(&self, query: &[(&str, String)]) -> Result<Vec<Itinerary>> {
         let key = format!("{}{query:?}", self.base);
         let text = self.disk.get_or_fetch(&key, self.get_text("/api/v5/plan", query)).await?;
-        let resp: PlanResponse = serde_json::from_str(&text).context("decoding plan")?;
+        let mut resp: PlanResponse = serde_json::from_str(&text).context("decoding plan")?;
+        resp.itineraries.iter_mut().flat_map(|i| &mut i.legs).for_each(identify);
         self.sketch.draw_all(|| sketch::itineraries(&resp.itineraries));
         Ok(resp.itineraries)
     }
@@ -439,8 +477,9 @@ impl Motis {
             .get_or_fetch(&format!("{}trip{query:?}", self.base), self.get_text("/api/v5/trip", &query))
             .await?;
         let itinerary: Itinerary = serde_json::from_str(&text).context("decoding trip")?;
-        let leg =
+        let mut leg =
             itinerary.legs.into_iter().find(Leg::is_transit).with_context(|| format!("trip {trip_id} has no ride"))?;
+        identify(&mut leg);
         self.sketch.draw_all(|| sketch::train(&leg));
         Ok(leg)
     }

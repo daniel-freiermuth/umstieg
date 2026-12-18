@@ -27,8 +27,10 @@ const BACKOFF: Duration = if cfg!(test) { Duration::from_millis(1) } else { Dura
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(60);
 /// EFA answers with several trips per request; ask it this often across the departures.
 const STEP: SignedDuration = SignedDuration::from_hours(1);
-/// Trip ids of EFA runs start with this; the timetable prefers their times.
-pub const TRIP_PREFIX: &str = "efa:";
+/// Its name as a planner.
+pub const NAME: &str = "EFA";
+/// Trip ids of EFA runs start with this.
+const TRIP_PREFIX: &str = "efa:";
 
 #[derive(Deserialize)]
 struct TripResponse {
@@ -209,7 +211,7 @@ impl Efa {
 /// are empty. Failures only cost coverage: each is a note.
 impl Planner for Efa {
     fn name(&self) -> &'static str {
-        "EFA"
+        NAME
     }
 
     fn plan<'a>(
@@ -314,13 +316,16 @@ fn itinerary(journey: &Journey) -> Option<Itinerary> {
         let end = to.arrival?;
         let properties = transport.properties.as_ref();
         let train_number = properties.and_then(|p| p.train_number.clone());
-        // One id per run, shared by every journey using it, so the timetable merges them.
+        // One id per run, shared by every journey using it, so the timetable
+        // merges them: the line's id and the trip code, the same on either
+        // side of midnight, then the day.
         let run = properties.and_then(|p| p.trip_code).unwrap_or_default();
+        let run = format!("{}:{run}", transport.id.as_deref().unwrap_or("?"));
         let day = zone::berlin().to_datetime(from.scheduled_departure.unwrap_or(start)).strftime("%Y%m%d");
         let stops = &leg.stop_sequence;
         let inner = stops.get(1..stops.len().saturating_sub(1)).unwrap_or_default();
         let intermediate = inner.iter().map(place).collect();
-        legs.push(Leg {
+        let mut ride = Leg {
             trip_from: None,
             mode,
             from,
@@ -330,15 +335,34 @@ fn itinerary(journey: &Journey) -> Option<Itinerary> {
             display_name: name.clone(),
             route_short_name: name,
             route_long_name: None,
-            trip_id: Some(format!("{TRIP_PREFIX}{}:{run}:{day}", transport.id.as_deref().unwrap_or("?"))),
+            trip_id: Some(format!("{TRIP_PREFIX}{run}:{day}")),
             trip_short_name: train_number,
             headsign: transport.destination.as_ref().and_then(|d| d.name.clone()),
             agency_name: None,
             intermediate_stops: intermediate,
-        });
+            planner: NAME,
+            run: None,
+            named_number: None,
+        };
+        identify(&mut ride, run);
+        legs.push(ride);
         clock = Some(end);
     }
     legs.iter().any(Leg::is_transit).then_some(Itinerary { legs })
+}
+
+/// `ride` as EFA's: its planner; its `run` ("ddb:920S5:D:R:j26:1454", the
+/// line's id and the trip code) with the data EFA has the line from, which
+/// lists each run once (DB's "ddb"; it carries Karlsruhe's S-lines from KVV's
+/// data as well); and, a rail train without `trainNumber`, the number its
+/// name has after the category ("ICE 273", "Zug 4711").
+pub fn identify(ride: &mut Leg, run: String) {
+    ride.planner = NAME;
+    let data = run.split(':').next().unwrap_or_default();
+    ride.run = Some((format!("{TRIP_PREFIX}{data}"), run));
+    if ride.train_number().is_none() && ride.class().is_some() {
+        ride.named_number = ride.label().split_once(' ').and_then(|(_, n)| n.parse().ok()).filter(|&n| n > 0);
+    }
 }
 
 /// The category in front of the number in EFA's name: "ICE" for
@@ -367,6 +391,9 @@ const fn walk(from: Place, to: Place, start: Timestamp, end: Timestamp) -> Leg {
         headsign: None,
         agency_name: None,
         intermediate_stops: Vec::new(),
+        planner: NAME,
+        run: None,
+        named_number: None,
     }
 }
 

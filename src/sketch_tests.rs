@@ -180,7 +180,7 @@ fn onward_asks_at_the_center_else_where_the_first_train_boards() {
 
 fn station(name: &str, position: Option<(f64, f64)>) -> crate::timetable::Station {
     let stops = position.into_iter().collect();
-    crate::timetable::Station { name: name.to_owned(), idents: Vec::new(), position, stops, motis_id: None }
+    crate::timetable::Station { name: name.to_owned(), idents: Vec::new(), position, stops }
 }
 
 // Origin: feature — a DB board hour lists its trains, live times first, d6caa8b (PR #115); data invented

@@ -12,13 +12,18 @@ use crate::testkit::{Builder, at, run};
 use crate::timetable::{CallIdx, TripIdx, add_stops};
 use crate::usable::RideRun;
 
+/// Transitous's ident for a station, by its stop id.
+fn transitous_id(id: &str) -> crate::timetable::Ident {
+    crate::timetable::Ident { source: motis::SOURCE, id: id.to_owned(), name: None }
+}
+
 /// FLX 1236 as DB boards know it: Frankfurt Süd and Hamburg Hbf only.
 fn flx() -> Timetable {
     let mut b = Builder::new();
     b.trip("FLX 1236", &[("Frankfurt Süd", "06:55", "06:58"), ("Hamburg Hbf", "13:21", "")]);
     b.trip("ICE 76", &[("Frankfurt Süd", "", "06:54"), ("Hamburg Hbf", "10:31", "")]);
     let mut tt = b.build("Frankfurt Süd", "Hamburg Hbf");
-    tt.stations[0].motis_id = Some("de-DELFI_de:06412:912_G".to_owned());
+    tt.stations[0].idents.push(transitous_id("de-DELFI_de:06412:912_G"));
     tt
 }
 
@@ -135,14 +140,14 @@ async fn lookup_needs_a_station_transitous_knows_and_the_train_there() {
     let motis = transitous(&fake, "complete-missing").await;
     // No Transitous id at the only station the train departs from.
     let mut tt = flx();
-    tt.stations[0].motis_id = None;
+    tt.stations[0].idents.retain(|i| i.source != motis::SOURCE);
     assert!(lookup(&motis, &tt, TripIdx(0)).await.unwrap().is_none());
     assert_eq!(fake.stoptimes.load(Ordering::SeqCst), 0, "nothing asked");
     // Known there, but Transitous has no such train at that time.
     let mut b = Builder::new();
     b.trip("FLX 1236", &[("Frankfurt Süd", "", "07:30"), ("Hamburg Hbf", "13:21", "")]);
     let mut tt = b.build("Frankfurt Süd", "Hamburg Hbf");
-    tt.stations[0].motis_id = Some("x".to_owned());
+    tt.stations[0].idents.push(transitous_id("x"));
     assert!(lookup(&motis, &tt, TripIdx(0)).await.unwrap().is_none());
     assert!(fake.trips.lock().unwrap().is_empty(), "no trip asked for");
 }

@@ -259,7 +259,7 @@ async fn via_hub(planners: &Planners<'_>, q: &Query, hub: &Stop) -> Result<(Vec<
 /// ([`sliced`]), between any stops.
 impl Planner for Motis {
     fn name(&self) -> &'static str {
-        "Transitous"
+        crate::motis::SOURCE
     }
 
     fn plan<'a>(

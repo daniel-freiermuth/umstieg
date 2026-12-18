@@ -11,7 +11,7 @@ use jiff::{RoundMode, SignedDuration, Timestamp, TimestampRound, Unit};
 
 use crate::board::{self, Coverage, Event, Visit};
 use crate::checked;
-use crate::motis::Motis;
+use crate::motis::{self, Motis};
 use crate::plan::{Itinerary, Leg, Place, Stop};
 use crate::sketch::{self, Sketch};
 
@@ -329,7 +329,7 @@ fn split_visits(calls: &mut Vec<Call>, copy: &[Call]) {
 /// the station by `name`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Ident {
-    /// The source, as `BoardSource::name` ("DB").
+    /// The source, as `BoardSource::name` ("DB") or `motis::SOURCE`.
     pub source: &'static str,
     pub id: String,
     /// The source's name for the station, if it gave one.
@@ -347,15 +347,15 @@ impl Ident {
 pub struct Station {
     pub name: String,
     /// What the sources know it as, at most one per source: stops two
-    /// sources' ids tell apart are different stations.
+    /// sources' ids tell apart are different stations. Transitous's id (the
+    /// planners' first for it, `motis::SOURCE`), for asking about trains
+    /// there, tells none apart: Transitous's feeds give one station several.
     pub idents: Vec<Ident>,
     pub position: Option<(f64, f64)>,
     /// Where the stops it is known by (its platforms) are, `position` first:
     /// stops joining by a source's id or by name. One joining only by
     /// proximity adds none, so the reach doesn't chain along a tram line.
     pub stops: Vec<(f64, f64)>,
-    /// Transitous (MOTIS) station id, for asking about trains there.
-    pub motis_id: Option<String>,
 }
 
 impl Station {
@@ -460,6 +460,7 @@ struct Sighting<'a> {
     name: &'a str,
     idents: &'a [Ident],
     position: Option<(f64, f64)>,
+    /// The planner's id for the stop, Transitous's mostly.
     motis_id: Option<&'a str>,
     /// Seen as a stop of a bus, not a train.
     bus: bool,
@@ -581,13 +582,7 @@ impl Stations {
             if s.bus {
                 self.bus_named.insert(StationIdx(self.list.len()));
             }
-            self.list.push(Station {
-                name: s.name.to_owned(),
-                idents: Vec::new(),
-                position: None,
-                stops: Vec::new(),
-                motis_id: None,
-            });
+            self.list.push(Station { name: s.name.to_owned(), idents: Vec::new(), position: None, stops: Vec::new() });
             StationIdx(self.list.len().saturating_sub(1))
         });
         self.by_key.insert(name_key, idx);
@@ -607,8 +602,8 @@ impl Stations {
         if let Some(here) = s.position.filter(|p| platform && !station.stops.contains(p)) {
             station.stops.push(here);
         }
-        if station.motis_id.is_none() {
-            station.motis_id = s.motis_id.map(str::to_owned);
+        if let Some(id) = s.motis_id.filter(|_| station.id(motis::SOURCE).is_none()) {
+            station.idents.push(Ident { source: motis::SOURCE, id: id.to_owned(), name: None });
         }
         idx
     }
@@ -637,10 +632,13 @@ pub fn meters(a: (f64, f64), b: (f64, f64)) -> f64 {
 /// `all_stops`: fetch DB boards for every stop of the rough routes' trains,
 /// not only where they start or end. More change points (e.g. RE7 to
 /// Schleswig to catch the RJ there), roughly three times the DB requests.
+/// `precedence`: the planners' names ([`crate::plan::Planner::name`]) by
+/// precedence; where their copies of a train meet, the first's times win.
 pub async fn build(
     motis: &Motis,
     boarders: Boarders<'_>,
     itineraries: &[Itinerary],
+    precedence: &[&'static str],
     origin: &Stop,
     destination: &Stop,
     all_stops: bool,
@@ -674,7 +672,8 @@ pub async fn build(
     let origin_idx = stations.intern(sighting(&identified, &origin.name, origin.position, Some(&origin.id)));
     let destination_idx =
         stations.intern(sighting(&identified, &destination.name, destination.position, Some(&destination.id)));
-    let mut rough = from_motis(itineraries, &identified, &mut stations, (origin_idx, destination_idx), all_stops);
+    let mut rough =
+        from_motis(itineraries, precedence, &identified, &mut stations, (origin_idx, destination_idx), all_stops);
     corridor_idents(boarders, &mut stations, &rough.corridor, said_of, &mut warnings).await;
 
     let ends = (origin_idx, destination_idx);
@@ -776,7 +775,7 @@ async fn corridor_idents(
             };
             Some(async move {
                 let spot = Spot {
-                    station_id: station.motis_id.as_deref(),
+                    station_id: station.id(motis::SOURCE),
                     position: station.position,
                     idents: &station.idents,
                     ..Spot::named(name)
@@ -830,11 +829,26 @@ fn places<'a>(itineraries: &'a [Itinerary], origin: &'a Stop, destination: &'a S
 /// What the rough routes contribute before DB is asked.
 struct Rough {
     /// Trains keyed by MOTIS trip id.
-    trips: HashMap<String, Trip>,
+    trips: HashMap<String, PlannerTrip>,
     /// Stations of rail legs, with the time span MOTIS has there; their DB boards are fetched.
     corridor: HashMap<StationIdx, (Timestamp, Timestamp)>,
     /// Shortest walk seen per (from, to).
     footpaths: HashMap<(StationIdx, StationIdx), SignedDuration>,
+    /// The planners' names by precedence.
+    precedence: Vec<&'static str>,
+}
+
+/// A planner's train before [`merge`]: its trip, and what its planner says
+/// of it.
+struct PlannerTrip {
+    trip: Trip,
+    /// Its planner's place in their precedence (after them all if not among
+    /// them): copies of a train go into the first's, so its times win.
+    rank: usize,
+    /// Its run as its source names it ([`Leg::run`]).
+    run: Option<(String, String)>,
+    /// The number it names without having one ([`Leg::named_number`]).
+    named_number: Option<u32>,
 }
 
 /// Shortest walk per (from, to); none from a station to itself.
@@ -854,13 +868,19 @@ fn add_walk(
 /// (origin, destination) station indices.
 fn from_motis(
     itineraries: &[Itinerary],
+    precedence: &[&'static str],
     resolved: &HashMap<String, Vec<Ident>>,
     stations: &mut Stations,
     ends: (StationIdx, StationIdx),
     all_stops: bool,
 ) -> Rough {
     let (origin_idx, destination_idx) = ends;
-    let mut rough = Rough { trips: HashMap::new(), corridor: HashMap::new(), footpaths: HashMap::new() };
+    let mut rough = Rough {
+        trips: HashMap::new(),
+        corridor: HashMap::new(),
+        footpaths: HashMap::new(),
+        precedence: precedence.to_vec(),
+    };
     // Every answer's train stops first: a station's platforms are then known
     // before a coach stop next to it, whichever answer names that first.
     for leg in itineraries.iter().flat_map(|i| &i.legs).filter(|l| l.trip_id.is_some() && l.class().is_some()) {
@@ -908,7 +928,7 @@ fn from_motis(
                 }
             }
 
-            add_trip(&mut rough.trips, trip_id, leg, calls);
+            add_trip(&mut rough.trips, &rough.precedence, trip_id, leg, calls);
         }
         if let (Some(from), Some(last)) = (previous_end, itinerary.legs.last().filter(|l| !l.is_transit())) {
             let to = end_station(stations, &last.to, destination_idx);
@@ -930,7 +950,7 @@ fn add_departures(
     for leg in departures {
         if let Some(trip_id) = &leg.trip_id {
             let calls = leg_calls(leg, resolved, stations);
-            add_trip(&mut rough.trips, trip_id, leg, calls);
+            add_trip(&mut rough.trips, &rough.precedence, trip_id, leg, calls);
         }
     }
 }
@@ -948,18 +968,24 @@ fn add_departures(
 /// between. A leg's last call has no departure ([`leg_calls`]), and a leg
 /// within one station (one call) says nothing of where the train runs: it
 /// adds nothing.
-fn add_trip(trips: &mut HashMap<String, Trip>, trip_id: &str, leg: &Leg, calls: Vec<Call>) {
+fn add_trip(trips: &mut HashMap<String, PlannerTrip>, precedence: &[&str], trip_id: &str, leg: &Leg, calls: Vec<Call>) {
     if calls.len() < 2 {
         return;
     }
-    let entry = trips.entry(trip_id.to_owned()).or_insert_with(|| Trip {
-        label: leg.label(),
-        numbers: leg.train_number().into_iter().collect(),
-        class: leg.class(),
-        headsign: leg.headsign.clone(),
-        calls: Vec::new(),
-        transitous: true,
+    let planned = trips.entry(trip_id.to_owned()).or_insert_with(|| PlannerTrip {
+        trip: Trip {
+            label: leg.label(),
+            numbers: leg.train_number().into_iter().collect(),
+            class: leg.class(),
+            headsign: leg.headsign.clone(),
+            calls: Vec::new(),
+            transitous: true,
+        },
+        rank: precedence.iter().position(|&p| p == leg.planner).unwrap_or(precedence.len()),
+        run: leg.run.clone(),
+        named_number: leg.named_number,
     });
+    let entry = &mut planned.trip;
     // Where the leg's next new call goes, once one of its calls is known;
     // before that, its new calls wait for the first known one.
     let mut next: Option<usize> = None;
@@ -1028,8 +1054,8 @@ fn absorb(known: &mut Call, call: &Call) {
 /// different answers (one riding past Marktplatz and Rathaus, 200 m on,
 /// another boarding at Rathaus): one call, as [`leg_calls`] makes them,
 /// with the first's times and a departure where it lacks one.
-fn join_legs(trips: &mut HashMap<String, Trip>) {
-    for trip in trips.values_mut() {
+fn join_legs(trips: &mut HashMap<String, PlannerTrip>) {
+    for PlannerTrip { trip, .. } in trips.values_mut() {
         trip.calls.sort_by_key(Call::planned);
         trip.calls.dedup_by(|later, earlier| {
             if later.station != earlier.station {
@@ -2329,7 +2355,7 @@ fn join_coupled(trips: impl IntoIterator<Item = Fed>) -> Joined {
 fn merge(
     stations: &[Station],
     boards: &Boards,
-    raw: HashMap<String, Trip>,
+    raw: HashMap<String, PlannerTrip>,
     fed: Vec<Fed>,
     planners_only: bool,
 ) -> Vec<Trip> {
@@ -2376,21 +2402,22 @@ fn merge(
     };
     // Trains DB doesn't know (past days, abroad) can come from several feeds
     // with differing times (ICE 273: Transitous 22 minutes off at Mannheim).
-    // EFA's go first, so that their times win and the others only add stops.
+    // They go in by their planners' precedence (`PlannerTrip::rank`, EFA's
+    // first), so that the first's times win and the others only add stops.
     // Without DB or Trafikverket, the copies a board train (Rejseplanen's)
     // takes go before those: Rejseplanen's IC 5762 Flensburg → Kolding goes
     // into Kolding's board train first, so DELFI's Flensburg → Padborg meets
     // it there by number instead of staying a second train (hunter on #165).
-    let mut raw: Vec<(String, Trip)> = raw.into_iter().collect();
-    raw.sort_by_cached_key(|(id, motis)| {
-        let unboarded = planners_only && numbered(&trips, motis).is_none();
-        (unboarded, !id.starts_with(crate::efa::TRIP_PREFIX), id.clone())
+    let mut raw: Vec<(String, PlannerTrip)> = raw.into_iter().collect();
+    raw.sort_by_cached_key(|(id, copy)| {
+        let unboarded = planners_only && numbered(&trips, &copy.trip).is_none();
+        (unboarded, copy.rank, id.clone())
     });
     // Stops some copy names a trip at: an unnamed copy fitting another trip
     // as well is that one's there. A copy stopping short claims no further.
     let claimed: HashSet<(usize, StationIdx)> = raw
         .iter()
-        .filter_map(|(_, motis)| Some((numbered(&trips, motis)?, motis)))
+        .filter_map(|(_, copy)| Some((numbered(&trips, &copy.trip)?, &copy.trip)))
         .flat_map(|(i, motis)| motis.calls.iter().map(move |c| (i, c.station)))
         .collect();
     // Trains from those feeds by number: the same number at the same time at
@@ -2402,14 +2429,14 @@ fn merge(
     let mut feed_by_line: HashMap<String, Vec<usize>> = HashMap::new();
     // Trips from `planned` on are the planners' own, with no board or fed train.
     let planned = trips.len();
-    // The (source, run) of each copy in a planner's trip (`source_run`). A
+    // The (source, run) of each copy in a planner's trip (`Leg::run`). A
     // source lists a run once: another run of it at the very times is a
     // coupled portion, a train of its own (Entur's Snälltåget IC to Malmö C
     // and NT to Berlin), never a copy.
     let mut sources: Vec<Vec<(&str, &str)>> = Vec::new();
-    let (ids, raw): (Vec<String>, Vec<Trip>) = raw.into_iter().unzip();
-    for (id, motis) in ids.iter().zip(raw) {
-        let its_source = source_run(id);
+    let runs: Vec<Option<(String, String)>> = raw.iter_mut().map(|(_, copy)| copy.run.take()).collect();
+    for (run, (_, PlannerTrip { trip: motis, named_number, .. })) in runs.iter().zip(raw) {
+        let its_source = run.as_ref().map(|(source, run)| (source.as_str(), run.as_str()));
         let same_source = |sources: &[Vec<(&str, &str)>], i: usize| {
             let copies = i.checked_sub(planned).and_then(|k| sources.get(k)).map_or(&[][..], Vec::as_slice);
             its_source.is_some_and(|(source, run)| copies.iter().any(|&(s, r)| s == source && r != run))
@@ -2491,9 +2518,9 @@ fn merge(
         // Danish station, hunter on #165).
         let alone = planners_only && by_number.is_none() && shared_twin(true).is_none();
         // The planners' alone, a train without a number of its own can still
-        // name it (`planner_number`). Else `merge` matches as it always did:
-        // such copies join by shared times.
-        let named = alone.then(|| planner_number(id, &motis)).flatten();
+        // name it (`Leg::named_number`). Else `merge` matches as it always
+        // did: such copies join by shared times.
+        let named = alone.then_some(named_number).flatten();
         // The planners' alone, nothing says which copy is right, and EFA's
         // rides end or start at hubs the other copy passes through: the copy
         // goes into the first train of its number, or a tram's or bus's of
@@ -2890,52 +2917,6 @@ fn line(label: &str) -> &str {
 fn own_stops(calls: &[Call], of: &Trip, (lo, hi): Span) -> (bool, bool) {
     let times = || calls.iter().filter(|c| of.call_at(c.station).is_none()).filter_map(Call::planned);
     (times().any(|t| t < lo), times().any(|t| t > hi))
-}
-
-/// The number a planner's rail train without one of its own still names:
-/// EFA's "ICE 273" or "Zug 4711" (its category, then the train's number, as
-/// `efa::itinerary` labels it when EFA gives no `trainNumber`), or the number
-/// in the trip id of the `eu-flixbus` feed's trains (`flixtrain_number`).
-fn planner_number(trip_id: &str, trip: &Trip) -> Option<u32> {
-    if !trip.numbers.is_empty() || trip.class.is_none() {
-        return None;
-    }
-    if !trip_id.starts_with(crate::efa::TRIP_PREFIX) {
-        return flixtrain_number(trip_id);
-    }
-    trip.label.split_once(' ')?.1.parse().ok().filter(|&n| n > 0)
-}
-
-/// The train number in a Transitous id of the `eu-flixbus` feed's trains:
-/// 1240 in "20261102_07:44_eu-flixbus_FLX10-1240-0744112026-RB#HH-00".
-fn flixtrain_number(trip_id: &str) -> Option<u32> {
-    let (feed, trip) = transitous_trip(trip_id)?;
-    let number = (feed == "eu-flixbus").then(|| trip.split('-').nth(1)).flatten()?;
-    number.parse().ok().filter(|&n| n > 0)
-}
-
-/// A trip id's source, which lists each run once, and the run: a Transitous
-/// feed and its trip id ("no-Entur" in
-/// "20261221_16:25_no-Entur_SNT:ServiceJourney:92b4052a-…"), or the data EFA
-/// has the line from ("efa:ddb" in "efa:ddb:920S5:D:R:j26:1454:20261203",
-/// DB's; it carries Karlsruhe's S-lines from KVV's data as well) and the run,
-/// the id without the day it is boarded on (one run ridden on either side of
-/// midnight has two ids); none for other ids.
-fn source_run(trip_id: &str) -> Option<(&str, &str)> {
-    let Some(run) = trip_id.strip_prefix(crate::efa::TRIP_PREFIX) else {
-        return transitous_trip(trip_id).map(|(feed, _)| (feed, trip_id));
-    };
-    let (data_end, _) = trip_id.match_indices(':').nth(1)?;
-    Some((trip_id.get(..data_end)?, run.rsplit_once(':').map_or(run, |(run, _day)| run)))
-}
-
-/// A Transitous trip id's feed and the feed's own id for the trip: "eu-flixbus"
-/// and "FLX10-1240-0744112026-RB#HH-00" in
-/// "20261102_07:44_eu-flixbus_FLX10-1240-0744112026-RB#HH-00".
-fn transitous_trip(trip_id: &str) -> Option<(&str, &str)> {
-    let mut parts = trip_id.splitn(4, '_');
-    let (_date, _time, feed, trip) = (parts.next()?, parts.next()?, parts.next()?, parts.next()?);
-    Some((feed, trip))
 }
 
 #[cfg(test)]

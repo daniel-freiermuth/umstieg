@@ -40,6 +40,27 @@ fn places_say_where_passengers_may_board_and_alight() {
     assert_eq!(access(&bare), (None, None));
 }
 
+// Origin: mutant — kills cargo-mutants misses in planner_number, ad45b65 (PR #24); data invented
+#[test]
+fn a_numberless_flixtrain_is_numbered_by_its_trip_id_but_never_0() {
+    let flixtrain = |number: u32| {
+        let mut leg: Leg = serde_json::from_value(json!({
+            "mode": "LONG_DISTANCE",
+            "from": { "name": "A" },
+            "to": { "name": "B" },
+            "startTime": "2026-11-02T07:44:00Z",
+            "endTime": "2026-11-02T09:00:00Z",
+            "displayName": "FlixTrain FLX10",
+            "tripId": format!("20261102_07:44_eu-flixbus_FLX10-{number}-0744112026-RB#HH-00"),
+        }))
+        .unwrap();
+        identify(&mut leg);
+        leg.named_number
+    };
+    assert_eq!(flixtrain(1240), Some(1240), "a FlixTrain numbered in its id");
+    assert_eq!(flixtrain(0), None, "a FlixTrain numbered 0 in its id");
+}
+
 // Origin: recorded — Neustadt (Weinstr) → Göteborg C, Transitous plan, 2026-10-24 (testdata/motis/plan_neustadt_goeteborg.json, aac781a)
 #[test]
 fn legs_and_places_from_a_real_answer() {
