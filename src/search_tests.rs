@@ -4,8 +4,8 @@ use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
 
 use super::{
-    Endpoints, Event, Outcome, PlotPage, Report, SearchArgs, bundled_zone, check_via_ids, dated_at, etc_timezone_zone,
-    extra_time, machine_zone, parse_time_in, time_zone,
+    Endpoints, Event, Outcome, PlotPage, Report, SearchArgs, bundled_zone, dated_at, etc_timezone_zone, extra_time,
+    machine_zone, parse_time_in, time_zone,
 };
 use crate::reach::{self, At, Limits, Network};
 use crate::testkit::{self, Builder, at};
@@ -537,20 +537,6 @@ fn the_report_says_trafikverkets_horizon_only_where_it_had_not_published_a_board
     assert!(past.lines().any(|l| l == note), "{past}");
 }
 
-// Origin: feature — picked via ids pair up with via names, 8c732f6 (no PR); data invented
-#[test]
-fn via_ids_pair_up_with_the_vias_if_given() {
-    let check = |argv: &[&str]| check_via_ids(&search_args(argv)).map_err(|e| e.to_string());
-    assert_eq!(check(&["A", "B"]), Ok(()));
-    assert_eq!(check(&["A", "B", "--via", "C"]), Ok(()), "names only");
-    assert_eq!(check(&["A", "B", "--via", "C", "--via-id", "c"]), Ok(()));
-    assert_eq!(
-        check(&["A", "B", "--via", "C", "--via", "D", "--via-id", "c"]),
-        Err("--via-id: one per --via (1 for 2)".to_owned())
-    );
-    assert_eq!(check(&["A", "B", "--via-id", "c"]), Err("--via-id: one per --via (1 for 0)".to_owned()));
-}
-
 // Origin: feature — progress at least every few seconds, 15283f3 (no PR); data invented
 #[tokio::test(start_paused = true)]
 async fn slow_work_reports_progress_while_it_runs() {
@@ -610,7 +596,6 @@ async fn sj_adds_rough_routes_only_through_sweden_and_its_failures_are_warnings(
         destination: stop(to),
         time: "2026-10-30T06:00:00+01:00".parse().unwrap(),
         span: SignedDuration::from_hours(2),
-        vias: Vec::new(),
         auto_hubs: 0,
     };
     let empty = || crate::rough::Rough {

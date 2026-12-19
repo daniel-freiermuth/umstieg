@@ -34,7 +34,7 @@ const SKETCH_KEPT: std::time::Duration = std::time::Duration::from_secs(60);
 /// Options not in the form: clap's own, and the stop ids the form sets itself
 /// for picked stations. The services (`Endpoints`) aren't search options at all.
 /// `fresh` is the form's second submit button, not a field.
-const NOT_IN_FORM: [&str; 6] = ["help", "version", "from_id", "to_id", "via_id", "fresh"];
+const NOT_IN_FORM: [&str; 5] = ["help", "version", "from_id", "to_id", "fresh"];
 /// Options shown folded under "Advanced".
 const ADVANCED: [&str; 4] = ["hubs", "no_db", "no_trafikverket", "all_stops"];
 
@@ -166,8 +166,6 @@ enum FieldKind {
     Zone,
     /// A positional station.
     Station,
-    /// Several stations, separated by ";".
-    Stations,
 }
 
 /// One form field, described from the command-line option.
@@ -196,7 +194,6 @@ fn fields_of(command: &clap::Command) -> Vec<Field> {
             let choices: Vec<String> = a.get_possible_values().iter().map(|v| v.get_name().to_owned()).collect();
             let kind = match name.as_str() {
                 "from" | "to" => FieldKind::Station,
-                "via" => FieldKind::Stations,
                 "at" => FieldKind::Time,
                 "time_zone" => FieldKind::Zone,
                 _ if matches!(a.get_action(), ArgAction::SetTrue) => FieldKind::Flag,
@@ -227,11 +224,6 @@ fn parse(params: &[(String, String)]) -> Result<SearchArgs, String> {
         let option = format!("--{}", f.name.replace('_', "-"));
         match f.kind {
             FieldKind::Station => stations.push(get(&f.name).unwrap_or_default().to_owned()),
-            FieldKind::Stations => {
-                for v in get(&f.name).unwrap_or_default().split(';').map(str::trim).filter(|v| !v.is_empty()) {
-                    argv.push(format!("{option}={v}"));
-                }
-            }
             FieldKind::Flag => {
                 if get(&f.name).is_some() {
                     argv.push(option);
@@ -249,9 +241,6 @@ fn parse(params: &[(String, String)]) -> Result<SearchArgs, String> {
         if let Some(id) = get(name) {
             argv.push(format!("{option}={id}"));
         }
-    }
-    for id in get("via_id").unwrap_or_default().split(';').map(str::trim).filter(|v| !v.is_empty()) {
-        argv.push(format!("--via-id={id}"));
     }
     argv.push("--".to_owned());
     argv.extend(stations);

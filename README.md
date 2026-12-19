@@ -71,10 +71,9 @@ Stations are chosen from Transitous's suggestions as one types, each with its
 municipality (a bus stop "Markaryd" lies in Ödeshögs kommun, 200 km from
 Markaryd station): a field shows "✓ found" once its text names one exactly,
 and the search can't start before every station is chosen. The chosen stop
-goes with the search, so it runs from exactly that stop. Vias become
-removable chips. The time zone is the browser's, filled in next to the time
-(changeable): the search and its plot are in the user's time, whatever zone
-the server runs in.
+goes with the search, so it runs from exactly that stop. The time zone is
+the browser's, filled in next to the time (changeable): the search and its
+plot are in the user's time, whatever zone the server runs in.
 
 The form has every search option ([below](#options)), generated from them,
 so new ones appear by themselves; rarely needed ones are under Options →
@@ -375,7 +374,6 @@ messages use the form's names.
 | Arrive by (`arrive_by`) | off | arrive by the time instead of leaving after it |
 | Extra hours (`extra_hours`) | 3 | arrive at most this much later than the earliest possible arrival (arriving by a time: leave at most this much earlier than the latest possible departure) |
 | Missed by (`missed_by`) | 5 | also list changes missed by up to this many minutes; 0: only feasible ones |
-| Via (`via`) | | stations to route the rough search through, several separated by `;` |
 | Planned (`planned`) | off | planned times only; DB's latest schedule (cancellations, diversions, extra trains) still applies |
 | Time zone (`time_zone`) | the browser's | zone of the time given and of every time shown |
 | Hubs (`hubs`) | 6 | change stations of the planner's answers used to widen the rough search (Advanced) |

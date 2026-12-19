@@ -4,7 +4,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
-use futures::future::{join_all, try_join_all};
+use futures::future::join_all;
 use jiff::civil;
 use jiff::tz::{TimeZone, TimeZoneDatabase};
 use jiff::{SignedDuration, Timestamp};
@@ -176,9 +176,6 @@ pub struct SearchArgs {
     /// minutes (marked ✗): a train may still wait or delays shift. 0 = only feasible ones.
     #[arg(long, default_value_t = 5, value_parser = clap::value_parser!(i64).range(0..=MAX_MINUTES))]
     pub missed_by: i64,
-    /// Station to route the rough search through; repeatable.
-    #[arg(long)]
-    pub via: Vec<String>,
     /// Transitous stop id of FROM: the station exactly, as the web form picks
     /// it, instead of the best match for the name.
     #[arg(long, hide = true)]
@@ -186,9 +183,6 @@ pub struct SearchArgs {
     /// Transitous stop id of TO.
     #[arg(long, hide = true)]
     pub to_id: Option<String>,
-    /// Transitous stop ids of the --via stations, in the same order.
-    #[arg(long, hide = true)]
-    pub via_id: Vec<String>,
     /// Transfer stations of the planner's answers used to widen the rough search.
     #[arg(long, default_value_t = 6)]
     pub hubs: usize,
@@ -308,7 +302,7 @@ pub async fn run(
     let missed_by = checked::minutes(args.missed_by.max(0), "--missed-by")?;
     let extra = extra_time(args.extra_hours)?;
     events(Event::Stage("Finding stations"));
-    let (origin, destination, vias) = stations(&motis, args).await?;
+    let (origin, destination) = stations(&motis, args).await?;
     // Drawn first, before the planner's answer says which departures are searched: the time given.
     sketch.draw_all(|| sketch::ends(&origin, &destination, time));
     let asked = || feeds.so_far(&motis);
@@ -316,7 +310,7 @@ pub async fn run(
     events(Event::Stage("Asking Transitous and EFA for rough routes"));
     let departures = rough::departures(&motis, &origin, &destination, at, extra);
     let rough::Departures { time: from, span, first_slice } = ticking(departures, events, asked).await?;
-    let query = rough::Query { origin, destination, time: from, span, vias, auto_hubs: args.hubs };
+    let query = rough::Query { origin, destination, time: from, span, auto_hubs: args.hubs };
     let through_sweden = feeds.sj.as_ref().map(|sj| sj::Through::new(sj, tv));
     let planners = Planners::new(&motis).ahead(efa).then(through_sweden.as_ref());
     let mut rough = ticking(rough::collect(&planners, &query, first_slice), events, asked).await?;
@@ -458,24 +452,12 @@ fn later(planner_first: Option<(Timestamp, Timestamp)>, zone: &TimeZone) -> Stri
     })
 }
 
-/// Origin, destination and vias: as picked in the form, or the best match for the names.
-async fn stations(motis: &Motis, args: &SearchArgs) -> Result<(Stop, Stop, Vec<Stop>)> {
-    check_via_ids(args)?;
-    let (origin, destination) = tokio::try_join!(
+/// Origin and destination: as picked in the form, or the best match for the names.
+async fn stations(motis: &Motis, args: &SearchArgs) -> Result<(Stop, Stop)> {
+    tokio::try_join!(
         station(motis, &args.from, args.from_id.as_deref()),
         station(motis, &args.to, args.to_id.as_deref())
-    )?;
-    let via_ids = args.via_id.iter().map(|id| Some(id.as_str())).chain(std::iter::repeat(None));
-    let vias = try_join_all(args.via.iter().zip(via_ids).map(|(name, id)| station(motis, name, id))).await?;
-    Ok((origin, destination, vias))
-}
-
-/// Via ids, if given, pair up with the vias.
-fn check_via_ids(args: &SearchArgs) -> Result<()> {
-    if !args.via_id.is_empty() && args.via_id.len() != args.via.len() {
-        bail!("--via-id: one per --via ({} for {})", args.via_id.len(), args.via.len());
-    }
-    Ok(())
+    )
 }
 
 /// The station picked in the form (`id`), or the best match for `name`.

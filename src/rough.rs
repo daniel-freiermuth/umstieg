@@ -34,8 +34,6 @@ pub struct Query {
     /// The departures the rough routes cover: from `time` for `span`.
     pub time: Timestamp,
     pub span: SignedDuration,
-    /// Hubs forced by the user, tried in addition to automatic ones.
-    pub vias: Vec<Stop>,
     pub auto_hubs: usize,
 }
 
@@ -186,7 +184,7 @@ async fn ask(asked: Option<BoxFuture<'_, Answer>>) -> Answer {
     }
 }
 
-/// Stations where the planner's answers change trains, most used first, plus the user's vias.
+/// Stations where the planner's answers change trains, most used first.
 fn pick_hubs(baseline: &[Itinerary], q: &Query) -> Vec<Stop> {
     let mut counts: HashMap<(&str, &str), usize> = HashMap::new();
     for itinerary in baseline {
@@ -209,14 +207,8 @@ fn pick_hubs(baseline: &[Itinerary], q: &Query) -> Vec<Stop> {
     let key = |name: &str| crate::board::station_key(name);
     let mut names: HashSet<String> = [key(&q.origin.name), key(&q.destination.name)].into();
     let mut hubs = Vec::new();
-    for stop in &q.vias {
-        if names.insert(key(&stop.name)) {
-            hubs.push(stop.clone());
-        }
-    }
-    let limit = hubs.len().saturating_add(q.auto_hubs);
     for ((id, name), _) in ranked {
-        if hubs.len() >= limit {
+        if hubs.len() >= q.auto_hubs {
             break;
         }
         if names.insert(key(name)) {

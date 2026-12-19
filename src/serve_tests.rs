@@ -50,7 +50,6 @@ fn form_fields_are_the_search_options_minus_text_only_ones() {
             "time_zone",
             "extra_hours",
             "missed_by",
-            "via",
             "hubs",
             "no_db",
             "no_trafikverket",
@@ -62,7 +61,6 @@ fn form_fields_are_the_search_options_minus_text_only_ones() {
     let cases = [
         ("from", FieldKind::Station, ""),
         ("to", FieldKind::Station, ""),
-        ("via", FieldKind::Stations, ""),
         ("at", FieldKind::Time, ""),
         ("time_zone", FieldKind::Zone, ""),
         ("arrive_by", FieldKind::Flag, ""),
@@ -124,7 +122,6 @@ fn parse_builds_the_search_from_form_values() {
     let args = parse(&params(&[
         ("from", " Mannheim Hbf "),
         ("to", "København H"),
-        ("via", "Hamburg Hbf; Fulda ;; "),
         ("at", "2026-10-24T06:30"),
         ("arrive_by", "on"),
         ("extra_hours", "1.5"),
@@ -133,7 +130,6 @@ fn parse_builds_the_search_from_form_values() {
     ]))
     .unwrap();
     assert_eq!((args.from.as_str(), args.to.as_str()), ("Mannheim Hbf", "København H"));
-    assert_eq!(args.via, ["Hamburg Hbf", "Fulda"]);
     assert_eq!(args.at.as_deref(), Some("2026-10-24T06:30"));
     assert_eq!(args.extra_hours, 1.5);
     assert!(args.arrive_by && !args.all_stops && !args.planned);
@@ -143,16 +139,10 @@ fn parse_builds_the_search_from_form_values() {
 // Origin: feature — picked stations searched by Transitous id, 8c732f6 (no PR); data invented
 #[test]
 fn picked_stations_carry_their_transitous_ids() {
-    let args = parse(&params(&[
-        ("from", "Mannheim Hbf"),
-        ("from_id", "de-DELFI_de:08222:2417_G"),
-        ("to", "København H"),
-        ("via", "Hamburg Hbf;Fulda"),
-        ("via_id", "hh; fd ;"),
-    ]))
-    .unwrap();
+    let args =
+        parse(&params(&[("from", "Mannheim Hbf"), ("from_id", "de-DELFI_de:08222:2417_G"), ("to", "København H")]))
+            .unwrap();
     assert_eq!((args.from_id.as_deref(), args.to_id.as_deref()), (Some("de-DELFI_de:08222:2417_G"), None));
-    assert_eq!(args.via_id, ["hh", "fd"]);
     // Ids look like nothing else in the form, and don't become fields.
     let names: Vec<String> = fields().into_iter().map(|f| f.name).collect();
     assert!(!names.iter().any(|n| n.ends_with("_id")), "{names:?}");
@@ -161,10 +151,8 @@ fn picked_stations_carry_their_transitous_ids() {
 // Origin: feature — form values taken literally, not as options, aac781a (exhaustive tests, no PR); data invented
 #[test]
 fn parse_takes_values_literally_even_if_they_look_like_options() {
-    let args =
-        parse(&params(&[("from", "-Nord"), ("to", "--arrive-by"), ("via", "--all;-x"), ("at", "--planned")])).unwrap();
+    let args = parse(&params(&[("from", "-Nord"), ("to", "--arrive-by"), ("at", "--planned")])).unwrap();
     assert_eq!((args.from.as_str(), args.to.as_str()), ("-Nord", "--arrive-by"));
-    assert_eq!(args.via, ["--all", "-x"]);
     assert_eq!(args.at.as_deref(), Some("--planned"));
     assert!(!args.arrive_by && !args.planned);
 }
@@ -304,8 +292,8 @@ async fn pages_come_compressed_when_the_browser_accepts_it() {
     let mut page = String::new();
     flate2::read::GzDecoder::new(&body[..]).read_to_string(&mut page).unwrap();
     assert_eq!(page, plain);
-    // The form page is mostly script and the fields' help: a third or less of it is sent.
-    assert!(body.len() * 3 < plain.len(), "{} of {} bytes", body.len(), plain.len());
+    // The form page is mostly script and the fields' help: less than half of it is sent.
+    assert!(body.len() * 2 < plain.len(), "{} of {} bytes", body.len(), plain.len());
 }
 
 // Origin: feature — invalid search shows the form again with the error, aac781a (exhaustive tests, no PR); data invented

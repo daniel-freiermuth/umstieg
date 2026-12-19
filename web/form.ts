@@ -19,7 +19,6 @@ import {
   sections,
   sentTime,
   stationSearch,
-  unpicked,
   zoneOf,
 } from "./fields";
 
@@ -172,12 +171,12 @@ function stationField(f: Field, id: string): StationField {
   const { input, list } = stationText(id, show, show);
   Object.assign(input, { name: f.name, required: true, placeholder: "Station" });
   box.append(input, list, stationId, status);
-  const [given] = picked(SPEC.values, f.name);
-  if (given !== undefined) known.set(given.name, given.id);
-  input.value = given?.name ?? unpicked(SPEC.values, f.name).join("; ");
-  show(given ?? null);
+  const stop = picked(SPEC.values, f.name);
+  if (stop !== null) known.set(stop.name, stop.id);
+  input.value = stop?.name ?? given(SPEC.values, f.name)?.trim() ?? "";
+  show(stop);
   // A name without its id (an older link): picked if Transitous suggests exactly it.
-  const q = given === undefined ? stationSearch(input.value) : null;
+  const q = stop === null ? stationSearch(input.value) : null;
   if (q !== null)
     void lookup(q).then(() => {
       show(pickedNow(input.value));
@@ -191,66 +190,6 @@ function stationField(f: Field, id: string): StationField {
   };
 }
 
-/** Stations to route through: each picked one becomes a removable chip. */
-function viaField(f: Field, id: string): HTMLElement {
-  const box = element("div", { className: "station" });
-  const chips = element("div", { className: "chips" });
-  const names = hidden(f.name);
-  const ids = hidden(`${f.name}_id`);
-  const stops: Stop[] = [...picked(SPEC.values, f.name)];
-  const render = (): void => {
-    names.value = stops.map((s) => s.name).join(";");
-    ids.value = stops.map((s) => s.id).join(";");
-    chips.replaceChildren(
-      ...stops.map((s, i) => {
-        const chip = element("span", { className: "chip", textContent: s.name });
-        const remove = element("button", { type: "button", textContent: "×", title: `Remove ${s.name}` });
-        remove.addEventListener("click", () => {
-          stops.splice(i, 1);
-          render();
-        });
-        chip.append(remove);
-        return chip;
-      }),
-    );
-  };
-  // Text that names no station would be lost: it must be picked or cleared.
-  const check = (): void => {
-    input.setCustomValidity(input.value.trim() === "" ? "" : `${NOT_PICKED}, or clear the field`);
-  };
-  // Only a station chosen from the list becomes a chip: typing "Lund C" on
-  // the way to "Lund Centralstation" adds nothing.
-  const { input, list } = stationText(id, check, (stop) => {
-    stops.push(stop);
-    input.value = "";
-    render();
-    check();
-  });
-  input.placeholder = "Add a station";
-  box.append(chips, input, list, names, ids);
-  render();
-  // Names without their ids (an older link): picked, in their order, once every
-  // lookup is back, if Transitous suggests exactly them; the others stay as text,
-  // to pick or clear.
-  const listed = unpicked(SPEC.values, f.name);
-  const text = listed.join("; ");
-  input.value = text;
-  check();
-  const lookups = listed.map((name) => {
-    const q = stationSearch(name);
-    return q === null ? Promise.resolve([]) : lookup(q);
-  });
-  if (listed.length > 0)
-    void Promise.all(lookups).then(() => {
-      // Before any the user added meanwhile: the link's come first.
-      stops.unshift(...listed.map(pickedNow).filter((s) => s !== null));
-      render();
-      if (input.value === text) input.value = listed.filter((name) => pickedNow(name) === null).join("; ");
-      check();
-    });
-  return box;
-}
-
 /** The user's time zone, as the browser knows it: "Europe/Berlin". */
 const USER_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -262,7 +201,6 @@ function row(f: Field, control: HTMLElement, id: string, help = true): HTMLDivEl
   const box = element("div", { className: `field ${f.kind}` });
   const l = element("label", { htmlFor: id, textContent: f.kind === "time" ? "Time" : label(f.name) });
   if (f.kind === "flag") box.append(control, l);
-  else if (f.kind === "stations") box.append(control);
   else box.append(l, control);
   if (help && f.help !== "") box.append(element("div", { className: "help", textContent: f.help }));
   return box;
@@ -337,11 +275,6 @@ if (fromField !== undefined && toField !== undefined) {
 if (atField !== undefined) trip.append(timeRow(atField, placed.zone));
 
 const more = element("div", { className: "more" });
-if (placed.via !== undefined) {
-  const via = fold("Via", picked(SPEC.values, "via").length + unpicked(SPEC.values, "via").length, "via");
-  via.append(row(placed.via, viaField(placed.via, "f-via"), "f-via"));
-  more.append(via);
-}
 const advanced = fold("Advanced", changed(placed.advanced, SPEC.values), "advanced");
 advanced.append(...placed.advanced.map(optionRow));
 // The search's second mode: run it again although a recent result is kept,
