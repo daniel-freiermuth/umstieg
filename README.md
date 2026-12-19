@@ -378,7 +378,6 @@ messages use the form's names.
 | Time zone (`time_zone`) | the browser's | zone of the time given and of every time shown |
 | Hubs (`hubs`) | 6 | change stations of the planner's answers used to widen the rough search (Advanced) |
 | All stops (`all_stops`) | off | DB boards for every stop of the rough routes' trains, not only where they are boarded or left: more change points, about three times the DB requests (Advanced) |
-| No db, No trafikverket (`no_db`, `no_trafikverket`) | off | skip DB or Trafikverket even with a key (Advanced) |
 
 Missed by goes up to a week in minutes, Extra hours up to a week in hours.
 

@@ -42,20 +42,7 @@ fn form_fields_are_the_search_options_minus_text_only_ones() {
     let names: Vec<&str> = fields.iter().map(|f| f.name.as_str()).collect();
     assert_eq!(
         names,
-        [
-            "from",
-            "to",
-            "at",
-            "arrive_by",
-            "time_zone",
-            "extra_hours",
-            "missed_by",
-            "hubs",
-            "no_db",
-            "no_trafikverket",
-            "all_stops",
-            "planned"
-        ]
+        ["from", "to", "at", "arrive_by", "time_zone", "extra_hours", "missed_by", "hubs", "all_stops", "planned"]
     );
     let field = |name: &str| fields.iter().find(|f| f.name == name).unwrap();
     let cases = [
@@ -66,7 +53,7 @@ fn form_fields_are_the_search_options_minus_text_only_ones() {
         ("arrive_by", FieldKind::Flag, ""),
         ("extra_hours", FieldKind::Number, "3"),
         ("hubs", FieldKind::Number, "6"),
-        ("no_db", FieldKind::Flag, ""),
+        ("all_stops", FieldKind::Flag, ""),
     ];
     for (name, kind, default) in cases {
         assert_eq!((field(name).kind, field(name).default.as_str()), (kind, default), "{name}");
