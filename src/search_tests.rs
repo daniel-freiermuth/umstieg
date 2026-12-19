@@ -663,7 +663,7 @@ async fn changes_at_stops_filled_in_after_the_search_count() {
     let rb3 = b.trip("RB 3", &[("B", "", "09:10"), ("C", "09:30", "")]);
     let mut tt = b.build("A", "C");
     for known in [re2, rb3] {
-        tt.trips[known.0].transitous = true;
+        tt.trips[known.0].from_planner = true;
     }
     let built = crate::timetable::Build {
         timetable: tt,

@@ -257,9 +257,9 @@ pub struct Trip {
     pub class: Option<ProductClass>,
     pub headsign: Option<String>,
     pub calls: Vec<Call>,
-    /// Whether Transitous or EFA knows its stops: it came from a rough route
-    /// or one was merged into it. Otherwise only board feeds know it.
-    pub transitous: bool,
+    /// Whether a planner knows its stops: it came from a rough route or one
+    /// was merged into it. Otherwise only board sources know it.
+    pub from_planner: bool,
 }
 
 impl Trip {
@@ -979,7 +979,7 @@ fn add_trip(trips: &mut HashMap<String, PlannerTrip>, precedence: &[&str], trip_
             class: leg.class(),
             headsign: leg.headsign.clone(),
             calls: Vec::new(),
-            transitous: true,
+            from_planner: true,
         },
         rank: precedence.iter().position(|&p| p == leg.planner).unwrap_or(precedence.len()),
         run: leg.run.clone(),
@@ -2093,7 +2093,7 @@ fn run_trip(run: &Run, stations: &mut Stations) -> Fed {
         class: run.class,
         headsign: run.headsign.clone(),
         calls,
-        transitous: false,
+        from_planner: false,
     };
     // Announced arriving where it is first announced, or departing where it
     // is last, the train runs on beyond: its route is known only between.
@@ -2253,7 +2253,7 @@ fn board_trip(stations: &[Station], mut calls: Vec<(StationIdx, &Visit)>) -> Fed
             class: calls.iter().find_map(|(_, v)| v.class),
             headsign: calls.iter().rev().find_map(|(_, v)| v.departure.as_ref()?.path().last().cloned()),
             calls: board_calls,
-            transitous: false,
+            from_planner: false,
         },
         route,
         (None, None),
@@ -2598,7 +2598,7 @@ fn merge(
             for (&i, &reach) in into.iter().zip(&reach) {
                 let Some((trip, route)) = trips.get_mut(i).zip(routes.get(i)) else { continue };
                 let whole = coupled.is_none() || in_copy(trip);
-                trip.transitous = true;
+                trip.from_planner = true;
                 // Entur's copy of an Öresundståg has no number; Trafiklab's has.
                 if trip.numbers.is_empty() && !motis.numbers.is_empty() {
                     trip.label.clone_from(&motis.label);
@@ -2752,7 +2752,7 @@ fn merge(
                     class: trip.class,
                     headsign: trip.headsign.clone(),
                     calls: before,
-                    transitous: trip.transitous,
+                    from_planner: trip.from_planner,
                 });
             }
         }

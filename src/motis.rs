@@ -11,6 +11,7 @@ use crate::board::fold;
 use crate::cache::DiskCache;
 use crate::plan::{Itinerary, Leg, Mode, Place, Stop};
 use crate::sketch::{self, Sketch};
+use crate::timetable::{Timetable, TripIdx};
 use crate::zone;
 
 /// Its name as a planner, and the source of the planners' stop ids for a
@@ -29,6 +30,10 @@ const BACKOFF: std::time::Duration =
     if cfg!(test) { std::time::Duration::from_millis(1) } else { std::time::Duration::from_secs(1) };
 /// A request still unanswered after this is given up on.
 const REQUEST_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
+/// Departures asked for to find a train's run: enough for a busy hub's few minutes.
+const DEPARTURES: usize = 30;
+/// Same train in both feeds: departures this close at the same station.
+const SAME_TIME: SignedDuration = SignedDuration::from_mins(2);
 
 #[derive(Deserialize)]
 struct PlanResponse {
@@ -483,6 +488,42 @@ impl Motis {
         self.sketch.draw_all(|| sketch::train(&leg));
         Ok(leg)
     }
+
+    /// Its copy of `trip`, with all its stops, found among the departures at
+    /// its first known call with a departure at a station Transitous has an
+    /// id for: same time, and the train number in its name or trip id
+    /// (`FlixTrain` has it only there). `None` if Transitous doesn't know the
+    /// train there. Two requests.
+    pub async fn whole_run(&self, tt: &Timetable, trip: TripIdx) -> Result<Option<Leg>> {
+        let t = tt.trip(trip)?;
+        let anchor = t.calls.iter().find_map(|c| {
+            let departure = c.departure?.planned;
+            let id = tt.stations.get(c.station.0)?.id(SOURCE)?.to_owned();
+            Some((id, departure))
+        });
+        let Some((stop, departure)) = anchor else {
+            tracing::debug!(train = t.label, "no departure at a station Transitous has an id for");
+            return Ok(None);
+        };
+        let from = departure.checked_sub(SAME_TIME).ok().context("departure out of range")?;
+        let found = self.departures(&stop, from, DEPARTURES).await?.into_iter().find(|st| {
+            let at = st.place.scheduled_departure.or(st.place.departure);
+            let names = [st.trip_short_name.as_deref(), st.display_name.as_deref(), Some(st.trip_id.as_str())];
+            at.is_some_and(|at| at.duration_since(departure).abs() <= SAME_TIME)
+                && t.numbers.iter().any(|&n| names.into_iter().flatten().any(|name| mentions(name, n)))
+        });
+        let Some(st) = found else {
+            tracing::debug!(train = t.label, stop, %departure, "not among Transitous' departures there");
+            return Ok(None);
+        };
+        Ok(Some(self.trip(&st.trip_id).await?))
+    }
+}
+
+/// Whether `text` has `number` as one of its runs of digits ("ICE 614",
+/// "…_FLX10-1236-0515…", "011174").
+fn mentions(text: &str, number: u32) -> bool {
+    text.split(|c: char| !c.is_ascii_digit()).any(|digits| digits.parse::<u32>().ok() == Some(number))
 }
 
 /// The geocoder queries for a stop named `text`: as typed, with the station word

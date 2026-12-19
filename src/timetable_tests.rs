@@ -157,7 +157,7 @@ fn motis_trip(label: &str, class: Option<ProductClass>, stops: &[(usize, &str, &
         class,
         headsign: None,
         calls: stops.iter().map(|&(s, a, d)| call(s, false, a, d)).collect(),
-        transitous: true,
+        from_planner: true,
     }
 }
 
@@ -580,7 +580,7 @@ fn finish_drops_single_calls_and_orders_calls_by_planned_time() {
             call(0, false, "", "06:39"),
             call(3, false, "07:40", "07:41"),
         ],
-        transitous: true,
+        from_planner: true,
     };
     let lonely = motis_trip("Bus 1", None, &[(5, "", "08:00")]);
     let trips = finish(vec![lonely, merged]);
@@ -6271,7 +6271,7 @@ fn transitous_copies_merge_into_trafikverket_runs_whatever_their_class() {
         class: Some(Regional),
         headsign: Some("Karlshamn".to_owned()),
         calls: vec![call(0, true, "", "09:41"), call(1, true, "10:14", "10:16"), call(2, true, "11:21", "")],
-        transitous: false,
+        from_planner: false,
     };
     let route = HashSet::from(["Lund C", "Hässleholm C", "Karlshamn"].map(str::to_owned));
     let motis = motis_trip(
@@ -6284,7 +6284,7 @@ fn transitous_copies_merge_into_trafikverket_runs_whatever_their_class() {
     let trips = merge(&stations, &Boards::new(), raw(vec![("m", motis)]), fed, false);
     assert_eq!(labels(&trips), ["Öresundståg 1036"]);
     assert_eq!(calls_of(&trips[0]), [(0, true), (1, true), (2, true), (4, false)]);
-    assert!(trips[0].transitous);
+    assert!(trips[0].from_planner);
 }
 
 // Origin: feature — the build reports whether Trafikverket trains are in it, 8148ecc (direct commit, no PR); data invented

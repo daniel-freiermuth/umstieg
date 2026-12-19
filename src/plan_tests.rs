@@ -136,3 +136,80 @@ fn mode_names_are_the_api_names() {
         assert_eq!(serde_json::from_value::<Mode>(json!(mode.as_str())).unwrap(), mode, "{}", mode.as_str());
     }
 }
+
+/// How a stand-in planner looks runs up ([`Planner::whole_run`]).
+#[derive(Clone, Copy)]
+enum Lookup {
+    Cannot,
+    Unknown,
+    Fails,
+    Knows,
+}
+
+/// A planner that plans nothing and looks runs up as told; the run it
+/// knows has its name as trip id.
+struct Looking(&'static str, Lookup);
+
+impl Planner for Looking {
+    fn name(&self) -> &'static str {
+        self.0
+    }
+
+    fn plan<'a>(
+        &'a self,
+        _: &'a Stop,
+        _: &'a Stop,
+        _: Timestamp,
+        _: SignedDuration,
+        _: Option<Vec<Itinerary>>,
+    ) -> Option<BoxFuture<'a, Answer>> {
+        None
+    }
+
+    fn whole_run<'a>(&'a self, _: &'a Timetable, _: TripIdx) -> Option<BoxFuture<'a, Result<Option<Leg>>>> {
+        let answer = match self.1 {
+            Lookup::Cannot => return None,
+            Lookup::Unknown => Ok(None),
+            Lookup::Fails => Err(anyhow::anyhow!("{} failed", self.0)),
+            Lookup::Knows => Ok(Some(leg(&json!({ "tripId": self.0 })))),
+        };
+        Some(Box::pin(async move { answer }))
+    }
+}
+
+// Origin: feature — a board-only train's run looked up by any planner that
+// can, not only Transitous; data invented: Transitous is the only planner
+// that looks runs up so far, so planners that can't, don't know the train,
+// fail or know it are made up, to pin that the first by precedence knowing
+// it answers and that a failure costs the run only where no other knows it.
+#[tokio::test]
+async fn runs_come_from_the_first_planner_by_precedence_that_knows_them() {
+    let mut b = crate::testkit::Builder::new();
+    let trip = b.trip("FLX 1236", &[("A", "", "08:00"), ("B", "10:00", "")]);
+    let tt = b.build("A", "B");
+    let [cannot, unknown, fails, knows, ahead] = [
+        Looking("cannot", Lookup::Cannot),
+        Looking("unknown", Lookup::Unknown),
+        Looking("fails", Lookup::Fails),
+        Looking("knows", Lookup::Knows),
+        Looking("ahead", Lookup::Knows),
+    ];
+    let found = async |planners: Planners<'_>| {
+        planners.whole_run(&tt, trip).await.map(|leg| leg.and_then(|leg| leg.trip_id)).map_err(|e| e.to_string())
+    };
+    let cases = [
+        ("ahead of the primary first", Planners::new(&knows).ahead(Some(&ahead)), Ok(Some("ahead"))),
+        (
+            "past those that can't or don't know",
+            Planners::new(&cannot).then(Some(&unknown)).then(Some(&knows)),
+            Ok(Some("knows")),
+        ),
+        ("past a failure", Planners::new(&fails).then(Some(&knows)), Ok(Some("knows"))),
+        ("the failure where none knows it", Planners::new(&unknown).then(Some(&fails)), Err("fails failed")),
+        ("none where none can", Planners::new(&cannot), Ok(None)),
+    ];
+    for (what, planners, expected) in cases {
+        let expected = expected.map(|id| id.map(str::to_owned)).map_err(str::to_owned);
+        assert_eq!(found(planners).await, expected, "{what}");
+    }
+}

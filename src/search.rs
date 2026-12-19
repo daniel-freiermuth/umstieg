@@ -350,7 +350,7 @@ pub async fn run(
     events(Event::Stage("Finding what the connections use"));
     let limits = Limits { at, extra, missed_by };
     let completing = async |tt: &mut timetable::Timetable, wanted: &[timetable::TripIdx]| {
-        ticking(complete_stops(&motis, tt, wanted, events, &sketch), events, asked).await;
+        ticking(complete_stops(&planners, tt, wanted, events, &sketch), events, asked).await;
     };
     let (built, limits, Found { found, network }) = searched(built, limits, events, completing).await?;
     let requests = feeds.summary(&motis);
@@ -487,10 +487,11 @@ async fn station(motis: &Motis, name: &str, id: Option<&str>) -> Result<Stop> {
 }
 
 /// Fills in the stops of the `wanted` trains, known only from DB boards,
-/// from Transitous (see `complete`). Failures only cost those stops. Each
-/// train asked about is drawn as its answer comes.
+/// from the planners that look runs up (Transitous; see `complete`).
+/// Failures only cost those stops. Each train asked about is drawn as its
+/// answer comes.
 async fn complete_stops(
-    motis: &Motis,
+    planners: &Planners<'_>,
     tt: &mut timetable::Timetable,
     wanted: &[timetable::TripIdx],
     events: &(dyn Fn(Event<'_>) + Sync),
@@ -502,7 +503,7 @@ async fn complete_stops(
     events(Event::Stage("Asking Transitous for the stops of trains known only from DB boards"));
     let tt_ref = &*tt;
     let found = join_all(wanted.iter().map(|&trip| async move {
-        let found = complete::lookup(motis, tt_ref, trip).await;
+        let found = planners.whole_run(tt_ref, trip).await;
         sketch.draw(|| sketch::Item::AskedTrain { trip: trip.0 });
         found
     }))

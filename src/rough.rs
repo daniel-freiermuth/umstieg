@@ -13,6 +13,7 @@ use crate::checked;
 use crate::motis::Motis;
 use crate::plan::{Answer, Itinerary, Leg, Planner, Planners, Stop};
 use crate::reach::At;
+use crate::timetable::{Timetable, TripIdx};
 
 /// How far past the latest hub arrival we look for onward connections.
 const ONWARD_WINDOW: SignedDuration = SignedDuration::from_hours(3);
@@ -256,7 +257,8 @@ async fn via_hub(planners: &Planners<'_>, q: &Query, hub: &Stop) -> Result<(Vec<
 }
 
 /// Transitous as a planner: its answers asked for in hour slices
-/// ([`sliced`]), between any stops.
+/// ([`sliced`]), between any stops; it looks runs up by their departures
+/// ([`Motis::whole_run`]).
 impl Planner for Motis {
     fn name(&self) -> &'static str {
         crate::motis::SOURCE
@@ -271,6 +273,10 @@ impl Planner for Motis {
         known: Option<Vec<Itinerary>>,
     ) -> Option<BoxFuture<'a, Answer>> {
         Some(Box::pin(async move { Answer::from(sliced(self, &from.id, &to.id, time, window, known).await) }))
+    }
+
+    fn whole_run<'a>(&'a self, tt: &'a Timetable, trip: TripIdx) -> Option<BoxFuture<'a, Result<Option<Leg>>>> {
+        Some(Box::pin(Self::whole_run(self, tt, trip)))
     }
 }
 
