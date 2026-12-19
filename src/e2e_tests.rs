@@ -1027,18 +1027,11 @@ async fn planned_ignores_delays_but_keeps_cancellations() {
 #[tokio::test(flavor = "multi_thread")]
 async fn without_db_only_transitous_and_efa_trains_count() {
     let _serial = SERIAL.lock().await;
-    // `--no-db` with credentials, and no credentials at all: the same search.
-    let mut reports = Vec::new();
-    for (extra, with_credentials) in [(&["--no-db"][..], true), (&[][..], false)] {
-        let stand_in = StandIn::start(Efa::Working).await;
-        let found = search(&stand_in, extra, with_credentials).await.unwrap();
-        assert!(stand_in.requests("db").is_empty(), "{:?}", stand_in.requests("db"));
-        let warned = found.warnings.iter().any(|w| w.starts_with("no DB_CLIENT_ID/DB_API_KEY"));
-        assert_eq!(warned, !with_credentials, "{:?}", found.warnings);
-        reports.push((found.text.clone(), found.drawn()));
-    }
-    let (text, drawn) = &reports[0];
-    assert_eq!(&reports[1], &reports[0]);
+    let stand_in = StandIn::start(Efa::Working).await;
+    let found = search(&stand_in, &[], false).await.unwrap();
+    assert!(stand_in.requests("db").is_empty(), "{:?}", stand_in.requests("db"));
+    assert!(found.warnings.iter().any(|w| w.starts_with("no DB_CLIENT_ID/DB_API_KEY")), "{:?}", found.warnings);
+    let (text, drawn) = (&found.text, &found.drawn());
     // Transitous doesn't know the cancellation, the delays or the Kreuzhausen stop.
     assert!(
         drawn.contains("ride IC 305 → Zielhafen Hbf · 09:20 CET Bergstadt Hbf → 10:50 CET Zielhafen Hbf"),
@@ -1443,9 +1436,11 @@ async fn trafikverket_only_looks_whether_a_search_passes_through_sweden() {
     assert!(found.text.contains(", 1 Trafikverket requests"), "{}", found.text);
     assert!(!found.text.contains("Trafikverket open data"), "{}", found.text);
 
-    let without = args(&["--no-trafikverket"]);
-    let outcome = search::run(&without, &endpoints, with_key(), plot_page(Sketch::default()), &|_| {});
-    let found = searched(outcome.await.unwrap(), Vec::new());
+    let without_key = Keys { db: Some(credentials()), trafikverket: None };
+    let found = searched(
+        search::run(&args(&[]), &endpoints, without_key, plot_page(Sketch::default()), &|_| {}).await.unwrap(),
+        Vec::new(),
+    );
     assert!(!found.text.contains("Trafikverket"), "{}", found.text);
     assert_eq!(sweden.log(), ["stations"]);
 }

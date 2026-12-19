@@ -186,12 +186,6 @@ pub struct SearchArgs {
     /// Transfer stations of the planner's answers used to widen the rough search.
     #[arg(long, default_value_t = 6)]
     pub hubs: usize,
-    /// Don't use DB's station boards even if credentials are configured.
-    #[arg(long)]
-    pub no_db: bool,
-    /// Don't use Trafikverket's train announcements (Sweden) even if a key is configured.
-    #[arg(long)]
-    pub no_trafikverket: bool,
     /// Fetch DB boards for every stop of the rough routes' trains, not only where
     /// they start or end: more change points, ~3× the DB requests on a cold cache.
     #[arg(long)]
@@ -267,8 +261,7 @@ pub struct PlotPage {
 }
 
 /// Runs a search and renders its plot page. DB and Trafikverket
-/// are asked if `keys` has theirs (and `--no-db`/`--no-trafikverket` don't
-/// say otherwise).
+/// are asked if `keys` has theirs.
 #[tracing::instrument(name = "search", skip_all, fields(from = %args.from, to = %args.to))]
 pub async fn run(
     args: &SearchArgs,
@@ -561,8 +554,7 @@ struct Feeds {
 }
 
 impl Feeds {
-    /// EFA and SJ unless their endpoint is empty; DB and Trafikverket with a
-    /// key, unless switched off.
+    /// EFA and SJ unless their endpoint is empty; DB and Trafikverket with a key.
     fn new(
         args: &SearchArgs,
         endpoints: &Endpoints,
@@ -575,20 +567,18 @@ impl Feeds {
             .then(|| efa::Efa::new(&endpoints.efa, user_agent))
             .transpose()?
             .map(|efa| efa.sketching(sketch.clone()).refreshing(args.fresh));
-        let db = match (args.no_db, keys.db) {
-            (false, Some(credentials)) => Some(db::Db::new(&endpoints.db_api, credentials, user_agent)?),
-            (false, None) => {
-                events(Event::Warning(
-                    "no DB_CLIENT_ID/DB_API_KEY (env or ~/.config/umstieg/keys.env); using Transitous only",
-                ));
-                None
-            }
-            (true, _) => None,
+        let db = if let Some(credentials) = keys.db {
+            Some(db::Db::new(&endpoints.db_api, credentials, user_agent)?)
+        } else {
+            events(Event::Warning(
+                "no DB_CLIENT_ID/DB_API_KEY (env or ~/.config/umstieg/keys.env); using Transitous only",
+            ));
+            None
         };
-        let tv = match (args.no_trafikverket, keys.trafikverket) {
-            (false, Some(key)) => Some(Trafikverket::new(&endpoints.trafikverket_api, &key, user_agent)?),
-            _ => None,
-        };
+        let tv = keys
+            .trafikverket
+            .map(|key| Trafikverket::new(&endpoints.trafikverket_api, &key, user_agent))
+            .transpose()?;
         let sj = (!endpoints.sj.is_empty())
             .then(|| Sj::new(&endpoints.sj, user_agent))
             .transpose()?
