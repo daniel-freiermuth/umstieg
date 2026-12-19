@@ -77,7 +77,8 @@ fn now_in_the_repeated_hour_is_dated_as_that_moment() {
     assert_eq!(dated_at(&args, utc(2026, 10, 25, 0, 30)).unwrap(), "2026-10-25T02:30");
 }
 
-/// The error names the field as the form shows it ("Time"): the page has no `--at`.
+/// The error says a time was expected, whichever label the form gives it
+/// ("Leave at or after", "Arrive at or before"): the page has no `--at`.
 // Origin: bug — form error named `--at` instead of the field, 13e5952 (PR #145); data invented
 #[test]
 fn invalid_input_is_an_error_naming_the_field_and_the_formats() {
@@ -85,7 +86,7 @@ fn invalid_input_is_an_error_naming_the_field_and_the_formats() {
     for at in ["25:00", "8 Uhr", "2026-02-30 10:00", "24.10.2026 06:30", "2026-10-24 06:30:00", "tomorrow", "soon"] {
         let err = parse_time_in(Some(at), &berlin(), now).unwrap_err().to_string();
         assert!(err.contains("cannot parse") && err.contains("YYYY-MM-DD HH:MM"), "{at}: {err}");
-        assert!(err.contains("\"Time\"") && !err.contains("--at"), "{at}: {err}");
+        assert!(err.contains(" as a time;") && !err.contains("--at"), "{at}: {err}");
     }
 }
 

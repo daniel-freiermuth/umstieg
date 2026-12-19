@@ -266,12 +266,10 @@ fn named_as_in_form(message: &str) -> String {
     out
 }
 
-/// A field's name as the form shows it (`web/fields.ts::label`): `extra_hours` → "Extra hours";
-/// the time field is "Time" (a departure, or an arrival when arriving by it).
+/// A field's name as the form shows it (`web/fields.ts::label`): `extra_hours` → "Extra hours".
+/// The time (`at`, free text to clap) and `arrive_by` (a flag) never make clap fail, so their
+/// labels in the form ("Leave at or after", "Arrive at or before") never show up here.
 fn label(name: &str) -> String {
-    if name == "at" {
-        return "Time".to_owned();
-    }
     let spaced = name.replace('_', " ");
     let mut chars = spaced.chars();
     chars.next().map(|c| c.to_uppercase().chain(chars).collect()).unwrap_or_default()

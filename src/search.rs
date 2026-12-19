@@ -801,7 +801,7 @@ fn parse_time_in(at: Option<&str>, zone: &TimeZone, now: Timestamp) -> Result<Ti
     } else if let Ok(d) = civil::Date::strptime("%Y-%m-%d", at) {
         d.to_datetime(civil::Time::midnight())
     } else {
-        bail!("cannot parse {at:?} for \"Time\"; use \"HH:MM\" or \"YYYY-MM-DD HH:MM\"");
+        bail!("cannot parse {at:?} as a time; use \"HH:MM\" or \"YYYY-MM-DD HH:MM\"");
     };
     let name = zone.iana_name().unwrap_or("this time zone");
     zone::earliest(zone, wall).with_context(|| format!("{at:?} does not exist in {name}"))
