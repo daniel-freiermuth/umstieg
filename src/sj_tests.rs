@@ -216,7 +216,6 @@ fn query(from: &str, to: &str) -> Query {
         destination: stop(to),
         time: swedish("06:00"),
         span: SignedDuration::from_hours(2),
-        vias: Vec::new(),
         auto_hubs: 0,
     }
 }

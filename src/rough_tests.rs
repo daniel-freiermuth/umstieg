@@ -21,8 +21,8 @@ fn stop(id: &str, name: &str) -> Stop {
     Stop { id: id.to_owned(), name: name.to_owned(), position: None }
 }
 
-fn query(origin: Stop, destination: Stop, vias: Vec<Stop>, auto_hubs: usize) -> Query {
-    Query { origin, destination, time: at("08:00"), span: SignedDuration::from_hours(2), vias, auto_hubs }
+fn query(origin: Stop, destination: Stop, auto_hubs: usize) -> Query {
+    Query { origin, destination, time: at("08:00"), span: SignedDuration::from_hours(2), auto_hubs }
 }
 
 /// A MOTIS leg; `trip` None is a walk.
@@ -163,35 +163,17 @@ fn hub_names(hubs: &[Stop]) -> Vec<&str> {
 fn hubs_are_the_most_used_change_stations() {
     let origin = stop("de-DELFI_de:07316:3145", "Neustadt, Böbig");
     let destination = stop("se-Trafiklab_740000002", "Göteborg C");
-    let hubs = pick_hubs(&fixture(), &query(origin.clone(), destination.clone(), Vec::new(), 3));
+    let hubs = pick_hubs(&fixture(), &query(origin.clone(), destination.clone(), 3));
     // Mannheim: changes in all six answers; København H in four; Hamburg Hbf in three.
     assert_eq!(hub_names(&hubs), ["Mannheim, Hauptbahnhof", "København H", "Hamburg Hbf"]);
     assert_eq!(hubs[0].id, "de-DELFI_de:08222:2417", "station level: the parent id");
     assert_eq!(hubs[2].id, "de-DELFI_de:02000:10950", "of Hamburg Hbf's two ids, the more used one");
 
     // Hamburg Hbf's Danish id is skipped by name; ties go by id.
-    let hubs = pick_hubs(&fixture(), &query(origin.clone(), destination.clone(), Vec::new(), 4));
+    let hubs = pick_hubs(&fixture(), &query(origin.clone(), destination.clone(), 4));
     assert_eq!(hub_names(&hubs)[3], "Fulda Bahnhof");
 
-    assert!(pick_hubs(&fixture(), &query(origin, destination, Vec::new(), 0)).is_empty());
-}
-
-// Origin: feature — vias first, on top of auto hubs, aac781a (Lund C / Lund Centralstation as one hub: 1dbb6e3); data real (testdata/motis/plan_neustadt_goeteborg.json), vias invented
-#[test]
-fn vias_come_first_and_count_on_top_of_auto_hubs() {
-    let origin = stop("de-DELFI_de:07316:3145", "Neustadt, Böbig");
-    let destination = stop("x", "København H");
-    let vias = vec![stop("via-hh", "Hamburg Hbf"), stop("o2", "Neustadt, Böbig"), stop("via-hh2", "Hamburg Hbf")];
-    let hubs = pick_hubs(&fixture(), &query(origin, destination, vias, 2));
-    // The origin as via and the repeated via are dropped; the destination is never a hub.
-    assert_eq!(hub_names(&hubs), ["Hamburg Hbf", "Mannheim, Hauptbahnhof", "Fulda Bahnhof"]);
-    assert_eq!(hubs[0].id, "via-hh");
-
-    // One station under two feeds' names is one hub: "Lund C" and "Lund Centralstation".
-    let destination = stop("x", "Karlshamn");
-    let vias = vec![stop("dk-lund", "Lund C"), stop("se-lund", "Lund Centralstation"), stop("kh", "Karlshamn St.")];
-    let hubs = pick_hubs(&fixture(), &query(stop("o", "Neustadt, Böbig"), destination, vias, 0));
-    assert_eq!(hub_names(&hubs), ["Lund C"]);
+    assert!(pick_hubs(&fixture(), &query(origin, destination, 0)).is_empty());
 }
 
 // ---- stand-in planners ----
@@ -422,7 +404,7 @@ fn corridor() -> FakeMotis {
 #[tokio::test]
 async fn collect_adds_halves_through_hubs() {
     let (motis, fake) = fake_motis(corridor()).await;
-    let q = query(stop("o", "Origin"), stop("d", "Dest"), Vec::new(), 2);
+    let q = query(stop("o", "Origin"), stop("d", "Dest"), 2);
     let rough = collect(&Planners::new(&motis), &q, None).await.unwrap();
 
     assert_eq!(rough.hubs, ["Hub", "Elsewhere"], "padded answers still show the corridor");
@@ -456,7 +438,7 @@ async fn the_estimates_answer_is_the_first_slice_not_asked_again() {
         departures(&motis, &origin, &destination, At::Departure(at("08:00")), SignedDuration::ZERO).await.unwrap();
     // Earliest arrival 10:00, shortest trip 1:00 (C1 13:00–14:00): 08:00 to 10:00.
     assert_eq!((found.time, found.span), (at("08:00"), SignedDuration::from_hours(2)));
-    let q = Query { origin, destination, time: found.time, span: found.span, vias: Vec::new(), auto_hubs: 2 };
+    let q = Query { origin, destination, time: found.time, span: found.span, auto_hubs: 2 };
     collect(&Planners::new(&motis), &q, found.first_slice).await.unwrap();
     let main: Vec<String> = fake.asked().into_iter().filter(|a| (&*a.0, &*a.1) == ("o", "d")).map(|a| a.2).collect();
     assert_eq!(main, ["08:00", "09:00"], "each slice once, the first being the estimate's");
@@ -480,7 +462,7 @@ async fn hours_without_departures_are_not_asked() {
     // 49 minutes: departures until 10:25 + 1:00 + the hour's margin − 0:49 = 11:36.
     assert_eq!(found.time.checked_add(found.span).unwrap(), utc("2026-12-06T10:36:00Z"));
     // The recorded pair only: no hubs.
-    let q = Query { origin, destination, time: found.time, span: found.span, vias: Vec::new(), auto_hubs: 0 };
+    let q = Query { origin, destination, time: found.time, span: found.span, auto_hubs: 0 };
     let rough = collect(&Planners::new(&motis), &q, found.first_slice).await;
     let mut asked: Vec<String> = fake.log.lock().unwrap().iter().map(|q| q["time"].clone()).collect();
     asked.sort();
@@ -535,7 +517,7 @@ async fn the_planners_first_whole_answer_is_kept_even_after_the_window() {
         .route(vec![leg(Some("C1"), O, X, "13:00", "13:30"), leg(Some("C2"), X, D, "13:40", "14:00")])
         .route(vec![leg(Some("Y1"), O, X, "08:30", "09:00")]);
     let (motis, _) = fake_motis(fake).await;
-    let q = query(stop("o", "Origin"), stop("d", "Dest"), Vec::new(), 2);
+    let q = query(stop("o", "Origin"), stop("d", "Dest"), 2);
     let rough = collect(&Planners::new(&motis), &q, None).await.unwrap();
     assert_eq!(rough.first, Some((at("13:00"), at("14:00"))));
     assert_eq!(trips(&rough.itineraries), BTreeSet::from(["Y1".to_owned()]), "only the half leaves in the window");
@@ -549,7 +531,7 @@ async fn the_planners_first_whole_answer_is_kept_even_after_the_window() {
 #[tokio::test]
 async fn failing_hubs_become_warnings_failing_baselines_errors() {
     let (motis, _) = fake_motis(corridor().fail("o", "x")).await;
-    let q = query(stop("o", "Origin"), stop("d", "Dest"), Vec::new(), 2);
+    let q = query(stop("o", "Origin"), stop("d", "Dest"), 2);
     let rough = collect(&Planners::new(&motis), &q, None).await.unwrap();
     assert_eq!(rough.warnings.len(), 1);
     assert!(
@@ -591,7 +573,7 @@ async fn efa_is_asked_between_german_stops_and_its_failures_only_warn() {
             .journey(h, d, 3, "09:30", "09:40"),
     )
     .await;
-    let q = query(stop(origin.0, origin.1), stop(destination.0, destination.1), Vec::new(), 2);
+    let q = query(stop(origin.0, origin.1), stop(destination.0, destination.1), 2);
     let rough = collect(&Planners::new(&motis).then(Some(&efa)), &q, None).await.unwrap();
 
     assert_eq!(rough.hubs, ["LU Berliner Platz", "København H"]);
@@ -623,7 +605,7 @@ async fn with_no_planner_answer_efa_journeys_within_tolerance_and_margin_are_kep
     let (o, d) = ("de:07332:116", "de:08222:2417");
     let (efa, _) =
         fake_efa(FakeEfa::default().journey(o, d, 1, "09:13", "10:05").journey(o, d, 2, "09:43", "10:35")).await;
-    let q = Query { origin, destination, time: found.time, span: found.span, vias: Vec::new(), auto_hubs: 0 };
+    let q = Query { origin, destination, time: found.time, span: found.span, auto_hubs: 0 };
     let rough = collect(&Planners::new(&motis).then(Some(&efa)), &q, found.first_slice).await.unwrap();
     // 08:00 + 0:30 + the hour's margin: departures until 09:30.
     assert_eq!(trips(&rough.itineraries), BTreeSet::from(["efa:tram:1:20261024".to_owned()]));

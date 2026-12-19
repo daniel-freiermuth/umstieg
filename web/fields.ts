@@ -3,9 +3,8 @@
 
 import { ORDERS, type Order } from "./connections";
 import { type Decoder, array, boolean, field, nullable, object, oneOf, record, string } from "./decode";
-import { item } from "./util";
 
-const kinds = ["text", "number", "flag", "choice", "time", "zone", "station", "stations"] as const;
+const kinds = ["text", "number", "flag", "choice", "time", "zone", "station"] as const;
 export type Kind = (typeof kinds)[number];
 
 export interface Field {
@@ -186,15 +185,14 @@ export function sentTime(field: string, value: string | undefined, now: Date, zo
   }
 }
 
-// Where fields go: the trip up front, the zone with the time, the stops on
-// the way and every option folded away.
+// Where fields go: the trip up front, the zone with the time and every
+// option folded away.
 const TRIP = ["from", "to", "at"];
-const PLACED = [...TRIP, "time_zone", "via"];
+const PLACED = [...TRIP, "time_zone"];
 /** Fields by section: the trip in its fixed order, then options and advanced ones in spec order. */
 export function sections(fields: readonly Field[]): {
   trip: Field[];
   zone: Field | undefined;
-  via: Field | undefined;
   options: Field[];
   advanced: Field[];
 } {
@@ -204,7 +202,6 @@ export function sections(fields: readonly Field[]): {
   return {
     trip,
     zone: first("time_zone"),
-    via: first("via"),
     options: rest.filter((f) => !f.advanced),
     advanced: rest.filter((f) => f.advanced),
   };
@@ -265,25 +262,13 @@ export function stationSearch(text: string): string | null {
   return q.length < 3 ? null : q;
 }
 
-const split = (list: string): string[] =>
-  list
-    .split(";")
-    .map((s) => s.trim())
-    .filter(Boolean);
-
 /**
- * Stations already picked, from the URL (a repeated or changed search): the
- * names of `name` with their ids from `name_id`, ";"-separated for lists.
- * Names without matching ids aren't picked yet.
+ * The station already picked, from the URL (a repeated or changed search):
+ * the name of `name` with its id from `name_id`. A name without an id (an
+ * older link) isn't picked yet.
  */
-export function picked(values: Record<string, string>, name: string): Stop[] {
-  const names = split(given(values, name) ?? "");
-  const ids = split(given(values, `${name}_id`) ?? "");
-  if (names.length !== ids.length) return [];
-  return names.map((n, i) => ({ name: n, id: item(ids, i) }));
-}
-
-/** Names given in the URL without ids: to look up and pick if the name matches exactly. */
-export function unpicked(values: Record<string, string>, name: string): string[] {
-  return picked(values, name).length > 0 ? [] : split(given(values, name) ?? "");
+export function picked(values: Record<string, string>, name: string): Stop | null {
+  const stop = given(values, name)?.trim() ?? "";
+  const id = given(values, `${name}_id`)?.trim() ?? "";
+  return stop === "" || id === "" ? null : { name: stop, id };
 }

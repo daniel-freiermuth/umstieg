@@ -15,7 +15,6 @@ import {
   sections,
   stationSearch,
   decodeSuggestions,
-  unpicked,
   sentTime,
   zoneOf,
   restrictedIn,
@@ -99,7 +98,7 @@ describe("decodeSpec", () => {
       spec(`[{"name": "a", "help": "", "kind": "text", "default": "", "choices": [], "advanced": false},
              {"name": "b", "help": "", "kind": ${kind}, "default": "", "choices": [], "advanced": false}]`);
     expect(() => decodeSpec(parseJson(field('"date"')), "spec")).toThrow(
-      "spec.fields[1].kind: expected one of text, number, flag, choice, time, zone, station, stations",
+      "spec.fields[1].kind: expected one of text, number, flag, choice, time, zone, station",
     );
     expect(() => decodeSpec(parseJson('{"fields": [], "values": {"missed_by": 3}, "error": null}'), "spec")).toThrow(
       "spec.values.missed_by: expected a string",
@@ -171,7 +170,7 @@ describe("initial", () => {
     ],
     ["the default", f("missed_by", "number", "3"), {}, "3"],
     ["a given value over the default", f("missed_by", "number", "3"), { missed_by: "5" }, "5"],
-    ["an empty given value over the default", f("via", "stations", "Fulda"), { via: "" }, ""],
+    ["an empty given value over the default", f("label", "text", "Fulda"), { label: "" }, ""],
   ];
   for (const [name, field, values, expected] of cases)
     // Origin: feature — the form's initial values, aac781a (no PR); data invented
@@ -306,10 +305,9 @@ test("wallTime: the time in the zone, padded, midnight as 00", () => {
 });
 
 // Origin: feature — search card: trip first, everything optional folded, 349d0f0 (no PR); data invented
-test("sections: the trip in its own order, zone and via apart, then options and advanced in spec order", () => {
+test("sections: the trip in its own order, zone apart, then options and advanced in spec order", () => {
   const fields = [
     f("missed_by", "number"),
-    f("via", "stations"),
     f("to", "station"),
     f("parallel", "number", "2", true),
     f("from", "station"),
@@ -322,7 +320,7 @@ test("sections: the trip in its own order, zone and via apart, then options and 
   const s = sections(fields);
   const names = (xs: Field[]): string[] => xs.map((x) => x.name);
   expect(names(s.trip)).toEqual(["from", "to", "at"]);
-  expect([s.zone?.name, s.via?.name]).toEqual(["time_zone", "via"]);
+  expect(s.zone?.name).toBe("time_zone");
   expect(names(s.options)).toEqual(["missed_by", "extra_hours", "metric"]);
   expect(names(s.advanced)).toEqual(["parallel", "verbose"]);
 });
@@ -332,7 +330,7 @@ test("sections: a trip field given twice is shown once, the first", () => {
   const s = sections([f("from", "station", "A"), f("from", "station", "B")]);
   expect(s.trip.map((x) => x.default)).toEqual(["A"]);
   expect([...s.options, ...s.advanced]).toEqual([]);
-  expect([s.zone, s.via]).toEqual([undefined, undefined]);
+  expect(s.zone).toBeUndefined();
 });
 
 describe("changed", () => {
@@ -357,8 +355,8 @@ describe("omitted", () => {
   const cases: [Field, string, boolean][] = [
     [f("missed_by", "number", "3"), "3", true],
     [f("missed_by", "number", "3"), "3.0", false],
-    [f("via", "stations", ""), "", true],
-    [f("via", "stations", ""), "Fulda", false],
+    [f("label", "text", ""), "", true],
+    [f("label", "text", ""), "Fulda", false],
     [f("metric", "choice", "time"), "time", true],
     // Flags and required stations are always sent as they are.
     [f("all_stops", "flag", "on"), "on", false],
@@ -404,30 +402,22 @@ describe("decodeSuggestions", () => {
   });
 });
 
-describe("picked and unpicked stations", () => {
-  const cases: [Record<string, string>, { name: string; id: string }[], string[]][] = [
-    [{ from: "Fulda", from_id: "f" }, [{ name: "Fulda", id: "f" }], []],
-    // An older link: the name only, to look up.
-    [{ from: " Fulda " }, [], ["Fulda"]],
-    [{}, [], []],
-    // Lists pair names and ids in order, blanks left out.
+describe("picked station", () => {
+  const cases: [Record<string, string>, { name: string; id: string } | null][] = [
     [
-      { from: "Fulda; Kassel-Wilhelmshöhe ;", from_id: " f;k" },
-      [
-        { name: "Fulda", id: "f" },
-        { name: "Kassel-Wilhelmshöhe", id: "k" },
-      ],
-      [],
+      { from: " Fulda ", from_id: " f" },
+      { name: "Fulda", id: "f" },
     ],
-    // Ids that don't pair up pick nothing.
-    [{ from: "Fulda;Kassel", from_id: "f" }, [], ["Fulda", "Kassel"]],
-    [{ from_id: "f" }, [], []],
+    // An older link: the name only, to look up.
+    [{ from: "Fulda" }, null],
+    [{ from: "Fulda", from_id: " " }, null],
+    [{ from_id: "f" }, null],
+    [{}, null],
   ];
-  for (const [values, stops, names] of cases)
+  for (const [values, stop] of cases)
     // Origin: feature — stations chosen from suggestions and searched by id, 8c732f6 (no PR); data invented
     test(JSON.stringify(values), () => {
-      expect(picked(values, "from")).toEqual(stops);
-      expect(unpicked(values, "from")).toEqual(names);
+      expect(picked(values, "from")).toEqual(stop);
     });
 });
 
