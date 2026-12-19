@@ -305,9 +305,10 @@ test("wallTime: the time in the zone, padded, midnight as 00", () => {
 });
 
 // Origin: feature — search card: trip first, everything optional folded, 349d0f0 (no PR); data invented
-test("sections: the trip in its own order, zone apart, then options and advanced in spec order", () => {
+test("sections: the trip in its own order, zone and arrive by apart, then options and advanced in spec order", () => {
   const fields = [
     f("missed_by", "number"),
+    f("arrive_by", "flag"),
     f("to", "station"),
     f("parallel", "number", "2", true),
     f("from", "station"),
@@ -320,7 +321,7 @@ test("sections: the trip in its own order, zone apart, then options and advanced
   const s = sections(fields);
   const names = (xs: Field[]): string[] => xs.map((x) => x.name);
   expect(names(s.trip)).toEqual(["from", "to", "at"]);
-  expect(s.zone?.name).toBe("time_zone");
+  expect([s.zone?.name, s.arriveBy?.name]).toEqual(["time_zone", "arrive_by"]);
   expect(names(s.options)).toEqual(["missed_by", "extra_hours", "metric"]);
   expect(names(s.advanced)).toEqual(["parallel", "verbose"]);
 });
@@ -330,7 +331,7 @@ test("sections: a trip field given twice is shown once, the first", () => {
   const s = sections([f("from", "station", "A"), f("from", "station", "B")]);
   expect(s.trip.map((x) => x.default)).toEqual(["A"]);
   expect([...s.options, ...s.advanced]).toEqual([]);
-  expect(s.zone).toBeUndefined();
+  expect([s.zone, s.arriveBy]).toEqual([undefined, undefined]);
 });
 
 describe("changed", () => {

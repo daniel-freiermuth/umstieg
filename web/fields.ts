@@ -185,14 +185,15 @@ export function sentTime(field: string, value: string | undefined, now: Date, zo
   }
 }
 
-// Where fields go: the trip up front, the zone with the time and every
-// option folded away.
+// Where fields go: the trip up front, the zone and whether the time is an
+// arrival with the time, and every option folded away.
 const TRIP = ["from", "to", "at"];
-const PLACED = [...TRIP, "time_zone"];
+const PLACED = [...TRIP, "time_zone", "arrive_by"];
 /** Fields by section: the trip in its fixed order, then options and advanced ones in spec order. */
 export function sections(fields: readonly Field[]): {
   trip: Field[];
   zone: Field | undefined;
+  arriveBy: Field | undefined;
   options: Field[];
   advanced: Field[];
 } {
@@ -202,6 +203,7 @@ export function sections(fields: readonly Field[]): {
   return {
     trip,
     zone: first("time_zone"),
+    arriveBy: first("arrive_by"),
     options: rest.filter((f) => !f.advanced),
     advanced: rest.filter((f) => f.advanced),
   };

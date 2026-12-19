@@ -71,9 +71,12 @@ Stations are chosen from Transitous's suggestions as one types, each with its
 municipality (a bus stop "Markaryd" lies in Ödeshögs kommun, 200 km from
 Markaryd station): a field shows "✓ found" once its text names one exactly,
 and the search can't start before every station is chosen. The chosen stop
-goes with the search, so it runs from exactly that stop. The time zone is
-the browser's, filled in next to the time (changeable): the search and its
-plot are in the user's time, whatever zone the server runs in.
+goes with the search, so it runs from exactly that stop. A departure time
+("Leave at or after") stands above the origin; "Arrive by a time instead"
+below the destination moves it there as an arrival time ("Arrive at or
+before"), and back. The time zone is the browser's, filled in next to the
+time (changeable): the search and its plot are in the user's time, whatever
+zone the server runs in.
 
 The form has every search option ([below](#options)), generated from them,
 so new ones appear by themselves; rarely needed ones are under Options →
@@ -370,8 +373,8 @@ messages use the form's names.
 
 | Field (link parameter) | Default | What it does |
 |---|---|---|
-| Time (`at`) | now | earliest departure, or with Arrive by the latest arrival: `HH:MM` (today) or `YYYY-MM-DD HH:MM` |
-| Arrive by (`arrive_by`) | off | arrive by the time instead of leaving after it |
+| Leave at or after, Arrive at or before (`at`) | now | earliest departure, or with `arrive_by` the latest arrival: `HH:MM` (today) or `YYYY-MM-DD HH:MM` |
+| "Arrive by a time instead" (`arrive_by`) | off | arrive by the time instead of leaving after it: the time stands below the destination |
 | Extra hours (`extra_hours`) | 3 | arrive at most this much later than the earliest possible arrival (arriving by a time: leave at most this much earlier than the latest possible departure) |
 | Missed by (`missed_by`) | 5 | also list changes missed by up to this many minutes; 0: only feasible ones |
 | Planned (`planned`) | off | planned times only; DB's latest schedule (cancellations, diversions, extra trains) still applies |

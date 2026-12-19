@@ -199,7 +199,7 @@ const LOADED = new Date();
 /** A row: the label (unless the fold says it), the control, and the option's help below if `help`. */
 function row(f: Field, control: HTMLElement, id: string, help = true): HTMLDivElement {
   const box = element("div", { className: `field ${f.kind}` });
-  const l = element("label", { htmlFor: id, textContent: f.kind === "time" ? "Time" : label(f.name) });
+  const l = element("label", { htmlFor: id, textContent: label(f.name) });
   if (f.kind === "flag") box.append(control, l);
   else box.append(l, control);
   if (help && f.help !== "") box.append(element("div", { className: "help", textContent: f.help }));
@@ -232,10 +232,15 @@ function fold(title: string, count: number, className: string): HTMLDetailsEleme
   return details;
 }
 
-/** The time, its zone below it: a fold to change it, open if not the user's own. */
-function timeRow(f: Field, zoneField: Field | undefined): HTMLDivElement {
-  const box = row(f, control(f, "f-at"), "f-at", false);
-  if (zoneField === undefined) return box;
+/**
+ * The time, its zone below it: a fold to change it, open if not the user's
+ * own. The label says what the time means, which depends on where it stands.
+ */
+function timeRow(f: Field, zoneField: Field | undefined): { box: HTMLDivElement; label: HTMLLabelElement } {
+  const box = element("div", { className: `field ${f.kind}` });
+  const l = element("label", { htmlFor: "f-at" });
+  box.append(l, control(f, "f-at"));
+  if (zoneField === undefined) return { box, label: l };
   const zone = element("input", {
     id: "f-time_zone",
     name: zoneField.name,
@@ -255,7 +260,7 @@ function timeRow(f: Field, zoneField: Field | undefined): HTMLDivElement {
   const details = element("details", { className: "zone", open: zone.value !== USER_ZONE });
   details.append(summary, zone, element("div", { className: "help", textContent: zoneField.help }));
   box.append(details);
-  return box;
+  return { box, label: l };
 }
 
 const placed = sections(SPEC.fields);
@@ -272,7 +277,44 @@ if (fromField !== undefined && toField !== undefined) {
   });
   trip.append(row(fromField, from.box, "f-from", false), swap, row(toField, to.box, "f-to", false));
 }
-if (atField !== undefined) trip.append(timeRow(atField, placed.zone));
+// A departure time stands above the origin, an arrival time below the
+// destination; the other end offers to move it there.
+if (atField !== undefined) {
+  const time = timeRow(atField, placed.zone);
+  const leaving = (): void => {
+    time.label.textContent = "Leave at or after";
+    trip.prepend(time.box);
+  };
+  const arriveBy = placed.arriveBy;
+  if (arriveBy === undefined) leaving();
+  else {
+    // In the form only while arriving: a flag is on whenever it is sent.
+    const flag = hidden(arriveBy.name);
+    flag.value = "on";
+    const other = element("button", { type: "button", className: "other-end" });
+    const show = (arriving: boolean): void => {
+      if (arriving) {
+        time.label.textContent = "Arrive at or before";
+        other.textContent = "Leave after a time instead";
+        time.box.append(flag);
+        trip.prepend(other);
+        trip.append(time.box);
+      } else {
+        leaving();
+        other.textContent = "Arrive by a time instead";
+        flag.remove();
+        trip.append(other);
+      }
+    };
+    let arriving = initial(arriveBy, SPEC.values, LOADED, USER_ZONE) === true;
+    show(arriving);
+    other.addEventListener("click", () => {
+      arriving = !arriving;
+      show(arriving);
+      byId("f-at", HTMLInputElement).focus();
+    });
+  }
+}
 
 const more = element("div", { className: "more" });
 const advanced = fold("Advanced", changed(placed.advanced, SPEC.values), "advanced");
