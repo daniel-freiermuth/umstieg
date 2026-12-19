@@ -84,7 +84,7 @@ impl Builder {
             class: None,
             headsign: None,
             calls,
-            transitous: false,
+            from_planner: false,
         });
         TripIdx(self.trips.len() - 1)
     }
@@ -256,6 +256,22 @@ pub fn ridden(tt: &Timetable, after: &str) -> Vec<String> {
         .collect()
 }
 
+/// Transitous's ident for a station, by its stop id.
+pub fn transitous_id(id: &str) -> crate::timetable::Ident {
+    crate::timetable::Ident { source: crate::motis::SOURCE, id: id.to_owned(), name: None }
+}
+
+/// FLX 1236 as DB boards know it: Frankfurt Süd and Hamburg Hbf only;
+/// Transitous knows Frankfurt Süd.
+pub fn flx_1236() -> Timetable {
+    let mut b = Builder::new();
+    b.trip("FLX 1236", &[("Frankfurt Süd", "06:55", "06:58"), ("Hamburg Hbf", "13:21", "")]);
+    b.trip("ICE 76", &[("Frankfurt Süd", "", "06:54"), ("Hamburg Hbf", "10:31", "")]);
+    let mut tt = b.build("Frankfurt Süd", "Hamburg Hbf");
+    tt.stations[0].idents.push(transitous_id("de-DELFI_de:06412:912_G"));
+    tt
+}
+
 /// The train labelled `label` ridden from station `from` to station `to`.
 pub fn run(tt: &Timetable, label: &str, from: &str, to: &str) -> crate::usable::RideRun {
     let trip = tt.trips.iter().position(|t| t.label == label).unwrap_or_else(|| panic!("no trip {label}"));
@@ -398,7 +414,7 @@ pub fn timetable(spec: &Spec) -> Timetable {
             class: None,
             headsign: None,
             calls,
-            transitous: false,
+            from_planner: false,
         });
     }
     for &(from, to, minutes) in &spec.walks {

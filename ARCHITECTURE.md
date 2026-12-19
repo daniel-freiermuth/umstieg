@@ -66,7 +66,7 @@ flowchart TD
     Rough --> TT["Timetable<br/>DB, Trafikverket boards and runs, merged (src/timetable.rs)"]
     TT --> P1["First pass: reach::connections<br/>network on the boards-only timetable"]
     P1 --> Want["complete::wanted<br/>DB-only trains ridden, widest gaps first, ≤ 20"]
-    Want --> Fill["complete::lookup + timetable::add_stops<br/>stops filled in from Transitous"]
+    Want --> Fill["Planners::whole_run + timetable::add_stops<br/>stops filled in from a planner (Transitous)"]
     Fill --> P2["Second pass: reach::connections<br/>on the completed timetable"]
     P2 --> FB["fallback::drawn<br/>reach::from_each from every change station"]
     P2 --> Data
@@ -537,10 +537,12 @@ and looks like a slow nonstop train (FLX 1236 Frankfurt Süd → Hamburg via
 Berlin). The search runs in this order:
 
 1. First pass on the timetable as built (`reach::connections`).
-2. `complete::wanted`: of the trains the first pass's rides use, those not
-   from Transitous whose known calls are at least 20 minutes apart, widest
-   gap first, at most `MAX_TRAINS` = 20.
-3. `complete::lookup` finds Transitous's copy among the departures at the
+2. `complete::wanted`: of the trains the first pass's rides use, those no
+   planner knows the stops of (`Trip::from_planner`) whose known calls are
+   at least 20 minutes apart, widest gap first, at most `MAX_TRAINS` = 20.
+3. `Planners::whole_run` asks the planners that can look a run up, by
+   precedence, until one knows the train. Only Transitous can so far
+   (`Motis::whole_run`): it finds its copy among the departures at the
    train's first known call (same time ± 2 min, the number in its name or
    trip id), two requests per train; `timetable::add_stops` adds its stops
    where both agree.

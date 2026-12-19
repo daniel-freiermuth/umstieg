@@ -6,12 +6,13 @@ use axum::Router;
 use axum::extract::{Query, Request, State};
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
+use axum::routing::get;
 use serde_json::{Value, json};
 
 use super::*;
 use crate::sketch::{Item, Place};
 use crate::testkit::{self, at};
-use crate::timetable::ProductClass;
+use crate::timetable::{CallIdx, ProductClass, TripIdx, add_stops};
 
 const PLAN: &str = include_str!("../testdata/motis/plan_neustadt_goeteborg.json");
 
@@ -746,4 +747,116 @@ async fn a_trip_asked_for_draws_its_train() {
         sketch::Stop(51.0, 9.0, Some(at("09:00").as_second()), None),
     ];
     assert_eq!(testkit::taken(&drawn), [Item::Train { id: "t9".to_owned(), stops }]);
+}
+
+// Origin: feature — train numbers match whole runs of digits, 221767b; data invented (trip id modelled on Transitous' FLX 1236, not recorded)
+#[test]
+fn numbers_are_whole_runs_of_digits() {
+    assert!(mentions("ICE 614", 614));
+    assert!(mentions("20261026_05:15_eu-flixbus_FLX10-1236-0515102026-TS#HH-00", 1236));
+    assert!(mentions("011174", 11174));
+    assert!(!mentions("ICE 6140", 614));
+    assert!(!mentions("FLX10-1236", 123));
+}
+
+#[derive(Default)]
+struct Runs {
+    stoptimes: AtomicUsize,
+    trips: Mutex<Vec<String>>,
+    asked: Mutex<Vec<HashMap<String, String>>>,
+}
+
+/// A Transitous stand-in for looking runs up, answering departures at Frankfurt Süd and FLX 1236's trip.
+async fn runs(fake: &Arc<Runs>, scope: &str) -> Motis {
+    async fn stoptimes(State(fake): State<Arc<Runs>>, Query(q): Query<HashMap<String, String>>) -> axum::Json<Value> {
+        fake.stoptimes.fetch_add(1, Ordering::SeqCst);
+        fake.asked.lock().unwrap().push(q);
+        let stop = |name: &str, time: &str, trip: &str, short: &str| {
+            json!({
+                "place": { "name": "Frankfurt (Main) Süd", "scheduledDeparture": time, "departure": time },
+                "mode": "LONG_DISTANCE",
+                "tripId": trip,
+                "displayName": name,
+                "tripShortName": short,
+            })
+        };
+        axum::Json(json!({ "stopTimes": [
+            stop("ICE 76", "2026-10-24T06:54:00Z", "20261024_de-DELFI_3448", "ICE 76"),
+            // A FlixTrain at the same minute, but another number.
+            stop("FlixTrain FLX10", "2026-10-24T06:58:00Z", "20261024_eu-flixbus_FLX10-1999-0515", ""),
+            stop("FlixTrain FLX10", "2026-10-24T06:59:00Z", "20261024_eu-flixbus_FLX10-1236-0515", ""),
+        ]}))
+    }
+    async fn trip(State(fake): State<Arc<Runs>>, Query(q): Query<HashMap<String, String>>) -> axum::Json<Value> {
+        fake.trips.lock().unwrap().push(q["tripId"].clone());
+        let place = |name: &str, lat: f64, arrival: Option<&str>, departure: Option<&str>| {
+            json!({ "name": name, "lat": lat, "lon": 9.0, "scheduledArrival": arrival, "arrival": arrival,
+                    "scheduledDeparture": departure, "departure": departure })
+        };
+        axum::Json(json!({ "legs": [{
+            "mode": "LONG_DISTANCE",
+            "tripId": q["tripId"],
+            "startTime": "2026-10-24T05:15:00Z",
+            "endTime": "2026-10-24T13:21:00Z",
+            "from": place("Stuttgart (FlixTrain)", 48.0, None, Some("2026-10-24T05:15:00Z")),
+            "intermediateStops": [
+                place("Frankfurt Süd", 50.1, Some("2026-10-24T06:55:00Z"), Some("2026-10-24T06:58:00Z")),
+                place("Fulda (FlixTrain)", 50.5, Some("2026-10-24T07:54:00Z"), Some("2026-10-24T07:56:00Z")),
+                place("Berlin Hbf (FlixTrain)", 52.5, Some("2026-10-24T11:01:00Z"), Some("2026-10-24T11:18:00Z")),
+            ],
+            "to": place("Hamburg Hbf", 53.5, Some("2026-10-24T13:21:00Z"), None),
+        }]}))
+    }
+    let router = Router::new()
+        .route(&format!("/{scope}/api/v5/stoptimes"), get(stoptimes))
+        .route(&format!("/{scope}/api/v5/trip"), get(trip))
+        .with_state(fake.clone());
+    // Answers are cached by URL, and ports get reused: a scope per test.
+    Motis::new(&format!("{}/{scope}", testkit::serve(router).await), "umstieg-test").unwrap()
+}
+
+// Origin: feature — FLX 1236 (Frankfurt Süd → Hamburg, observed only on DB boards) found in Transitous' departures, 221767b; data invented (times hand-made)
+#[tokio::test]
+async fn lookup_finds_the_train_by_time_and_number_in_its_trip_id() {
+    let fake = Arc::new(Runs::default());
+    let motis = runs(&fake, "complete-found").await;
+    let tt = testkit::flx_1236();
+    let leg = motis.whole_run(&tt, TripIdx(0)).await.unwrap().unwrap();
+    assert_eq!(leg.trip_id.as_deref(), Some("20261024_eu-flixbus_FLX10-1236-0515"));
+    let asked = fake.asked.lock().unwrap();
+    assert_eq!(asked[0]["stopId"], "de-DELFI_de:06412:912_G");
+    assert_eq!(asked[0]["time"], "2026-10-24T06:56:00Z", "from two minutes before the departure");
+}
+
+// Origin: feature — lookup needs a Transitous station and the train there, 221767b; data invented
+#[tokio::test]
+async fn lookup_needs_a_station_transitous_knows_and_the_train_there() {
+    let fake = Arc::new(Runs::default());
+    let motis = runs(&fake, "complete-missing").await;
+    // No Transitous id at the only station the train departs from.
+    let mut tt = testkit::flx_1236();
+    tt.stations[0].idents.retain(|i| i.source != SOURCE);
+    assert!(motis.whole_run(&tt, TripIdx(0)).await.unwrap().is_none());
+    assert_eq!(fake.stoptimes.load(Ordering::SeqCst), 0, "nothing asked");
+    // Known there, but Transitous has no such train at that time.
+    let mut b = testkit::Builder::new();
+    b.trip("FLX 1236", &[("Frankfurt Süd", "", "07:30"), ("Hamburg Hbf", "13:21", "")]);
+    let mut tt = b.build("Frankfurt Süd", "Hamburg Hbf");
+    tt.stations[0].idents.push(testkit::transitous_id("x"));
+    assert!(motis.whole_run(&tt, TripIdx(0)).await.unwrap().is_none());
+    assert!(fake.trips.lock().unwrap().is_empty(), "no trip asked for");
+}
+
+// Origin: feature — found stops fill the gap between known calls, 221767b (renamed 30421c0, PR #144); data invented (FLX 1236 shape, times hand-made)
+#[tokio::test]
+async fn found_stops_fill_the_gap() {
+    let fake = Arc::new(Runs::default());
+    let motis = runs(&fake, "complete-fill").await;
+    let mut tt = testkit::flx_1236();
+    let leg = motis.whole_run(&tt, TripIdx(0)).await.unwrap().unwrap();
+    let moved = add_stops(&mut tt, TripIdx(0), &leg).unwrap();
+    let names: Vec<&str> = tt.trips[0].calls.iter().map(|c| tt.stations[c.station.0].name.as_str()).collect();
+    // Only between the known calls; Stuttgart is before Frankfurt Süd.
+    assert_eq!(names, ["Frankfurt Süd", "Fulda (FlixTrain)", "Berlin Hbf (FlixTrain)", "Hamburg Hbf"]);
+    assert_eq!(moved, [CallIdx(0), CallIdx(3)]);
 }

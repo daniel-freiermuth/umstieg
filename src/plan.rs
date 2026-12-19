@@ -10,7 +10,7 @@ use jiff::{SignedDuration, Timestamp};
 use serde::Deserialize;
 
 use crate::rough::Query;
-use crate::timetable::{Access, ProductClass};
+use crate::timetable::{Access, ProductClass, Timetable, TripIdx};
 
 /// A journey planner: itineraries between two stops, which the rough routes
 /// are made of ([`crate::rough::collect`]).
@@ -36,6 +36,15 @@ pub trait Planner: Sync {
     /// where they enter and leave Sweden. None by default.
     fn more<'a>(&'a self, q: &'a Query, itineraries: &'a [Itinerary]) -> Option<More<'a>> {
         let _ = (q, itineraries);
+        None
+    }
+
+    /// Its copy of `trip` (known from boards, so its stops may be missing
+    /// between their stations) with all its stops, if it can look runs up:
+    /// `None` if it can't (by default), else its answer, `None` in it where
+    /// it doesn't know the train ([`crate::complete`]).
+    fn whole_run<'a>(&'a self, tt: &'a Timetable, trip: TripIdx) -> Option<BoxFuture<'a, Result<Option<Leg>>>> {
+        let _ = (tt, trip);
         None
     }
 }
@@ -115,7 +124,31 @@ impl<'a> Planners<'a> {
 
     /// Their names ([`Planner::name`]) by precedence.
     pub fn precedence(&self) -> Vec<&'static str> {
-        self.ahead.iter().chain([&self.primary]).chain(&self.behind).map(|p| p.name()).collect()
+        self.by_precedence().map(Planner::name).collect()
+    }
+
+    /// All of them by precedence.
+    fn by_precedence(&self) -> impl Iterator<Item = &'a dyn Planner> {
+        self.ahead.iter().chain([&self.primary]).chain(&self.behind).copied()
+    }
+
+    /// Their copy of `trip` with all its stops ([`Planner::whole_run`]):
+    /// the first by precedence that can look runs up and knows the train.
+    /// A failure doesn't keep the next from being asked; where none knows
+    /// it, the first failure is the answer.
+    pub async fn whole_run(&self, tt: &Timetable, trip: TripIdx) -> Result<Option<Leg>> {
+        let mut failed = None;
+        for planner in self.by_precedence() {
+            let Some(asked) = planner.whole_run(tt, trip) else { continue };
+            match asked.await {
+                Ok(Some(leg)) => return Ok(Some(leg)),
+                Ok(None) => {}
+                Err(e) => {
+                    failed.get_or_insert(e);
+                }
+            }
+        }
+        failed.map_or(Ok(None), Err)
     }
 }
 
