@@ -74,6 +74,7 @@ impl Builder {
                 cancelled: false,
                 from_board: true,
                 several_stops: false,
+                stop: None,
                 access: Access::UNKNOWN,
             })
             .collect();
@@ -405,6 +406,7 @@ pub fn timetable(spec: &Spec) -> Timetable {
                 cancelled: stop.cancelled,
                 from_board: true,
                 several_stops: false,
+                stop: None,
                 access: Access::UNKNOWN,
             });
         }

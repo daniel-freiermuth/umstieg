@@ -4,6 +4,26 @@ What changed and why, newest first. How things work now is in
 [ARCHITECTURE.md](ARCHITECTURE.md); this file keeps what they replaced and
 what that cost. Numbers are as measured at the time.
 
+## Unreleased: book a connection on bahn.de
+
+December 2026.
+
+### Before
+
+- A connection the page found had to be searched again in DB Navigator or
+  on bahn.de to buy tickets, and DB's search often didn't offer it (a later
+  train after a change, a longer change), nor did it show a price.
+
+### Now
+
+- A selected connection links to bahn.de, which shows that very
+  connection, priced and ready to book, as long as DB sells all its trains
+  and knows its stations. Probed 21 Dec 2026: ECE 151 Frankfurt → Mannheim
+  with ICE 513 on to München, a pair DB's search doesn't offer, came up at
+  €89.99 (Super Sparpreis).
+- Prices are not shown in umstieg itself: bahn.de answers only browsers,
+  and blocks one after a few quick requests.
+
 ## Unreleased: board sources identify their own stations
 
 December 2026.

@@ -12,6 +12,7 @@ use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
 use serde::Serialize;
 
+use crate::bahn;
 use crate::checked;
 use crate::page;
 use crate::reach::{self, Network, TimeBox};
@@ -153,6 +154,8 @@ struct Data {
     /// fallbacks: what the plot draws, and the page searches and explores.
     network: Vec<usize>,
     limits: LimitsOut,
+    /// What bahn.de needs to show a connection for booking, for the trains drawn.
+    bahn: bahn::Out,
 }
 
 /// The search's limits, times in unix minutes, durations in minutes: the page
@@ -395,6 +398,8 @@ pub fn render(net: &Network<'_>, plot: &Plot<'_>) -> Result<String> {
     let network = network_pieces(&mut builder, plot.usable)?;
     let mut stations: Vec<StationIdx> = builder.used.into_iter().collect();
     stations.sort_unstable();
+    let drawn: HashSet<TripIdx> = builder.pieces.iter().filter_map(|p| p.trip).collect();
+    let bahn = bahn::out(tt, drawn)?;
 
     let data = Data {
         title: plot.title.clone(),
@@ -420,6 +425,7 @@ pub fn render(net: &Network<'_>, plot: &Plot<'_>) -> Result<String> {
             extra: plot.bounds.extra.as_mins(),
             missed_by: plot.bounds.missed_by.as_mins(),
         },
+        bahn,
     };
     page::PLOT.render(&data)
 }

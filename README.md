@@ -339,6 +339,14 @@ there.
 They are drawn dashed in train colours, their waits as orange dots; hovering
 a fallback stretch names it and every fallback using it.
 
+Under its card, "Prices and tickets on bahn.de ↗" opens that very
+connection on bahn.de, priced and ready to book, even one DB's own search
+doesn't offer (another train after a change, a longer change). The link
+needs every train to be one DB sells (no trams, buses or FlixTrain) and its
+ends DB's stations; walks before the first train and after the last are
+left out. bahn.de finds the trains by their planned times, so a late train
+doesn't matter.
+
 ### Times
 
 Every time is in the Time zone field's zone (the form fills in the

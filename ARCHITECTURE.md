@@ -572,6 +572,24 @@ through a stop filled in, is not completed. There is no warning for either.
   change trains is the page's own setting. The
   page's fallbacks keep limits of their own (section 4).
 - `metrics`: station heights per metric; `names`, `trips`, `stations`.
+- `bahn` (`src/bahn.rs`): DB's EVA number per station, and per drawn
+  train DB sells its name as bahn.de writes it (a long-distance train by
+  category and number, "ICE           513"; an S-Bahn by its line, "S3";
+  any other regional train by its number) with its calls' planned times,
+  and a call's own EVA number where its DB board names another stop of the
+  station (`Call::stop`: OpenBoards lists München Hbf's S-Bahn at München
+  Hbf (tief), 8098263; bahn.de finds the S3 only by that).
+  `web/booking.ts::bahnLink` makes the selected connection bahn.de's
+  "reconstruction context" from them (per train: `T$A=1@L=<EVA>@$…$<planned
+  departure>$<planned arrival>$<name>$$1$$$$$$`; between two trains at
+  different stops a walk `W$…` from the arrival for the walk's minutes, 0
+  for a change within a station: without it bahn.de finds nothing) and passes it as `gh` to
+  bahn.de's search with `cbs=true`, which then shows that connection alone,
+  priced. Probed 21 Dec 2026: a context joining ECE 151 with ICE 513 at
+  Mannheim, which DB's search doesn't pair, was priced; stations by EVA
+  number alone work, a context without train names doesn't. bahn.de's bot
+  protection blocks a browser after a few quick requests, so the server
+  can't fetch prices itself; the user's browser opens the link.
 
 The page decodes this in `web/data.ts::load` (minutes to ms).
 

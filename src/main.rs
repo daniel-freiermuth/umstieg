@@ -1,3 +1,4 @@
+mod bahn;
 mod board;
 mod cache;
 mod checked;

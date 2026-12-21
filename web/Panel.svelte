@@ -127,6 +127,11 @@
             actions.selectedTrip(trip);
           }}
         />
+        {#if s.booking !== null}
+          <a class="booking" href={s.booking} target="_blank" rel="noopener noreferrer">
+            Prices and tickets on bahn.de ↗
+          </a>
+        {/if}
         {#if s.failed !== null}
           <div class="status failed">The search failed: {s.failed}</div>
         {:else if s.changes === null}
@@ -412,6 +417,11 @@
     color: var(--accent);
     display: block;
     margin-bottom: 8px;
+  }
+  .booking {
+    display: inline-block;
+    margin-top: 10px;
+    color: var(--accent);
   }
   .status {
     margin-top: 12px;
