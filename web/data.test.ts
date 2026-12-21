@@ -104,6 +104,57 @@ describe("decodeData", () => {
     for (const [value, message] of cases) expect(() => decodeData(value, "data")).toThrow(message);
   });
 
+  // Origin: mutant — the plot data's `bahn` (bahn.de booking links, PR #193) went undecoded in every test: the recorded samples predate it; data: ICE 983's calls as umstieg's live search Ingolstadt Hbf → Holzkirchen (22 Dec 2026, searched 21 Dec) sent them, a München Hbf stop number added to its last call, then single values made malformed
+  test("the trains for bahn.de come with their calls and stops; plots made before have none", () => {
+    expect(fresh().bahn).toEqual({ stations: [], trains: [] });
+    const withBahn = (bahn: Json): Json =>
+      typeof json === "object" && json !== null && !Array.isArray(json)
+        ? Object.fromEntries([...Object.entries(json), ["bahn", bahn]])
+        : json;
+    const ice = {
+      name: "ICE           983",
+      calls: [
+        [0, 29965380, 29965382, null],
+        [2, 29965422, null, "8000261"],
+      ],
+    };
+    const bahn = { stations: ["8000183", null, "8000261"], trains: [null, ice] };
+    expect(decodeData(withBahn(bahn), "data").bahn).toEqual(bahn);
+    const cases: [Json, string][] = [
+      [withBahn({ ...bahn, stations: [1] }), "data.bahn.stations[0]: expected a string"],
+      [withBahn({ ...bahn, trains: [{ ...ice, name: 1 }] }), "data.bahn.trains[0].name: expected a string"],
+      [
+        withBahn({ ...bahn, trains: [{ ...ice, calls: [[0, null, null]] }] }),
+        "data.bahn.trains[0].calls[0]: expected four items",
+      ],
+      [
+        withBahn({ ...bahn, trains: [{ ...ice, calls: [[0, null, null, null, null]] }] }),
+        "data.bahn.trains[0].calls[0]: expected four items",
+      ],
+      [
+        withBahn({ ...bahn, trains: [{ ...ice, calls: [["0", null, null, null]] }] }),
+        "data.bahn.trains[0].calls[0][0]: expected a number",
+      ],
+      [
+        withBahn({ ...bahn, trains: [{ ...ice, calls: [[0, "08:02", null, null]] }] }),
+        "data.bahn.trains[0].calls[0][1]: expected a number",
+      ],
+      [
+        withBahn({ ...bahn, trains: [{ ...ice, calls: [[0, null, "08:02", null]] }] }),
+        "data.bahn.trains[0].calls[0][2]: expected a number",
+      ],
+      [
+        withBahn({ ...bahn, trains: [{ ...ice, calls: [[0, null, null, 8000261]] }] }),
+        "data.bahn.trains[0].calls[0][3]: expected a string",
+      ],
+      [withBahn({ stations: [] }), "data.bahn.trains: expected a value"],
+      [withBahn({ trains: [] }), "data.bahn.stations: expected a value"],
+      [withBahn({ stations: [], trains: [{ calls: [] }] }), "data.bahn.trains[0].name: expected a value"],
+      [withBahn({ stations: [], trains: [{ name: "x" }] }), "data.bahn.trains[0].calls: expected a value"],
+    ];
+    for (const [value, message] of cases) expect(() => decodeData(value, "data")).toThrow(message);
+  });
+
   // Origin: recorded — Mannheim Hbf → Frankfurt (Main) Hauptbahnhof, Transitous, 25 Oct 2026 (testdata/web/plot.json); single values replaced by null; asserted by feature aac781a (no PR)
   test("nullable fields take null", () => {
     expect(decodeData(patched(["back"], null), "data").back).toBeNull();

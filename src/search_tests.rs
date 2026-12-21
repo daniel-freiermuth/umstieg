@@ -675,6 +675,7 @@ async fn changes_at_stops_filled_in_after_the_search_count() {
             cancelled: false,
             from_board: false,
             several_stops: false,
+            stop: None,
             access: crate::timetable::Access::UNKNOWN,
         };
         tt.trips[flx.0].calls.insert(1, stop);

@@ -144,6 +144,7 @@ fn call(station: usize, from_board: bool, arrival: &str, departure: &str) -> Cal
         cancelled: false,
         from_board,
         several_stops: false,
+        stop: None,
         access: Access::UNKNOWN,
     }
 }
@@ -469,6 +470,7 @@ fn absurd_delays_make_later_stops_unreachable_instead_of_panicking() {
             cancelled: false,
             from_board: true,
             several_stops: false,
+            stop: None,
             access: Access::UNKNOWN,
         },
         call(1, false, "09:00", ""),
@@ -523,6 +525,7 @@ proptest! {
                 cancelled: false,
                 from_board,
                 several_stops: false,
+                stop: None,
                 access: Access::UNKNOWN,
             });
         }

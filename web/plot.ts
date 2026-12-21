@@ -1,6 +1,7 @@
 import { flushSync, mount } from "svelte";
 import Shell from "./Shell.svelte";
 import { trainColor } from "./color";
+import { bahnLink } from "./booking";
 import { cardOf, fallbackRowsOf, timelineOf } from "./cards";
 import {
   type Detail,
@@ -2071,6 +2072,7 @@ function renderPanel(): void {
       changes:
         d?.changes.map((ch) => fallbackRowsOf(ch.fallbacks, c, D.names, D.trips, D.limits.minTransfer, clock)) ?? null,
       failed: fbFailed,
+      booking: bahnLink(c, D.bahn, D.names),
     };
     return;
   }

@@ -63,6 +63,16 @@ export const pair =
     return [first(a, `${path}[0]`), second(b, `${path}[1]`)];
   };
 
+export const quad =
+  <A, B, C, D>(first: Decoder<A>, second: Decoder<B>, third: Decoder<C>, fourth: Decoder<D>): Decoder<[A, B, C, D]> =>
+  (v, path) => {
+    if (!isArray(v) || v.length !== 4) return fail(path, "four items");
+    const [a, b, c, d] = v;
+    // Stryker disable next-line StringLiteral: unreachable, a JSON array holds no undefined (this only narrows the type).
+    if (a === undefined || b === undefined || c === undefined || d === undefined) return fail(path, "four items");
+    return [first(a, `${path}[0]`), second(b, `${path}[1]`), third(c, `${path}[2]`), fourth(d, `${path}[3]`)];
+  };
+
 export const oneOf =
   <T extends string>(...options: readonly T[]): Decoder<T> =>
   (v, path) =>

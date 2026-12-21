@@ -263,6 +263,7 @@ const selection: Selected = {
   changes: [fallbacks],
   failed: null,
   strengths: strengths(first, listed),
+  booking: null,
 };
 const selected: PanelState = { ...picked, title: "Selected connection", picks: [], rows: [], selection };
 /** Every change's fallbacks opened (they come collapsed behind their change). */
@@ -468,6 +469,20 @@ test("a selection whose fallbacks' search failed says so where they would be, no
   expect(container.querySelector(".panel")?.getAttribute("aria-busy")).toBe("false");
   await fireEvent.click(screen.getByRole("button", { name: "← all 28 connections" }));
   expect(a.back).toHaveBeenCalled();
+});
+
+// Origin: feature — bahn.de booking links; data invented: the link stands for one booking.ts builds
+test("a selection bahn.de can book links there in a new tab; one it can't has no link", () => {
+  const link = "https://www.bahn.de/buchung/fahrplan/suche#cbs=true&gh=x";
+  const { unmount } = render(Panel, {
+    props: { panel: { ...selected, selection: { ...selection, booking: link } }, actions: actions() },
+  });
+  const a = screen.getByRole("link", { name: "Prices and tickets on bahn.de ↗" });
+  expect(a.getAttribute("href")).toBe(link);
+  expect(a.getAttribute("target")).toBe("_blank");
+  unmount();
+  render(Panel, { props: { panel: selected, actions: actions() } });
+  expect(screen.queryByRole("link", { name: /bahn\.de/ })).toBeNull();
 });
 
 // Origin: recorded — the texts of a real plot above, Mannheim Hbf → Würzburg Hbf, Sat 5 Dec 2026 17:00, Transitous + EFA + DB, searched 4 Dec 2026; feature 88c72cd (PR #155)

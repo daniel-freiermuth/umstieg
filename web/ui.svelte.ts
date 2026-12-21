@@ -52,6 +52,8 @@ export interface Selected {
   changes: ChangeFallbacks[] | null;
   /** Why finding the fallbacks failed, if it did: selecting the connection again asks again. */
   failed: string | null;
+  /** The link opening it on bahn.de to book (booking.ts); null where bahn.de can't. */
+  booking: string | null;
 }
 /** The side panel: the picks, its title, and the list or the selection. */
 export interface Panel {

@@ -228,6 +228,9 @@ pub struct Call {
     /// (Mannheim's Universität and Schloss); its arrival is the first's that
     /// may be left, its departure the last's that may be boarded (`leg_calls`).
     pub several_stops: bool,
+    /// DB's EVA number of the stop it calls at, where its board says (`Visit::stop`):
+    /// the S-Bahn's at München Hbf is München Hbf (tief), 8098263.
+    pub stop: Option<String>,
     pub access: Access,
     /// The train starts its run here, as its source says: a board (DB,
     /// Trafikverket, Rejseplanen), or a Transitous leg boarded where its trip
@@ -1191,6 +1194,7 @@ fn leg_calls(leg: &Leg, resolved: &HashMap<String, Vec<Ident>>, stations: &mut S
             cancelled: p.cancelled,
             from_board: false,
             several_stops: false,
+            stop: None,
             // Boarded where its trip starts: RNV X at Bad Dürkheim, Bahnhof.
             starts: k == 0
                 && leg.trip_from.as_ref().is_some_and(|t| t.stop_id.is_some() && t.stop_id == leg.from.stop_id),
@@ -2075,6 +2079,7 @@ fn run_trip(run: &Run, stations: &mut Stations) -> Fed {
             cancelled,
             from_board: true,
             several_stops: false,
+            stop: None,
             starts,
             // Trafikverket announces the events passengers use: 3943 Stockholm
             // C → Malmö C only departs Södertälje syd (Transitous: boarding
@@ -2169,9 +2174,7 @@ fn board_trip(stations: &[Station], mut calls: Vec<(StationIdx, &Visit)>) -> Fed
         .into_iter()
         .max_by(|a, b| a.1.cmp(&b.1).then(b.0.cmp(&a.0)))
         .map_or_else(|| calls.first().map(|(_, v)| v.label()).unwrap_or_default(), |(l, _)| l);
-    let mut numbers: Vec<u32> = calls.iter().filter_map(|(_, v)| v.number).collect();
-    numbers.sort_unstable();
-    numbers.dedup();
+    let numbers: Vec<u32> = calls.iter().filter_map(|(_, v)| v.number).collect::<BTreeSet<_>>().into_iter().collect();
     // As in `run_trip`: IRIS cancels a short turn's events one by one, so
     // only a stop cancelled both ways isn't called at.
     let mut board_calls: Vec<Call> = calls
@@ -2191,6 +2194,7 @@ fn board_trip(stations: &[Station], mut calls: Vec<(StationIdx, &Visit)>) -> Fed
                 cancelled,
                 from_board: true,
                 several_stops: false,
+                stop: v.stop.clone(),
                 access: Access { board: open(&v.departure), alight: open(&v.arrival) },
                 starts: v.starts,
             }
@@ -2902,7 +2906,7 @@ fn named_alike(a: &Trip, b: &Trip) -> bool {
 /// A service's label without the train number `Leg::label` adds: "RE2" in
 /// "RE2 (10234)". Feeds numbering trams by their line give "Tram 1 (40004)"
 /// and "Tram 4 (40004)", which name no number of their own.
-fn name(label: &str) -> &str {
+pub fn name(label: &str) -> &str {
     let numbered = |(_, n): &(&str, &str)| n.parse::<u32>().is_ok();
     label.trim_end().strip_suffix(')').and_then(|l| l.rsplit_once('(')).filter(numbered).map_or(label, |(l, _)| l)
 }

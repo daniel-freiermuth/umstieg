@@ -1,7 +1,8 @@
 // The plot's data as serialized by src/plot.rs, decoded and linked up.
 
+import type { Bahn, BahnTrain } from "./booking";
 import type { Connection, Limits } from "./model";
-import { type Decoder, array, boolean, field, nullable, number, object, oneOf, pair, string } from "./decode";
+import { type Decoder, array, boolean, field, nullable, number, object, oneOf, pair, quad, string } from "./decode";
 import type { Domain, Pt } from "./geometry";
 import { DEFAULT_TRANSFER } from "./transfer";
 import { item } from "./util";
@@ -22,6 +23,8 @@ export interface Data {
   network: number[];
   /** The search's limits: unix minutes, minutes. */
   limits: LimitsData;
+  /** What bahn.de needs to show a connection for booking (booking.ts). */
+  bahn: Bahn;
 }
 interface LimitsData {
   origin: number;
@@ -79,6 +82,14 @@ const decodePiece: Decoder<PieceData> = (v, path) => {
   };
 };
 
+const decodeTrain: Decoder<BahnTrain> = (v, path) => {
+  const o = object(v, path);
+  return {
+    name: field(o, "name", string, path),
+    calls: field(o, "calls", array(quad(number, nullable(number), nullable(number), nullable(string))), path),
+  };
+};
+
 export const decodeData: Decoder<Data> = (v, path) => {
   const o = object(v, path);
   return {
@@ -110,6 +121,22 @@ export const decodeData: Decoder<Data> = (v, path) => {
       },
       path,
     ),
+    // Plots made before the server sent it say nothing: nothing to book.
+    bahn:
+      "bahn" in o
+        ? field(
+            o,
+            "bahn",
+            (b, p): Bahn => {
+              const ob = object(b, p);
+              return {
+                stations: field(ob, "stations", array(nullable(string)), p),
+                trains: field(ob, "trains", array(nullable(decodeTrain)), p),
+              };
+            },
+            path,
+          )
+        : { stations: [], trains: [] },
   };
 };
 
