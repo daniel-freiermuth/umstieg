@@ -713,9 +713,7 @@ impl BoardSource for Boarding<'_> {
     fn identify<'b>(&'b self, place: Spot<'b>) -> BoxFuture<'b, Identified> {
         Box::pin(async move {
             match self.stations().await {
-                Ok(list) => {
-                    station(&list, place.position, place.name).map_or(Identified::Not, |s| Identified::Found(s.ident()))
-                }
+                Ok(list) => station(&list, &place).map_or(Identified::Not, |s| Identified::Found(s.ident())),
                 Err(said) => Identified::Unavailable(said.to_owned()),
             }
         })
@@ -776,9 +774,24 @@ pub fn found_at(list: &[Station], spans: HashMap<String, (Timestamp, Timestamp)>
     found
 }
 
-/// The Trafikverket station at `position` (or named `name`), Swedish only:
-/// Trafikverket's foreign stations list only Swedish trains.
-fn station<'a>(list: &'a [Station], position: Option<(f64, f64)>, name: &str) -> Option<&'a Station> {
+/// How far a place may be from the Trafikverket station of its name. The
+/// farthest seen: Transitous's Landskrona St. (Rejseplanen's stop), 2.1 km
+/// from Trafikverket's Landskrona; Mölndal St., 0.8 km (recorded answers, Dec
+/// 2026). Husum in Nordfriesland is 1100 km from Trafikverket's Husum (Hum).
+const SAME_NAME_METERS: f64 = 5000.0;
+
+/// The Trafikverket station at the place's position, else of its name near
+/// it (or anywhere, its position unknown); Swedish only: Trafikverket's
+/// foreign stations list only Swedish trains. A place DB numbers outside
+/// Sweden (Sweden's UIC code is 74; Husum in Nordfriesland is 8000181) is
+/// none, its position known or not: a DB route's Husum without a Transitous
+/// stop comes with DB's number alone (`timetable::route_station`).
+fn station<'a>(list: &'a [Station], place: &Spot<'_>) -> Option<&'a Station> {
+    let abroad = place.idents.iter().any(|i| i.source == crate::db::SOURCE && !i.id.starts_with("74"));
+    if abroad {
+        return None;
+    }
+    let (position, name) = (place.position, place.name);
     let swedish = list.iter().filter(|s| s.country == "SE");
     let near = position.and_then(|here| {
         swedish
@@ -788,7 +801,10 @@ fn station<'a>(list: &'a [Station], position: Option<(f64, f64)>, name: &str) ->
             .min_by(|a, b| a.1.total_cmp(&b.1))
             .map(|(s, _)| s)
     });
-    near.or_else(|| swedish.clone().find(|s| crate::board::station_key(&s.name) == crate::board::station_key(name)))
+    let key = crate::board::station_key(name);
+    let nearby =
+        |s: &Station| position.is_none_or(|here| s.position.is_some_and(|p| meters(p, here) <= SAME_NAME_METERS));
+    near.or_else(|| swedish.clone().find(|s| crate::board::station_key(&s.name) == key && nearby(s)))
 }
 
 /// What long-distance and regional runs show of a station.
