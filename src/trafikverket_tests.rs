@@ -365,9 +365,13 @@ fn north(p: (f64, f64), m: f64) -> (f64, f64) {
     (p.0 + m / 111_194.93, p.1)
 }
 
-// Origin: feature — Trafikverket stations match by position, then name, in Sweden only, 8148ecc (direct commit, no PR); data invented
+// Origin: feature — Trafikverket stations match by position, then by name nearby, in Sweden only, 8148ecc (direct commit, no PR); data invented,
+// except Husum and Landskrona: Trafikverket's Husum (Hum) and Transitous's Husum in Nordfriesland (de-DELFI_de:01054:44660), as both gave them
+// 21 Dec 2026, when a search Husum → Mannheim Hbf took Hum's board for Husum and found no connection; Trafikverket's Landskrona (Lkö,
+// testdata/trafikverket/stations_west_sweden.json) and Transitous's Landskrona St. (testdata/motis/plan_goteborg_malmo_20261221.json), 2.1 km apart.
+// DB's Husum is 8000181 (DB, 21 Dec 2026); the Swedish 7400003 is made up, to show a 74 number keeps the name match.
 #[test]
-fn trafikverket_stations_match_by_position_then_name_in_sweden_only() {
+fn trafikverket_stations_match_by_position_then_by_name_nearby_in_sweden_only() {
     let st = |sig: &str, name: &str, country: &str, position| Station {
         signature: sig.to_owned(),
         name: name.to_owned(),
@@ -378,13 +382,24 @@ fn trafikverket_stations_match_by_position_then_name_in_sweden_only() {
         st("G", "Göteborg C", "SE", GOTEBORG),
         st("Gsv", "Göteborg Sävenäs", "SE", north(GOTEBORG, 500.0)),
         st("Dk.kh", "Köpenhamn H", "DK", (55.672, 12.565)),
+        st("Hum", "Husum", "SE", (63.344_363_899_121_824, 19.156_712_100_629_67)),
+        st("Lkö", "Landskrona", "SE", (55.879_090_391_773_325, 12.857_361_709_696_729)),
     ];
-    let sig = |position, name| station(&list, position, name).map(|s| s.signature.as_str());
+    let sig = |position, name| station(&list, &Spot { position, ..Spot::named(name) }).map(|s| s.signature.as_str());
     assert_eq!(sig(Some(north(GOTEBORG, 100.0)), "Göteborg Centralstation"), Some("G"), "the nearest");
     assert_eq!(sig(Some(north(GOTEBORG, 400.0)), "x"), Some("Gsv"));
     assert_eq!(sig(Some(north(GOTEBORG, 1200.0)), "x"), None, "600 m at most");
     assert_eq!(sig(Some(north(GOTEBORG, 1200.0)), "Göteborg C"), Some("G"), "else by name");
-    assert_eq!(sig(None, "Göteborg C"), Some("G"));
+    assert_eq!(sig(Some((55.867_397, 12.831_25)), "Landskrona St."), Some("Lkö"), "by name 2.1 km off");
+    assert_eq!(sig(Some(north(GOTEBORG, 5100.0)), "Göteborg C"), None, "but not farther than 5 km");
+    assert_eq!(sig(Some((54.472_084, 9.055_953)), "Husum"), None, "Husum in Germany");
+    assert_eq!(sig(None, "Göteborg C"), Some("G"), "by name anywhere without a position");
+    // Review of PR #194: DB's route names Husum, which Transitous lacks a stop for.
+    let db = |id: &str| Ident { source: crate::db::SOURCE, id: id.to_owned(), name: None };
+    let numbered =
+        |id| station(&list, &Spot { idents: &[db(id)], ..Spot::named("Husum") }).map(|s| s.signature.as_str());
+    assert_eq!(numbered("8000181"), None, "DB's Husum in Germany, wherever it is");
+    assert_eq!(numbered("7400003"), Some("Hum"), "a Swedish number says nothing against it");
     assert_eq!(sig(Some((55.672, 12.565)), "Köpenhamn H"), None, "Danish stations list only Swedish trains");
 }
 
