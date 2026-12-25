@@ -46,7 +46,7 @@ Keys are optional; each adds a source (see [Data sources](#data-sources)):
 
 ```sh
 # ~/.config/umstieg/keys.env (or $XDG_CONFIG_HOME/umstieg/keys.env), or the environment
-DB_CLIENT_ID=…        # DB OpenBoards and Timetables APIs, free plans
+DB_CLIENT_ID=…        # DB OpenBoards API (and Timetables, if subscribed), free plans
 DB_API_KEY=…
 TRAFIKVERKET_KEY=…    # Trafikverket open API (Sweden), free
 ```
@@ -427,7 +427,8 @@ id (DHID, from Transitous's DELFI ids). Cached in `~/.cache/umstieg/efa/` for
 access.
 
 **DB** ([DB API Marketplace](https://developers.deutschebahn.com), free
-plans; subscribe your application to OpenBoards and Timetables;
+plans; subscribe your application to OpenBoards; DB takes no new
+subscriptions to Timetables since November 2026, one you have is used;
 `DB_CLIENT_ID`, `DB_API_KEY`) gives hourly station boards with live data.
 German stations' boards come from OpenBoards: planned and live in one answer,
 months ahead, at most 10 requests a second. A board is the station's
@@ -435,11 +436,17 @@ interchange area's: München Hbf's holds the trains of "München Hbf Gl.27-36"
 and "München Hbf (tief)" too. If OpenBoards refuses the credentials, German
 stations get no DB boards and the search warns once: Timetables' boards lack
 those trains, so they are no stand-in. Foreign stations' boards
-(Kolding, Salzburg), which OpenBoards refuses, and station lookups come from
-Timetables, which knows boards only a day ahead and which DB switches off
-around mid-2027; requests to it stay under 60 per minute. Timetables' planned
-boards and station lookups are cached in `~/.cache/umstieg/`; live data is
-fetched on every search. DB boards cover German stations (and a few abroad).
+(Kolding, Salzburg), which OpenBoards refuses, come from Timetables, which
+knows boards only a day ahead and which DB switches off around mid-2027;
+requests to it stay under 60 per minute. A station's EVA number, which boards
+are asked by, comes from a list built in (`src/db_stations.tsv`, from DB
+InfraGO's [OpenStation](https://github.com/dbinfrago/openstation-docs), CC0;
+`just db-stations` renews it, without a key), by the DHID in the planner's
+stop id, else by name; only a station the list lacks (abroad, or another
+operator's) is looked up on Timetables, and warns where that fails.
+Timetables' planned boards and station lookups are cached in
+`~/.cache/umstieg/`; live data is fetched on every search. DB boards cover
+German stations (and a few abroad).
 A German board lists every train: a planner's train of a class it lists that
 hour but not that train doesn't call there. Abroad it lists DB's own trains
 only (Kolding st: RJ and ECE, not DSB's ICs), so there it rules out none.
@@ -550,7 +557,8 @@ A search goes through these steps:
    front joins it); names compare without words for "station" ("Landskrona
    St.", "Landskrona station") and with "Central" as "C". Each board source
    says which of the planners' stops are its stations: DB's EVA number is
-   the one the stop id carries, else DB's station of the same name ("Padborg
+   the one the stop id carries, else that of its DHID (Munich's "Laim" is
+   DB's München-Laim), else DB's station of the same name ("Padborg
    st" for Transitous's "Padborg St."), not a bus stop of the place
    ("Padborg St. (togbus)", whose board has no trains), for stops in Germany
    or of no time zone; Rejseplanen's is the number in a Danish stop's id, or

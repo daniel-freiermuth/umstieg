@@ -4,6 +4,32 @@ What changed and why, newest first. How things work now is in
 [ARCHITECTURE.md](ARCHITECTURE.md); this file keeps what they replaced and
 what that cost. Numbers are as measured at the time.
 
+## Unreleased: DB's stations are known without Timetables
+
+December 2026.
+
+### Before
+
+- Every DB station was looked up by name on the Timetables API, which takes
+  no new subscriptions since November 2026 and goes around mid-2027. Without
+  it no station got its EVA number, so German stations had no OpenBoards
+  boards either.
+- A bare name could be another place's: Munich's "Laim" got Laimach
+  Regionalmuseum in Austria, "Wabern Bahnhof" (Hesse) Wabern bei Bern.
+  "Donnersbergerbrücke", "Kassel Bahnhof Wilhelmshöhe" and "Neustadt, Böbig"
+  got no DB station.
+
+### Now
+
+- A list of DB InfraGO's 5,661 train stations (its OpenStation dataset, CC0)
+  is built in and asked first: by the EVA number or DHID in the stop's id,
+  else by name, whether spelled as DB's boards or as planners do ("Berlin
+  Hbf", "Berlin Hauptbahnhof"). Of 207 stops with a DHID whose names
+  Timetables had been asked for, 135 get the same station, 66 get one where
+  Timetables had none, 4 wrong ones are put right and 2 have none either way.
+- Timetables is asked only for stations the list lacks (abroad, or another
+  operator's), and for foreign stations' boards.
+
 ## Unreleased: book a connection on bahn.de
 
 December 2026.

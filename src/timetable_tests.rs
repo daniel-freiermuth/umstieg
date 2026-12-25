@@ -4359,11 +4359,10 @@ async fn a_station_named_on_both_sources_routes_takes_its_board_once_all_its_nam
 #[tokio::test]
 async fn a_route_name_whose_lookup_fails_is_not_boarded_by_another_source() {
     // Hunter on #180. Kolding St. on Rejseplanen (recorded,
-    // `rejseplanen_at_kolding`), whose lookup finds "Flensburg" as its
-    // Flensburg St. (8600313, recorded), listing only the Danish operators'
-    // trains there. Invented: Schleswig's DB board lists one train (IC 9999
-    // at 19:30) to Kolding by "Flensburg", and DB's lookup of Flensburg
-    // fails (400). Not knowing whether DB has the station, it isn't
+    // `rejseplanen_at_kolding`), whose lookup finds Aarup St.
+    // (8600506, recorded), which DB's station table lacks. Invented:
+    // Schleswig's DB board lists one train (IC 9999 at 19:30) to Kolding by
+    // "Aarup St.", and DB's lookup of it fails (400). Not knowing whether DB has the station, it isn't
     // discovered, and DB's failure is said.
     let rejseplanen = rejseplanen_at_kolding(&["8600083"]).await;
     let departures = openboards_answer(
@@ -4371,11 +4370,11 @@ async fn a_route_name_whose_lookup_fails_is_not_boarded_by_another_source() {
         &[openboards_entry(
             ("8005362", "2026-12-06T19:30:00+01:00"),
             ("IC", "INTERCITY_TRAIN", 9999, "2026-12-06T19:30:00+01:00"),
-            ("8005362", &["8000103"], "8601318"),
+            ("8005362", &["8600506"], "8601318"),
         )],
-        &[("8005362", "Schleswig"), ("8000103", "Flensburg"), ("8601318", "Kolding St.")],
+        &[("8005362", "Schleswig"), ("8600506", "Aarup St."), ("8601318", "Kolding St.")],
     );
-    let db_base = fake_db(&[("Flensburg", None)], vec![("8005362", departures)]).await;
+    let db_base = fake_db(&[("Aarup St.", None)], vec![("8005362", departures)]).await;
     let db = crate::db::Db::new(
         &db_base,
         crate::db::Credentials { client_id: "id".to_owned(), api_key: "key".to_owned() },
@@ -4412,22 +4411,21 @@ async fn a_route_name_whose_lookup_fails_is_not_boarded_by_another_source() {
     )
     .await;
     assert_eq!(discovered, Vec::<String>::new(), "{warnings:?}");
-    assert!(warnings.iter().any(|w| w.starts_with("DB station lookup for Flensburg")), "{warnings:?}");
+    assert!(warnings.iter().any(|w| w.starts_with("DB station lookup for Aarup St.")), "{warnings:?}");
 }
 
 #[tokio::test]
 async fn german_names_on_rejseplanens_routes_are_dbs_and_unknown_ones_get_no_partial_board() {
     // Hunter on #180. Rejseplanen's routes name German stations as DB does:
     // its recorded lookup of "Schleswig" (15 Dec 2026) has no rail station
-    // of that name, so DB is asked about MOTIS's stop of that name (invented,
-    // as DB's answer: Schleswig's number 8005362). Its recorded lookup of
-    // "Flensburg" finds its Flensburg St. (8600313), which lists only the
-    // Danish operators' trains: with DB's lookup failing (invented: 400), the
-    // station may be DB's, so it gets no source's board, also where MOTIS's
+    // of that name, so DB is asked about MOTIS's stop of that name (invented;
+    // DB's station table has Schleswig, 8005362). Its recorded lookup of
+    // "Aarup St." finds 8600506, which DB's table lacks: with DB's lookup
+    // failing (invented: 400), the station may be DB's, so it gets no source's board, also where MOTIS's
     // stop has an id from Rejseplanen's feed (invented after that feed's,
     // hunter on #180), and DB's failure is said.
     let rejseplanen = rejseplanen_at_kolding(&[]).await;
-    let db_base = fake_db(&[("Schleswig", Some("8005362")), ("Flensburg", None)], Vec::new()).await;
+    let db_base = fake_db(&[("Aarup St.", None)], Vec::new()).await;
     let db = crate::db::Db::new(
         &db_base,
         crate::db::Credentials { client_id: "id".to_owned(), api_key: "key".to_owned() },
@@ -4453,15 +4451,15 @@ async fn german_names_on_rejseplanens_routes_are_dbs_and_unknown_ones_get_no_par
     let (idents, _) = super::route_station(&boarders, 0, "Schleswig", None).await;
     assert_eq!(idents, Vec::<Ident>::new());
 
-    let flensburg_st = Stop {
-        id: "dk-rejseplanen_000008600313".to_owned(),
-        name: "Flensburg".to_owned(),
-        position: Some((54.774, 9.437)),
+    let aarup = Stop {
+        id: "dk-rejseplanen_000008600506".to_owned(),
+        name: "Aarup St.".to_owned(),
+        position: Some((55.382_945, 10.051_226)),
     };
-    for stop in [None, Some(&flensburg_st)] {
-        let (idents, said) = super::route_station(&boarders, 0, "Flensburg", stop).await;
+    for stop in [None, Some(&aarup)] {
+        let (idents, said) = super::route_station(&boarders, 0, "Aarup St.", stop).await;
         assert_eq!(idents, Vec::<Ident>::new(), "{stop:?}");
-        assert!(said.failed.iter().any(|w| w.starts_with("DB station lookup for Flensburg")), "{said:?}");
+        assert!(said.failed.iter().any(|w| w.starts_with("DB station lookup for Aarup St.")), "{said:?}");
     }
 
     // A name DB lacks on its route is Rejseplanen's at MOTIS's stop, near it:
@@ -4478,18 +4476,10 @@ async fn german_names_on_rejseplanens_routes_are_dbs_and_unknown_ones_get_no_par
     }
 
     // DB failing to look up a name on its route, Rejseplanen isn't asked
-    // about MOTIS's stop of that name either: Rejseplanen's Flensburg St.
-    // (8600313, recorded), under Transitous's Rejseplanen-feed id (invented
-    // after that feed's), lists only the Danish operators' trains (hunter on
-    // #180).
-    let flensburg = Stop {
-        id: "dk-rejseplanen_000008600313".to_owned(),
-        name: "Flensburg St.".to_owned(),
-        position: Some((54.774, 9.437)),
-    };
-    let (idents, said) = super::route_station(&boarders, 1, "Flensburg", Some(&flensburg)).await;
+    // about MOTIS's stop of that name either (hunter on #180).
+    let (idents, said) = super::route_station(&boarders, 1, "Aarup St.", Some(&aarup)).await;
     assert_eq!(idents, Vec::<Ident>::new());
-    assert!(said.failed.iter().any(|w| w.starts_with("DB station lookup for Flensburg")), "{said:?}");
+    assert!(said.failed.iter().any(|w| w.starts_with("DB station lookup for Aarup St.")), "{said:?}");
 }
 
 #[tokio::test]

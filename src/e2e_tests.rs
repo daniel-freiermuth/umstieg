@@ -832,7 +832,7 @@ async fn live_search_draws_every_train_ridden_with_its_delays() {
     );
     // The tram's stop is a walk from the station.
     assert!(found.network().contains(&("walk", "walk 8m to Bergstadt Hbf")), "{}", found.drawn());
-    assert!(text.ends_with("\nData: Transitous, https://transitous.org/sources/ — live data where available.\nDeutsche Bahn OpenBoards and Timetables APIs.\n"), "{text}");
+    assert!(text.ends_with("\nData: Transitous, https://transitous.org/sources/ — live data where available.\nDeutsche Bahn OpenBoards and Timetables APIs.\nStation list: DB InfraGO AG, OpenStation (CC0).\n"), "{text}");
 }
 
 // Origin: feature — stops of DB-only trains from Transitous, 221767b (no PR); data invented

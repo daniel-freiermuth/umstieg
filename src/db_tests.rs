@@ -527,11 +527,11 @@ fn station_cache_lines() {
 #[tokio::test]
 async fn resolve_prefers_the_exact_name() {
     let fake = Arc::new(Fake::default());
-    fake.on("/station/Fulda", 200, &stations_xml(&[("Fulda-Horas", "8002048"), ("Fulda", "8000115")]));
+    fake.on("/station/Testheim", 200, &stations_xml(&[("Testheim-Horas", "8000998"), ("Testheim", "8000999")]));
     let db = client(&fake).await;
-    let station = db.resolve("Fulda Bahnhof", None, None).await.unwrap().unwrap();
-    assert_eq!((station.eva.as_str(), station.name.as_str()), ("8000115", "Fulda"));
-    assert_eq!(fake.log(), ["/station/Fulda"]);
+    let station = db.resolve("Testheim Bahnhof", None, None).await.unwrap().unwrap();
+    assert_eq!((station.eva.as_str(), station.name.as_str()), ("8000999", "Testheim"));
+    assert_eq!(fake.log(), ["/station/Testheim"]);
 }
 
 // Origin: feature — DB places are rail stops in Germany plus the ends, aac781a (direct commit, no PR), moved into DB's `identify`; data invented. A planner's stop in another time zone isn't DB's and isn't looked up; one DB lacks is no warning, a name on a train's route DB lacks is.
@@ -539,7 +539,6 @@ async fn resolve_prefers_the_exact_name() {
 async fn db_identifies_stops_in_germany_and_names_on_routes() {
     use crate::timetable::{BoardSource, Spot};
     let fake = Arc::new(Fake::default());
-    fake.on("/station/Fulda", 200, &stations_xml(&[("Fulda", "8000115")]));
     let db = client(&fake).await;
     let stop = |name, tz| Spot { stop_id: Some("x"), tz, ..Spot::named(name) };
     let found = Identified::Found(Ident { source: SOURCE, id: "8000115".to_owned(), name: Some("Fulda".to_owned()) });
@@ -552,6 +551,69 @@ async fn db_identifies_stops_in_germany_and_names_on_routes() {
         Identified::Missing("DB has no station named Testheim".to_owned())
     );
     assert!(fake.log().iter().all(|path| !path.contains("K%C3%B8benhavn")), "{:?}", fake.log());
+}
+
+// Origin: bug — Timetables' search took Munich's "Laim" for Laimach
+// Regionalmuseum (Austria) and knew no "Donnersbergerbrücke"; stops as
+// Transitous has them, the wrong pick as stations-2.tsv held it, Dec 2026
+#[tokio::test]
+async fn stations_the_table_knows_are_not_looked_up() {
+    let fake = Arc::new(Fake::default());
+    let db = client(&fake).await;
+    let wrong = Station { eva: "8102044".to_owned(), name: "Laimach Regionalmuseum".to_owned() };
+    lock(&db.stations).insert("Laim".to_owned(), Some(wrong));
+    let cases = [
+        ("Laim", Some("de-DELFI_de:09162:9:1:1"), "München-Laim Pbf"),
+        ("Donnersbergerbrücke", Some("de-DELFI_de:09162:8"), "München Donnersbergerbrücke"),
+        ("Fulda", Some("dk-rejseplanen_000008000115"), "Fulda"),
+        ("Frankfurt (Main) Hauptbahnhof", None, "Frankfurt (Main) Hbf"),
+        ("Frankfurt (Main) Flughafen Fernbahnhof", None, "Frankfurt am Main Flughafen Fernbahnhof"),
+        ("Königstraße", Some("de-DELFI_de:02000:80952"), "Königstraße"),
+        // As boards name them on trains' routes.
+        ("Kassel-Wilhelmshöhe", None, "Kassel-Wilhelmshöhe"),
+        ("Berlin Hbf", None, "Berlin Hauptbahnhof"),
+    ];
+    for (name, stop_id, expected) in cases {
+        let station = db.resolve(name, stop_id, None).await.unwrap();
+        assert_eq!(station.map(|s| s.name).as_deref(), Some(expected), "{name}");
+    }
+    assert_eq!(fake.log(), Vec::<String>::new(), "nothing asked");
+    // A number that isn't of the stop's place is no answer (Fulda's here).
+    assert!(db.resolve("Testheim", Some("dk-rejseplanen_000008000115"), None).await.unwrap().is_none());
+    assert!(fake.count("/station/") > 0);
+}
+
+// Origin: feature — OpenStation names Hamburg's S-Bahn stations without the
+// city; the stops elsewhere are invented
+#[tokio::test]
+async fn a_stop_elsewhere_is_not_the_tables_station_of_its_name() {
+    let fake = Arc::new(Fake::default());
+    let db = client(&fake).await;
+    // By its DHID (Karlsruhe's district), or lying in Sweden.
+    let karlsruhe = db.resolve("Königstraße", Some("de-KVV_de:08212:99999"), None).await.unwrap();
+    assert!(karlsruhe.is_none(), "{karlsruhe:?}");
+    let sweden = db.resolve("Königstraße", Some("x"), Some((56.92, 12.5))).await.unwrap();
+    assert!(sweden.is_none(), "{sweden:?}");
+    assert_eq!(fake.count("/station/"), 2, "Timetables is asked: {:?}", fake.log());
+}
+
+// Origin: feature — DB takes no new Timetables subscriptions (Nov 2026) and
+// switches it off around mid-2027; its refusal is invented (401 as for wrong
+// keys), the boards recorded (Flensburg, 7 Dec 2026)
+#[tokio::test]
+async fn german_stations_get_boards_without_timetables() {
+    use crate::timetable::{BoardSource, Spot};
+    let fake = Arc::new(Fake::default());
+    fake.on("/station/Unbekannt", 401, "not subscribed");
+    openboards_hours(&fake, 8, &FLENSBURG_DEPARTURES, &FLENSBURG_ARRIVALS);
+    let db = client(&fake).await;
+    let stop = Spot { stop_id: Some("de-DELFI_de:01001:27253"), ..Spot::named("Flensburg Bahnhof") };
+    let Identified::Found(ident) = db.identify(stop).await else { panic!("Flensburg") };
+    let (visits, _) = db.visits(&ident.id, &[berlin_hour(2026, 12, 7, 8)], &|_, _| {}).await.unwrap();
+    assert!(!visits.is_empty() && db.boarded());
+    assert!(fake.log().iter().all(|path| path.starts_with("/ob/")), "{:?}", fake.log());
+    // A station the table lacks still fails, and says so.
+    assert!(matches!(db.identify(Spot::named("Unbekannt")).await, Identified::Failed(_)));
 }
 
 // Origin: feature — same-place resolve fallback, aac781a; data invented
@@ -684,19 +746,19 @@ async fn a_stop_naming_its_country_takes_a_station_of_the_same_place_there() {
 #[tokio::test]
 async fn resolve_tries_patterns_in_order_starting_with_the_embedded_eva() {
     let fake = Arc::new(Fake::default());
-    fake.on("/station/Frankfurt(M)%20S%C3%BCd", 200, &stations_xml(&[("Frankfurt(M) Süd", "8002041")]));
+    fake.on("/station/Testheim(M)%20S%C3%BCd", 200, &stations_xml(&[("Testheim(M) Süd", "8000999")]));
     fake.on("/station/8600626", 200, &stations_xml(&[("København H", "8600626")]));
     let db = client(&fake).await;
 
-    let sued = db.resolve("Frankfurt (Main) Südbahnhof", None, None).await.unwrap().unwrap();
-    assert_eq!(sued.eva, "8002041");
+    let sued = db.resolve("Testheim (Main) Südbahnhof", None, None).await.unwrap().unwrap();
+    assert_eq!(sued.eva, "8000999");
     let koebenhavn = db.resolve("København H", Some("dk-rejseplanen_000008600626"), None).await.unwrap().unwrap();
     assert_eq!(koebenhavn.eva, "8600626");
 
     let log = fake.log();
     let sued_requests: Vec<&str> = log.iter().map(String::as_str).filter(|p| p.contains("Main")).collect();
-    assert_eq!(sued_requests, ["/station/Frankfurt(Main)S%C3%BCd"], "stops at the first pattern that finds it");
-    assert!(log.contains(&"/station/Frankfurt(M)%20S%C3%BCd".to_owned()));
+    assert_eq!(sued_requests, ["/station/Testheim(Main)S%C3%BCd"], "stops at the first pattern that finds it");
+    assert!(log.contains(&"/station/Testheim(M)%20S%C3%BCd".to_owned()));
     assert_eq!(log.last().map(String::as_str), Some("/station/8600626"), "the EVA alone is enough");
 }
 
