@@ -734,6 +734,7 @@ impl Report {
         about.push(format!("Data: Transitous, https://transitous.org/sources/ — {times}."));
         if with_db {
             about.push("Deutsche Bahn OpenBoards and Timetables APIs.".into());
+            about.push("Station list: DB InfraGO AG, OpenStation (CC0).".into());
         }
         if built.boarded_by.contains(trafikverket::SOURCE) {
             about.push("Trafikverket open data (CC0).".into());

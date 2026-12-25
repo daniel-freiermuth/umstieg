@@ -18,6 +18,7 @@ use tokio::sync::Semaphore;
 use tokio::time::Instant;
 
 use crate::board::{Coverage, Event, STATION_WORDS, Visit, fold, same_place, station_key, trip_key, utc_hour};
+use crate::db_stations;
 use crate::openboards;
 use crate::sync::lock;
 use crate::timetable::{Ask, Board, BoardSource, Ident, Identified, ProductClass, Spot, Unboarded};
@@ -26,7 +27,8 @@ use crate::zone;
 /// The DB API Marketplace (`--db-api` overrides it): Timetables under
 /// `TIMETABLES`, OpenBoards under `OPENBOARDS`.
 pub const API: &str = "https://apis.deutschebahn.com/db-api-marketplace/apis";
-/// The Timetables API under `API`: foreign stations' boards, station lookups.
+/// The Timetables API under `API`: foreign stations' boards, lookups of
+/// stations the table (`db_stations`) lacks.
 const TIMETABLES: &str = "/timetables/v1";
 /// The OpenBoards API under `API`: German stations' boards.
 const OPENBOARDS: &str = "/open-boards/v1";
@@ -200,9 +202,9 @@ impl Db {
 
     /// Whether a German station's board came: without, every train in Germany
     /// comes from the planners. OpenBoards refusing the credentials leaves
-    /// German stations without; so do Timetables refusing them, as stations
-    /// then get no EVA. A foreign station's board (Timetables') lists DB's own
-    /// trains only and doesn't count.
+    /// German stations without; Timetables refusing them, those the station
+    /// table lacks, as they then get no EVA. A foreign station's board
+    /// (Timetables') lists DB's own trains only and doesn't count.
     pub fn boarded(&self) -> bool {
         self.boarded.load(Ordering::Relaxed)
     }
@@ -325,13 +327,19 @@ impl Db {
     }
 
     /// Map a station known by name (and maybe a foreign stop id and its
-    /// position) to a DB station.
+    /// position) to a DB station: from the station table, else by Timetables'
+    /// station search.
     pub async fn resolve(
         &self,
         name: &str,
         stop_id: Option<&str>,
         position: Option<(f64, f64)>,
     ) -> Result<Option<Station>> {
+        // Before the cache, which may hold what the search took a bare name
+        // for: Munich's "Laim" for Laimach Regionalmuseum (8102044).
+        if let Some(station) = known_station(name, stop_id, position) {
+            return Ok(Some(station));
+        }
         // A station of the same place must be of the stop's country, as its
         // id's UIC number names it: DB's only Falkenberg is Falkenberg(Elster)
         // (8010103), not Rejseplanen's Swedish one (dk-rejseplanen_000007401579).
@@ -658,6 +666,21 @@ fn parse_station_cache(text: &str) -> HashMap<String, Option<Station>> {
 /// "YYMMDD/HH" in German local time, the API's hour slot format.
 pub fn slot(t: Timestamp) -> String {
     zone::berlin().to_datetime(t).strftime("%y%m%d/%H").to_string()
+}
+
+/// The station table's station for a stop: the one its id names (by EVA
+/// number, if it is of the place, or DHID), else the one of its name as DB
+/// may spell it, unless its id or position is elsewhere.
+fn known_station(name: &str, stop_id: Option<&str>, position: Option<(f64, f64)>) -> Option<Station> {
+    let by_eva = || db_stations::by_eva(&stop_id.and_then(embedded_eva)?).filter(|s| same_place(s.name, name));
+    let by_name = || {
+        station_patterns(name, None)
+            .iter()
+            .find_map(|pattern| db_stations::by_name(pattern))
+            .filter(|s| stop_id.is_none_or(|id| s.in_district_of(id)) && position.is_none_or(near_germany))
+    };
+    let station = by_eva().or_else(|| stop_id.and_then(db_stations::by_stop_id)).or_else(by_name)?;
+    Some(Station { eva: station.eva.to_owned(), name: station.name.to_owned() })
 }
 
 /// Candidate search patterns for the DB station search, best first.

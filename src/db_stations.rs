@@ -1,0 +1,110 @@
+//! DB `InfraGO`'s train stations, known without asking: each with its EVA
+//! number, its name and its DHID, the id Transitous's DELFI stops and EFA's
+//! carry. Other operators' stations and those abroad aren't listed. OpenBoards is asked by EVA number and has no
+//! station search; the Timetables API's goes with that API around mid-2027.
+
+use std::collections::HashMap;
+use std::sync::LazyLock;
+
+use crate::board::station_key;
+
+/// `eva\tname\tdhid` per line (empty dhid: none known), by number. From DB
+/// `InfraGO`'s `OpenStation` (CC0); `just db-stations` renews it.
+const TABLE: &str = include_str!("db_stations.tsv");
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Station {
+    pub eva: &'static str,
+    pub name: &'static str,
+    /// Empty: none known.
+    dhid: &'static str,
+}
+
+impl Station {
+    /// Whether the DHID in a planner's stop id, if it has one, is of this
+    /// station's district: `OpenStation` calls Hamburg's S-Bahn station just
+    /// "Königstraße", a tram stop's name elsewhere.
+    pub fn in_district_of(&self, stop_id: &str) -> bool {
+        let district = |dhid: &str| dhid.split(':').nth(1).map(str::to_owned);
+        station_dhid(stop_id).is_none_or(|dhid| district(dhid) == district(self.dhid))
+    }
+}
+
+/// A station with several numbers (München Hbf: 8000261, and 8098261 to
+/// 8098263 for its parts) goes by the lowest where its name or DHID is asked
+/// for: that one's board is the whole interchange area's.
+#[derive(Default)]
+struct Stations {
+    evas: HashMap<&'static str, Station>,
+    /// By `name_key`.
+    names: HashMap<String, Station>,
+    dhids: HashMap<&'static str, Station>,
+}
+
+static STATIONS: LazyLock<Stations> = LazyLock::new(|| {
+    let mut stations = Stations::default();
+    for line in TABLE.lines() {
+        let mut fields = line.split('\t');
+        let (Some(eva), Some(name), Some(dhid)) = (fields.next(), fields.next(), fields.next()) else { continue };
+        let station = Station { eva, name, dhid };
+        stations.evas.insert(eva, station);
+        stations.names.entry(name_key(name)).or_insert(station);
+        if !dhid.is_empty() {
+            stations.dhids.entry(dhid).or_insert(station);
+        }
+    }
+    stations
+});
+
+pub fn by_eva(eva: &str) -> Option<Station> {
+    STATIONS.evas.get(eva).copied()
+}
+
+/// The station named `name`, as DB's boards or planners spell it.
+pub fn by_name(name: &str) -> Option<Station> {
+    STATIONS.names.get(&name_key(name)).copied()
+}
+
+/// `station_key`, and alike for the words `OpenStation` and `OpenBoards` spell
+/// differently: "Berlin Hauptbahnhof" is "Berlin Hbf", "Frankfurt am Main
+/// Flughafen Fernbahnhof" "Frankfurt(M) Flughafen Fernbf", "Rostock
+/// Thierfelder Straße" "Rostock Thierfelder Str.".
+fn name_key(name: &str) -> String {
+    let key = station_key(name);
+    let words = key.split(' ').filter(|&word| word != "am").map(|word| match word {
+        "m" => "main".to_owned(),
+        "hauptbahnhof" => "hbf".to_owned(),
+        _ => match (word.strip_suffix("bahnhof"), word.strip_suffix("strasse")) {
+            (Some(stem), _) => format!("{stem}bf"),
+            (_, Some(stem)) => format!("{stem}str"),
+            _ => word.to_owned(),
+        },
+    });
+    words.collect::<Vec<_>>().join(" ")
+}
+
+/// The station whose DHID a planner's stop id carries.
+pub fn by_stop_id(stop_id: &str) -> Option<Station> {
+    STATIONS.dhids.get(station_dhid(stop_id)?).copied()
+}
+
+/// The station's part of the German DHID in a stop id (country, district,
+/// station): "de:08222:2417" in "de-DELFI_de:08222:2417:1:1" and in
+/// "de-KVV_Pde:08222:2417".
+fn station_dhid(stop_id: &str) -> Option<&str> {
+    let id = stop_id.get(stop_id.find("de:")?..)?;
+    let mut parts = id.splitn(3, ':').skip(1);
+    let (district, rest) = (parts.next()?, parts.next()?);
+    if district.len() != 5 || !district.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let station = rest.find(|c: char| !c.is_ascii_digit()).unwrap_or(rest.len());
+    if station == 0 {
+        return None;
+    }
+    id.get(..id.len().checked_sub(rest.len())?.checked_add(station)?)
+}
+
+#[cfg(test)]
+#[path = "db_stations_tests.rs"]
+mod tests;

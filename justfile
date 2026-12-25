@@ -82,6 +82,37 @@ web-mutants-diff base="origin/main":
     echo "mutating $ranges"
     npx stryker run --mutate "$ranges"
 
+# Renew src/db_stations.tsv, DB InfraGO's train stations (EVA number, name,
+# DHID), by number: from its OpenStation dataset (CC0, daily, no key; a 310 MB
+# XML file, compressed on the way), https://github.com/dbinfrago/openstation-docs.
+db-stations:
+    #!/usr/bin/env python3
+    import os, re, subprocess
+    import xml.etree.ElementTree as ET
+
+    N = "{http://www.netex.org.uk/netex}"
+    TABLE = "src/db_stations.tsv"
+    url = "https://bahnhof.de/daten/netex"
+    curl = subprocess.Popen(["curl", "-fsSL", "--compressed", url], stdout=subprocess.PIPE)
+    rows = []
+    for _, place in ET.iterparse(curl.stdout):
+        if place.tag != N + "StopPlace":
+            continue
+        # Inline text of Name goes on 2027-04-01, its Text elements stay.
+        name = next(t.text for t in place.iterfind(f"{N}Name/{N}Text") if t.get("lang") == "de")
+        # The station's DHID is its parent's: its own is DB InfraGO's part of it.
+        parent = place.find(N + "ParentSiteRef").get("ref")
+        dhid = re.match(r"dhid:(de:\d{5}:\d+)", parent)
+        for pair in place.iterfind(f"{N}keyList/{N}KeyValue"):
+            if pair.findtext(N + "Key") == "EVA":
+                rows.append((pair.findtext(N + "Value"), name, dhid[1] if dhid else ""))
+        place.clear()
+    if curl.wait() != 0:
+        raise SystemExit("download failed")
+    with open(TABLE + ".new", "w", encoding="utf-8") as table:
+        table.writelines("\t".join(row) + "\n" for row in sorted(rows))
+    os.replace(TABLE + ".new", TABLE)
+
 fmt:
     cargo fmt
     cd web && npx prettier --write .
