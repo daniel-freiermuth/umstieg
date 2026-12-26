@@ -63,8 +63,9 @@ struct Area {
     default: bool,
 }
 
-/// Words that name a station, not a place: "Mannheim Hbf", "Altona Bahnhof".
-const STATION_WORDS: [&str; 6] = ["hbf", "hauptbahnhof", "bahnhof", "bf", "centralstation", "station"];
+/// Words that name a station, not a place: "Mannheim Hbf", "Altona Bahnhof",
+/// "Celle Pbf" (DB's passenger station, on its trains' routes).
+const STATION_WORDS: [&str; 7] = ["hbf", "hauptbahnhof", "bahnhof", "bf", "pbf", "centralstation", "station"];
 /// Words that join a town to its river or region: "Frankfurt am Main", "an der Oder".
 const CONNECTING_WORDS: [&str; 6] = ["am", "an", "der", "im", "in", "ob"];
 

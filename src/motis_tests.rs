@@ -268,6 +268,15 @@ async fn stop_prefers_where_trains_call_over_a_coach_stop_named_train_station() 
     assert_eq!(motis.stop("Hamburg Hbf").await.unwrap().id, "s", "any trains count, in the geocoder's order");
 }
 
+// Origin: recorded — Celle's stop, Transitous geocoder, 26 Dec 2026 (its modes invented)
+#[tokio::test]
+async fn a_passenger_station_is_found_under_its_places_name() {
+    let fake = Arc::new(Fake::default());
+    fake.geocode("Celle Pbf", json!([with_modes("Celle Bahnhof", "de-DELFI_de:03351:50", &["REGIONAL_RAIL"])]));
+    let motis = client(&fake).await;
+    assert_eq!(motis.stop("Celle Pbf").await.unwrap().id, "de-DELFI_de:03351:50");
+}
+
 // Origin: recorded — Frankfurt am Main / an der Oder, Transitous geocoder, 2026-10-30 (abridged; 83c0b20, PR #30, Flourish finding 6246)
 #[tokio::test]
 async fn stop_ignores_connecting_words_missing_from_stop_names() {
