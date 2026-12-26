@@ -4007,6 +4007,107 @@ async fn a_danish_station_whose_rejseplanen_board_fails_gets_dbs() {
     assert!(warnings.iter().any(|w| w.starts_with("Rejseplanen board 8600083") && w.contains("HAMM")), "{warnings:?}");
 }
 
+// Origin: bug — since the station table (6b8fb7d) the way to Freiburg, Berlin and others went undiscovered: routes had OpenBoards' names, idents the table's
+#[tokio::test]
+async fn stations_on_the_way_to_one_openboards_spells_otherwise_are_found() {
+    // Mannheim Hbf's departures of 16 Dec 2026, 13:00-14:00 (recorded). Their
+    // routes say "Freiburg(Breisgau) Hbf" and "Berlin Hbf", the station table
+    // "Freiburg (Breisgau) Hbf" and "Berlin Hauptbahnhof". Invented: every
+    // other board is empty, Timetables answers no lookup and Transitous knows
+    // none of the stations.
+    let departures = include_str!("../testdata/openboards/departures_8000244_261216_13.json");
+    let db_base = fake_db(&[], vec![("8000244", departures.to_owned())]).await;
+    let geocode = transitous_at_kolding().await;
+    let motis = crate::motis::Motis::new(&geocode, "t").unwrap();
+    let at = |s: &str| -> Timestamp { format!("2026-12-16T{s}:00+01:00").parse().unwrap() };
+    let to_freiburg = ["Baden-Baden", "Karlsruhe Hbf", "Offenburg"].as_slice();
+    let to_berlin = [
+        "Berlin Südkreuz",
+        "Eisenach Hbf",
+        "Erfurt Hbf",
+        "Frankfurt (Main) Hbf",
+        "Fulda",
+        "Leipzig Hbf",
+        "Lutherstadt Wittenberg Hbf",
+    ]
+    .as_slice();
+    for (end, stop_id, between) in [
+        ("Freiburg (Breisgau) Hauptbahnhof", "de-DELFI_de:08311:6508", to_freiburg),
+        ("Berlin Hauptbahnhof", "de-DELFI_de:11000:900003201", to_berlin),
+    ] {
+        let credentials = crate::db::Credentials { client_id: "id".to_owned(), api_key: "key".to_owned() };
+        let db = crate::db::Db::new(&db_base, credentials, "t").unwrap();
+        let mut stations = Stations::default();
+        let mut corridor = HashMap::new();
+        for (name, stop_id, span) in [
+            ("Mannheim Hauptbahnhof", "de-DELFI_de:08222:2417", (at("13:00"), at("13:59"))),
+            (end, stop_id, (at("14:00"), at("14:59"))),
+        ] {
+            let spot = super::Spot { stop_id: Some(stop_id), ..super::Spot::named(name) };
+            let super::Identified::Found(ident) = super::BoardSource::identify(&db, spot).await else {
+                panic!("DB has {name}");
+            };
+            let idx = stations.intern(Sighting { name, idents: &[ident], ..Sighting::default() });
+            corridor.insert(idx, span);
+        }
+        let (mut discovered, mut warnings) = (Vec::new(), Vec::new());
+        super::fetch_boards(
+            &motis,
+            &super::Boarders::default().then(Some(&db)),
+            &mut stations,
+            &corridor,
+            &mut super::Taken::default(),
+            &mut discovered,
+            &mut warnings,
+        )
+        .await;
+        discovered.sort_unstable();
+        assert_eq!(discovered, between, "to {end}: {warnings:?}");
+    }
+}
+
+// Origin: review — hunter's review of the routes' names: Bürstadt's second number is "Bürstadt (Ried)" in the station table, so routes naming it so lost the stop
+#[tokio::test]
+async fn a_stop_whose_second_number_has_another_name_in_the_table_stays_on_its_trains() {
+    // RE 4568 leaves Mannheim Hbf 16 Dec 2026 by Lampertheim, Bürstadt
+    // (8098360 there, 8000360 by its DHID) and Biblis (recorded). Invented:
+    // the planner's times, and its stop id with the second number.
+    use crate::openboards::{Board, hour_window, parse};
+    let window = hour_window("2026-12-16T13:00:00+01:00".parse().unwrap()).unwrap();
+    let departures = include_str!("../testdata/openboards/departures_8000244_261216_13.json");
+    let mut visits = parse(departures, Board::Departures, window).unwrap().visits;
+    visits.retain(|v| v.number == Some(4568));
+    let [visit] = visits.as_slice() else { panic!("RE 4568 once: {visits:?}") };
+    let departs = visit.departure.as_ref().unwrap().planned.unwrap();
+    let after = |minutes| Time::new(departs.checked_add(SignedDuration::from_mins(minutes)).ok(), None);
+    let credentials = crate::db::Credentials { client_id: "id".to_owned(), api_key: "key".to_owned() };
+    let db = crate::db::Db::new(&fake_db(&[], Vec::new()).await, credentials, "t").unwrap();
+    for buerstadt in ["de-DELFI_de:06431:416", "x_000008098360"] {
+        let mut stations = Vec::new();
+        for (name, stop_id) in [
+            ("Mannheim Hbf", "de-DELFI_de:08222:2417"),
+            ("Lampertheim", "x_000008003503"),
+            ("Bürstadt", buerstadt),
+            ("Biblis", "x_000008000503"),
+        ] {
+            let spot = super::Spot { stop_id: Some(stop_id), ..super::Spot::named(name) };
+            let super::Identified::Found(ident) = super::BoardSource::identify(&db, spot).await else {
+                panic!("DB has {name}");
+            };
+            stations.push(Station { idents: vec![ident], ..station(name, None) });
+        }
+        let mut copy = motis_trip("RE 4568", Some(Regional), &[(0, "", ""), (1, "", ""), (2, "", ""), (3, "", "")]);
+        for (call, minutes) in copy.calls.iter_mut().zip([0, 10, 20, 30]) {
+            (call.arrival, call.departure) = (after(minutes), after(minutes));
+        }
+        let trips = merge(&stations, &boards([(0, visit.clone())]), raw(vec![("m", copy)]), Vec::new(), false);
+        let [trip] = trips.as_slice() else { panic!("one train: {trips:?}") };
+        let mut called: Vec<usize> = trip.calls.iter().map(|c| c.station.0).collect();
+        called.sort_unstable();
+        assert_eq!(called, [0, 1, 2, 3], "Bürstadt as {buerstadt}: {:?}", stations[2].idents);
+    }
+}
+
 /// A fake DB API: station lookups by name, `Some(eva)` found and `None`
 /// refused (400), other names unknown; OpenBoards' departures per EVA number
 /// as given, other boards empty.

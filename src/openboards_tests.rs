@@ -68,7 +68,7 @@ fn a_train_turned_short_ends_its_changed_path_at_its_new_destination() {
     assert_eq!(departure.planned_path.last().map(String::as_str), Some("Hamburg-Altona"));
     let path = departure.path();
     assert_eq!(path.len(), 13, "the 12 via stops that run, then Hamburg Hbf: {path:?}");
-    assert_eq!((path[0].as_str(), path[12].as_str()), ("Frankfurt(M) Flughafen Fernbf", "Hamburg Hbf"));
+    assert_eq!((path[0].as_str(), path[12].as_str()), ("Frankfurt am Main Flughafen Fernbahnhof", "Hamburg Hbf"));
 }
 
 #[test]
@@ -123,7 +123,7 @@ fn diversions_and_new_starts_give_changed_paths() {
             "Düsseldorf Hbf",
             "Köln Hbf",
             "Siegburg/Bonn",
-            "Frankfurt(M) Flughafen Fernbf",
+            "Frankfurt am Main Flughafen Fernbahnhof",
         ])
     );
     assert_eq!(
@@ -136,7 +136,7 @@ fn diversions_and_new_starts_give_changed_paths() {
             "Mönchengladbach Hbf",
             "Köln Hbf",
             "Siegburg/Bonn",
-            "Frankfurt(M) Flughafen Fernbf",
+            "Frankfurt am Main Flughafen Fernbahnhof",
         ])
     );
     // RB 15527 starts at Wirtheim instead of Wächtersbach.
@@ -151,7 +151,7 @@ fn diversions_and_new_starts_give_changed_paths() {
     let [ice] = train(&visits, 1655)[..] else { panic!("ICE 1655 once") };
     let arrival = ice.arrival.as_ref().unwrap();
     assert!(arrival.cancelled);
-    assert_eq!(arrival.planned_path, names(&["Wiesbaden Hbf", "Frankfurt(M) Flughafen Fernbf"]));
+    assert_eq!(arrival.planned_path, names(&["Wiesbaden Hbf", "Frankfurt am Main Flughafen Fernbahnhof"]));
     assert_eq!(arrival.changed_path, Some(Vec::new()));
     let departure = ice.departure.as_ref().unwrap();
     assert!(!departure.cancelled);
