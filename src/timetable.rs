@@ -1880,8 +1880,8 @@ async fn fetch_boards(
 /// Each station's trains on one board. A board may list the trains of other
 /// stations too, naming the stop by its source's id (`Visit::stop`):
 /// OpenBoards' boards are of an interchange area, so two of its stations
-/// boarded (Köln Messe/Deutz and "Köln Messe/Deutz Gl.11-12", which ICE paths
-/// name) would each list the other's trains, calling at both at once. A
+/// boarded (Köln Messe/Deutz and its platforms 11-12, which have an EVA number
+/// of their own) would each list the other's trains, calling at both at once. A
 /// train goes on the board of the station it calls at if that lists it, else
 /// on the first board listing it: the boards of an area may cover different
 /// hours. A board keeps covering only the classes it still lists. `source_of`

@@ -65,6 +65,19 @@ pub fn by_name(name: &str) -> Option<Station> {
     STATIONS.names.get(&name_key(name)).copied()
 }
 
+/// DB's station `eva` by the table's name, or, not in it, by `name`: what DB's
+/// APIs call it. One name per station, so a train's route names it as its
+/// `Ident` does: `OpenBoards` says "Hamburg Elbbrücken" and "Berlin Hbf", the
+/// table "Elbbrücken" and "Berlin Hauptbahnhof". A number without a DHID may
+/// be a second one of a station the table names otherwise under its first
+/// (8098360 "Bürstadt (Ried)", which `OpenBoards` calls "Bürstadt" as 8000360):
+/// stops are found there by name, so `name`'s station names it, if there is one.
+pub fn name_of<'a>(eva: &str, name: &'a str) -> &'a str {
+    let numbered = by_eva(eva);
+    let named = if numbered.is_some_and(|s| s.dhid.is_empty()) { by_name(name) } else { None };
+    named.or(numbered).map_or(name, |s| s.name)
+}
+
 /// `station_key`, and alike for the words `OpenStation` and `OpenBoards` spell
 /// differently: "Berlin Hauptbahnhof" is "Berlin Hbf", "Frankfurt am Main
 /// Flughafen Fernbahnhof" "Frankfurt(M) Flughafen Fernbf", "Rostock

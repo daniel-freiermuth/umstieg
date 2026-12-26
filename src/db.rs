@@ -124,7 +124,7 @@ pub struct Db {
 }
 
 /// DB's boards: German stations and those DB knows abroad, its trains'
-/// routes naming stations as DB does.
+/// routes naming stations as the station table does, those it lacks as DB does.
 impl BoardSource for Db {
     fn name(&self) -> &'static str {
         SOURCE
@@ -149,7 +149,8 @@ impl BoardSource for Db {
             }
             match self.resolve(place.name, place.stop_id, place.position).await {
                 Ok(Some(station)) => {
-                    Identified::Found(Ident { source: SOURCE, id: station.eva, name: Some(station.name) })
+                    let name = db_stations::name_of(&station.eva, &station.name).to_owned();
+                    Identified::Found(Ident { source: SOURCE, id: station.eva, name: Some(name) })
                 }
                 Ok(None) if place.name_only() => Identified::Missing(format!("DB has no station named {}", place.name)),
                 Ok(None) => Identified::Not,
@@ -680,7 +681,7 @@ fn known_station(name: &str, stop_id: Option<&str>, position: Option<(f64, f64)>
             .filter(|s| stop_id.is_none_or(|id| s.in_district_of(id)) && position.is_none_or(near_germany))
     };
     let station = by_eva().or_else(|| stop_id.and_then(db_stations::by_stop_id)).or_else(by_name)?;
-    Some(Station { eva: station.eva.to_owned(), name: station.name.to_owned() })
+    Some(Station { eva: station.eva.to_owned(), name: db_stations::name_of(station.eva, name).to_owned() })
 }
 
 /// Candidate search patterns for the DB station search, best first.
@@ -793,9 +794,11 @@ fn product_class(f: &str) -> Option<ProductClass> {
     }
 }
 
+/// An arrival or departure, its paths naming the station table's stations as
+/// the table does (`db_stations::name_of`; Timetables gives names only).
 fn parse_event(n: roxmltree::Node<'_, '_>) -> Event {
-    let path =
-        |a: &str| n.attribute(a).map(|p| p.split('|').filter(|s| !s.is_empty()).map(str::to_owned).collect::<Vec<_>>());
+    let known = |name: &str| db_stations::by_name(name).map_or(name, |s| s.name).to_owned();
+    let path = |a: &str| n.attribute(a).map(|p| p.split('|').filter(|s| !s.is_empty()).map(known).collect::<Vec<_>>());
     Event {
         planned: n.attribute("pt").and_then(parse_time),
         changed: n.attribute("ct").and_then(parse_time),

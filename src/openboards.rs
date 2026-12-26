@@ -10,6 +10,7 @@ use jiff::{SignedDuration, Timestamp};
 use serde::Deserialize;
 
 use crate::board::{Event, Visit, trip_key};
+use crate::db_stations;
 use crate::timetable::{ProductClass, is_long_distance};
 use crate::zone;
 
@@ -243,9 +244,9 @@ struct StopPlace {
 }
 
 impl StopPlace {
-    /// Its name; asked in German only (`request`).
+    /// Its name (`db_stations::name_of`); asked in German only (`request`).
     fn name(&self) -> Option<&str> {
-        self.localized_names.first().map(|n| n.name.as_str())
+        self.localized_names.first().map(|n| db_stations::name_of(&self.eva_number, &n.name))
     }
 }
 

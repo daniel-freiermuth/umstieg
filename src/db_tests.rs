@@ -183,7 +183,7 @@ fn plan_board_parses_trains_times_and_paths() {
     let arrival = ice.arrival.as_ref().unwrap();
     assert_eq!(arrival.planned, Some(at("06:30")), "08:30 CEST");
     assert_eq!(arrival.changed, None);
-    assert_eq!(arrival.path(), ["Erfurt Hbf", "Eisenach Hbf", "Fulda", "Frankfurt(Main)Süd"]);
+    assert_eq!(arrival.path(), ["Erfurt Hbf", "Eisenach Hbf", "Fulda", "Frankfurt (Main) Süd"]);
     assert_eq!(ice.departure.as_ref().unwrap().planned, Some(at("06:33")));
 
     // The run's start comes from the id, negative run ids too; the line comes from the events.
@@ -551,6 +551,53 @@ async fn db_identifies_stops_in_germany_and_names_on_routes() {
         Identified::Missing("DB has no station named Testheim".to_owned())
     );
     assert!(fake.log().iter().all(|path| !path.contains("K%C3%B8benhavn")), "{:?}", fake.log());
+}
+
+// Origin: bug — routes said "Berlin Hbf" and "Celle", their stations' idents
+// "Berlin Hauptbahnhof" and "Celle Pbf"; the answers are invented
+#[tokio::test]
+async fn routes_of_both_apis_name_stations_as_their_idents_do() {
+    use crate::timetable::{BoardSource, Spot};
+    let fake = Arc::new(Fake::default());
+    // Timetables' search finds what the table has under another name.
+    fake.on("/station/Celle", 200, &stations_xml(&[("Celle", "8000064")]));
+    let db = client(&fake).await;
+    let ident = async |name: &str| match db.identify(Spot::named(name)).await {
+        Identified::Found(ident) => ident.name.unwrap(),
+        other => panic!("{name}: {other:?}"),
+    };
+    let (berlin, celle) = (ident("Berlin Hbf").await, ident("Celle").await);
+    assert_eq!((berlin.as_str(), celle.as_str()), ("Berlin Hauptbahnhof", "Celle Pbf"));
+
+    let plan = r#"<timetable><s id="1-2612161300-1"><tl c="EC" n="1"/><dp pt="2612161300" ppth="Kolding st|Berlin Hbf"/></s></timetable>"#;
+    let visits = parse_visits(plan).unwrap();
+    assert_eq!(visits[0].1.departure.as_ref().unwrap().path(), ["Kolding st", berlin.as_str()]);
+
+    let board = serde_json::json!({
+        "departures": [{
+            "evaNumber": "8000152",
+            "timeSchedule": "2026-12-16T13:00:00+01:00",
+            "time": "2026-12-16T13:00:00+01:00",
+            "timeType": "SCHEDULE",
+            "journeyInfo": {
+                "origin": { "evaNumber": "8000152" },
+                "destination": { "evaNumber": "8011160" },
+                "scheduledStartTime": "2026-12-16T13:00:00+01:00",
+            },
+            "transport": {
+                "type": "INTERCITY_TRAIN", "category": "IC", "journeyNumber": 1,
+                "via": [{ "evaNumber": "8000064" }, { "evaNumber": "8601318" }],
+            },
+        }],
+        "stopPlaces": [
+            { "evaNumber": "8000064", "localizedNames": [{ "name": "Celle" }] },
+            { "evaNumber": "8601318", "localizedNames": [{ "name": "Kolding st" }] },
+            { "evaNumber": "8011160", "localizedNames": [{ "name": "Berlin Hbf" }] },
+        ],
+    });
+    let window = openboards::hour_window("2026-12-16T13:00:00+01:00".parse().unwrap()).unwrap();
+    let answer = openboards::parse(&board.to_string(), openboards::Board::Departures, window).unwrap();
+    assert_eq!(answer.visits[0].departure.as_ref().unwrap().path(), [celle.as_str(), "Kolding st", berlin.as_str()]);
 }
 
 // Origin: bug — Timetables' search took Munich's "Laim" for Laimach
