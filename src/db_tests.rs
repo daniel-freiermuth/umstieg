@@ -840,6 +840,68 @@ async fn a_station_of_the_same_place_is_of_the_stops_country() {
     assert_eq!(empty.log(), Vec::<String>::new(), "nothing asked");
 }
 
+// Origin: feature — DB takes no new Timetables subscriptions (Nov 2026) and
+// switches it off around mid-2027; its refusal and the cached miss are
+// invented, the boards recorded (Frankfurt Hbf, 6 Dec 2026, Flensburg, 7 Dec)
+#[tokio::test]
+async fn stations_on_openboards_routes_are_known_without_timetables() {
+    use crate::timetable::{BoardSource, Spot};
+    let fake = Arc::new(Fake::default());
+    fake.on("/station/Basel%20Bad%20Bf", 401, "not subscribed");
+    openboards_hours(&fake, 15, &FRANKFURT_DEPARTURES, &FRANKFURT_ARRIVALS);
+    openboards_hours(&fake, 8, &FLENSBURG_DEPARTURES, &FLENSBURG_ARRIVALS);
+    let db = client(&fake).await;
+    assert!(matches!(db.identify(Spot::named("Basel Bad Bf")).await, Identified::Failed(_)), "before any board");
+    assert_eq!(fake.count("/station/"), 1);
+    // A miss kept from when Timetables answered 404.
+    lock(&db.stations).insert("Kolding st".to_owned(), None);
+
+    let mut on_routes = std::collections::BTreeSet::new();
+    for (eva, hour) in [("8000105", berlin_hour(2026, 12, 6, 16)), ("8000103", berlin_hour(2026, 12, 7, 8))] {
+        let (visits, _) = db.visits(eva, &[hour], &|_, _| {}).await.unwrap();
+        let long_distance = visits.iter().filter(|v| v.class == Some(ProductClass::LongDistance));
+        on_routes.extend(long_distance.filter_map(|v| v.departure.as_ref()).flat_map(|e| e.path().iter().cloned()));
+    }
+    let mut found = HashMap::new();
+    for name in &on_routes {
+        let Identified::Found(ident) = db.identify(Spot::named(name)).await else { panic!("{name}") };
+        assert_eq!(ident.name.as_ref(), Some(name), "as the route names it");
+        found.insert(name.as_str(), ident.id);
+    }
+    for (name, eva) in [
+        ("Basel Bad Bf", "8000026"),
+        ("Basel SBB", "8500010"),
+        ("Kolding st", "8601318"),
+        // "Köln Messe/Deutz Gl.11-12" (8073368) by the table's name: its station.
+        ("Köln Messe/Deutz", "8003368"),
+    ] {
+        assert_eq!(found.get(name).map(String::as_str), Some(eva), "{name}");
+    }
+    assert_eq!(fake.count("/station/"), 1, "nothing more asked: {:?}", fake.log());
+}
+
+// Origin: feature — a route's name is OpenBoards', a planner's stop of that
+// name may be elsewhere; the board is recorded (Flensburg, 7 Dec 2026), the
+// stops and the numbers other than Kolding's invented
+#[tokio::test]
+async fn only_a_bare_name_with_a_station_number_is_a_station_on_openboards_routes() {
+    let fake = Arc::new(Fake::default());
+    // Hungary's numbers start with 55, which the station search leaves out too.
+    let departures = FLENSBURG_DEPARTURES[0].replace("8601899", "5500017");
+    fake.on("/ob/departures", 200, &departures).on("/ob/arrivals", 404, "");
+    let db = client(&fake).await;
+    db.visits("8000103", &[berlin_hour(2026, 12, 7, 8)], &|_, _| {}).await.unwrap();
+    assert_eq!(db.resolve("Kolding st", None, None).await.unwrap().map(|s| s.eva), Some("8601318".to_owned()));
+    assert_eq!(fake.count("/station/"), 0);
+    for (name, stop_id, position) in
+        [("Kolding st", Some("x"), None), ("Kolding st", None, Some((55.490_84, 9.481_53))), ("Padborg st", None, None)]
+    {
+        let asked = fake.count("/station/");
+        assert!(db.resolve(name, stop_id, position).await.unwrap().is_none(), "{name} {stop_id:?} {position:?}");
+        assert!(fake.count("/station/") > asked, "Timetables is asked: {name} {stop_id:?} {position:?}");
+    }
+}
+
 // Origin: feature — disk cache of lookups, aac781a; data invented
 #[tokio::test]
 async fn resolve_caches_hits_and_misses_on_disk() {

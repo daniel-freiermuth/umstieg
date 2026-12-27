@@ -27,8 +27,14 @@ December 2026.
   Hbf", "Berlin Hauptbahnhof"). Of 207 stops with a DHID whose names
   Timetables had been asked for, 135 get the same station, 66 get one where
   Timetables had none, 4 wrong ones are put right and 2 have none either way.
-- Timetables is asked only for stations the list lacks (abroad, or another
-  operator's), and for foreign stations' boards.
+- Stations on trains' routes the list lacks (Basel Bad Bf, Kolding st,
+  Salzburg Hbf) are known by the EVA number OpenBoards' answers give with
+  them. Of the 203 stations on long-distance departures' routes in the
+  recorded answers, the list has 120, the answers' numbers give 77 more, and 6
+  Hungarian ones are left to Timetables. Without a Timetables subscription,
+  Danish stations on DB trains' routes so get Rejseplanen's boards.
+- Timetables is asked only for other stations the list lacks (planners' stops
+  abroad), and for foreign stations' boards.
 
 ## Unreleased: book a connection on bahn.de
 

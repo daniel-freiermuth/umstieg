@@ -63,6 +63,9 @@ pub struct Answer {
     pub visits: Vec<Visit>,
     /// Classes the board has more trains of than it lists.
     pub cut: Vec<ProductClass>,
+    /// The stations on its trains' routes the station table (`db_stations`)
+    /// lacks: their names, as the visits' paths have them, and EVA numbers.
+    pub stations: Vec<(String, String)>,
 }
 
 /// The arrivals or departures (`board`) planned within `[start, end)`.
@@ -88,7 +91,12 @@ pub fn parse(json: &str, board: Board, (start, end): (Timestamp, Timestamp)) -> 
         }
     }
     let cut = answer.meta.truncated_transport_types.iter().filter_map(|t| class(t)).collect();
-    Ok(Answer { visits, cut })
+    let stations = names
+        .iter()
+        .filter(|(eva, _)| db_stations::by_eva(eva).is_none())
+        .map(|(&eva, &name)| (name.to_owned(), eva.to_owned()))
+        .collect();
+    Ok(Answer { visits, cut, stations })
 }
 
 /// Joins each train's arrival and departure at the station into one visit.
