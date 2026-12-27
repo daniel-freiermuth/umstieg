@@ -67,7 +67,7 @@ impl Builder {
         let calls = stops
             .iter()
             .map(|&(name, arrival, departure)| Call {
-                starts: false,
+                starts: None,
                 station: self.station(name),
                 arrival: time(arrival),
                 departure: time(departure),
@@ -399,7 +399,7 @@ pub fn timetable(spec: &Spec) -> Timetable {
             planned += SignedDuration::from_mins(stop.run);
             let middle = i > 0 && i < last;
             calls.push(Call {
-                starts: false,
+                starts: None,
                 station: StationIdx(stop.station),
                 arrival: arrival.filter(|_| !(middle && stop.missing == 0)),
                 departure: departure.filter(|_| !(middle && stop.missing == 1)),

@@ -121,7 +121,9 @@ train leaves that late if it starts at the change station, as its source
 says (`timetable::Call::starts`): DB Timetables lists no arrival there,
 OpenBoards names it the origin, Trafikverket announces nothing before it,
 Rejseplanen's run begins there, a Transitous leg is boarded at its trip's
-`tripFrom`, or a train turned short starts again there (where a board's
+`tripFrom`, at its time (also where that copy of the train goes into EFA's,
+unless another copy or a board has it come from elsewhere), or a train
+turned short starts again there (where a board's
 gap ends, or past the last board of one cancelled at all of them); sent as
 a ride piece's `starts`. Else, and for every train only EFA knows, it passes
 through: as late as it arrives there, never early, plus that. A change works if the arriving

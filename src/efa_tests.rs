@@ -251,6 +251,38 @@ async fn trams_from_efa_and_transitous_are_one_trip_each() {
     );
 }
 
+/// The recording of `trams_from_efa_and_transitous_are_one_trip_each`:
+/// Transitous's RNV X and RNV 9 have their `tripFrom` at Bad Dürkheim,
+/// Bahnhof, where they are boarded; EFA's copies, whose times win, don't say
+/// where a run starts.
+#[tokio::test]
+async fn a_tram_starting_where_transitous_says_starts_there_in_efas_copy_too() {
+    // Origin: bug — merging dropped where Transitous's copy starts, since 3723270 (hunter finding 9536); recorded: Bad Dürkheim Bahnhof → Mannheim Paradeplatz, 3 Dec 2026 from 07:00, EFA (vrn.de) and Transitous, queried 2 Dec 2026.
+    let built = timetables(
+        include_str!("../testdata/efa/trips_bad_duerkheim_mannheim.json"),
+        include_str!("../testdata/motis/plan_bad_duerkheim_mannheim.json"),
+        ("de-DELFI_de:07332:116", "Bad Dürkheim, Bahnhof"),
+        ("de-DELFI_de:08222:2451:1:C", "Mannheim, Paradeplatz"),
+        include_str!("../testdata/db/answers_bad_duerkheim_mannheim.json"),
+    )
+    .await;
+    let starting: Vec<_> = built
+        .iter()
+        .map(|(db, trips)| {
+            let starts =
+                trips.iter().flat_map(|t| t.calls.iter().filter(|c| c.starts == Some(true)).map(move |c| (t, c)));
+            let mut starts: Vec<(&str, Option<Timestamp>)> = starts
+                .map(|(t, c)| (t.label.split(" (").next().unwrap_or_default(), c.departure.map(|d| d.planned)))
+                .collect();
+            starts.sort_unstable();
+            (*db, starts)
+        })
+        .collect();
+    let at = |t: &str| Some(t.parse::<Timestamp>().unwrap());
+    let two = vec![("RNV 9", at("2026-12-03T06:15:00Z")), ("RNV X", at("2026-12-03T06:06:00Z"))];
+    assert_eq!(starting, [(false, two.clone()), (true, two)], "(DB asked, where trips start)");
+}
+
 /// Mannheim Paradeplatz → Vogelstang late on 3 Dec 2026, asked of EFA (vrn.de,
 /// `XML_TRIP_REQUEST2` from 23:25), Transitous (`/api/v5/plan`, an hour from
 /// 23:25) and DB (the station lookups `build` makes) on 2 Dec 2026. Line 7
