@@ -6582,6 +6582,30 @@ async fn past_trafikverkets_horizon_sweden_comes_from_transitous_departures() {
     assert_eq!((nybro.get("stopId"), nybro["radius"].as_str()), (None, "200"));
 }
 
+// Origin: mutant — cargo-mutants on the fix for hunter's finding on ca1126c (Trafikverket's boards never settling copies survived); data invented: `tv_world`, and two copies of a train off its boards at the very times, one without a number, as Entur's and Trafiklab's of an Öresundståg. Point: copies join by their times once a board of Trafikverket's came, and stay apart without Trafikverket.
+#[tokio::test]
+async fn a_board_of_trafikverkets_lets_the_planners_copies_join_by_their_times() {
+    let world = tv_world();
+    let url = crate::testkit::serve_trafikverket(&world).await;
+    let tv = crate::trafikverket::Trafikverket::new(&url, "key", "umstieg-test").unwrap();
+    let motis = unused_motis();
+    let copy = |id: &str| ride(id, vec![stop("Elsewhere", "", "07:00"), stop("Beyond", "08:00", "")]);
+    let mut numbered = copy("trafiklab");
+    (numbered.display_name, numbered.trip_short_name) = (Some("Öresundståg".to_owned()), Some("1036".to_owned()));
+    let swedish = ride("sj", vec![stop("Göteborg C", "", "06:04"), stop("Nybro", "09:44", "")]);
+    let itineraries = [swedish, numbered, copy("entur")].map(|leg| Itinerary { legs: vec![leg] });
+    let (from, to) = (end("Göteborg C"), end("Nybro"));
+    let sources = Swedish::new(&tv, &motis);
+    let mut copies = Vec::new();
+    for boarders in [super::Boarders::default(), sources.boarders()] {
+        let built = build(&motis, boarders, &itineraries, &from, &to, false).await;
+        let elsewhere = built.timetable.stations.iter().position(|s| s.name == "Elsewhere").map(StationIdx).unwrap();
+        let there = built.timetable.trips.iter().filter(|t| t.call_at(elsewhere).is_some()).count();
+        copies.push((built.boarded_by.contains(crate::trafikverket::SOURCE), there));
+    }
+    assert_eq!(copies, [(false, 2), (true, 1)], "(Trafikverket's board came, trains from Elsewhere)");
+}
+
 // Origin: review — hunter on PR #188: the note that Trafikverket announces trains only about two weeks ahead also came when its boards failed within that time and Transitous's departures stood in; data invented: `tv_world` as in `when_trafikverket_runs_fail_the_transitous_trains_in_sweden_stay`, Transitous answering no departures. Point: boards that failed are Transitous's departures' without the horizon being said; only unpublished ones are (`past_trafikverkets_horizon_sweden_comes_from_transitous_departures`).
 #[tokio::test]
 async fn boards_trafikverket_failed_are_transitous_departures_without_the_horizon_said() {

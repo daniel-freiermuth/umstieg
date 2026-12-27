@@ -701,10 +701,12 @@ pub async fn build(
     // sharing times at stations are as often different runs (a split
     // train's halves, a trunk's lines, a line's runs passing) as copies: they
     // are matched by train number only, and merged only where nothing is lost.
-    // So with no board come that settles them (`BoardSource::settles_copies`).
-    let planners_only = !boarders.sources.iter().any(|s| s.settles_copies());
+    // So with no board come that settles them (`BoardSource::settles_copies`),
+    // whichever sources were asked: Trafikverket has none for a German search.
+    let boarded = || taken.by.values().filter_map(|&at| boarders.sources.get(at));
+    let planners_only = !boarded().any(|s| s.settles_copies());
     let trips = merge(&stations.list, &boards, rough.trips, fed, planners_only);
-    let boarded_by = taken.by.values().filter_map(|&at| boarders.sources.get(at)).map(|s| s.name()).collect();
+    let boarded_by = boarded().map(|s| s.name()).collect();
 
     Build {
         timetable: Timetable {
@@ -1485,12 +1487,12 @@ pub trait BoardSource: Sync {
     /// Its name: its `Ident`s' source, and as warnings call it ("DB board
     /// 8000105: …").
     fn name(&self) -> &'static str;
-    /// Whether its boards, asked, settle which of the planners' trains are
-    /// copies of one train, so `merge` matches them by shared times, not
+    /// Whether its boards, once one came, settle which of the planners' trains
+    /// are copies of one train, so `merge` matches them by shared times, not
     /// only by number (`planners_only`): DB's do, all of Germany's trains;
-    /// Trafikverket's, all of Sweden's. Rejseplanen's, asked without a key
-    /// and only in Denmark, don't: a German search merges as without it.
-    /// Nor do Transitous's departures, the planners' own trains.
+    /// Trafikverket's, all of Sweden's, and Transitous's departures standing
+    /// in for them. Rejseplanen's, asked without a key and only in Denmark,
+    /// don't.
     fn settles_copies(&self) -> bool {
         false
     }
@@ -2351,10 +2353,10 @@ fn join_coupled(trips: impl IntoIterator<Item = Fed>) -> Joined {
 /// station's board lists other trains of that class for the hour. Copies no
 /// board or fed train takes become one, EFA's times winning: by number, and
 /// unless `planners_only` also by the same times at two stations; two trips
-/// of one source never do. With `planners_only` (no DB or Trafikverket
-/// asked) such a copy is merged only if none of its stops, nor either half
-/// of one, is lost; a copy a board train (Rejseplanen's) takes still goes in
-/// by the board rules.
+/// of one source never do. With `planners_only` (no board of DB's or
+/// Trafikverket's came) such a copy is merged only if none of its stops, nor
+/// either half of one, is lost; a copy a board train (Rejseplanen's) takes
+/// still goes in by the board rules.
 #[expect(clippy::too_many_lines, reason = "the merge rules read best in one place, in order")]
 fn merge(
     stations: &[Station],

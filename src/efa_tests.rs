@@ -429,12 +429,11 @@ async fn s5_runs_a_minute_apart_are_one_trip_each() {
     assert_eq!(runs, [(false, two(false)), (true, two(true))], "(DB asked, trips' labels, numbers and board)");
 }
 
-/// With OpenBoards refusing the credentials, German stations have no DB
-/// boards: every train comes from the planners, so they merge as without
-/// DB, by number and only where nothing is lost.
-#[tokio::test]
-async fn with_openboards_refused_the_planners_trains_merge_as_without_db() {
-    // Origin: review — hunter's review of PR #177 (with OpenBoards refused, merge still ran with DB's rules); data in part invented: the recording of s5_runs_a_minute_apart_are_one_trip_each (Karlsruhe-Durlach → Marktplatz, 16 Dec 2026, queried 15 Dec), with Transitous's S5 85040 three minutes later at the Marktplatz than EFA's and running on two minutes to an invented stop, and every OpenBoards answer a 401, as DB answers an application not subscribed to it (review of PR #162). Invented because no recorded search builds other trips with DB refused than without DB: a copy with a stop of its own past the other copy's end, not anchored by it, loses nothing only by DB's rules. The point: with OpenBoards refused, the same trips as without DB.
+/// Transitous's answer and DB's of `s5_runs_a_minute_apart_are_one_trip_each`,
+/// edited: Transitous's S5 85040 is three minutes later at the Marktplatz than
+/// EFA's and runs on two minutes to an invented stop, which only the rules for
+/// the planners' trains alone keep; every OpenBoards answer is a 401.
+fn s5_running_on_with_openboards_refused() -> (String, String) {
     let mut plan: serde_json::Value =
         serde_json::from_str(include_str!("../testdata/motis/plan_durlach_marktplatz.json")).unwrap();
     let mut extended = 0;
@@ -473,16 +472,62 @@ async fn with_openboards_refused_the_planners_trains_merge_as_without_db() {
     let answers = recorded.as_object_mut().unwrap();
     answers.retain(|key, _| !key.starts_with("/ob/"));
     answers.insert("/ob/*".to_owned(), json!({ "status": 401, "body": "{}" }));
+    (plan.to_string(), recorded.to_string())
+}
+
+/// With OpenBoards refusing the credentials, German stations have no DB
+/// boards: every train comes from the planners, so they merge as without
+/// DB, by number and only where nothing is lost.
+#[tokio::test]
+async fn with_openboards_refused_the_planners_trains_merge_as_without_db() {
+    // Origin: review — hunter's review of PR #177 (with OpenBoards refused, merge still ran with DB's rules); data in part invented: the recording of s5_runs_a_minute_apart_are_one_trip_each (Karlsruhe-Durlach → Marktplatz, 16 Dec 2026, queried 15 Dec), with Transitous's S5 85040 three minutes later at the Marktplatz than EFA's and running on two minutes to an invented stop, and every OpenBoards answer a 401, as DB answers an application not subscribed to it (review of PR #162). Invented because no recorded search builds other trips with DB refused than without DB: a copy with a stop of its own past the other copy's end, not anchored by it, loses nothing only by DB's rules. The point: with OpenBoards refused, the same trips as without DB.
+    let (plan, recorded) = s5_running_on_with_openboards_refused();
     let built = timetables(
         include_str!("../testdata/efa/trips_durlach_marktplatz.json"),
-        &plan.to_string(),
+        &plan,
         ("de-DELFI_de:08212:801", "Karlsruhe-Durlach"),
         ("de-DELFI_de:08212:1003", "Karlsruhe Marktplatz"),
-        &recorded.to_string(),
+        &recorded,
     )
     .await;
     let [(false, without), (true, refused)] = &built[..] else { panic!("without DB, then with") };
     assert_eq!(format!("{refused:?}"), format!("{without:?}"));
+}
+
+/// Trafikverket asked, but no board of its come: its station list has none of
+/// a German search's stations, or can't be had. Every train comes from the
+/// planners, so they merge as without Trafikverket, and with OpenBoards
+/// refused too as without either.
+#[tokio::test]
+async fn with_no_board_of_trafikverkets_the_planners_trains_merge_as_without_it() {
+    // Origin: review — hunter's finding on ca1126c (merge ran with the boards' rules whenever Trafikverket's key was set); data in part invented: as in with_openboards_refused_the_planners_trains_merge_as_without_db, with a stand-in Trafikverket knowing Göteborg C alone, or answering 404. The point: the same trips as without Trafikverket, DB asked or not.
+    let (plan, recorded) = s5_running_on_with_openboards_refused();
+    let world = testkit::TvWorld::new(vec![("G", "Göteborg C", "SE", 57.709, 11.974)], Vec::new());
+    let elsewhere = testkit::serve_trafikverket(&world).await;
+    let unavailable = testkit::serve(Router::new()).await;
+    let client = |url: &str| crate::trafikverket::Trafikverket::new(url, "key", "umstieg-test").unwrap();
+    let (elsewhere, unavailable) = (client(&elsewhere), client(&unavailable));
+    let mut built = Vec::new();
+    for tv in [None, Some(&elsewhere), Some(&unavailable)] {
+        let trips = timetables_with(
+            include_str!("../testdata/efa/trips_durlach_marktplatz.json"),
+            &plan,
+            ("de-DELFI_de:08212:801", "Karlsruhe-Durlach"),
+            ("de-DELFI_de:08212:1003", "Karlsruhe Marktplatz"),
+            &recorded,
+            tv,
+        )
+        .await;
+        built.push(trips);
+    }
+    let [neither, others @ ..] = &built[..] else { panic!("without Trafikverket first") };
+    let (_, without) = &neither[0];
+    for (stand_in, trips) in ["no station on the way", "no station list"].iter().zip(others) {
+        for (db, trips) in trips {
+            assert_eq!(trips.len(), without.len(), "{stand_in}, DB asked: {db}");
+            assert_eq!(format!("{trips:?}"), format!("{without:?}"), "{stand_in}, DB asked: {db}");
+        }
+    }
 }
 
 /// The recording of `s5_runs_a_minute_apart_are_one_trip_each`: trams 1 and 2
@@ -639,6 +684,18 @@ async fn timetables(
     to: (&str, &str),
     recorded: &str,
 ) -> Vec<(bool, Vec<crate::timetable::Trip>)> {
+    timetables_with(efa, plan, from, to, recorded, None).await
+}
+
+/// `timetables`, with Trafikverket's boards asked too if `tv` is given.
+async fn timetables_with(
+    efa: &str,
+    plan: &str,
+    from: (&str, &str),
+    to: (&str, &str),
+    recorded: &str,
+    tv: Option<&crate::trafikverket::Trafikverket>,
+) -> Vec<(bool, Vec<crate::timetable::Trip>)> {
     let mut all = itineraries(efa);
     let plan: serde_json::Value = serde_json::from_str(plan).unwrap();
     // As the Transitous client parses them, identified as Transitous's.
@@ -672,9 +729,10 @@ async fn timetables(
     let db = crate::db::Db::new(&base, credentials, "umstieg-test").unwrap();
     let mut built = Vec::new();
     for db in [None, Some(&db)] {
+        let tv_boards = tv.map(|tv| crate::trafikverket::Boarding::new(tv, motis.sketch().clone()));
         let trips = crate::timetable::build(
             &motis,
-            crate::timetable::Boarders::default().then(db),
+            crate::timetable::Boarders::default().then(tv_boards.as_ref()).then(db),
             &all,
             &precedence,
             &from,

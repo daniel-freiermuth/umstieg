@@ -37,6 +37,12 @@ impl BoardSource for Departures<'_> {
         SOURCE
     }
 
+    /// As the boards they stand in for: past Trafikverket's horizon, Entur's
+    /// and Trafiklab's copies of an Öresundståg are one train by their times.
+    fn settles_copies(&self) -> bool {
+        true
+    }
+
     /// Trafikverket's stations: their boards, where Trafikverket doesn't
     /// publish them.
     fn board_id<'b>(&self, station: &'b timetable::Station) -> Option<&'b str> {
