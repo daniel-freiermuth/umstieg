@@ -20,7 +20,7 @@ use tokio::sync::{OnceCell, Semaphore};
 use crate::board::{Coverage, Event, Visit, trip_key, utc_hour};
 use crate::cache::DiskCache;
 use crate::timetable::{Ask, Board, BoardSource, Ident, Identified, ProductClass, Spot, Unboarded};
-use crate::zone;
+use crate::{db_stations, zone};
 
 /// The web app's backend (`--rejseplanen` overrides it; empty: not asked).
 pub const API: &str = "https://www.rejseplan.dk/gate";
@@ -249,7 +249,7 @@ impl Rejseplanen {
 
 /// Rejseplanen's boards: Danish stations, all of whose trains it has where
 /// DB has only its own. Its routes name stations its own way ("Rødekro
-/// St."), as Transitous does.
+/// St."), as Transitous does, but German ones as DB does (`route_name`).
 impl BoardSource for Rejseplanen {
     fn name(&self) -> &'static str {
         SOURCE
@@ -481,6 +481,18 @@ impl Run {
     }
 }
 
+/// The stop `name` with Rejseplanen's number `id` as routes name it: a German
+/// one (80xxxxx) as DB's station table does, as its only `Ident` with a name
+/// is DB's ("Berlin Hauptbahnhof", Rejseplanen's "Berlin Hbf"). By name:
+/// Rejseplanen's German numbers aren't DB's (its Berlin Südkreuz, 8010101, is
+/// Erfurt Hbf there). Others keep theirs: "Husum St." in Copenhagen isn't
+/// DB's Husum.
+fn route_name<'a>(name: &'a str, id: Option<&str>) -> &'a str {
+    let german = id.is_some_and(|id| id.len() == 7 && id.starts_with("80"));
+    let known = if german { db_stations::by_name(name) } else { None };
+    known.map_or(name, |s| s.name)
+}
+
 /// A run from a `JourneyDetails` answer.
 fn parse_run(res: serde_json::Value) -> Result<Run> {
     let res: JourneyRes = serde_json::from_value(res).context("Rejseplanen's run")?;
@@ -507,7 +519,7 @@ fn parse_run(res: serde_json::Value) -> Result<Run> {
     for s in &journey.stop_l {
         let loc = res.common.loc_l.get(s.loc_x).context("Rejseplanen's run: no stop")?;
         stops.push(Stop {
-            name: loc.name.clone(),
+            name: route_name(&loc.name, loc.ext_id.as_deref()).to_owned(),
             id: loc.ext_id.clone(),
             // aHide and dHide only hide a time shown twice (arrival at the
             // departure's minute), not a way off or on.

@@ -11,6 +11,7 @@ use jiff::{RoundMode, SignedDuration, Timestamp, TimestampRound, Unit};
 
 use crate::board::{self, Coverage, Event, Visit};
 use crate::checked;
+use crate::db_stations;
 use crate::motis::{self, Motis};
 use crate::plan::{Itinerary, Leg, Place, Stop};
 use crate::sketch::{self, Sketch};
@@ -373,11 +374,14 @@ impl Station {
     }
 
     /// Whether a train's `route` names it: by a source's name for it or,
-    /// none giving one, by its own.
+    /// none giving one, by its own or DB's station table's for that: without
+    /// DB's keys no source names a planner's "Berlin Hbf", which Rejseplanen's
+    /// routes too call "Berlin Hauptbahnhof".
     fn named_on(&self, route: &HashSet<String>) -> bool {
         let mut names = self.source_names().peekable();
         if names.peek().is_none() {
-            return named_on(route, &self.name);
+            return named_on(route, &self.name)
+                || db_stations::by_name(&self.name).is_some_and(|s| named_on(route, s.name));
         }
         names.any(|n| named_on(route, n))
     }
