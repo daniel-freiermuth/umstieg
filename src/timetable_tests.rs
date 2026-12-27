@@ -4324,6 +4324,123 @@ async fn stations_along_a_boards_routes_are_found_by_the_routes_source() {
     }
 }
 
+// Origin: bug — Rejseplanen's routes said "Berlin Hbf", the station's DB ident "Berlin Hauptbahnhof" since 6b8fb7d, so no station on the way was found and merge dropped the stop
+#[tokio::test]
+async fn german_stops_on_rejseplanens_routes_are_found_by_dbs_name() {
+    // Kolding St.'s Rejseplanen board and runs (recorded 6 Dec 2026,
+    // `rejseplanen_at_kolding`). No recorded run goes from Kolding to Berlin,
+    // so invented: IC 5765, leaving 18:43, ends in "Berlin Hbf", not Flensburg.
+    let rejseplanen =
+        rejseplanen_at_kolding_edited(&["8600083"], |run| run.replace("\"Flensburg\"", "\"Berlin Hbf\"")).await;
+    let credentials = crate::db::Credentials { client_id: "id".to_owned(), api_key: "key".to_owned() };
+    let db = crate::db::Db::new(&fake_db(&[], Vec::new()).await, credentials, "t").unwrap();
+    let rp = crate::rejseplanen::Rejseplanen::new(&rejseplanen, "t").unwrap();
+    let motis = crate::motis::Motis::new(&transitous_at_kolding().await, "t").unwrap();
+    let mut stations = Stations::default();
+    let kolding = stations.intern(Sighting {
+        name: "Kolding St.",
+        idents: &[rp_id("8600083", "Kolding St.")],
+        motis_id: Some("dk-rejseplanen_000008600083"),
+        ..Sighting::default()
+    });
+    let stop_id = Some("de-DELFI_de:11000:900003201");
+    let spot = super::Spot { stop_id, ..super::Spot::named("S+U Berlin Hauptbahnhof") };
+    let super::Identified::Found(berlin) = super::BoardSource::identify(&db, spot).await else {
+        panic!("DB has Berlin");
+    };
+    assert_eq!(berlin, db_id("8011160", Some("Berlin Hauptbahnhof")));
+    let berlin =
+        stations.intern(Sighting { name: "S+U Berlin Hauptbahnhof", idents: &[berlin], ..Sighting::default() });
+    let at = |s: &str| -> Timestamp { format!("2026-12-06T{s}:00+01:00").parse().unwrap() };
+    let corridor = HashMap::from([(kolding, (at("18:30"), at("19:00"))), (berlin, (at("19:30"), at("20:00")))]);
+    let (mut discovered, mut warnings) = (Vec::new(), Vec::new());
+    super::fetch_boards(
+        &motis,
+        &super::Boarders::default().then(Some(&rp)).then(Some(&db)),
+        &mut stations,
+        &corridor,
+        &mut super::Taken::default(),
+        &mut discovered,
+        &mut warnings,
+    )
+    .await;
+    discovered.sort_unstable();
+    assert_eq!(
+        discovered,
+        ["Lunderskov St.", "Padborg St.", "Rødekro St.", "Tinglev St.", "Vamdrup St.", "Vojens St."],
+        "{warnings:?}"
+    );
+}
+
+// Origin: bug — as above: the planner's Berlin stop was off Rejseplanen's route, so merge dropped it
+#[tokio::test]
+async fn a_planners_german_stop_stays_on_a_train_only_rejseplanen_lists() {
+    // The Praha-København run 382 at Kolding St. (19:44/19:46, recorded 6 Dec
+    // 2026, `rejseplanen_at_kolding`), by Berlin Hbf 14:29/14:34 and Hamburg
+    // Hbf 16:24/16:28. Invented: a planner's copy with those three stops.
+    let rejseplanen = rejseplanen_at_kolding(&["8600083"]).await;
+    let rp = crate::rejseplanen::Rejseplanen::new(&rejseplanen, "t").unwrap();
+    let at = |s: &str| -> Timestamp { format!("2026-12-06T{s}:00+01:00").parse().unwrap() };
+    let (visits, _) = rp.visits("8600083", &[at("19:00")], &|_, _| {}).await.unwrap();
+    let visit = visits.into_iter().find(|v| v.trip == "382@2612061031").unwrap();
+    let stations = [
+        Station { idents: vec![rp_id("8600083", "Kolding St.")], ..station("Kolding St.", None) },
+        Station { idents: vec![db_id("8011160", Some("Berlin Hauptbahnhof"))], ..station("Berlin Hbf", None) },
+        Station { idents: vec![db_id("8002549", Some("Hamburg Hbf"))], ..station("Hamburg Hbf", None) },
+    ];
+    let mut copy = motis_trip("EC 382", Some(LongDistance), &[(1, "", ""), (2, "", ""), (0, "", "")]);
+    for (call, (arrival, departure)) in
+        copy.calls.iter_mut().zip([("14:29", "14:34"), ("16:24", "16:28"), ("19:44", "19:46")])
+    {
+        (call.arrival, call.departure) = (Time::new(Some(at(arrival)), None), Time::new(Some(at(departure)), None));
+    }
+    let trips = merge(&stations, &boards([(0, visit)]), raw(vec![("m", copy)]), Vec::new(), false);
+    let [trip] = trips.as_slice() else { panic!("one train: {trips:?}") };
+    let mut called: Vec<usize> = trip.calls.iter().map(|c| c.station.0).collect();
+    called.sort_unstable();
+    assert_eq!(called, [0, 1, 2]);
+}
+
+// Origin: review — hunter's review of the routes' German names: without DB's keys the planner's Berlin has no DB ident, and by its own name it was off the route
+#[tokio::test]
+async fn without_db_a_train_skipping_its_last_danish_stop_still_runs_to_berlin() {
+    // IC 5765 leaves Kolding St. 18:43 for Padborg St. (19:39/19:42) and
+    // Flensburg 19:53 (recorded 6 Dec 2026, `rejseplanen_at_kolding`).
+    // Invented: it skips Padborg and ends in "Berlin Hbf", not Flensburg; a
+    // planner's copy, naming Berlin as Rejseplanen or as the station table.
+    let rejseplanen = rejseplanen_at_kolding_edited(&["8600083", "8600100"], |run| {
+        run.replace("\"Flensburg\"", "\"Berlin Hbf\"")
+            .replace("\"aTimeS\":\"193900\"", "\"aCncl\":true,\"aTimeS\":\"193900\"")
+            .replace("\"dTimeS\":\"194200\"", "\"dCncl\":true,\"dTimeS\":\"194200\"")
+    })
+    .await;
+    let rp = crate::rejseplanen::Rejseplanen::new(&rejseplanen, "t").unwrap();
+    let at = |s: &str| -> Timestamp { format!("2026-12-06T{s}:00+01:00").parse().unwrap() };
+    let mut listed = Vec::new();
+    for (station, id) in ["8600083", "8600100"].into_iter().enumerate() {
+        let (visits, _) = rp.visits(id, &[at("18:00"), at("19:00")], &|_, _| {}).await.unwrap();
+        listed.extend(visits.into_iter().filter(|v| v.number == Some(5765)).map(|v| (station, v)));
+    }
+    assert_eq!(listed.len(), 2);
+    for berlin in ["Berlin Hbf", "Berlin Hauptbahnhof"] {
+        let stations = [
+            Station { idents: vec![rp_id("8600083", "Kolding St.")], ..station("Kolding St.", None) },
+            Station { idents: vec![rp_id("8600100", "Padborg St.")], ..station("Padborg St.", None) },
+            station(berlin, None),
+        ];
+        let mut copy = motis_trip("IC 5765", Some(LongDistance), &[(0, "", ""), (1, "", ""), (2, "", "")]);
+        for (call, (arrival, departure)) in
+            copy.calls.iter_mut().zip([("18:40", "18:43"), ("19:39", "19:42"), ("19:53", "19:53")])
+        {
+            (call.arrival, call.departure) = (Time::new(Some(at(arrival)), None), Time::new(Some(at(departure)), None));
+        }
+        let mut trips = merge(&stations, &boards(listed.clone()), raw(vec![("m", copy)]), Vec::new(), true);
+        // Past the stretch it skips to the end, a train without calls is left.
+        trips.retain(|t| !t.calls.is_empty());
+        assert_eq!(calls_numbered(&trips, 5765), [[(0, false), (1, true), (2, false)]], "{berlin}");
+    }
+}
+
 #[tokio::test]
 async fn a_german_name_on_rejseplanens_routes_boarded_by_db_warns_nothing() {
     // Hunter on #180. Kolding St.'s Rejseplanen board and runs (recorded 6

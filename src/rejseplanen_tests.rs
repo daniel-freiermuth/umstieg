@@ -42,6 +42,29 @@ fn a_run_calls_at_a_station_under_its_sub_stop_number() {
     assert!(visits.first().is_some_and(|v| v.starts));
 }
 
+// Origin: bug — routes said "Berlin Hbf" and "Neumünster St.", those stations' DB idents "Berlin Hauptbahnhof" and "Neumünster" since 6b8fb7d
+#[test]
+fn german_stops_go_by_dbs_name_and_others_by_rejseplanens() {
+    // Rejseplanen's names and numbers (recorded 6 Dec 2026). Its German
+    // numbers aren't DB's: 8010101 is Erfurt Hbf there, 8001301 Burhafe.
+    for (name, id, expected) in [
+        ("Berlin Hbf", "8031922", "Berlin Hauptbahnhof"),
+        ("Berlin Südkreuz", "8010101", "Berlin Südkreuz"),
+        ("Dresden-Neustadt", "8001301", "Dresden-Neustadt"),
+        ("Neumünster St.", "8024643", "Neumünster"),
+        // Not in DB's table.
+        ("Flensburg Weiche", "8070006", "Flensburg Weiche"),
+        // Copenhagen's, not DB's Husum (its number invented).
+        ("Husum St.", "8600999", "Husum St."),
+        // Invented name: Danish bus stops' numbers may start with 80 too
+        // (Hjallerup Busterminal N is 807040302), but are longer.
+        ("Husum St.", "807040302", "Husum St."),
+        ("Praha hl.n.", "5457076", "Praha hl.n."),
+    ] {
+        assert_eq!(route_name(name, Some(id)), expected, "{id}");
+    }
+}
+
 // OpenBoards' Flensburg boards of the same evening, 18:00 to 20:00.
 const FLENSBURG: [(&str, u8); 2] = [
     (include_str!("../testdata/openboards/departures_8000103_261206_18.json"), 18),
