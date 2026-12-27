@@ -7,7 +7,7 @@ use serde_json::Value;
 use super::{Builder, Metric, Plot, heights, render};
 use crate::reach::{self, At, Limits, Network, TimeBox};
 use crate::testkit::{self, at, embedded_json};
-use crate::timetable::{Access, CallIdx, FootpathIdx, StationIdx, Timetable, meters};
+use crate::timetable::{Access, CallIdx, FootpathIdx, StationIdx, Timetable, TripIdx, meters};
 use crate::usable::{RideRun, Usable, Wait, Walk};
 use crate::zone::berlin;
 
@@ -228,6 +228,21 @@ fn rides_name_their_first_and_last_call_where_runs_of_the_train_meet() {
     let spans: Vec<_> = pieces.iter().map(|&i| network.pieces[i].span).collect();
     // Where one run ends and the next starts at the same call, the page counts that call once.
     assert_eq!(spans, [Some((CallIdx(0), CallIdx(1))), Some((CallIdx(1), CallIdx(2))), Some((CallIdx(3), CallIdx(4)))]);
+}
+
+// Origin: mutant — no test saw what a ride piece's `starts` is made from (cargo-mutants on the fix of finding 9536); data invented: one train each whose source says it starts at A, says it comes from elsewhere, or says nothing. Point: the page counts a train as starting only where a source says so.
+#[test]
+fn a_ride_starts_only_where_a_source_says_so() {
+    for (said, expected) in [(Some(true), true), (Some(false), false), (None, false)] {
+        let mut tt = network();
+        tt.trips[0].calls[0].starts = said;
+        let ride = RideRun { trip: TripIdx(0), from: CallIdx(0), to: CallIdx(1) };
+        let usable = Usable { rides: vec![ride], ..Usable::default() };
+        let mut plot = builder(&tt);
+        let pieces = super::network_pieces(&mut plot, &usable).unwrap();
+        let starts: Vec<bool> = pieces.iter().map(|&i| plot.pieces[i].starts).collect();
+        assert_eq!(starts, [expected], "{said:?}");
+    }
 }
 
 /// Limits of a search with the box 07:00–15:00, five hours of tolerance.

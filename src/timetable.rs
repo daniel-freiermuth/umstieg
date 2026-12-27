@@ -216,7 +216,6 @@ impl Access {
 }
 
 #[derive(Debug, Clone)]
-#[expect(clippy::struct_excessive_bools, reason = "independent facts the feeds give about a call, one field each")]
 pub struct Call {
     pub station: StationIdx,
     pub arrival: Option<Time>,
@@ -233,10 +232,11 @@ pub struct Call {
     /// the S-Bahn's at München Hbf is München Hbf (tief), 8098263.
     pub stop: Option<String>,
     pub access: Access,
-    /// The train starts its run here, as its source says: a board (DB,
-    /// Trafikverket, Rejseplanen), or a Transitous leg boarded where its trip
-    /// starts (`tripFrom`). Other legs begin where a route boards.
-    pub starts: bool,
+    /// Whether the train starts its run here, as its source says: a board (DB,
+    /// Trafikverket, Rejseplanen), or a Transitous leg, by where its trip
+    /// starts (`tripFrom`). `None`: not said, as other legs begin where a
+    /// route boards.
+    pub starts: Option<bool>,
 }
 
 impl Call {
@@ -1050,6 +1050,14 @@ fn absorb(known: &mut Call, call: &Call) {
     known.access.board = known.access.board.or(call.access.board);
     known.access.alight = known.access.alight.or(call.access.alight);
     known.several_stops |= call.several_stops;
+    known.starts = both_start(known.starts, call.starts);
+}
+
+/// Whether a train starts at a stop, as two copies or legs of it say: one
+/// knowing that it comes from elsewhere knows more of the run than one whose
+/// feed has only the part from there.
+fn both_start(a: Option<bool>, b: Option<bool>) -> Option<bool> {
+    a.zip(b).map(|(a, b)| a && b).or(a).or(b)
 }
 
 /// A trip's calls from all its legs, in time order, as one stop where a leg
@@ -1163,6 +1171,20 @@ fn fastest_ride(left: Time, time: Time) -> SignedDuration {
     planned.saturating_sub(SignedDuration::try_from_mins(catch_up).unwrap_or_default())
 }
 
+/// Whether `leg`'s trip starts where the leg is boarded: RNV X at Bad
+/// Dürkheim, Bahnhof. At its first stop at another time it is there again (a
+/// town bus looping). A start at another stop of the same station
+/// (Mannheim's Universität for a ride from Schloss) says nothing.
+fn starts_at_boarding(leg: &Leg) -> Option<bool> {
+    let (start, from) = (leg.trip_from.as_ref()?, &leg.from);
+    if start.stop_id == from.stop_id {
+        return Some(start.scheduled_departure == from.scheduled_departure);
+    }
+    let position = |p: &Place| p.lat.zip(p.lon);
+    let near = position(start).zip(position(from)).is_some_and(|(a, b)| meters(a, b) <= SAME_STATION_METERS);
+    (!near).then_some(false)
+}
+
 fn leg_places(leg: &Leg) -> Vec<&Place> {
     std::iter::once(&leg.from).chain(&leg.intermediate_stops).chain(std::iter::once(&leg.to)).collect()
 }
@@ -1201,9 +1223,7 @@ fn leg_calls(leg: &Leg, resolved: &HashMap<String, Vec<Ident>>, stations: &mut S
             from_board: false,
             several_stops: false,
             stop: None,
-            // Boarded where its trip starts: RNV X at Bad Dürkheim, Bahnhof.
-            starts: k == 0
-                && leg.trip_from.as_ref().is_some_and(|t| t.stop_id.is_some() && t.stop_id == leg.from.stop_id),
+            starts: if k == 0 { starts_at_boarding(leg) } else { Some(false) },
             // The rules of the halves the leg rides: a ride's first call has no
             // arrival, so the feed's no-alighting there (GTFS gives a trip's first
             // stop one) says nothing about the train; nor no-boarding at its last.
@@ -2086,7 +2106,7 @@ fn run_trip(run: &Run, stations: &mut Stations) -> Fed {
             from_board: true,
             several_stops: false,
             stop: None,
-            starts,
+            starts: Some(starts),
             // Trafikverket announces the events passengers use: 3943 Stockholm
             // C → Malmö C only departs Södertälje syd (Transitous: boarding
             // only), 3940 the other way only arrives there. Where it announces
@@ -2202,7 +2222,7 @@ fn board_trip(stations: &[Station], mut calls: Vec<(StationIdx, &Visit)>) -> Fed
                 several_stops: false,
                 stop: v.stop.clone(),
                 access: Access { board: open(&v.departure), alight: open(&v.arrival) },
-                starts: v.starts,
+                starts: Some(v.starts),
             }
         })
         .collect();
@@ -2222,7 +2242,7 @@ fn board_trip(stations: &[Station], mut calls: Vec<(StationIdx, &Visit)>) -> Fed
     for (call, (_, v)) in board_calls.iter_mut().zip(&calls) {
         let new_start = v.arrival.as_ref().is_some_and(|e| e.cancelled) && !call.cancelled;
         // A cancelled origin starts nothing; a new start after a short turn does.
-        call.starts = (call.starts && !call.cancelled) || new_start || (open && !call.cancelled);
+        call.starts = Some((v.starts && !call.cancelled) || new_start || (open && !call.cancelled));
         if new_start && let Some(start) = call.departure.map(|t| t.planned) {
             gap.push((end, start, end.is_none().then(|| ends_at.clone()).flatten()));
         } else if open
@@ -2682,6 +2702,9 @@ fn merge(
                         if whole && !base.from_board && fits {
                             base.arrival = base.arrival.or(call.arrival);
                             base.departure = base.departure.or(call.departure);
+                            // EFA never says where a train starts, Transitous's
+                            // copy does (RNV X at Bad Dürkheim, Bahnhof).
+                            base.starts = both_start(base.starts, call.starts);
                         }
                     }
                     if visit.is_none()
@@ -2770,11 +2793,24 @@ fn merge(
         if restarted.is_some()
             && let Some(first) = trip.calls.first_mut()
         {
-            first.starts = true;
+            first.starts = Some(true);
         }
         split.push(trip);
     }
+    for trip in &mut split {
+        start_once(&mut trip.calls);
+    }
     split
+}
+
+/// A planner's copy may say a train starts at a stop where a board, or
+/// another copy, has it running before: it comes from there. A board's own
+/// word stands.
+fn start_once(calls: &mut [Call]) {
+    let first = calls.iter().filter(|c| !c.cancelled).filter_map(Call::planned).min();
+    for call in calls.iter_mut().filter(|c| !c.from_board && c.planned() > first) {
+        call.starts = Some(false);
+    }
 }
 
 /// When `calls`, sorted by planned time, last stop before `start` at a

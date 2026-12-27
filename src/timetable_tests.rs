@@ -137,7 +137,7 @@ fn cover(boards: &mut Boards, station: usize, entries: &[(Timestamp, ProductClas
 
 fn call(station: usize, from_board: bool, arrival: &str, departure: &str) -> Call {
     Call {
-        starts: false,
+        starts: None,
         station: StationIdx(station),
         arrival: time(arrival),
         departure: time(departure),
@@ -463,7 +463,7 @@ fn absurd_delays_make_later_stops_unreachable_instead_of_panicking() {
     let (min, max) = (Timestamp::MIN, Timestamp::MAX);
     let mut calls = vec![
         Call {
-            starts: false,
+            starts: None,
             station: StationIdx(0),
             arrival: None,
             departure: Some(Time { planned: min, actual: max }),
@@ -518,7 +518,7 @@ proptest! {
             let departure =
                 has_departure.then(|| Time { planned: t, actual: t + minutes(departure_delay.unwrap_or(0)) });
             calls.push(Call {
-                starts: false,
+                starts: None,
                 station: StationIdx(0),
                 arrival,
                 departure,
@@ -2023,7 +2023,7 @@ fn a_db_train_turned_short_can_be_left_at_its_new_end_and_boarded_at_its_new_sta
     // And starts there as the board says no origin would: a change onto it counts leaving's delay
     // (review of PR #174).
     assert_eq!(
-        trips.iter().map(|t| t.calls.iter().map(|c| c.starts).collect::<Vec<_>>()).collect::<Vec<_>>(),
+        trips.iter().map(|t| t.calls.iter().map(|c| c.starts == Some(true)).collect::<Vec<_>>()).collect::<Vec<_>>(),
         [vec![false, false], vec![true, false]]
     );
     assert_eq!(labels(&trips), ["RE 70", "RE 70"]);
@@ -2048,7 +2048,7 @@ fn a_board_train_starts_at_its_origin_unless_cancelled_and_again_after_a_short_t
     let starts = |visits: Vec<(usize, Visit)>| -> Vec<Vec<(usize, bool)>> {
         merge(&stations, &boards(visits), HashMap::new(), Vec::new(), false)
             .iter()
-            .map(|t| t.calls.iter().map(|c| (c.station.0, c.starts)).collect())
+            .map(|t| t.calls.iter().map(|c| (c.station.0, c.starts == Some(true))).collect())
             .collect()
     };
     // Its origin A, as Timetables says (no arrival): it starts there.
@@ -2851,7 +2851,7 @@ fn a_db_train_cancelled_at_every_board_call_isnt_ridden_across_its_boards() {
         let trips = merge(&b.stations, &boards(visits), raw(vec![("m", motis)]), Vec::new(), false);
         // Running again from C, past its last board: it starts there (review of PR #174).
         let restarts: Vec<(usize, bool)> =
-            trips.iter().filter_map(|t| t.calls.first()).map(|c| (c.station.0, c.starts)).collect();
+            trips.iter().filter_map(|t| t.calls.first()).map(|c| (c.station.0, c.starts == Some(true))).collect();
         assert_eq!(restarts.contains(&(6, true)), boarded.len() == 2, "boards {boarded:?}: {restarts:?}");
         b.trips = finish(trips);
         let tt = b.build("X", "C");
@@ -5455,7 +5455,7 @@ fn trafikverket_runs_keep_their_announced_events_and_take_a_copys_other_rules() 
     let fed = run_trip(&run.timetable_run(&by_sig), &mut interned);
     // What Trafikverket says itself: an event left unannounced may not be used.
     // Announced departing with nothing before: Stockholm C, where 3943 starts; Södertälje syd only departs too.
-    let starts: Vec<bool> = fed.0.calls.iter().map(|c| c.starts).collect();
+    let starts: Vec<bool> = fed.0.calls.iter().map(|c| c.starts == Some(true)).collect();
     assert_eq!(starts, [true, false, false, false, false]);
     let own: Vec<_> = fed.0.calls.iter().map(|c| c.access).collect();
     let says = |board, alight| Access { board, alight };
@@ -5472,7 +5472,7 @@ fn trafikverket_runs_keep_their_announced_events_and_take_a_copys_other_rules() 
     }
     let trips = merge(&interned.list, &Boards::new(), raw(vec![("3943", copy)]), vec![fed], false);
     // Merged with the copy, which begins there as any planner's leg: still where it starts.
-    assert!(trips[0].calls[0].starts);
+    assert_eq!(trips[0].calls[0].starts, Some(true));
     assert_eq!(labels(&trips), ["Snälltåget 3943"]);
     let may: Vec<_> = trips[0].calls.iter().map(|c| (c.access.may_board(), c.access.may_alight())).collect();
     assert_eq!(may, [(true, false), (true, false), (true, true), (false, true), (false, true)]);
@@ -6470,7 +6470,7 @@ fn a_train_only_cut_short_runs_nowhere_past_its_new_end() {
     let (trip, .., gaps, _) = run_trip(&run.timetable_run(&by_sig), &mut Stations::default());
     assert_eq!(gaps, [(Some(at("08:10")), at("08:20"), None)], "not B to C");
     // C, where it starts again, is where its run starts (review of PR #174).
-    assert_eq!(trip.calls.iter().map(|c| c.starts).collect::<Vec<_>>(), [false, false, true]);
+    assert_eq!(trip.calls.iter().map(|c| c.starts == Some(true)).collect::<Vec<_>>(), [false, false, true]);
 }
 
 // Origin: bug — a Trafikverket train skipping a stop must still be ridden through it (companion to the turned-short fix), d123739 (PR #48, Flourish finding 6348); data invented
@@ -8359,7 +8359,7 @@ fn a_transitous_leg_boarded_where_its_trip_starts_starts_there() {
             .values()
             .map(|copy| &copy.trip)
             .filter(|t| t.label.starts_with(label))
-            .filter_map(|t| t.calls.first().map(|c| c.starts))
+            .filter_map(|t| t.calls.first().map(|c| c.starts == Some(true)))
             .collect();
         starts.dedup();
         starts
@@ -8370,4 +8370,162 @@ fn a_transitous_leg_boarded_where_its_trip_starts_starts_there() {
         [first_starts("RNV X"), first_starts("RNV 9"), first_starts("RNV 7"), first_starts("RNV 4")],
         [vec![true], vec![true], vec![false], vec![false]]
     );
+}
+
+// Origin: bug — merging dropped where a copy starts, since 3723270 (hunter finding 9536); data invented: copies disagreeing on whether a train starts at a stop (a feed knowing only its part of the run) aren't in a recorded search. Made up: RB 4711 from A, one copy saying it starts there, another coming from Z, or a board. Point: any copy's word that a train starts counts, unless a copy or a board has it come from elsewhere.
+#[test]
+fn a_train_starts_where_a_copy_says_so_unless_another_arrives_there() {
+    let from_a = |starts: bool, from_board: bool| {
+        let mut trip =
+            motis_trip("RB 4711", Some(Regional), &[(1, "", "08:00"), (2, "08:10", "08:11"), (3, "08:20", "")]);
+        trip.calls[0].starts = starts.then_some(true);
+        trip.calls[0].from_board = from_board;
+        trip
+    };
+    let passing = || {
+        let stops = [(0, "07:50", "07:51"), (1, "07:59", "08:00"), (2, "08:10", "08:11"), (3, "08:20", "")];
+        let mut trip = motis_trip("RB 4711", Some(Regional), &stops);
+        trip.calls[1].starts = Some(false);
+        trip
+    };
+    // (what, the copy merged into, the other, whether the train starts at A)
+    let cases = [
+        ("the other says so", from_a(false, false), from_a(true, false), true),
+        ("the first says so", from_a(true, false), from_a(false, false), true),
+        ("neither says so", from_a(false, false), from_a(false, false), false),
+        ("the first passes A", passing(), from_a(true, false), false),
+        ("the other passes A", from_a(true, false), passing(), false),
+        ("a board doesn't say so", from_a(false, true), from_a(true, false), false),
+    ];
+    for (what, first, other, expected) in cases {
+        let copies = raw(vec![("efa:x:1:20261024", first), ("20261024_08:00_de-DELFI_1", other)]);
+        let trips = merge(&db_stations(&["Z", "A", "B", "C"]), &Boards::new(), copies, Vec::new(), true);
+        assert_eq!(trips.len(), 1, "{what}: {:?}", labels(&trips));
+        let starts: Vec<bool> =
+            trips[0].calls.iter().filter(|c| c.station.0 == 1).map(|c| c.starts == Some(true)).collect();
+        assert_eq!(starts, [expected], "{what}");
+    }
+}
+
+// Origin: bug — joining a trip's legs dropped where one starts, since 3723270 (hunter finding 9536); data invented: which answer boards at which of a station's two stops, and a ring line's run boarded where it closes, can't be picked in a recorded search. Made up: a tram starting at Mannheim, Universität, boarded there or at Schloss (one station), and a ring line's run ending where it started. Point: a trip's leg boarded at its start says so for the trip, but not where another leg arrives.
+#[test]
+fn a_trip_starts_where_one_of_its_legs_does_unless_another_arrives_there() {
+    let tram = |stops: &[(&str, f64, &str, &str)], departure: &str| {
+        let places = stops.iter().map(|&(name, lat, arrival, departure)| Place {
+            lat: Some(lat),
+            lon: Some(8.46),
+            ..stop(name, arrival, departure)
+        });
+        let start = stop("Mannheim, Universität", "", departure);
+        let trip_from = Some(Place { lat: Some(49.483), lon: Some(8.46), ..start });
+        Itinerary { legs: vec![Leg { trip_from, ..ride("t", places.collect()) }] }
+    };
+    let (university, castle) = ("Mannheim, Universität", "Mannheim, Schloss");
+    let at_university = tram(
+        &[(university, 49.483, "", "10:06"), (castle, 49.485, "10:07", "10:07"), ("B", 49.6, "10:20", "")],
+        "10:06",
+    );
+    let at_castle = tram(&[(castle, 49.485, "", "10:07"), ("B", 49.6, "10:20", "")], "10:06");
+    let closing = tram(&[("B", 49.6, "", "09:50"), (university, 49.483, "10:06", "")], "09:30");
+    let again = tram(&[(university, 49.483, "", "10:06"), ("B", 49.6, "10:20", "")], "09:30");
+    // (what, one leg, another, whether the trip starts there)
+    let cases = [
+        ("boarded at the second stop too", &at_university, &at_castle, true),
+        ("boarded where another leg closes the ring", &closing, &again, false),
+    ];
+    for (what, a, b, expected) in cases {
+        for (order, itineraries) in [("in order", [a.clone(), b.clone()]), ("reversed", [b.clone(), a.clone()])] {
+            let (_, rough) = rough(&itineraries, false);
+            let calls = &rough.trips["t"].trip.calls;
+            let starts: Vec<bool> = calls
+                .iter()
+                .filter(|c| c.planned().is_some_and(|t| t >= at("10:06") && t < at("10:20")))
+                .map(|c| c.starts == Some(true))
+                .collect();
+            assert_eq!(starts, [expected], "{what}, {order}");
+        }
+    }
+}
+
+/// The planned departures of the calls where the one train the legs, each
+/// with its trip's `tripFrom` (stop, departure) if any, and `visits` make
+/// starts, without and with DB's merge rules.
+fn starts_of(legs: &[(Leg, Option<(&str, &str)>)], visits: &[(&str, Visit)]) -> [Vec<Option<Timestamp>>; 2] {
+    let itineraries: Vec<Itinerary> = legs
+        .iter()
+        .map(|(leg, from)| Itinerary {
+            legs: vec![Leg { trip_from: from.map(|(name, departure)| stop(name, "", departure)), ..leg.clone() }],
+        })
+        .collect();
+    [true, false].map(|planners_only| {
+        let (stations, rough) = rough(&itineraries, false);
+        let mut list = stations.list;
+        let visits = visits.iter().map(|(name, v)| {
+            let known = list.iter().position(|s| s.name == *name);
+            let at = known.unwrap_or_else(|| {
+                list.push(station(name, Some(name)));
+                list.len() - 1
+            });
+            (at, v.clone())
+        });
+        let boards = boards(visits.collect::<Vec<_>>());
+        let trips = merge(&list, &boards, rough.trips, Vec::new(), planners_only);
+        assert_eq!(trips.len(), 1, "{:?}", labels(&trips));
+        trips[0].calls.iter().filter(|c| c.starts == Some(true)).map(|c| c.departure.map(|t| t.planned)).collect()
+    })
+}
+
+// Origin: review — a copy knowing only its feed's part of a run made the train start where another copy's `tripFrom` says it passes (review of finding 9536); data invented: no recorded search has two of Transitous's copies of one train boarded where one's part begins. Made up after DELFI's IC 5762, known only Flensburg → Padborg: IC 5763 from Kolding, in DELFI from Padborg. Point: a copy knowing the train comes from elsewhere wins over one saying it starts there, whichever goes in first.
+#[test]
+fn a_copy_of_part_of_a_run_doesnt_make_the_train_start_where_the_part_does() {
+    let copy = |id: &str| {
+        let stops = [("Padborg St.", "", "18:21"), ("Flensburg", "18:30", "18:35"), ("Hamburg Hbf", "20:30", "")];
+        service(id, Mode::LongDistance, "IC 5763", Some("5763"), &stops)
+    };
+    let (kolding, padborg) = (Some(("Kolding St.", "17:16")), Some(("Padborg St.", "18:21")));
+    // (the whole run's id, the part's): the first by id goes in first.
+    for (whole, part) in [
+        ("20261024_17:16_dk-rejseplanen_1", "20261024_18:21_de-DELFI_1"),
+        ("20261024_18:21_dk-rejseplanen_1", "20261024_17:16_de-DELFI_1"),
+    ] {
+        let legs = [(copy(whole), kolding), (copy(part), padborg)];
+        assert_eq!(starts_of(&legs, &[]), [vec![], vec![]], "{whole}, {part}");
+    }
+    // EFA's copy says nothing: the other's word counts.
+    let legs = [(copy("efa:x:1:20261024"), None), (copy("20261024_18:21_de-DELFI_1"), padborg)];
+    assert_eq!(starts_of(&legs, &[]), [vec![Some(at("18:21"))], vec![Some(at("18:21"))]]);
+}
+
+// Origin: review — a planner's copy made a train start at a stop after one of its board's (review of finding 9536); data invented: no recorded search has it. Made up: RE 4711 on Z's and C's boards from 07:50, ridden from A at 08:00, where Transitous's copy says it starts. Point: a train running before a stop doesn't start there, unless what comes before is cancelled.
+#[test]
+fn a_train_a_board_has_running_before_a_stop_doesnt_start_there() {
+    let copy = |id: &str| {
+        let stops = [("A", "", "08:00"), ("B", "08:10", "08:11"), ("C", "08:20", "")];
+        service(id, Mode::RegionalRail, "RE 4711", Some("4711"), &stops)
+    };
+    let legs = [(copy("efa:x:1:20261024"), None), (copy("20261024_08:00_de-DELFI_1"), Some(("A", "08:00")))];
+    let mut z = visit("r", 1, "RE 4711", Some(Regional), "", "07:50");
+    z.starts = true;
+    z.departure.as_mut().expect("departs").planned_path = ["A", "B", "C"].map(str::to_owned).to_vec();
+    let c = visit("r", 4, "RE 4711", Some(Regional), "08:20", "");
+    let from_z = vec![Some(at("07:50"))];
+    assert_eq!(starts_of(&legs, &[("Z", z.clone()), ("C", c.clone())]), [from_z.clone(), from_z]);
+    z.departure.as_mut().expect("departs").cancelled = true;
+    let from_a = vec![Some(at("08:00"))];
+    assert_eq!(starts_of(&legs, &[("Z", z), ("C", c)]), [from_a.clone(), from_a]);
+}
+
+// Origin: review — a run passing its first stop again counted as starting there (review of finding 9536); data invented: no recorded leg is boarded at its run's second visit of its first stop. Made up: a town bus leaving the ZOB at 07:30, looping and leaving it again at 08:02. Point: a leg is boarded where its trip starts only at the start's time.
+#[test]
+fn a_bus_passing_its_first_stop_again_doesnt_start_there() {
+    let copy = |id: &str| {
+        let stops = [("ZOB", "", "08:02"), ("Y", "08:05", "08:05"), ("W", "08:09", "")];
+        service(id, Mode::Bus, "Bus 1", None, &stops)
+    };
+    let (efa, transitous) = ("efa:x:1:20261024", "20261024_07:30_de-DELFI_1");
+    let boarded = Some(at("08:02"));
+    for (first, expected) in [("07:30", vec![]), ("08:02", vec![boarded])] {
+        let legs = [(copy(efa), None), (copy(transitous), Some(("ZOB", first)))];
+        assert_eq!(starts_of(&legs, &[]), [expected.clone(), expected], "starting at {first}");
+    }
 }

@@ -338,7 +338,7 @@ fn network_pieces(builder: &mut Builder<'_>, usable: &Usable) -> Result<Vec<usiz
             no_board,
             no_alight,
             span: Some((run.from, run.to)),
-            starts: b.starts,
+            starts: b.starts == Some(true),
         }));
     }
     for w in &usable.waits {
