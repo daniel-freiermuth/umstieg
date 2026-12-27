@@ -699,8 +699,8 @@ impl BoardSource for Boarding<'_> {
         SOURCE
     }
 
-    /// Trafikverket announces every train in Sweden: asked, its boards
-    /// settle which of the planners' trains there are copies of one.
+    /// Trafikverket announces every train in Sweden: its boards settle which
+    /// of the planners' trains there are copies of one.
     fn settles_copies(&self) -> bool {
         true
     }
