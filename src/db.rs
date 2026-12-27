@@ -28,7 +28,7 @@ use crate::zone;
 /// `TIMETABLES`, OpenBoards under `OPENBOARDS`.
 pub const API: &str = "https://apis.deutschebahn.com/db-api-marketplace/apis";
 /// The Timetables API under `API`: foreign stations' boards, lookups of
-/// stations the table (`db_stations`) lacks.
+/// stations neither the table (`db_stations`) nor OpenBoards' answers have.
 const TIMETABLES: &str = "/timetables/v1";
 /// The OpenBoards API under `API`: German stations' boards.
 const OPENBOARDS: &str = "/open-boards/v1";
@@ -116,6 +116,9 @@ pub struct Db {
     openboards_limits: Limits,
     cache_dir: Option<PathBuf>,
     stations: Mutex<HashMap<String, Option<Station>>>,
+    /// EVA numbers by name of the stations on the routes of OpenBoards'
+    /// trains so far that the station table lacks (`openboards::Answer`).
+    route_stations: Mutex<HashMap<String, String>>,
     requests: AtomicUsize,
     /// Time spent waiting for the per-minute quota.
     waited: Mutex<Duration>,
@@ -195,6 +198,7 @@ impl Db {
             openboards_limits: Limits::new(OPENBOARDS_BURST, BURST_WINDOW, false),
             cache_dir,
             stations: Mutex::new(stations),
+            route_stations: Mutex::new(HashMap::new()),
             requests: AtomicUsize::new(0),
             waited: Mutex::new(Duration::ZERO),
             waiting_until: Mutex::new(None),
@@ -328,8 +332,8 @@ impl Db {
     }
 
     /// Map a station known by name (and maybe a foreign stop id and its
-    /// position) to a DB station: from the station table, else by Timetables'
-    /// station search.
+    /// position) to a DB station: from the station table, else, a name alone,
+    /// by OpenBoards' answers so far, else by Timetables' station search.
     pub async fn resolve(
         &self,
         name: &str,
@@ -340,6 +344,14 @@ impl Db {
         // for: Munich's "Laim" for Laimach Regionalmuseum (8102044).
         if let Some(station) = known_station(name, stop_id, position) {
             return Ok(Some(station));
+        }
+        // After the table: an answer's "Berlin Hbf" may be 8098160, a part of
+        // it. Before the cache, which may hold that Timetables lacks the name.
+        if stop_id.is_none()
+            && position.is_none()
+            && let Some(eva) = lock(&self.route_stations).get(name)
+        {
+            return Ok(Some(Station { eva: eva.clone(), name: name.to_owned() }));
         }
         // A station of the same place must be of the stop's country, as its
         // id's UIC number names it: DB's only Falkenberg is Falkenberg(Elster)
@@ -577,6 +589,8 @@ impl Db {
         let mut cut: Vec<(i64, ProductClass)> = Vec::new();
         for (&(_, hour), answer) in asks.iter().zip(answers) {
             let Some(answer) = answer else { continue };
+            // Only numbers the station search would give (`parse_stations`).
+            lock(&self.route_stations).extend(answer.stations.into_iter().filter(|(_, eva)| is_rail_eva(eva)));
             if wanted.contains(&utc_hour(hour)) {
                 covered.extend(answer.visits.iter().filter_map(|v| Some((utc_hour(hour), v.class?))));
                 cut.extend(answer.cut.iter().map(|&c| (utc_hour(hour), c)));
@@ -606,7 +620,7 @@ impl Db {
         board: openboards::Board,
         window: (Timestamp, Timestamp),
     ) -> Result<Option<openboards::Answer>> {
-        let mut whole = openboards::Answer { visits: Vec::new(), cut: Vec::new() };
+        let mut whole = openboards::Answer { visits: Vec::new(), cut: Vec::new(), stations: Vec::new() };
         let mut windows = vec![window];
         let mut asked = false;
         while let Some((start, end)) = windows.pop() {
@@ -623,6 +637,7 @@ impl Db {
             }
             whole.visits.extend(answer.visits);
             whole.cut.extend(answer.cut);
+            whole.stations.extend(answer.stations);
         }
         Ok(asked.then_some(whole))
     }

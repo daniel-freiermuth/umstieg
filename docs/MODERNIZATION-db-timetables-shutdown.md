@@ -1,8 +1,8 @@
 # Leaving DB's Timetables API
 
-DB replaces Timetables with OpenBoards. Its announcement, quoted in
-[openhab-addons#22492](https://github.com/openhab/openhab-addons/issues/22492)
-(27 Nov 2026): OpenBoards live in November 2026, about six months of both,
+DB replaces Timetables with OpenBoards.
+[Its announcement](https://www.dbinfrago.com/web/aktuelles/kund-inneninformationen/kund-inneninformationen/2026-kw47-einfuehrung-openboards-api-14054322)
+(19 Nov 2026): OpenBoards live in November 2026, about six months of both,
 shutdown "vrsl. Mitte 2027". New Timetables subscriptions are no longer
 accepted
 ([deutsche_bahn_api#18](https://github.com/Tutorialwork/deutsche_bahn_api/issues/18)).
@@ -33,15 +33,37 @@ Replayed on 25 Dec 2026 against what Timetables had answered on one machine:
 1,083 German names in the recorded OpenBoards answers (`testdata/openboards`),
 the list finds 1,005.
 
+## Done: stations on trains' routes
+
+OpenBoards' answers list the stations on their trains' routes with EVA number
+and name, abroad too. `openboards::parse` names those the list has as the list
+does, and returns the others with their numbers. `Db` keeps these in memory,
+and `Db::resolve` finds a bare name there after the list, before the lookup
+cache and Timetables.
+
+Of the 203 stations on long-distance departures' routes in the recorded
+answers (27 Dec 2026):
+
+| | stations |
+|---|---|
+| in the list | 120 |
+| by the answers' numbers: Basel Bad Bf and 76 abroad | 77 |
+| still looked up on Timetables: Hungary's, numbered 55… | 6 |
+
+`is_rail_eva` takes only numbers starting with 8, here as in Timetables'
+station search. So these six were never found there either.
+
 ## Still on Timetables
 
-- **German stations OpenStation lacks:** other operators' (Kraichtal,
-  Kelkheim) and Basel Bad Bf.
-- **Some spellings of OpenBoards':** "Ludwigshafen(Rh)Hbf" for OpenStation's
-  "Ludwigshafen (Rhein) Hbf". Only names on trains' routes: a planner's stop
-  mostly has its DHID.
-- **Foreign stations** (Kolding, Salzburg): their lookups, and their boards,
-  which OpenBoards refuses. They stay for now.
+- **Planners' stops the list lacks:** other operators' in Germany (Kraichtal,
+  Kelkheim) and foreign ones, looked up by name or number.
+- **Route stations numbered otherwise than 8…** (Hungary 55, Czechia 54), and
+  names on the routes of Timetables' own and Rejseplanen's boards that no
+  OpenBoards answer had.
+- **Foreign stations' boards** (Kolding, Salzburg), which OpenBoards refuses.
+  They stay for now. Without a subscription, a foreign route station other
+  than a Danish one now warns that its board is refused, where its lookup was
+  before.
 
 After the shutdown each of these warns or finds nothing. One case is worse: a
 404 counts as "DB has no such station" and is kept in `stations-2.tsv` for
@@ -50,27 +72,24 @@ lost silently. What it will answer isn't known.
 
 ## Next steps
 
-1. **Learn stations from OpenBoards' answers.** Each lists the stations on
-   its trains' routes with EVA number, DHID and name, abroad too, so names on
-   routes need no lookup.
-2. **Drop foreign DB boards.** `Db::identify` still names the stations, as
+1. **Drop foreign DB boards.** `Db::identify` still names the stations, as
    Rejseplanen uses DB's 86 numbers; `Db::board` answers only for 80 numbers.
    Rejseplanen, Trafikverket and Transitous list the trains in Denmark and
    Sweden. In Austria, Switzerland and elsewhere only Transitous is left, so
    compare a search through Salzburg with and without them first.
-3. **Delete the client**, all of it in one change after 1 and 2: in `src/db.rs`
+2. **Delete the client**, all of it in one change after 1: in `src/db.rs`
    `get`, `plan`, `changes`, `timetables_visits`, the XML parsers, the station
    search and its cache, and the minute quota (`waited`, `waiting`,
    `REQUESTS_PER_MINUTE`); in `src/search.rs` the quota messages; the
    `plan_*`/`fchg_*` fixtures and their tests; `roxmltree`; the README and
    the credits. `resolve` then asks nothing and needs no `async`.
 
-Do 1 to 3 before mid-2027. Until 3, reverting the first commit restores the
-old lookup.
+Do both before mid-2027. Until 2, reverting the commits that added the list
+and the route stations restores the old lookup.
 
 ## To decide
 
 - **How often to renew the list.** A station opened since is looked up on
   Timetables now, and is unknown to DB once that is gone.
-- **When DB's boards abroad go** (step 2). Kept for now; Timetables' shutdown
+- **When DB's boards abroad go** (step 1). Kept for now; Timetables' shutdown
   ends them at the latest.

@@ -4259,9 +4259,9 @@ async fn stations_along_a_boards_routes_are_found_by_the_routes_source() {
         &[openboards_entry(
             ("8000103", "2026-12-06T19:30:00+01:00"),
             ("IC", "INTERCITY_TRAIN", 9999, "2026-12-06T19:30:00+01:00"),
-            ("8000103", &["8600139", "8099999"], "8601318"),
+            ("8000103", &["8600139", "5599999"], "8601318"),
         )],
-        &[("8000103", "Flensburg"), ("8600139", "Tinglev St."), ("8099999", "Nowhere"), ("8601318", "Kolding St.")],
+        &[("8000103", "Flensburg"), ("8600139", "Tinglev St."), ("5599999", "Nowhere"), ("8601318", "Kolding St.")],
     );
     let db_base = fake_db(&[], vec![("8000103", departures)]).await;
     let db = crate::db::Db::new(
@@ -4574,23 +4574,58 @@ async fn a_station_named_on_both_sources_routes_takes_its_board_once_all_its_nam
     assert!(!warnings.iter().any(|w| w.contains("Tinglev")), "{warnings:?}");
 }
 
+// Origin: feature — DB takes no new Timetables subscriptions (Nov 2026) and
+// switches it off around mid-2027. Flensburg's OpenBoards departures recorded
+// 6 Dec 2026, Rejseplanen's lookup of "Kolding St." 15 Dec; invented: it answers
+// DB's "Kolding st" alike, and DB refuses its lookup
+#[tokio::test]
+async fn danish_stations_on_dbs_routes_are_boarded_by_rejseplanen_without_timetables() {
+    let recorded: HashMap<String, String> =
+        serde_json::from_str(include_str!("../testdata/rejseplanen/locmatch_kolding_routes_261215.json")).unwrap();
+    let kolding_st = recorded["Kolding St."].clone();
+    let rejseplanen = crate::testkit::serve(axum::Router::new().fallback(|| async { kolding_st })).await;
+    let departures = include_str!("../testdata/openboards/departures_8000103_261206_18.json");
+    let refused = &[("Kolding st", None), ("Kolding", None)];
+    let db_base = fake_db(refused, vec![("8000103", departures.to_owned())]).await;
+    let credentials = crate::db::Credentials { client_id: "id".to_owned(), api_key: "key".to_owned() };
+    let db = crate::db::Db::new(&db_base, credentials, "t").unwrap();
+    let rp = crate::rejseplanen::Rejseplanen::new(&rejseplanen, "t").unwrap();
+    let boarders = super::Boarders::default().then(Some(&rp)).then(Some(&db));
+    let (idents, said) = super::route_station(&boarders, 1, "Kolding st", None).await;
+    assert_eq!(idents, Vec::<Ident>::new(), "before Flensburg's board: {said:?}");
+
+    db.visits("8000103", &["2026-12-06T18:00:00+01:00".parse().unwrap()], &|_, _| {}).await.unwrap();
+    let stop = Stop {
+        id: "de-DELFI_000008601318".to_owned(),
+        name: "Kolding St.".to_owned(),
+        position: Some((55.49084, 9.48153)),
+    };
+    let (idents, said) = super::route_station(&boarders, 1, "Kolding st", Some(&stop)).await;
+    assert_eq!(said.failed, Vec::<String>::new());
+    let kolding = Station { idents, ..station("Kolding st", None) };
+    assert_eq!(kolding.id(crate::db::SOURCE), Some("8601318"));
+    let source = boarders.source(&kolding, 0).unwrap();
+    assert_eq!((boarders.sources[source.at].name(), source.id.as_str()), ("Rejseplanen", "8600083"));
+}
+
 #[tokio::test]
 async fn a_route_name_whose_lookup_fails_is_not_boarded_by_another_source() {
     // Hunter on #180. Kolding St. on Rejseplanen (recorded,
     // `rejseplanen_at_kolding`), whose lookup finds Aarup St.
     // (8600506, recorded), which DB's station table lacks. Invented:
     // Schleswig's DB board lists one train (IC 9999 at 19:30) to Kolding by
-    // "Aarup St.", and DB's lookup of it fails (400). Not knowing whether DB has the station, it isn't
-    // discovered, and DB's failure is said.
+    // "Aarup St.", under a number that isn't a rail station's to DB
+    // (`is_rail_eva`), so it is looked up, and that fails (400). Not knowing
+    // whether DB has the station, it isn't discovered, and DB's failure is said.
     let rejseplanen = rejseplanen_at_kolding(&["8600083"]).await;
     let departures = openboards_answer(
         "departures",
         &[openboards_entry(
             ("8005362", "2026-12-06T19:30:00+01:00"),
             ("IC", "INTERCITY_TRAIN", 9999, "2026-12-06T19:30:00+01:00"),
-            ("8005362", &["8600506"], "8601318"),
+            ("8005362", &["5599998"], "8601318"),
         )],
-        &[("8005362", "Schleswig"), ("8600506", "Aarup St."), ("8601318", "Kolding St.")],
+        &[("8005362", "Schleswig"), ("5599998", "Aarup St."), ("8601318", "Kolding St.")],
     );
     let db_base = fake_db(&[("Aarup St.", None)], vec![("8005362", departures)]).await;
     let db = crate::db::Db::new(
@@ -4714,9 +4749,9 @@ async fn rejseplanen_failing_doesnt_keep_db_from_finding_stations_on_its_routes(
         &[openboards_entry(
             ("8005362", "2026-12-06T19:30:00+01:00"),
             ("IC", "INTERCITY_TRAIN", 9999, "2026-12-06T19:30:00+01:00"),
-            ("8005362", &["8000308", "8099999"], "8000103"),
+            ("8005362", &["8000308", "5599999"], "8000103"),
         )],
-        &[("8005362", "Schleswig"), ("8000308", "Rendsburg"), ("8099999", "Nowhere"), ("8000103", "Flensburg")],
+        &[("8005362", "Schleswig"), ("8000308", "Rendsburg"), ("5599999", "Nowhere"), ("8000103", "Flensburg")],
     );
     let lookups = &[("Rendsburg", Some("8000308")), ("Padborg", Some("8601899"))];
     let db_base = fake_db(lookups, vec![("8005362", departures)]).await;

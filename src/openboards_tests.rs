@@ -199,6 +199,17 @@ fn transport_types_give_classes_and_replacement_buses_are_left_out() {
     assert_eq!(hlb.class, Some(ProductClass::Regional));
 }
 
+// Origin: feature — route stations without Timetables' lookup; board recorded
+// (Frankfurt Hbf, 6 Dec 2026)
+#[test]
+fn an_answer_gives_the_stations_the_table_lacks_with_their_numbers() {
+    let stations = parse(DEPARTURES_16, Board::Departures, window(16)).unwrap().stations;
+    let number = |name: &str| stations.iter().find(|(n, _)| n == name).map(|(_, eva)| eva.as_str());
+    assert_eq!(number("Basel Bad Bf"), Some("8000026"));
+    assert_eq!(number("Basel SBB"), Some("8500010"));
+    assert!(stations.iter().all(|(_, eva)| db_stations::by_eva(eva).is_none()), "{stations:?}");
+}
+
 #[test]
 fn a_cut_board_names_the_classes_cut() {
     // Invented: no recorded hour reached the API's 50 trains of a type (Frankfurt's

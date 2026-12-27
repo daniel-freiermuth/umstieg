@@ -442,8 +442,11 @@ requests to it stay under 60 per minute. A station's EVA number, which boards
 are asked by, comes from a list built in (`src/db_stations.tsv`, from DB
 InfraGO's [OpenStation](https://github.com/dbinfrago/openstation-docs), CC0;
 `just db-stations` renews it, without a key), by the DHID in the planner's
-stop id, else by name; only a station the list lacks (abroad, or another
-operator's) is looked up on Timetables, and warns where that fails.
+stop id, else by name. A station on a train's route that the list lacks
+(abroad, or another operator's) is known by the number OpenBoards' answer
+gives with it; any other the list lacks (a planner's stop abroad, or a route
+station whose number doesn't start with 8, as Hungary's and Czechia's) is
+looked up on Timetables, and warns where that fails.
 Timetables' planned boards and station lookups are cached in
 `~/.cache/umstieg/`; live data is fetched on every search. DB boards cover
 German stations (and a few abroad).
