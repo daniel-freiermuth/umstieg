@@ -156,6 +156,7 @@ fn towards_goteborg() -> Departure {
             "departureDateTime": format!("2026-10-30T{}:00+01:00", times.0),
             "arrivalDateTime": format!("2026-10-30T{}:00+01:00", times.1),
             "serviceName": name,
+            "serviceIdentifier": format!("{name}|{}", times.0),
             "transportMethod": method,
         })
     };
@@ -193,6 +194,51 @@ fn a_connection_ending_next_to_the_destination_walks_there() {
     );
     let walk = &found[0].legs[3].to;
     assert_eq!((walk.name.as_str(), walk.lat, walk.lon), ("Göteborg C", Some(57.709), Some(11.974)));
+}
+
+// Origin: bug — legs without serviceIdentifier got a trip id of service name and date, so different runs of a tram line would become one, 776d177 (hunter finding); data invented: no recorded leg lacks it
+#[test]
+fn connections_with_a_leg_sj_does_not_identify_are_dropped() {
+    let connection = |start: &str, end: &str, identifier: Option<&str>| -> Departure {
+        let stop = |code: &str, name: &str| serde_json::json!({ "uicStationCode": code, "name": name });
+        let (lund, goteborg) = (stop("740000120", "Lund C"), stop("740000002", "Göteborg C"));
+        let angered = stop("740025606", "Angered centrum");
+        serde_json::from_value(serde_json::json!({
+            "origin": lund,
+            "destination": angered,
+            "legs": [
+                {
+                    "origin": lund,
+                    "destination": goteborg,
+                    "departureDateTime": swedish("06:00"),
+                    "arrivalDateTime": swedish("08:30"),
+                    "serviceName": "1052",
+                    "serviceIdentifier": "train",
+                    "transportMethod": "TRAIN",
+                },
+                {
+                    "origin": goteborg,
+                    "destination": angered,
+                    "departureDateTime": swedish(start),
+                    "arrivalDateTime": swedish(end),
+                    "serviceName": "8",
+                    "serviceIdentifier": identifier,
+                    "serviceScheduleDate": "2026-10-30",
+                    "transportMethod": "TRAM",
+                },
+            ],
+        }))
+        .unwrap()
+    };
+    // Two runs of tram 8, and one SJ identifies, which stays.
+    let departures = [
+        connection("08:40", "09:05", None),
+        connection("08:50", "09:15", None),
+        connection("09:00", "09:25", Some("tram")),
+    ];
+    let found = itineraries_of(&departures, swedish("06:00"), swedish("06:00"), &[]);
+    let ids: Vec<Vec<_>> = found.iter().map(|i| i.legs.iter().map(|l| l.trip_id.as_deref()).collect()).collect();
+    assert_eq!(ids, [[Some("sj:train"), Some("sj:tram")]]);
 }
 
 // Origin: feature — SJ source, 776d177; data invented
@@ -389,6 +435,7 @@ fn modes_follow_sj_s_transport_methods() {
             "departureDateTime": "2026-10-30T06:00:00+01:00",
             "arrivalDateTime": "2026-10-30T07:00:00+01:00",
             "serviceName": "483",
+            "serviceIdentifier": "run",
             "transportMethod": method,
             "serviceType": { "modality": modality, "description": "x" },
         }))
@@ -404,7 +451,7 @@ fn modes_follow_sj_s_transport_methods() {
         ("TAXI", "", "BUS"),
     ];
     for (method, modality, mode) in cases {
-        assert_eq!(ride(&leg(method, modality), &[]).mode.as_str(), mode, "{method} {modality}");
+        assert_eq!(ride(&leg(method, modality), &[]).unwrap().mode.as_str(), mode, "{method} {modality}");
     }
 }
 
