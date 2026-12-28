@@ -77,7 +77,6 @@ struct SjLeg {
     #[serde(default)]
     service_name: String,
     service_identifier: Option<String>,
-    service_schedule_date: Option<String>,
     #[serde(default)]
     transport_method: String,
     service_type: Option<ServiceType>,
@@ -235,7 +234,8 @@ const REJSEPLANEN_OWN: [(&str, Option<&str>); 3] =
 /// name. Between legs at different stops, a walk as long as the change but
 /// at most `MAX_WALK`; from the station asked about to a first leg's stop
 /// elsewhere (Göteborg Central to Nils Ericsonterminalen) and from a last
-/// leg's to it, `END_WALK`.
+/// leg's to it, `END_WALK`. A connection with a leg SJ doesn't identify is
+/// dropped ([`ride`]).
 fn itineraries_of(
     departures: &[Departure],
     from: Timestamp,
@@ -245,10 +245,10 @@ fn itineraries_of(
     departures
         .iter()
         .filter(|d| d.legs.first().is_some_and(|l| (from..=until).contains(&l.departure_date_time)))
-        .map(|d| {
+        .filter_map(|d| {
             let mut legs: Vec<Leg> = Vec::new();
             for leg in &d.legs {
-                let ride = ride(leg, stations);
+                let ride = ride(leg, stations)?;
                 match legs.last() {
                     Some(previous) if previous.to.stop_id != ride.from.stop_id => {
                         let end = ride.start_time.min(crate::checked::later_or_max(previous.end_time, MAX_WALK));
@@ -267,7 +267,7 @@ fn itineraries_of(
                 let end = crate::checked::later_or_max(at, END_WALK);
                 legs.push(walk(from, place(&d.destination, stations), at, end));
             }
-            Itinerary { legs }
+            Some(Itinerary { legs })
         })
         .collect()
 }
@@ -302,8 +302,21 @@ fn place(station: &SjStation, stations: &[trafikverket::Station]) -> Place {
     }
 }
 
-fn ride(leg: &SjLeg, stations: &[trafikverket::Station]) -> Leg {
+/// `leg` as a ride; none, with a warning, where SJ doesn't say which run it
+/// is. A guess from its name would make one vehicle of different runs: a
+/// bus's or tram's is its line.
+fn ride(leg: &SjLeg, stations: &[trafikverket::Station]) -> Option<Leg> {
     let (departs, arrives) = (leg.departure_date_time, leg.arrival_date_time);
+    let Some(run) = &leg.service_identifier else {
+        tracing::warn!(
+            from = leg.origin.name,
+            to = leg.destination.name,
+            start = %departs,
+            name = leg.service_name,
+            "SJ: connection dropped: a leg without service identifier"
+        );
+        return None;
+    };
     let kind = leg.service_type.as_ref();
     let mode = match leg.transport_method.as_str() {
         "TRAIN" if kind.and_then(|k| k.modality.as_deref()) == Some("HIGHSPEED_RAIL") => Mode::HighspeedRail,
@@ -320,10 +333,7 @@ fn ride(leg: &SjLeg, stations: &[trafikverket::Station]) -> Leg {
     let mut to = place(&leg.destination, stations);
     to.scheduled_arrival = Some(arrives);
     to.arrival = Some(arrives);
-    let run = leg.service_identifier.clone().unwrap_or_else(|| {
-        format!("{}:{}", leg.service_name, leg.service_schedule_date.as_deref().unwrap_or_default())
-    });
-    Leg {
+    Some(Leg {
         trip_from: None,
         mode,
         from,
@@ -344,7 +354,7 @@ fn ride(leg: &SjLeg, stations: &[trafikverket::Station]) -> Leg {
         // apart by their source.
         run: None,
         named_number: None,
-    }
+    })
 }
 
 fn walk(from: Place, to: Place, start: Timestamp, end: Timestamp) -> Leg {
