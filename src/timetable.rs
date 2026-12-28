@@ -826,7 +826,8 @@ fn places<'a>(itineraries: &'a [Itinerary], origin: &'a Stop, destination: &'a S
     }
     for end in [origin, destination] {
         let id = Some(end.id.as_str());
-        let place = Spot { stop_id: id, station_id: id, position: end.position, ..Spot::named(&end.name) };
+        let rail = places.values().any(|p| p.rail && p.name == end.name);
+        let place = Spot { stop_id: id, station_id: id, position: end.position, rail, ..Spot::named(&end.name) };
         places.retain(|(name, _), _| *name != end.name);
         places.insert((&end.name, None), place);
     }
@@ -1371,13 +1372,16 @@ pub struct Spot<'a> {
     /// board's train's route): worth a request to find it, unlike each stop
     /// a train passes.
     pub board: bool,
+    /// Whether trains stop there. An end of the search none of the planners'
+    /// trains stops at may be a bus stop near a station, not the station.
+    pub rail: bool,
 }
 
 impl<'a> Spot<'a> {
     /// A station known only by `name`, whose board is asked for, as a train's
     /// route names it.
     pub fn named(name: &'a str) -> Self {
-        Self { name, board: true, ..Self::default() }
+        Self { name, board: true, rail: true, ..Self::default() }
     }
 
     /// Whether only its name is known: a name on a route, which could be

@@ -6259,6 +6259,64 @@ async fn boards_cover_utc_hours_on_the_night_clocks_go_back() {
     assert_eq!(calls, [2]);
 }
 
+/// SJ Regional 319 of `tv_world`, Göteborg → Nybro, as a planner's train
+/// between stops of these names and positions.
+fn sj_319(from: (&str, (f64, f64)), to: (&str, (f64, f64))) -> Leg {
+    let mut leg = ride("sj319", vec![stop(from.0, "", "06:04"), stop(to.0, "09:44", "")]);
+    (leg.from.lat, leg.from.lon) = (Some(from.1.0), Some(from.1.1));
+    (leg.to.lat, leg.to.lon) = (Some(to.1.0), Some(to.1.1));
+    leg.trip_short_name = Some("319".to_owned());
+    leg
+}
+
+// Origin: review — Trafikverket identified the search's ends by position whatever stops there, so a bus stop within 600 m of a station became the station and the planner's walk between them was dropped, since 36b9bd0 (hunter); data invented: `tv_world`, bus stops put 450 m from its Göteborg C and Nybro
+#[tokio::test]
+async fn bus_stops_near_swedish_stations_as_ends_keep_the_walks_to_and_from_the_trains() {
+    let tv = crate::testkit::serve_trafikverket(&tv_world()).await;
+    let tv = crate::trafikverket::Trafikverket::new(&tv, "key", "umstieg-test").unwrap();
+    let motis = unused_motis();
+    let nybro = (56.744, 15.906);
+    let bus_stop = |name: &str, station| Stop { position: Some(north(station, 450.0)), ..end(name) };
+    let (from, to) = (bus_stop("Hållplats A", GOTEBORG), bus_stop("Hållplats B", nybro));
+    let foot = |s: &Stop| {
+        let mut p = stop(&s.name, "", "");
+        (p.lat, p.lon) = (s.position.map(|p| p.0), s.position.map(|p| p.1));
+        p
+    };
+    let train = sj_319(("Göteborg Centralstation", GOTEBORG), ("Nybro station", nybro));
+    let access = walk(foot(&from), train.from.clone(), "05:58", "06:04");
+    let egress = walk(train.to.clone(), foot(&to), "09:44", "09:51");
+    let itineraries = [Itinerary { legs: vec![access, train, egress] }];
+    let built = build(&motis, Swedish::new(&tv, &motis).boarders(), &itineraries, &from, &to, false).await;
+
+    assert!(built.boarded_by.contains(crate::trafikverket::SOURCE), "{:?}", built.warnings);
+    let tt = &built.timetable;
+    let train = tt.trips.iter().find(|t| t.numbers.contains(&319)).unwrap();
+    let (first, last) = (train.calls[0].station, train.calls.last().unwrap().station);
+    let name = |i: StationIdx| tt.stations[i.0].name.as_str();
+    assert_eq!([name(tt.origin), name(first)], ["Hållplats A", "Göteborg C"]);
+    assert_eq!([name(last), name(tt.destination)], ["Nybro", "Hållplats B"]);
+    let walks: Vec<_> = tt.footpaths.iter().map(|f| (f.from, f.to, f.duration)).collect();
+    assert_eq!(walks, [(tt.origin, first, minutes(6)), (last, tt.destination, minutes(7))]);
+}
+
+// Origin: review — the other side of the test above: an end the planners' trains stop at is still Trafikverket's station by position (hunter's finding on 36b9bd0); data invented: `tv_world`, its Göteborg C and Nybro named otherwise and put 450 m off
+#[tokio::test]
+async fn ends_the_planners_trains_stop_at_are_trafikverkets_stations_by_position() {
+    let tv = crate::testkit::serve_trafikverket(&tv_world()).await;
+    let tv = crate::trafikverket::Trafikverket::new(&tv, "key", "umstieg-test").unwrap();
+    let motis = unused_motis();
+    let (g, ny) = (north(GOTEBORG, 450.0), north((56.744, 15.906), 450.0));
+    let itineraries = [Itinerary { legs: vec![sj_319(("Västsverige", g), ("Resecentrum", ny))] }];
+    let (from, to) =
+        (Stop { position: Some(g), ..end("Västsverige") }, Stop { position: Some(ny), ..end("Resecentrum") });
+    let built = build(&motis, Swedish::new(&tv, &motis).boarders(), &itineraries, &from, &to, false).await;
+
+    let tt = &built.timetable;
+    let signature = |i: StationIdx| tt.stations[i.0].id(crate::trafikverket::SOURCE);
+    assert_eq!([signature(tt.origin), signature(tt.destination)], [Some("G"), Some("Ny")], "{:?}", built.warnings);
+}
+
 // Origin: feature — Trafikverket is asked only with Swedish stations, 8148ecc (direct commit, no PR); data invented
 #[tokio::test]
 async fn trafikverket_is_not_asked_without_swedish_stations() {
