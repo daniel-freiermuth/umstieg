@@ -446,7 +446,9 @@ stop id, else by name. A station on a train's route that the list lacks
 (abroad, or another operator's) is known by the number OpenBoards' answer
 gives with it; any other the list lacks (a planner's stop abroad, or a route
 station whose number doesn't start with 8, as Hungary's and Czechia's) is
-looked up on Timetables, and warns where that fails.
+looked up on Timetables, and warns where that fails. If Timetables refuses the
+credentials, the search warns once and looks up no more there; a Danish
+station still gets Rejseplanen's board.
 Timetables' planned boards and station lookups are cached in
 `~/.cache/umstieg/`; live data is fetched on every search. DB boards cover
 German stations (and a few abroad).

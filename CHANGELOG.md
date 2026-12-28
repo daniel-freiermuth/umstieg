@@ -32,7 +32,10 @@ December 2026.
   them. Of the 203 stations on long-distance departures' routes in the
   recorded answers, the list has 120, the answers' numbers give 77 more, and 6
   Hungarian ones are left to Timetables. Without a Timetables subscription,
-  Danish stations on DB trains' routes so get Rejseplanen's boards.
+  Danish stations on DB trains' routes so get Rejseplanen's boards, and those
+  on Rejseplanen's trains' routes keep them: Timetables refusing the
+  credentials is said once and no longer keeps a station from another
+  source's board.
 - Timetables is asked only for other stations the list lacks (planners' stops
   abroad), and for foreign stations' boards.
 

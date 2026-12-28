@@ -41,6 +41,11 @@ const TIME_ZONE: &str = "Europe/Berlin";
 pub const OPENBOARDS_REFUSED: &str = "DB OpenBoards refused the credentials (is the application subscribed to it?): \
     German stations get no DB boards, so there are no DB live times or cancellations there, and trains only DB \
     lists are missing";
+/// The warning when Timetables refuses the credentials: stations neither the
+/// table nor OpenBoards' answers have then aren't found (`Db::search`).
+pub const TIMETABLES_REFUSED: &str = "DB Timetables refused the credentials (DB takes no new subscriptions to it): \
+    stations missing from the built-in list (abroad, or other operators') aren't looked up there, so they may get no \
+    DB boards";
 /// Timetables' free plan quota: requests per `QUOTA_WINDOW`.
 pub const REQUESTS_PER_MINUTE: usize = 60;
 /// A minute; tests don't wait that long when a mistake makes them hit the quota.
@@ -109,6 +114,9 @@ pub struct Db {
     /// subscribed to it): German stations get no boards from then on, as
     /// Timetables' would lack the trains of their interchange areas.
     openboards_refused: AtomicBool,
+    /// Timetables refused the credentials for a station lookup: it isn't
+    /// asked for another (`search`).
+    timetables_refused: AtomicBool,
     /// Some station's board came (`visits`).
     boarded: AtomicBool,
     credentials: Credentials,
@@ -144,7 +152,9 @@ impl BoardSource for Db {
     /// A planner's stop in Germany (or of no time zone), or any name on a
     /// train's route, by DB's station lookup. A route's name DB doesn't know
     /// is missing; a planner's stop not, as most of Germany's bus stops
-    /// aren't DB's.
+    /// aren't DB's. Timetables refusing the credentials won't find it later
+    /// in the search either, nor give its board: unavailable, not failing, so
+    /// it keeps no other source's station from its board (Rejseplanen's).
     fn identify<'a>(&'a self, place: Spot<'a>) -> BoxFuture<'a, Identified> {
         Box::pin(async move {
             if place.tz.is_some_and(|tz| tz != TIME_ZONE) {
@@ -157,6 +167,9 @@ impl BoardSource for Db {
                 }
                 Ok(None) if place.name_only() => Identified::Missing(format!("DB has no station named {}", place.name)),
                 Ok(None) => Identified::Not,
+                Err(e) if e.downcast_ref::<Refused>().is_some() => {
+                    Identified::Unavailable(TIMETABLES_REFUSED.to_owned())
+                }
                 Err(e) => Identified::Failed(format!("DB station lookup for {}: {e:#}", place.name)),
             }
         })
@@ -192,6 +205,7 @@ impl Db {
             timetables: format!("{}{TIMETABLES}", base.trim_end_matches('/')),
             openboards: format!("{}{OPENBOARDS}", base.trim_end_matches('/')),
             openboards_refused: AtomicBool::new(false),
+            timetables_refused: AtomicBool::new(false),
             boarded: AtomicBool::new(false),
             credentials,
             timetables_limits: Limits::new(REQUESTS_PER_MINUTE, QUOTA_WINDOW, true),
@@ -260,7 +274,15 @@ impl Db {
     async fn get(&self, path: &str) -> Result<Option<String>> {
         let url = format!("{}{path}", self.timetables);
         let request = || self.http.get(&url).header("Accept", "application/xml");
-        self.send(&self.timetables_limits, "GET", &url, request).await
+        self.send(&self.timetables_limits, None, "GET", &url, request).await
+    }
+
+    /// Timetables' station search for `pattern`, unless it refused the
+    /// credentials for one before (`Refused`).
+    async fn search(&self, pattern: &str) -> Result<Option<String>> {
+        let url = format!("{}/station/{}", self.timetables, urlencode(pattern));
+        let request = || self.http.get(&url).header("Accept", "application/xml");
+        self.send(&self.timetables_limits, Some(&self.timetables_refused), "GET", &url, request).await
     }
 
     /// OpenBoards' `board` for the JSON `body`.
@@ -273,13 +295,18 @@ impl Db {
                 .header("Content-Type", "application/json")
                 .body(body.to_owned())
         };
-        self.send(&self.openboards_limits, "POST", &url, request).await
+        self.send(&self.openboards_limits, None, "POST", &url, request).await
     }
 
     /// Sends `request` with the credentials; `Ok(None)` for 404. Retries resets, 429 and 5xx.
+    /// `refused`, if given, is set once the credentials are refused (`Refused`);
+    /// requests given it aren't sent from then on, but fail as refused. It is
+    /// set and read holding a permit, so of requests made at once only those
+    /// out already are sent, and the others take none of the quota.
     async fn send(
         &self,
         limits: &Limits,
+        refused: Option<&AtomicBool>,
         method: &str,
         url: &str,
         request: impl Fn() -> reqwest::RequestBuilder,
@@ -287,6 +314,9 @@ impl Db {
         let _permit = limits.permits.acquire().await?;
         let mut attempt: u32 = 0;
         loop {
+            if refused.is_some_and(|r| r.load(Ordering::Relaxed)) {
+                return Err(anyhow::Error::msg(Refused));
+            }
             attempt = attempt.saturating_add(1);
             self.pace(limits).await;
             self.requests.fetch_add(1, Ordering::Relaxed);
@@ -315,6 +345,10 @@ impl Db {
             if status == reqwest::StatusCode::NOT_FOUND {
                 return Ok(None);
             }
+            let unauthorized = status == reqwest::StatusCode::UNAUTHORIZED || status == reqwest::StatusCode::FORBIDDEN;
+            if let Some(refused) = refused.filter(|_| unauthorized) {
+                refused.store(true, Ordering::Relaxed);
+            }
             let body = resp.text().await?;
             // OpenBoards keeps a week of the past (live, 6 Dec 2026: 400 "'timeStart'
             // must not be more than 7 days in the past"); Timetables answered 404.
@@ -324,8 +358,7 @@ impl Db {
             if !status.is_success() {
                 let error =
                     anyhow::anyhow!("{method} {url} failed: {status} {}", body.chars().take(200).collect::<String>());
-                let refused = status == reqwest::StatusCode::UNAUTHORIZED || status == reqwest::StatusCode::FORBIDDEN;
-                return Err(if refused { error.context(Refused) } else { error });
+                return Err(if unauthorized { error.context(Refused) } else { error });
             }
             return Ok(Some(body));
         }
@@ -377,7 +410,7 @@ impl Db {
         let mut found = None;
         let mut same_place_only: Option<Station> = None;
         for pattern in station_patterns(name, stop_id) {
-            let xml = match self.get(&format!("/station/{}", urlencode(&pattern))).await {
+            let xml = match self.search(&pattern).await {
                 Ok(Some(xml)) => xml,
                 Ok(None) => continue,
                 // Patterns tried only for something better than a station of

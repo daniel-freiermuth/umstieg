@@ -5138,6 +5138,33 @@ async fn german_names_on_rejseplanens_routes_are_dbs_and_unknown_ones_get_no_par
     assert!(said.failed.iter().any(|w| w.starts_with("DB station lookup for Aarup St.")), "{said:?}");
 }
 
+// Origin: review — follow-up from PR #199: DB takes no new Timetables subscriptions (Nov 2026), and its refused lookup kept Rejseplanen's board from Danish stations; Rejseplanen's lookup of "Aarup St." recorded 15 Dec 2026, DB's 401 to everything invented, as in openboards_refusing_the_credentials_is_said_once_and_boards_nothing. The point: Aarup St. is Rejseplanen's on its own routes and on DB's, as without DB; Timetables is asked once and its refusal said once.
+#[tokio::test]
+async fn timetables_refusing_the_credentials_keeps_no_station_from_rejseplanens_board() {
+    let rejseplanen = rejseplanen_at_kolding(&[]).await;
+    let db_base =
+        crate::testkit::serve(axum::Router::new().fallback(|| async { (axum::http::StatusCode::UNAUTHORIZED, "") }))
+            .await;
+    let credentials = crate::db::Credentials { client_id: "id".to_owned(), api_key: "key".to_owned() };
+    let db = crate::db::Db::new(&db_base, credentials, "t").unwrap();
+    let rp = crate::rejseplanen::Rejseplanen::new(&rejseplanen, "t").unwrap();
+    let boarders = super::Boarders::default().then(Some(&rp)).then(Some(&db));
+    let aarup = Stop {
+        id: "dk-rejseplanen_000008600506".to_owned(),
+        name: "Aarup St.".to_owned(),
+        position: Some((55.382_945, 10.051_226)),
+    };
+    let mut warnings = Vec::new();
+    for (at, stop) in [(0, Some(&aarup)), (0, None), (1, Some(&aarup))] {
+        let (idents, said) = super::route_station(&boarders, at, "Aarup St.", stop).await;
+        let ids: Vec<_> = idents.iter().map(|i| (i.source, i.id.as_str())).collect();
+        assert_eq!(ids, [(crate::rejseplanen::SOURCE, "8600506")], "source {at}'s route, {stop:?}: {said:?}");
+        super::say(&mut warnings, said.failed);
+    }
+    assert_eq!(warnings, [crate::db::TIMETABLES_REFUSED]);
+    assert_eq!(db.request_count(), 1, "Timetables isn't asked again");
+}
+
 #[tokio::test]
 async fn rejseplanen_failing_doesnt_keep_db_from_finding_stations_on_its_routes() {
     // Hunter on #180. Invented: Schleswig's DB board lists one train (IC
