@@ -24,8 +24,8 @@ fn bit_8_is_long_distance_abroad_regional_at_home_and_no_train_by_bus() {
     // Zealand (8 Dec 2026), the replacement bus ORANGE (Odense, 7 Dec 2026).
     // Transitous has Lokaltog as regional rail.
     let lokaltog = serde_json::from_str::<serde_json::Value>(LOKALTOG).unwrap()["svcResL"][0]["res"].clone();
-    let classes = [run_of(KOLDING, "RJ 382"), lokaltog, run_of(ODENSE, "Replacement bus ORANGE")]
-        .map(|res| parse_run(res).unwrap().class);
+    let classes =
+        [run_of(KOLDING, "RJ 382"), lokaltog, run_of(ODENSE, "Replacement bus ORANGE")].map(|res| parsed(res).class);
     assert_eq!(classes, [Some(ProductClass::LongDistance), Some(ProductClass::Regional), None]);
 }
 
@@ -35,7 +35,7 @@ fn a_run_calls_at_a_station_under_its_sub_stop_number() {
     // 860068314, the station being 8600683 (hunter on #165): it is on
     // Hillerød's board, departing 07:04.
     let res = serde_json::from_str::<serde_json::Value>(LOKALTOG).unwrap()["svcResL"][0]["res"].clone();
-    let visits = parse_run(res).unwrap().visits_at("8600683");
+    let visits = parsed(res).visits_at("8600683");
     let departure = visits.first().and_then(|v| v.departure.as_ref()).and_then(|d| d.planned);
     assert_eq!(departure, Some(t("2026-12-08T07:04:00+01:00")));
     // The whole run is known: Hillerød St. is where it starts.
@@ -141,7 +141,7 @@ async fn a_train_leaving_in_the_hour_is_on_its_board_though_it_arrived_before() 
     // a stop of its own) is.
     assert!(visits.iter().any(|v| v.number == Some(2823) && v.class == Some(ProductClass::Regional)));
     assert_eq!(ic.line, None);
-    let bus = parse_run(run_of(ODENSE, "Replacement bus ORANGE")).unwrap();
+    let bus = parsed(run_of(ODENSE, "Replacement bus ORANGE"));
     assert_eq!(bus.line.as_deref(), Some("ORANGE"));
 }
 
@@ -275,7 +275,7 @@ async fn a_board_refused_every_time_fails_and_no_refusal_is_cached() {
     assert!(format!("{error:#}").contains("HAMM"), "{error:#}");
     // One request, refused: asked three times in all.
     let before = rp.request_count();
-    assert!(rp.ask("StationBoard", serde_json::json!({ "type": "ARR", "x": 1 })).await.is_err());
+    assert!(rp.ask::<BoardRes>(&serde_json::json!({ "type": "ARR", "x": 1 })).await.is_err());
     assert_eq!(rp.request_count() - before, 3);
     // Asked again, answered: the refusal isn't taken from the cache.
     *fake.refusals.lock().unwrap() = 0;
@@ -296,6 +296,11 @@ fn run_of(recorded: &str, name: &str) -> serde_json::Value {
         .unwrap_or_else(|| panic!("no {name} recorded"))
 }
 
+/// The run in a `JourneyDetails` result.
+fn parsed(res: serde_json::Value) -> Run {
+    parse_run(&serde_json::from_value(res).unwrap()).unwrap()
+}
+
 /// The id of the stop named `name` in `res`'s run.
 fn stop_id(res: &serde_json::Value, name: &str) -> String {
     let locs = res["common"]["locL"].as_array().unwrap();
@@ -310,7 +315,7 @@ fn a_hidden_time_is_no_rule_but_a_way_closed_is() {
     // ways. Snälltåget 307 lets no one off at Södertälje Syd (aOutS false)
     // and no one on at Neumünster (dInS false, and dHide), the ways it has no
     // time for there; the ways it has stay open.
-    let ic = parse_run(run_of(KOLDING, "IC 2356")).unwrap();
+    let ic = parsed(run_of(KOLDING, "IC 2356"));
     let gording = &ic.visits_at(&stop_id(&run_of(KOLDING, "IC 2356"), "Gørding St."))[0];
     let hidden = |e: &Option<Event>| e.as_ref().map(|e| e.hidden);
     assert_eq!((hidden(&gording.arrival), hidden(&gording.departure)), (Some(Some(false)), Some(Some(false))));
@@ -318,7 +323,7 @@ fn a_hidden_time_is_no_rule_but_a_way_closed_is() {
     assert!(!gording.starts);
     let mut res = run_of(KOLDING, "Snälltåget 307");
     let (sodertalje, neumunster) = (stop_id(&res, "Södertälje Syd St."), stop_id(&res, "Neumünster St."));
-    let night = parse_run(res.clone()).unwrap();
+    let night = parsed(res.clone());
     let at = |run: &Run, id: &str| run.visits_at(id).remove(0);
     let (south, north) = (at(&night, &sodertalje), at(&night, &neumunster));
     assert_eq!((hidden(&south.arrival), hidden(&south.departure)), (None, Some(Some(false))));
@@ -333,7 +338,7 @@ fn a_hidden_time_is_no_rule_but_a_way_closed_is() {
             stop["dTimeS"] = stop["aTimeS"].clone();
         }
     }
-    let timed = parse_run(res).unwrap();
+    let timed = parsed(res);
     assert_eq!(hidden(&at(&timed, &sodertalje).arrival), Some(Some(true)));
     assert_eq!(hidden(&at(&timed, &neumunster).departure), Some(Some(true)));
 }
@@ -345,7 +350,7 @@ fn a_stop_added_before_the_origin_keeps_the_runs_key() {
     // Invented (hunter on #165), as no recorded run has one: a stop added
     // (isAdd) before Flensburg, half an hour earlier; the key stays.
     let res = run_of(KOLDING, "IC 5762");
-    let planned = parse_run(res.clone()).unwrap().trip;
+    let planned = parsed(res.clone()).trip;
     assert_eq!(planned, "5762@2612061805");
     let mut extended = res;
     let stops = extended["journey"]["stopL"].as_array_mut().unwrap();
@@ -353,13 +358,13 @@ fn a_stop_added_before_the_origin_keeps_the_runs_key() {
     added["dTimeS"] = "173500".into();
     added["isAdd"] = true.into();
     stops.insert(0, added);
-    assert_eq!(parse_run(extended.clone()).unwrap().trip, planned);
+    assert_eq!(parsed(extended.clone()).trip, planned);
     // A train added as a whole (every stop isAdd, hunter on #165) still
     // parses, keyed by its first stop: one such run doesn't fail the board.
     for stop in extended["journey"]["stopL"].as_array_mut().unwrap() {
         stop["isAdd"] = true.into();
     }
-    assert_eq!(parse_run(extended).unwrap().trip, "5762@2612061735");
+    assert_eq!(parsed(extended).trip, "5762@2612061735");
 }
 
 #[tokio::test]
@@ -390,7 +395,7 @@ fn a_stop_cancelled_both_ways_leaves_the_changed_path() {
     stops[middelfart]["aCncl"] = true.into();
     stops[middelfart]["dCncl"] = true.into();
     stops[nyborg]["aCncl"] = true.into();
-    let run = parse_run(res).unwrap();
+    let run = parsed(res);
     let names: Vec<&str> = run.stops.iter().map(|s| s.name.as_str()).collect();
     let (skipped, kept) = (names[middelfart].to_owned(), names[nyborg].to_owned());
     let ic = &run.visits_at("8600083")[0];

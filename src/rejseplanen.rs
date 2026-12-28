@@ -14,7 +14,8 @@ use futures::future::BoxFuture;
 use jiff::civil::{Date, DateTime, Time};
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
-use serde::Deserialize;
+use serde::de::{DeserializeOwned, IgnoredAny};
+use serde::{Deserialize, Serialize};
 use tokio::sync::{OnceCell, Semaphore};
 
 use crate::board::{Coverage, Event, Visit, trip_key, utc_hour};
@@ -60,7 +61,7 @@ pub struct Rejseplanen {
     requests: AtomicUsize,
     /// Each run asked once per search: an IC calling at several Danish
     /// corridor stations is on each of their boards, all asked at once.
-    runs: Mutex<HashMap<String, Arc<OnceCell<serde_json::Value>>>>,
+    runs: Mutex<HashMap<String, Arc<OnceCell<Arc<Run>>>>>,
 }
 
 impl Rejseplanen {
@@ -86,20 +87,26 @@ impl Rejseplanen {
 
     /// The whole run `jid`, asked once however many boards list it; a
     /// failure is not kept, so the next board asks again.
-    async fn run(&self, jid: &str) -> Result<serde_json::Value> {
+    async fn run(&self, jid: &str) -> Result<Arc<Run>> {
         let cell = {
             let mut runs = self.runs.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             runs.entry(jid.to_owned()).or_default().clone()
         };
-        cell.get_or_try_init(|| self.ask("JourneyDetails", serde_json::json!({ "jid": jid }))).await.cloned()
+        cell.get_or_try_init(|| async {
+            let res: JourneyRes = self.ask(&serde_json::json!({ "jid": jid })).await?;
+            parse_run(&res).map(Arc::new)
+        })
+        .await
+        .cloned()
     }
 
-    /// The answer to one request (`meth` with `req`), cached once it is a
-    /// result. A failure is asked again, `MAX_ATTEMPTS` times in all: the
+    /// The answer to one request (`T`'s method with `req`), cached once it is
+    /// a result. A failure is asked again, `MAX_ATTEMPTS` times in all: the
     /// backend once refused one of 41 requests with "HAMM" and answered it
     /// right after (Fredericia St., 6 Dec 2026).
-    async fn ask(&self, meth: &str, req: serde_json::Value) -> Result<serde_json::Value> {
-        let body = request(meth, &req);
+    async fn ask<T: MethodRes>(&self, req: &(impl Serialize + Sync)) -> Result<T> {
+        let meth = T::METH;
+        let body = request(meth, req);
         let fetch = async {
             let _permit = self.permits.acquire().await?;
             let mut attempt: u32 = 0;
@@ -135,7 +142,7 @@ impl Rejseplanen {
         if !status.is_success() {
             bail!("Rejseplanen: {status} {}", text.chars().take(200).collect::<String>());
         }
-        answer(&text, meth)?;
+        answer::<IgnoredAny>(&text, meth)?;
         Ok(text)
     }
 
@@ -170,24 +177,20 @@ impl Rejseplanen {
                 "jnyFltrL": [{ "type": "PROD", "mode": "INC", "value": TRAINS }],
             })
         };
-        let (departures, arrivals) =
-            futures::try_join!(self.ask("StationBoard", board("DEP")), self.ask("StationBoard", board("ARR")))?;
+        let (dep, arr) = (board("DEP"), board("ARR"));
+        let (departures, arrivals) = futures::try_join!(self.ask::<BoardRes>(&dep), self.ask::<BoardRes>(&arr))?;
         let mut jids = Vec::new();
         let mut known = HashSet::new();
-        for res in [&departures, &arrivals] {
-            let listed: BoardRes = serde_json::from_value(res.clone()).context("Rejseplanen's board")?;
-            for jny in listed.jny_l {
-                if known.insert(jny.jid.clone()) {
-                    jids.push(jny.jid);
-                }
+        for jny in departures.jny_l.into_iter().chain(arrivals.jny_l) {
+            if known.insert(jny.jid.clone()) {
+                jids.push(jny.jid);
             }
         }
         let runs = futures::future::try_join_all(jids.iter().map(|jid| self.run(jid))).await?;
         let wanted: HashSet<i64> = hours.iter().map(|&h| utc_hour(h)).collect();
         let mut visits = Vec::new();
         let mut swedish = Vec::new();
-        for res in runs {
-            let run = parse_run(res)?;
+        for run in runs {
             let at = run.visits_at(id).into_iter().filter(|v| in_hours(v, &wanted).is_some());
             if run.stops.iter().any(|s| s.id.as_deref().is_some_and(|id| id.starts_with("74"))) {
                 // Transitous classes these trains (Øresundståg, Snälltåget,
@@ -226,13 +229,8 @@ impl Rejseplanen {
         position: Option<(f64, f64)>,
         exact: bool,
     ) -> Result<Option<(String, String)>> {
-        let res = self
-            .ask(
-                "LocMatch",
-                serde_json::json!({ "input": { "loc": { "type": "S", "name": name }, "maxLoc": 10, "field": "S" } }),
-            )
-            .await?;
-        let found: LocMatchRes = serde_json::from_value(res).context("Rejseplanen's stations")?;
+        let req = serde_json::json!({ "input": { "loc": { "type": "S", "name": name }, "maxLoc": 10, "field": "S" } });
+        let found: LocMatchRes = self.ask(&req).await?;
         Ok(found.r#match.loc_l.into_iter().find_map(|loc| {
             let id = rail_station(loc.ext_id.as_deref()?)?;
             let at = loc.crd.map(|c| (f64::from(c.y) / 1e6, f64::from(c.x) / 1e6));
@@ -333,7 +331,7 @@ fn copenhagen() -> TimeZone {
 }
 
 /// The request body for `meth` with `req`, as the web app sends it.
-fn request(meth: &str, req: &serde_json::Value) -> String {
+fn request(meth: &str, req: &impl Serialize) -> String {
     serde_json::json!({
         "id": "umstieg",
         "ver": VERSION,
@@ -346,8 +344,9 @@ fn request(meth: &str, req: &serde_json::Value) -> String {
 }
 
 /// The result of the one request in an answer, or its error.
-fn answer(text: &str, meth: &str) -> Result<serde_json::Value> {
-    let envelope: Envelope = serde_json::from_str(text).context("parsing Rejseplanen's answer")?;
+fn answer<T: DeserializeOwned>(text: &str, meth: &str) -> Result<T> {
+    let envelope: Envelope<T> =
+        serde_json::from_str(text).with_context(|| format!("parsing Rejseplanen's {meth} answer"))?;
     if envelope.err != "OK" {
         bail!("Rejseplanen {meth}: {} {}", envelope.err, envelope.err_txt.unwrap_or_default());
     }
@@ -493,9 +492,8 @@ fn route_name<'a>(name: &'a str, id: Option<&str>) -> &'a str {
 }
 
 /// A run from a `JourneyDetails` answer.
-fn parse_run(res: serde_json::Value) -> Result<Run> {
-    let res: JourneyRes = serde_json::from_value(res).context("Rejseplanen's run")?;
-    let journey = res.journey;
+fn parse_run(res: &JourneyRes) -> Result<Run> {
+    let journey = &res.journey;
     let date = Date::strptime("%Y%m%d", &journey.date).with_context(|| journey.date.clone())?;
     let product = res.common.prod_l.get(journey.prod_x).context("Rejseplanen's run: no product")?;
     let ctx = &product.prod_ctx;
@@ -544,19 +542,38 @@ fn parse_run(res: serde_json::Value) -> Result<Run> {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Envelope {
+struct Envelope<T> {
     err: String,
     err_txt: Option<String>,
-    #[serde(default)]
-    svc_res_l: Vec<SvcRes>,
+    // Not plain `default`: that would ask for `T: Default`.
+    #[serde(default = "Vec::new")]
+    svc_res_l: Vec<SvcRes<T>>,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct SvcRes {
+struct SvcRes<T> {
     err: String,
     err_txt: Option<String>,
-    res: Option<serde_json::Value>,
+    res: Option<T>,
+}
+
+/// A service method's result, which names the method it answers: a request
+/// can't be decoded as another method's.
+trait MethodRes: DeserializeOwned {
+    const METH: &'static str;
+}
+
+impl MethodRes for BoardRes {
+    const METH: &'static str = "StationBoard";
+}
+
+impl MethodRes for LocMatchRes {
+    const METH: &'static str = "LocMatch";
+}
+
+impl MethodRes for JourneyRes {
+    const METH: &'static str = "JourneyDetails";
 }
 
 #[derive(Deserialize)]
