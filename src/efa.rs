@@ -250,7 +250,11 @@ fn starts(time: Timestamp, window: SignedDuration) -> Vec<Timestamp> {
     starts
 }
 
-/// MOTIS mode for an EFA product class; `None` for walks.
+/// MOTIS mode for an EFA product class; `None` for what is no ride and has
+/// no line or run of its own: walks, staying aboard while the vehicle becomes
+/// another run (97, "nicht umsteigen": Freiburg's bus 17 at Laßbergstraße)
+/// and guaranteed connections (98, "Gesicherter Anschluss", known only from
+/// <https://efa-docs.norlon.de/producttypes-672307d0>).
 const fn mode(class: i64) -> Option<Mode> {
     Some(match class {
         0 | 13 => Mode::RegionalRail,
@@ -259,7 +263,7 @@ const fn mode(class: i64) -> Option<Mode> {
         2 => Mode::Subway,
         3 | 4 => Mode::Tram,
         9 => Mode::Ferry,
-        99 | 100 | 105..=107 => return None,
+        97..=100 | 105..=107 => return None,
         _ => Mode::Bus,
     })
 }
@@ -297,7 +301,7 @@ fn itinerary(journey: &Journey) -> Option<Itinerary> {
         let (from, to) = (place(&leg.origin), place(&leg.destination));
         let transport = leg.transportation.as_ref();
         let Some(mode) = mode(transport.and_then(|t| t.product.as_ref()?.class).unwrap_or(99)) else {
-            // A walk: EFA gives its duration, times follow from the legs around it.
+            // No ride: EFA gives its duration, times follow from the legs around it.
             // A duration beyond representable time makes the journey unusable.
             let start = from.departure.or(clock)?;
             let end = start.checked_add(SignedDuration::from_secs(leg.duration.unwrap_or(0))).ok()?;

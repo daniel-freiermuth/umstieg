@@ -99,6 +99,9 @@ fn product_classes_map_to_motis_modes() {
         (6, Some(Mode::Bus)),
         (7, Some(Mode::Bus)),
         (10, Some(Mode::Bus)),
+        (17, Some(Mode::Bus)),
+        (97, None),
+        (98, None),
         (99, None),
         (100, None),
         (105, None),
@@ -845,6 +848,29 @@ fn journeys_without_usable_transit_are_dropped() {
     for (what, text) in cases {
         assert!(itineraries(&text).is_empty(), "{what}");
     }
+}
+
+// Origin: bug — staying aboard (class 97, without line id) was a bus "efa:?:0", one for all such stays of a day, 421772c (hunter finding); data real: bus 17 in Freiburg, 17 Dec 2026, VRN EFA, cut to the fields read
+#[test]
+fn staying_aboard_while_the_run_changes_is_no_ride() {
+    let bus = |code: i64| json!({ "id": "frb:10017:I:R:j27", "number": "17", "product": { "class": 5 }, "properties": { "tripCode": code } });
+    let text = journey(&[
+        (5, Some("2026-12-17T04:05:00Z"), Some("2026-12-17T04:13:30Z"), json!({ "transportation": bus(3) })),
+        (
+            97,
+            Some("2026-12-17T04:13:30Z"),
+            Some("2026-12-17T04:16:00Z"),
+            json!({
+                "duration": 150,
+                "transportation": { "product": { "class": 97, "name": "nicht umsteigen" }, "properties": { "tripCode": 0 } },
+            }),
+        ),
+        (5, Some("2026-12-17T04:16:00Z"), Some("2026-12-17T04:17:00Z"), json!({ "transportation": bus(20) })),
+    ]);
+    let legs = &itineraries(&text)[0].legs;
+    let ids: Vec<_> = legs.iter().map(|l| l.trip_id.as_deref()).collect();
+    assert_eq!(ids, [Some("efa:frb:10017:I:R:j27:3:20261217"), None, Some("efa:frb:10017:I:R:j27:20:20261217")]);
+    assert_eq!((legs[1].start_time, legs[1].end_time), (legs[0].end_time, legs[2].start_time));
 }
 
 // Origin: feature — no panic paths: overlong walks drop the journey, e51b80d; data invented
