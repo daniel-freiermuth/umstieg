@@ -69,9 +69,12 @@ impl DiskCache {
         Self { refresh, ..self }
     }
 
-    /// The cached text for `key` if fresh, else `fetch()`'s result, stored if
-    /// the cache is writable (a failing cache must not fail the request).
-    pub async fn get_or_fetch<F>(&self, key: &str, fetch: F) -> Result<String>
+    /// What `decode` makes of the cached text for `key` if fresh, else of
+    /// `fetch`'s, stored if the cache is writable (a failing cache must not
+    /// fail the request). Only text that decodes is stored, and stored text
+    /// that doesn't is fetched again: a maintenance page answered with 200
+    /// fails one search, not every one until it is stale.
+    pub async fn get_or_fetch<T, F>(&self, key: &str, fetch: F, decode: impl Fn(&str) -> Result<T>) -> Result<T>
     where
         F: Future<Output = Result<String>>,
     {
@@ -83,17 +86,23 @@ impl DiskCache {
             (age < self.ttl).then(|| std::fs::read_to_string(f).ok()).flatten()
         });
         if let Some(text) = fresh {
-            tracing::debug!(key, "cache hit");
-            return Ok(text);
+            match decode(&text) {
+                Ok(decoded) => {
+                    tracing::debug!(key, "cache hit");
+                    return Ok(decoded);
+                }
+                Err(e) => tracing::warn!(key, "cached answer unusable, asking again: {e:#}"),
+            }
         }
         tracing::debug!(key, "cache miss");
         let text = fetch.await?;
+        let decoded = decode(&text)?;
         if let Some(file) = &file
             && let Err(e) = write_atomic(file, &text)
         {
             tracing::warn!(key, "not cached: {e:#}");
         }
-        Ok(text)
+        Ok(decoded)
     }
 }
 

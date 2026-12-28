@@ -1129,6 +1129,29 @@ async fn plans_are_cached_on_disk() {
     assert_eq!(by_label(&visits)["ICE 591"].arrival.as_ref().unwrap().changed, Some(at("06:42")));
 }
 
+// Origin: bug — plans cached, for good, before they were parsed (hunter finding 9883); data real (recorded Mannheim Hbf board), served as an invented Austrian EVA's (8100915) since Timetables boards only foreign stations now, the maintenance page invented
+#[tokio::test]
+async fn a_malformed_plan_is_asked_again() {
+    const MALFORMED: &str = "<html>maintenance";
+    let fake = Arc::new(Fake::default());
+    fake.on("/plan/8100915/261024/08", 200, MALFORMED).on("/plan/8100915/261024/08", 200, PLAN);
+    fake.on("/fchg/8100915", 200, "<timetable/>");
+    let db = client(&fake).await;
+    let error = db.visits("8100915", &[at("06:00")], &|_, _| {}).await.unwrap_err();
+    assert!(format!("{error:#}").contains("parsing timetable XML"), "{error:#}");
+    let (visits, _) = db.visits("8100915", &[at("06:00")], &|_, _| {}).await.unwrap();
+    assert_eq!((visits.len(), fake.count("/plan/")), (6, 2));
+
+    // One kept by an earlier version is asked again, and replaced.
+    let file = db.cache_dir.as_ref().unwrap().join("db-plan/8100915_261024_08.xml");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), PLAN);
+    std::fs::write(&file, MALFORMED).unwrap();
+    for _ in 0..2 {
+        let (visits, _) = db.visits("8100915", &[at("06:00")], &|_, _| {}).await.unwrap();
+        assert_eq!((visits.len(), fake.count("/plan/")), (6, 3));
+    }
+}
+
 // Origin: bug — unwritable disk cache failed the request, test added 873a66a (no PR), fix e84229e (PR #3, Flourish finding 6007); data real (recorded Mannheim Hbf board), served as an invented Austrian station's (Schreibschutz, 8100913) since Timetables boards only foreign stations now
 #[tokio::test]
 async fn an_unwritable_cache_still_answers() {

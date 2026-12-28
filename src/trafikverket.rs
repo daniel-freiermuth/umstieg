@@ -358,13 +358,8 @@ impl Trafikverket {
                      <FILTER><EQ name=\"Advertised\" value=\"true\"/></FILTER>\
                      <INCLUDE>LocationSignature</INCLUDE><INCLUDE>AdvertisedLocationName</INCLUDE>\
                      <INCLUDE>CountryCode</INCLUDE><INCLUDE>Geometry.WGS84</INCLUDE></QUERY>";
-                let fetch = async {
-                    let text = self.post(query).await?;
-                    answer(&text)?;
-                    Ok(text)
-                };
-                let text = self.station_cache.get_or_fetch(&format!("{}stations", self.url), fetch).await?;
-                Ok(Arc::new(parse_stations(&text)?))
+                let key = format!("{}stations", self.url);
+                Ok(Arc::new(self.station_cache.get_or_fetch(&key, self.post(query), parse_stations).await?))
             })
             .await
             .cloned()

@@ -439,26 +439,25 @@ impl Db {
 
     /// Planned board for one hour (`slot` = "YYMMDD/HH"), its visits keyed by
     /// their id (`"<run>-<YYMMDDHHmm>-<seq>"`), cached on disk: plans for a
-    /// day are fixed, changes come separately.
+    /// day are fixed, changes come separately. Only a plan that parses is
+    /// stored, and a stored one that doesn't is asked again.
     async fn plan(&self, eva: &str, slot: &str) -> Result<Vec<(String, Visit)>> {
         let file =
             self.cache_dir.as_ref().map(|d| d.join("db-plan").join(format!("{eva}_{}.xml", slot.replace('/', "_"))));
-        let cached = file.as_ref().and_then(|f| std::fs::read_to_string(f).ok());
-        let xml = if let Some(xml) = cached {
-            Some(xml)
-        } else {
-            let xml = self.get(&format!("/plan/{eva}/{slot}")).await?;
-            if let (Some(xml), Some(file)) = (&xml, &file)
-                && let Err(e) = crate::cache::write_atomic(file, xml)
-            {
-                tracing::warn!(eva, slot, "not cached: {e:#}");
+        if let Some(xml) = file.as_ref().and_then(|f| std::fs::read_to_string(f).ok()) {
+            match parse_visits(&xml) {
+                Ok(visits) => return Ok(visits),
+                Err(e) => tracing::warn!(eva, slot, "cached plan unusable, asking again: {e:#}"),
             }
-            xml
-        };
-        Ok(match xml {
-            Some(xml) => parse_visits(&xml)?,
-            None => Vec::new(),
-        })
+        }
+        let Some(xml) = self.get(&format!("/plan/{eva}/{slot}")).await? else { return Ok(Vec::new()) };
+        let visits = parse_visits(&xml)?;
+        if let Some(file) = &file
+            && let Err(e) = crate::cache::write_atomic(file, &xml)
+        {
+            tracing::warn!(eva, slot, "not cached: {e:#}");
+        }
+        Ok(visits)
     }
 
     /// All known changes at a station, keyed by visit id. Live; never cached.

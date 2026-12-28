@@ -423,8 +423,12 @@ impl Motis {
 
     async fn plan_query(&self, query: &[(&str, String)]) -> Result<Vec<Itinerary>> {
         let key = format!("{}{query:?}", self.base);
-        let text = self.disk.get_or_fetch(&key, self.get_text("/api/v5/plan", query)).await?;
-        let mut resp: PlanResponse = serde_json::from_str(&text).context("decoding plan")?;
+        let mut resp: PlanResponse = self
+            .disk
+            .get_or_fetch(&key, self.get_text("/api/v5/plan", query), |text| {
+                serde_json::from_str(text).context("decoding plan")
+            })
+            .await?;
         resp.itineraries.iter_mut().flat_map(|i| &mut i.legs).for_each(identify);
         self.sketch.draw_all(|| sketch::itineraries(&resp.itineraries));
         Ok(resp.itineraries)
@@ -433,11 +437,17 @@ impl Motis {
     /// Departures at `stop` (station-level id) from `time` on, at least `n`.
     pub async fn departures(&self, stop: &str, time: Timestamp, n: usize) -> Result<Vec<StopTime>> {
         let query = [("stopId", stop.to_owned()), ("time", zone::utc_seconds(time)), ("n", n.to_string())];
-        let text = self
+        self.stop_times(&query).await
+    }
+
+    async fn stop_times(&self, query: &[(&str, String)]) -> Result<Vec<StopTime>> {
+        let key = format!("{}stoptimes{query:?}", self.base);
+        let resp: StopTimesResponse = self
             .disk
-            .get_or_fetch(&format!("{}stoptimes{query:?}", self.base), self.get_text("/api/v5/stoptimes", &query))
+            .get_or_fetch(&key, self.get_text("/api/v5/stoptimes", query), |text| {
+                serde_json::from_str(text).context("decoding stop times")
+            })
             .await?;
-        let resp: StopTimesResponse = serde_json::from_str(&text).context("decoding stop times")?;
         Ok(resp.stop_times)
     }
 
@@ -465,12 +475,7 @@ impl Motis {
             ("n", "1".to_owned()),
             ("fetchStops", "true".to_owned()),
         ]);
-        let text = self
-            .disk
-            .get_or_fetch(&format!("{}stoptimes{query:?}", self.base), self.get_text("/api/v5/stoptimes", &query))
-            .await?;
-        let resp: StopTimesResponse = serde_json::from_str(&text).context("decoding stop times")?;
-        let legs: Vec<Leg> = resp.stop_times.into_iter().filter_map(StopTime::onward).collect();
+        let legs: Vec<Leg> = self.stop_times(&query).await?.into_iter().filter_map(StopTime::onward).collect();
         self.sketch.draw_all(|| sketch::onward(center, from, until, &legs));
         Ok(legs)
     }
@@ -478,11 +483,13 @@ impl Motis {
     /// A trip with all its stops, as one leg; its train is drawn.
     pub async fn trip(&self, trip_id: &str) -> Result<Leg> {
         let query = [("tripId", trip_id.to_owned())];
-        let text = self
+        let key = format!("{}trip{query:?}", self.base);
+        let itinerary: Itinerary = self
             .disk
-            .get_or_fetch(&format!("{}trip{query:?}", self.base), self.get_text("/api/v5/trip", &query))
+            .get_or_fetch(&key, self.get_text("/api/v5/trip", &query), |text| {
+                serde_json::from_str(text).context("decoding trip")
+            })
             .await?;
-        let itinerary: Itinerary = serde_json::from_str(&text).context("decoding trip")?;
         let mut leg =
             itinerary.legs.into_iter().find(Leg::is_transit).with_context(|| format!("trip {trip_id} has no ride"))?;
         identify(&mut leg);
