@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "node build.ts",
-    "check": "svelte-check --tsconfig tsconfig.json --fail-on-warnings --output human && svelte-check --tsconfig tsconfig.test.json --fail-on-warnings --output human && eslint --max-warnings 0 . && prettier --check .",
+    "check": "svelte-check --tsgo --tsconfig tsconfig.json --fail-on-warnings --output human && svelte-check --tsgo --tsconfig tsconfig.test.json --fail-on-warnings --output human && eslint --max-warnings 0 . && prettier --check .",
     "test": "vitest run"
   },
   "devDependencies": {
@@ -13,9 +13,11 @@
     "@stryker-mutator/core": "^10.1.1",
     "@stryker-mutator/typescript-checker": "^10.1.1",
     "@stryker-mutator/vitest-runner": "^10.1.1",
+    "@sveltejs/ts-content-mapper": "^0.2.2",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@testing-library/svelte": "^5.4.2",
     "@types/node": "^26.6.11",
+    "@typescript/native": "npm:typescript@^7.1.2",
     "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.17.0",
     "eslint-plugin-svelte": "^3.24.1",
@@ -24,9 +26,9 @@
     "prettier": "^3.9.10",
     "prettier-plugin-svelte": "^4.2.0",
     "svelte": "^5.60.2",
-    "svelte-check": "^4.7.9",
+    "svelte-check": "^4.8.2",
     "svelte-eslint-parser": "^1.13.0",
-    "typescript": "^5",
+    "typescript": "^6.0.3",
     "typescript-eslint": "^8",
     "vite": "^8.4.1",
     "vitest": "^5.1.2"

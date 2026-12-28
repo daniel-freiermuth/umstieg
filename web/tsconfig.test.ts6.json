@@ -1,0 +1,4 @@
+{
+  "extends": "./tsconfig.test.json",
+  "include": ["*.test.ts", "*.config.ts", "build.ts", "svelte-modules.d.ts"]
+}

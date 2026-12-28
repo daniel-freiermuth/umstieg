@@ -21,6 +21,7 @@
     "isolatedModules": true,
     "forceConsistentCasingInFileNames": true
   },
+  "contentMappers": [{ "package": "@sveltejs/ts-content-mapper", "include": ["*.svelte"] }],
   "include": ["*.ts", "*.svelte"],
-  "exclude": ["*.test.ts", "*.config.ts", "build.ts"]
+  "exclude": ["*.test.ts", "*.config.ts", "build.ts", "svelte-modules.d.ts"]
 }

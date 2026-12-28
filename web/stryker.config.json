@@ -5,7 +5,7 @@
     "configFile": "vitest.config.ts"
   },
   "checkers": ["typescript"],
-  "tsconfigFile": "tsconfig.json",
+  "tsconfigFile": "tsconfig.ts6.json",
   "mutate": [
     "cards.ts",
     "connections.ts",

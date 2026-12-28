@@ -632,7 +632,10 @@ bundles (`plot.js.map`, …), not referenced by them and not embedded: load
 one into the browser's developer tools to read a minified stack trace.
 `just check` builds the bundles first, then also type-checks the scripts
 and components (`svelte-check`: `strict` plus `noUncheckedIndexedAccess`,
-`exactOptionalPropertyTypes` & co.), lints both with typescript-eslint's
+`exactOptionalPropertyTypes` & co.; with TypeScript 7, installed as
+`@typescript/native`, while typescript-eslint and Stryker use the
+TypeScript 6 installed as `typescript`, by `web/tsconfig.ts6.json` and, for
+the tests, `web/tsconfig.test.ts6.json`), lints both with typescript-eslint's
 `strictTypeChecked` and `stylisticTypeChecked` and eslint-plugin-svelte's
 recommended rules, checks Prettier formatting (`prettier-plugin-svelte`)
 and that no bundle contains `</script`. No `any`, no type assertions, and

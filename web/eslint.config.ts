@@ -13,7 +13,11 @@ export default defineConfig(
   svelte.configs.recommended,
   {
     languageOptions: {
-      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname, extraFileExtensions: [".svelte"] },
+      parserOptions: {
+        project: "./tsconfig.ts6.json",
+        tsconfigRootDir: import.meta.dirname,
+        extraFileExtensions: [".svelte"],
+      },
     },
     rules: {
       eqeqeq: "error",
@@ -42,6 +46,6 @@ export default defineConfig(
   // Tests, configs and the build script run in Node: type-checked against their types, not the browser's.
   {
     files: ["*.test.ts", "*.config.ts", "build.ts"],
-    languageOptions: { parserOptions: { projectService: false, project: "./tsconfig.test.json" } },
+    languageOptions: { parserOptions: { project: "./tsconfig.test.ts6.json" } },
   },
 );
