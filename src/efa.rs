@@ -173,8 +173,12 @@ impl Efa {
             ("useRealtime", "1".to_owned()),
         ];
         let url = format!("{}/XML_TRIP_REQUEST2", self.base);
-        let text = self.disk.get_or_fetch(&format!("{url}{query:?}"), self.get(&url, &query)).await?;
-        let itineraries = parse(&text).with_context(|| format!("decoding {url}"))?;
+        let itineraries = self
+            .disk
+            .get_or_fetch(&format!("{url}{query:?}"), self.get(&url, &query), |text| {
+                parse(text).with_context(|| format!("decoding {url}"))
+            })
+            .await?;
         self.sketch.draw_all(|| sketch::itineraries(&itineraries));
         Ok(itineraries)
     }

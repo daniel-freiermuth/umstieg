@@ -116,8 +116,7 @@ impl Rejseplanen {
                 }
             }
         };
-        let text = self.cache.get_or_fetch(&format!("{} {body}", self.base), fetch).await?;
-        answer(&text, meth)
+        self.cache.get_or_fetch(&format!("{} {body}", self.base), fetch, |text| answer(text, meth)).await
     }
 
     /// One request; its answer if it is a result.

@@ -611,6 +611,20 @@ async fn plans_are_asked_once_then_cached_on_disk() {
     assert_eq!(other.requests(), 1);
 }
 
+// Origin: bug — answers cached before they were decoded (hunter finding 9883); data real (testdata/motis/plan_neustadt_goeteborg.json), the maintenance page invented
+#[tokio::test]
+async fn an_undecodable_plan_is_asked_again() {
+    let fake = Arc::new(Fake::default());
+    fake.on("/api/v5/plan", 200, None, "<html>maintenance</html>").on("/api/v5/plan", 200, None, PLAN);
+    let motis = client(&fake).await;
+    let window = SignedDuration::from_hours(1);
+    let error = motis.plan("from", "to", at("06:00"), window).await.unwrap_err();
+    assert!(format!("{error:#}").contains("decoding plan"), "{error:#}");
+    assert_eq!(motis.plan("from", "to", at("06:00"), window).await.unwrap().len(), 6);
+    assert_eq!(motis.plan("from", "to", at("06:00"), window).await.unwrap().len(), 6);
+    assert_eq!(fake.requests(), 2, "the plan that decoded is cached");
+}
+
 // Origin: feature — 429s retried honouring Retry-After, aac781a; data invented
 #[tokio::test]
 async fn too_many_requests_are_retried_honouring_retry_after() {
