@@ -81,11 +81,16 @@ pub fn name_of<'a>(eva: &str, name: &'a str) -> &'a str {
 /// `station_key`, and alike for the words `OpenStation` and `OpenBoards` spell
 /// differently: "Berlin Hauptbahnhof" is "Berlin Hbf", "Frankfurt am Main
 /// Flughafen Fernbahnhof" "Frankfurt(M) Flughafen Fernbf", "Rostock
-/// Thierfelder Straße" "Rostock Thierfelder Str.".
+/// Thierfelder Straße" "Rostock Thierfelder Str.", "Celle Pbf" "Celle",
+/// "Ludwigshafen (Rhein) Hbf" "Ludwigshafen(Rh)Hbf". A part of a station
+/// ("München Hbf Gl.27-36") is the station, as the table names it.
 fn name_key(name: &str) -> String {
     let key = station_key(name);
-    let words = key.split(' ').filter(|&word| word != "am").map(|word| match word {
+    let is_track = |c: char| c.is_ascii_digit() || c == ' ';
+    let station = key.rsplit_once(" gl ").filter(|(_, tracks)| tracks.chars().all(is_track)).map_or(&*key, |(s, _)| s);
+    let words = station.split(' ').filter(|&word| !matches!(word, "am" | "pbf")).map(|word| match word {
         "m" => "main".to_owned(),
+        "rh" => "rhein".to_owned(),
         "hauptbahnhof" => "hbf".to_owned(),
         _ => match (word.strip_suffix("bahnhof"), word.strip_suffix("strasse")) {
             (Some(stem), _) => format!("{stem}bf"),

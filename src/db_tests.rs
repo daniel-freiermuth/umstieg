@@ -553,21 +553,21 @@ async fn db_identifies_stops_in_germany_and_names_on_routes() {
     assert!(fake.log().iter().all(|path| !path.contains("K%C3%B8benhavn")), "{:?}", fake.log());
 }
 
-// Origin: bug — routes said "Berlin Hbf" and "Celle", their stations' idents
-// "Berlin Hauptbahnhof" and "Celle Pbf"; the answers are invented
+// Origin: bug — routes said "Berlin Hbf" and "Planegg", their stations' idents
+// "Berlin Hauptbahnhof" and "Planegg (Krailling)"; the answers are invented
 #[tokio::test]
 async fn routes_of_both_apis_name_stations_as_their_idents_do() {
     use crate::timetable::{BoardSource, Spot};
     let fake = Arc::new(Fake::default());
     // Timetables' search finds what the table has under another name.
-    fake.on("/station/Celle", 200, &stations_xml(&[("Celle", "8000064")]));
+    fake.on("/station/Planegg", 200, &stations_xml(&[("Planegg", "8004827")]));
     let db = client(&fake).await;
     let ident = async |name: &str| match db.identify(Spot::named(name)).await {
         Identified::Found(ident) => ident.name.unwrap(),
         other => panic!("{name}: {other:?}"),
     };
-    let (berlin, celle) = (ident("Berlin Hbf").await, ident("Celle").await);
-    assert_eq!((berlin.as_str(), celle.as_str()), ("Berlin Hauptbahnhof", "Celle Pbf"));
+    let (berlin, planegg) = (ident("Berlin Hbf").await, ident("Planegg").await);
+    assert_eq!((berlin.as_str(), planegg.as_str()), ("Berlin Hauptbahnhof", "Planegg (Krailling)"));
 
     let plan = r#"<timetable><s id="1-2612161300-1"><tl c="EC" n="1"/><dp pt="2612161300" ppth="Kolding st|Berlin Hbf"/></s></timetable>"#;
     let visits = parse_visits(plan).unwrap();
@@ -586,18 +586,46 @@ async fn routes_of_both_apis_name_stations_as_their_idents_do() {
             },
             "transport": {
                 "type": "INTERCITY_TRAIN", "category": "IC", "journeyNumber": 1,
-                "via": [{ "evaNumber": "8000064" }, { "evaNumber": "8601318" }],
+                "via": [{ "evaNumber": "8004827" }, { "evaNumber": "8601318" }],
             },
         }],
         "stopPlaces": [
-            { "evaNumber": "8000064", "localizedNames": [{ "name": "Celle" }] },
+            { "evaNumber": "8004827", "localizedNames": [{ "name": "Planegg" }] },
             { "evaNumber": "8601318", "localizedNames": [{ "name": "Kolding st" }] },
             { "evaNumber": "8011160", "localizedNames": [{ "name": "Berlin Hbf" }] },
         ],
     });
     let window = openboards::hour_window("2026-12-16T13:00:00+01:00".parse().unwrap()).unwrap();
     let answer = openboards::parse(&board.to_string(), openboards::Board::Departures, window).unwrap();
-    assert_eq!(answer.visits[0].departure.as_ref().unwrap().path(), [celle.as_str(), "Kolding st", berlin.as_str()]);
+    assert_eq!(answer.visits[0].departure.as_ref().unwrap().path(), [planegg.as_str(), "Kolding st", berlin.as_str()]);
+}
+
+// Origin: bug — Timetables gives no numbers, and its routes kept names the
+// station table spells otherwise; Köln's, Munich's and Ludwigshafen's recorded
+// (Graz Hbf, 14 Dec 2026; Mannheim Hbf, 24 Oct; OpenBoards), the train invented
+#[tokio::test]
+async fn timetables_routes_name_stations_as_planners_stops_there_are_identified() {
+    use crate::timetable::{BoardSource, Spot};
+    let db = client(&Arc::new(Fake::default())).await;
+    for (on_route, name, stop_id) in [
+        ("Köln Messe/Deutz Gl.11-12", "Köln Messe/Deutz Bf", "de-DELFI_de:05315:11901"),
+        ("München Hbf Gl.27-36", "München Hauptbahnhof", "de-DELFI_de:09162:100"),
+        ("München Hbf Gl.5-10", "München Hauptbahnhof", "de-DELFI_de:09162:100"),
+        ("Ludwigshafen(Rh)Hbf", "Ludwigshafen (Rhein) Hauptbahnhof", "de-DELFI_de:07314:2080"),
+        ("Celle", "Celle Bahnhof", "de-DELFI_de:03351:50"),
+    ] {
+        let Identified::Found(ident) = db.identify(Spot { stop_id: Some(stop_id), ..Spot::named(name) }).await else {
+            panic!("DB has {name}");
+        };
+        let plan = format!(
+            r#"<timetable><s id="1-2612141300-2"><tl c="ICE" n="1"/><ar pt="2612141955" ppth="{on_route}|Salzburg Hbf" cpth="{on_route}"/></s></timetable>"#
+        );
+        let visits = parse_visits(&plan).unwrap();
+        let arrival = visits[0].1.arrival.as_ref().unwrap();
+        let station = ident.name.unwrap();
+        assert_eq!(arrival.planned_path, [station.as_str(), "Salzburg Hbf"]);
+        assert_eq!(arrival.changed_path.as_deref(), Some([station].as_slice()));
+    }
 }
 
 // Origin: bug — Timetables' search took Munich's "Laim" for Laimach

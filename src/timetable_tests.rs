@@ -4129,6 +4129,67 @@ async fn a_stop_whose_second_number_has_another_name_in_the_table_stays_on_its_t
     }
 }
 
+// Origin: bug — Timetables' routes said "Köln Messe/Deutz Gl.11-12", the station's ident "Köln Messe/Deutz": a train only Graz's board lists lost its stop there, and the way there went undiscovered
+#[tokio::test]
+async fn a_train_from_abroad_keeps_its_stop_at_a_station_timetables_names_by_its_platforms() {
+    // ICE 119 on Graz Hbf's Timetables plan of 14 Dec 2026, 19:00 (recorded).
+    // Invented: ICE 118 back, the planner's copy of ICE 119 (its times but
+    // Graz's), and that OpenBoards' boards are empty, Timetables answers no
+    // lookup and Transitous knows none of the stations.
+    let plan = r#"<timetable station='Graz Hbf'>
+<s id="8056505330798593907-2612140703-34"><tl f="F" t="p" o="80" c="ICE" n="119"/><ar pt="2612141955" pp="4D-F" fb="ICE 119" ppth="Münster(Westf)Hbf|Recklinghausen Hbf|Gelsenkirchen Hbf|Essen Hbf|Duisburg Hbf|Düsseldorf Hbf|Köln Messe/Deutz Gl.11-12|Frankfurt(M) Flughafen Fernbf|Mannheim Hbf|Vaihingen(Enz)|Stuttgart Hbf|Ulm Hbf|Günzburg|Augsburg Hbf|München Hbf|München Ost|Rosenheim|Prien am Chiemsee|Traunstein|Freilassing|Salzburg Hbf|Golling-Abtenau|Bischofshofen|St. Johann im Pongau|Schwarzach-St.Veit|Bad Gastein|Mallnitz-Obervellach|Spittal-Millstätter See|Villach Hbf|Velden am Wörther See|Klagenfurt Hbf|St. Paul im Lavanttal|Weststeiermark"/></s>
+<s id="1-2612141905-1"><tl f="F" t="p" o="80" c="ICE" n="118"/><dp pt="2612141905" ppth="München Hbf|Mannheim Hbf|Köln Messe/Deutz Gl.11-12|Düsseldorf Hbf"/></s>
+</timetable>"#;
+    let db_base = crate::testkit::serve(axum::Router::new().fallback(move |uri: axum::http::Uri| async move {
+        match uri.path() {
+            "/timetables/v1/plan/8100173/261214/19" => (axum::http::StatusCode::OK, plan.to_owned()),
+            "/open-boards/v1/departures" => (axum::http::StatusCode::OK, openboards_answer("departures", &[], &[])),
+            "/open-boards/v1/arrivals" => (axum::http::StatusCode::OK, openboards_answer("arrivals", &[], &[])),
+            _ => (axum::http::StatusCode::NOT_FOUND, String::new()),
+        }
+    }))
+    .await;
+    let credentials = crate::db::Credentials { client_id: "id".to_owned(), api_key: "key".to_owned() };
+    let db = crate::db::Db::new(&db_base, credentials, "t").unwrap();
+    let motis = crate::motis::Motis::new(&transitous_at_kolding().await, "t").unwrap();
+    let name = "Köln Messe/Deutz Bf";
+    let spot = super::Spot { stop_id: Some("de-DELFI_de:05315:11901"), ..super::Spot::named(name) };
+    let super::Identified::Found(ident) = super::BoardSource::identify(&db, spot).await else {
+        panic!("DB has {name}");
+    };
+    let mut stations = Stations::default();
+    let koeln = stations.intern(Sighting { name, idents: &[ident], ..Sighting::default() });
+    let graz = stations.intern(Sighting {
+        name: "Graz Hbf",
+        idents: &[db_id("8100173", Some("Graz Hbf"))],
+        ..Sighting::default()
+    });
+    let at = |s: &str| -> Timestamp { format!("2026-12-14T{s}:00+01:00").parse().unwrap() };
+    let corridor = HashMap::from([(koeln, (at("09:44"), at("09:44"))), (graz, (at("19:05"), at("19:55")))]);
+    let (mut discovered, mut warnings) = (Vec::new(), Vec::new());
+    let boards = super::fetch_boards(
+        &motis,
+        &super::Boarders::default().then(Some(&db)),
+        &mut stations,
+        &corridor,
+        &mut super::Taken::default(),
+        &mut discovered,
+        &mut warnings,
+    )
+    .await;
+    discovered.sort_unstable();
+    assert_eq!(discovered, ["Mannheim Hbf", "München Hbf"], "on ICE 118's way: {warnings:?}");
+
+    let mut copy = motis_trip("ICE 119", Some(LongDistance), &[(koeln.0, "", ""), (graz.0, "", "")]);
+    copy.calls[0].departure = Time::new(Some(at("09:44")), None);
+    copy.calls[1].arrival = Time::new(Some(at("19:55")), None);
+    let trips = merge(&stations.list, &boards, raw(vec![("m", copy)]), Vec::new(), false);
+    let ice = trips.iter().find(|t| t.label == "ICE 119").unwrap();
+    let mut called: Vec<StationIdx> = ice.calls.iter().map(|c| c.station).collect();
+    called.sort_unstable();
+    assert_eq!(called, [koeln, graz], "{ice:?}");
+}
+
 /// A fake DB API: station lookups by name, `Some(eva)` found and `None`
 /// refused (400), other names unknown; OpenBoards' departures per EVA number
 /// as given, other boards empty.
