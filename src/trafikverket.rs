@@ -780,12 +780,14 @@ pub fn found_at(list: &[Station], spans: HashMap<String, (Timestamp, Timestamp)>
 /// 2026). Husum in Nordfriesland is 1100 km from Trafikverket's Husum (Hum).
 const SAME_NAME_METERS: f64 = 5000.0;
 
-/// The Trafikverket station at the place's position, else of its name near
-/// it (or anywhere, its position unknown); Swedish only: Trafikverket's
-/// foreign stations list only Swedish trains. A place DB numbers outside
-/// Sweden (Sweden's UIC code is 74; Husum in Nordfriesland is 8000181) is
-/// none, its position known or not: a DB route's Husum without a Transitous
-/// stop comes with DB's number alone (`timetable::route_station`).
+/// The Trafikverket station at the place's position, if trains stop there (a
+/// bus stop asked for as an end, 450 m from Göteborg C, is walked from, not
+/// Göteborg C), else of its name near it (or anywhere, its position unknown);
+/// Swedish only: Trafikverket's foreign stations list only Swedish trains. A
+/// place DB numbers outside Sweden (Sweden's UIC code is 74; Husum in
+/// Nordfriesland is 8000181) is none, its position known or not: a DB route's
+/// Husum without a Transitous stop comes with DB's number alone
+/// (`timetable::route_station`).
 fn station<'a>(list: &'a [Station], place: &Spot<'_>) -> Option<&'a Station> {
     let abroad = place.idents.iter().any(|i| i.source == crate::db::SOURCE && !i.id.starts_with("74"));
     if abroad {
@@ -793,7 +795,7 @@ fn station<'a>(list: &'a [Station], place: &Spot<'_>) -> Option<&'a Station> {
     }
     let (position, name) = (place.position, place.name);
     let swedish = list.iter().filter(|s| s.country == "SE");
-    let near = position.and_then(|here| {
+    let near = position.filter(|_| place.rail).and_then(|here| {
         swedish
             .clone()
             .filter_map(|s| Some((s, meters(s.position?, here))))

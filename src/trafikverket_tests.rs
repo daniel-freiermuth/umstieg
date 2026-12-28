@@ -394,6 +394,13 @@ fn trafikverket_stations_match_by_position_then_by_name_nearby_in_sweden_only() 
     assert_eq!(sig(Some(north(GOTEBORG, 5100.0)), "Göteborg C"), None, "but not farther than 5 km");
     assert_eq!(sig(Some((54.472_084, 9.055_953)), "Husum"), None, "Husum in Germany");
     assert_eq!(sig(None, "Göteborg C"), Some("G"), "by name anywhere without a position");
+    // A bus stop asked for as an end is no station near it (hunter on 36b9bd0).
+    let trainless = |name| {
+        let place = Spot { position: Some(north(GOTEBORG, 100.0)), rail: false, ..Spot::named(name) };
+        station(&list, &place).map(|s| s.signature.as_str())
+    };
+    assert_eq!(trainless("Hållplats"), None, "not by position where no train is known to stop");
+    assert_eq!(trainless("Göteborg Centralstation"), Some("G"), "but by name");
     // Review of PR #194: DB's route names Husum, which Transitous lacks a stop for.
     let db = |id: &str| Ident { source: crate::db::SOURCE, id: id.to_owned(), name: None };
     let numbered =
