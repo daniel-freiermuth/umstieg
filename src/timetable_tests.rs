@@ -4587,13 +4587,14 @@ async fn a_planners_german_stop_stays_on_a_train_only_rejseplanen_lists() {
     assert_eq!(called, [0, 1, 2]);
 }
 
-// Origin: review — hunter's review of the routes' German names: without DB's keys the planner's Berlin has no DB ident, and by its own name it was off the route
+// Origin: review — hunter's reviews of the routes' German names: without DB's keys the planner's Berlin has no DB ident, and by its own name, then by DELFI's, it was off the route
 #[tokio::test]
 async fn without_db_a_train_skipping_its_last_danish_stop_still_runs_to_berlin() {
     // IC 5765 leaves Kolding St. 18:43 for Padborg St. (19:39/19:42) and
     // Flensburg 19:53 (recorded 6 Dec 2026, `rejseplanen_at_kolding`).
     // Invented: it skips Padborg and ends in "Berlin Hbf", not Flensburg; a
-    // planner's copy, naming Berlin as Rejseplanen or as the station table.
+    // planner's copy, naming Berlin as Rejseplanen, as the station table or as
+    // DELFI (name recorded, `plan_neustadt_goeteborg.json`), by its id there.
     let rejseplanen = rejseplanen_at_kolding_edited(&["8600083", "8600100"], |run| {
         run.replace("\"Flensburg\"", "\"Berlin Hbf\"")
             .replace("\"aTimeS\":\"193900\"", "\"aCncl\":true,\"aTimeS\":\"193900\"")
@@ -4608,11 +4609,15 @@ async fn without_db_a_train_skipping_its_last_danish_stop_still_runs_to_berlin()
         listed.extend(visits.into_iter().filter(|v| v.number == Some(5765)).map(|v| (station, v)));
     }
     assert_eq!(listed.len(), 2);
-    for berlin in ["Berlin Hbf", "Berlin Hauptbahnhof"] {
+    for (berlin, id) in [
+        ("Berlin Hbf", None),
+        ("Berlin Hauptbahnhof", None),
+        ("S+U Berlin Hauptbahnhof", Some("de-DELFI_de:11000:900003201")),
+    ] {
         let stations = [
             Station { idents: vec![rp_id("8600083", "Kolding St.")], ..station("Kolding St.", None) },
             Station { idents: vec![rp_id("8600100", "Padborg St.")], ..station("Padborg St.", None) },
-            station(berlin, None),
+            Station { idents: id.map(transitous_id).into_iter().collect(), ..station(berlin, None) },
         ];
         let mut copy = motis_trip("IC 5765", Some(LongDistance), &[(0, "", ""), (1, "", ""), (2, "", "")]);
         for (call, (arrival, departure)) in
