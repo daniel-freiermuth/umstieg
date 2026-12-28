@@ -6,6 +6,7 @@ use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::marker::PhantomData;
 
+use anyhow::Context;
 use futures::future::{BoxFuture, join_all};
 use jiff::{RoundMode, SignedDuration, Timestamp, TimestampRound, Unit};
 
@@ -13,7 +14,7 @@ use crate::board::{self, Coverage, Event, Visit};
 use crate::checked;
 use crate::db_stations;
 use crate::motis::{self, Motis};
-use crate::plan::{Itinerary, Leg, Place, Stop};
+use crate::plan::{Itinerary, Leg, Place, PlannerId, Stop};
 use crate::sketch::{self, Sketch};
 
 /// Same train number within this time difference at a shared station = same train.
@@ -639,17 +640,18 @@ pub fn meters(a: (f64, f64), b: (f64, f64)) -> f64 {
 /// `all_stops`: fetch DB boards for every stop of the rough routes' trains,
 /// not only where they start or end. More change points (e.g. RE7 to
 /// Schleswig to catch the RJ there), roughly three times the DB requests.
-/// `precedence`: the planners' names ([`crate::plan::Planner::name`]) by
-/// precedence; where their copies of a train meet, the first's times win.
+/// `precedence`: the planners ([`crate::plan::Planner::id`]) by precedence;
+/// where their copies of a train meet, the first's times win. Fails on a ride
+/// of none of them ([`add_trip`]).
 pub async fn build(
     motis: &Motis,
     boarders: Boarders<'_>,
     itineraries: &[Itinerary],
-    precedence: &[&'static str],
+    precedence: &[PlannerId],
     origin: &Stop,
     destination: &Stop,
     all_stops: bool,
-) -> Build {
+) -> anyhow::Result<Build> {
     let mut warnings = Vec::new();
 
     let places = places(itineraries, origin, destination);
@@ -680,7 +682,7 @@ pub async fn build(
     let destination_idx =
         stations.intern(sighting(&identified, &destination.name, destination.position, Some(&destination.id)));
     let mut rough =
-        from_motis(itineraries, precedence, &identified, &mut stations, (origin_idx, destination_idx), all_stops);
+        from_motis(itineraries, precedence, &identified, &mut stations, (origin_idx, destination_idx), all_stops)?;
     corridor_idents(boarders, &mut stations, &rough.corridor, said_of, &mut warnings).await;
 
     let ends = (origin_idx, destination_idx);
@@ -692,7 +694,7 @@ pub async fn build(
     };
     let (runs, legs) = trains_of(&mut boards);
     let fed: Vec<Fed> = runs.iter().map(|run| run_trip(run, &mut stations)).collect();
-    add_departures(&mut rough, &legs, &identified, &mut stations);
+    add_departures(&mut rough, &legs, &identified, &mut stations)?;
     // Every leg is in: the planners' and Transitous's departures in Sweden.
     join_legs(&mut rough.trips);
     let board_of = |s: &Station| {
@@ -712,7 +714,7 @@ pub async fn build(
     let trips = merge(&stations.list, &boards, rough.trips, fed, planners_only);
     let boarded_by = boarded().map(|s| s.name()).collect();
 
-    Build {
+    Ok(Build {
         timetable: Timetable {
             footpaths: footpaths(&stations.list, rough.footpaths),
             stations: stations.list,
@@ -725,7 +727,7 @@ pub async fn build(
         warnings,
         boarded_by,
         stood_in: taken.stood_in,
-    }
+    })
 }
 
 /// The boards' whole runs and the planners' legs they give, taken out of
@@ -844,16 +846,16 @@ struct Rough {
     corridor: HashMap<StationIdx, (Timestamp, Timestamp)>,
     /// Shortest walk seen per (from, to).
     footpaths: HashMap<(StationIdx, StationIdx), SignedDuration>,
-    /// The planners' names by precedence.
-    precedence: Vec<&'static str>,
+    /// The planners by precedence.
+    precedence: Vec<PlannerId>,
 }
 
 /// A planner's train before [`merge`]: its trip, and what its planner says
 /// of it.
 struct PlannerTrip {
     trip: Trip,
-    /// Its planner's place in their precedence (after them all if not among
-    /// them): copies of a train go into the first's, so its times win.
+    /// Its planner's place in their precedence: copies of a train go into the
+    /// first's, so its times win.
     rank: usize,
     /// Its run as its source names it ([`Leg::run`]).
     run: Option<(String, String)>,
@@ -878,12 +880,12 @@ fn add_walk(
 /// (origin, destination) station indices.
 fn from_motis(
     itineraries: &[Itinerary],
-    precedence: &[&'static str],
+    precedence: &[PlannerId],
     resolved: &HashMap<String, Vec<Ident>>,
     stations: &mut Stations,
     ends: (StationIdx, StationIdx),
     all_stops: bool,
-) -> Rough {
+) -> anyhow::Result<Rough> {
     let (origin_idx, destination_idx) = ends;
     let mut rough = Rough {
         trips: HashMap::new(),
@@ -938,14 +940,14 @@ fn from_motis(
                 }
             }
 
-            add_trip(&mut rough.trips, &rough.precedence, trip_id, leg, calls);
+            add_trip(&mut rough.trips, &rough.precedence, trip_id, leg, calls)?;
         }
         if let (Some(from), Some(last)) = (previous_end, itinerary.legs.last().filter(|l| !l.is_transit())) {
             let to = end_station(stations, &last.to, destination_idx);
             add_walk(&mut rough.footpaths, from, to, walk);
         }
     }
-    rough
+    Ok(rough)
 }
 
 /// Transitous's `departures` in Sweden into `rough`'s trains by trip id,
@@ -956,13 +958,14 @@ fn add_departures(
     departures: &[Leg],
     resolved: &HashMap<String, Vec<Ident>>,
     stations: &mut Stations,
-) {
+) -> anyhow::Result<()> {
     for leg in departures {
         if let Some(trip_id) = &leg.trip_id {
             let calls = leg_calls(leg, resolved, stations);
-            add_trip(&mut rough.trips, &rough.precedence, trip_id, leg, calls);
+            add_trip(&mut rough.trips, &rough.precedence, trip_id, leg, calls)?;
         }
     }
+    Ok(())
 }
 
 /// `leg`'s train, at `calls`, into `trips` by its trip id. A call already
@@ -977,10 +980,22 @@ fn add_departures(
 /// taking none): each runs on to the known call after it, so no leg comes
 /// between. A leg's last call has no departure ([`leg_calls`]), and a leg
 /// within one station (one call) says nothing of where the train runs: it
-/// adds nothing.
-fn add_trip(trips: &mut HashMap<String, PlannerTrip>, precedence: &[&str], trip_id: &str, leg: &Leg, calls: Vec<Call>) {
+/// adds nothing. A leg of no planner, or of one not in `precedence`, is an
+/// error: its copy of the train would have no rank among the others'.
+fn add_trip(
+    trips: &mut HashMap<String, PlannerTrip>,
+    precedence: &[PlannerId],
+    trip_id: &str,
+    leg: &Leg,
+    calls: Vec<Call>,
+) -> anyhow::Result<()> {
+    let id = leg.planner.with_context(|| format!("no planner given for the ride {trip_id}"))?;
+    let rank = precedence
+        .iter()
+        .position(|&p| p == id)
+        .with_context(|| format!("{} not in the planners' precedence, for the ride {trip_id}", id.name()))?;
     if calls.len() < 2 {
-        return;
+        return Ok(());
     }
     let planned = trips.entry(trip_id.to_owned()).or_insert_with(|| PlannerTrip {
         trip: Trip {
@@ -991,7 +1006,7 @@ fn add_trip(trips: &mut HashMap<String, PlannerTrip>, precedence: &[&str], trip_
             calls: Vec::new(),
             from_planner: true,
         },
-        rank: precedence.iter().position(|&p| p == leg.planner).unwrap_or(precedence.len()),
+        rank,
         run: leg.run.clone(),
         named_number: leg.named_number,
     });
@@ -1023,6 +1038,7 @@ fn add_trip(trips: &mut HashMap<String, PlannerTrip>, precedence: &[&str], trip_
     let left_ahead = entry.calls.iter().take(after).rev().take_while(|c| c.departure.is_some()).count();
     let at = after.saturating_sub(left_ahead);
     entry.calls.splice(at..at, before);
+    Ok(())
 }
 
 /// Whether `a` and `b` are one stop of a train: at one station, sharing a

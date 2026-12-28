@@ -11,7 +11,7 @@ use jiff::{SignedDuration, Timestamp};
 
 use crate::checked;
 use crate::motis::Motis;
-use crate::plan::{Answer, Itinerary, Leg, Planner, Planners, Stop};
+use crate::plan::{Answer, Itinerary, Leg, Planner, PlannerId, Planners, Stop};
 use crate::reach::At;
 use crate::timetable::{Timetable, TripIdx};
 
@@ -131,7 +131,7 @@ impl Rough {
                 }
                 self.itineraries.extend(found);
             }
-            Err(e) => self.warnings.push(format!("{}: {e:#}", planner.name())),
+            Err(e) => self.warnings.push(format!("{}: {e:#}", planner.id().name())),
         }
     }
 }
@@ -161,7 +161,7 @@ pub async fn collect(planners: &Planners<'_>, q: &Query, first_slice: Option<Vec
         warnings.extend(notes);
         match found {
             Ok(found) => itineraries.extend(departing(found, q.time, q.span)),
-            Err(e) => warnings.push(format!("{}: {e:#}", planner.name())),
+            Err(e) => warnings.push(format!("{}: {e:#}", planner.id().name())),
         }
     }
     for (hub, result) in hubs.iter().zip(halves) {
@@ -252,8 +252,8 @@ async fn via_hub(planners: &Planners<'_>, q: &Query, hub: &Stop) -> Result<(Vec<
 /// ([`sliced`]), between any stops; it looks runs up by their departures
 /// ([`Motis::whole_run`]).
 impl Planner for Motis {
-    fn name(&self) -> &'static str {
-        crate::motis::SOURCE
+    fn id(&self) -> PlannerId {
+        PlannerId::Transitous
     }
 
     fn plan<'a>(

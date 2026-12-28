@@ -12,11 +12,31 @@ use serde::Deserialize;
 use crate::rough::Query;
 use crate::timetable::{Access, ProductClass, Timetable, TripIdx};
 
+/// Which journey planner: a leg's ([`Leg::planner`]), and its place in the
+/// planners' precedence ([`Planners::precedence`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlannerId {
+    Transitous,
+    Efa,
+    Sj,
+}
+
+impl PlannerId {
+    /// Its name, as warnings call it ("SJ: …").
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Transitous => "Transitous",
+            Self::Efa => "EFA",
+            Self::Sj => "SJ",
+        }
+    }
+}
+
 /// A journey planner: itineraries between two stops, which the rough routes
 /// are made of ([`crate::rough::collect`]).
 pub trait Planner: Sync {
-    /// Its name, as warnings call it ("SJ: …").
-    fn name(&self) -> &'static str;
+    /// Which one it is, as its legs say ([`Leg::planner`]).
+    fn id(&self) -> PlannerId;
     /// Its itineraries from `from` to `to` for the departures in `[time,
     /// time + window]`, if it serves these stops (EFA: German ones only).
     /// It may answer others too: MOTIS pads an answer with later
@@ -122,9 +142,9 @@ impl<'a> Planners<'a> {
         std::iter::once(self.primary).chain(self.others())
     }
 
-    /// Their names ([`Planner::name`]) by precedence.
-    pub fn precedence(&self) -> Vec<&'static str> {
-        self.by_precedence().map(Planner::name).collect()
+    /// Which they are ([`Planner::id`]), by precedence.
+    pub fn precedence(&self) -> Vec<PlannerId> {
+        self.by_precedence().map(Planner::id).collect()
     }
 
     /// All of them by precedence.
@@ -296,10 +316,11 @@ pub struct Leg {
     /// source doesn't say (stop times' rides, EFA, SJ).
     #[serde(default)]
     pub trip_from: Option<Place>,
-    /// Its planner ([`Planner::name`]), whose precedence ranks the copies of
-    /// its train in the timetable; set by the planner, not by MOTIS's JSON.
+    /// Its planner ([`Planner::id`]), whose precedence ranks the copies of
+    /// its train in the timetable; set by the planner, not by MOTIS's JSON:
+    /// `None` until then, which the timetable takes no ride with.
     #[serde(skip)]
-    pub planner: &'static str,
+    pub planner: Option<PlannerId>,
     /// Its run as a source listing each run once names it: the source and
     /// the run ("no-Entur" and its trip id; EFA's "efa:ddb" and the run
     /// without the day it is boarded on). Another run of that source at the

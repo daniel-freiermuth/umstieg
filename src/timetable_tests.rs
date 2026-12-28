@@ -12,7 +12,7 @@ use super::{
     one_board_per_stop, places, propagate_delays, run_trip, whole_seconds,
 };
 use crate::board::{Coverage, Event, Visit};
-use crate::plan::{Itinerary, Leg, Mode, Place, Stop};
+use crate::plan::{Itinerary, Leg, Mode, Place, PlannerId, Stop};
 use crate::testkit::{Builder, at, time, tv_run, tv_stations};
 use crate::timetable::StationIdx;
 
@@ -33,7 +33,7 @@ fn minutes(m: i64) -> SignedDuration {
 
 /// The planners' precedence in a search: EFA's copies of a train ahead of
 /// Transitous's.
-const PRECEDENCE: [&str; 2] = [crate::efa::NAME, crate::motis::SOURCE];
+const PRECEDENCE: [PlannerId; 2] = [PlannerId::Efa, PlannerId::Transitous];
 
 /// `super::build` with a search's planners' precedence.
 async fn build(
@@ -44,7 +44,9 @@ async fn build(
     destination: &Stop,
     all_stops: bool,
 ) -> Build {
-    super::build(motis, boarders, &identified(itineraries), &PRECEDENCE, origin, destination, all_stops).await
+    super::build(motis, boarders, &identified(itineraries), &PRECEDENCE, origin, destination, all_stops)
+        .await
+        .expect("every ride is of a planner in the precedence")
 }
 
 /// DB's ident for a station: its EVA number and name.
@@ -180,7 +182,7 @@ fn planner_trip(id: &str, trip: Trip) -> PlannerTrip {
     ride.display_name = Some(trip.label.clone());
     ride.trip_short_name = trip.numbers.first().map(u32::to_string);
     identify(&mut ride);
-    let rank = PRECEDENCE.iter().position(|&p| p == ride.planner).unwrap_or(PRECEDENCE.len());
+    let rank = PRECEDENCE.iter().position(|&p| Some(p) == ride.planner).expect("planner in the precedence");
     PlannerTrip { trip, rank, run: ride.run, named_number: ride.named_number }
 }
 
@@ -200,7 +202,7 @@ fn identify(leg: &mut Leg) {
 /// parsed from a recorded answer) identified (`identify`).
 fn identified(itineraries: &[Itinerary]) -> Vec<Itinerary> {
     let mut itineraries = itineraries.to_vec();
-    itineraries.iter_mut().flat_map(|i| &mut i.legs).filter(|l| l.planner.is_empty()).for_each(identify);
+    itineraries.iter_mut().flat_map(|i| &mut i.legs).filter(|l| l.planner.is_none()).for_each(identify);
     itineraries
 }
 
@@ -275,7 +277,7 @@ fn leg(mode: Mode, trip_id: Option<&str>, places: Vec<Place>, start: &str, end: 
         headsign: None,
         agency_name: None,
         intermediate_stops,
-        planner: "",
+        planner: None,
         run: None,
         named_number: None,
     }
@@ -306,13 +308,32 @@ fn rough(itineraries: &[Itinerary], all_stops: bool) -> (Stations, super::Rough)
     let destination = stations.intern(Sighting { name: "Destination", ..Sighting::default() });
     let itineraries = identified(itineraries);
     let mut rough =
-        from_motis(&itineraries, &PRECEDENCE, &HashMap::new(), &mut stations, (origin, destination), all_stops);
+        from_motis(&itineraries, &PRECEDENCE, &HashMap::new(), &mut stations, (origin, destination), all_stops)
+            .expect("every ride is of a planner in the precedence");
     join_legs(&mut rough.trips);
     (stations, rough)
 }
 
 fn index_of(stations: &Stations, name: &str) -> StationIdx {
     StationIdx(stations.list.iter().position(|s| s.name == name).unwrap_or_else(|| panic!("no station {name}")))
+}
+
+// Origin: review — hunter's finding on `Leg::planner`: a ride of no planner, or of one not in the precedence, silently ranked after every other, so its times lost to any other copy's; data invented
+#[tokio::test]
+async fn a_ride_of_no_planner_in_the_precedence_fails_the_timetable() {
+    let built = async |planner: Option<PlannerId>| {
+        let leg = Leg { planner, ..ride("t", vec![stop("A", "", "08:00"), stop("B", "09:00", "")]) };
+        let itineraries = [Itinerary { legs: vec![leg] }];
+        let boarders = super::Boarders::default();
+        super::build(&unused_motis(), boarders, &itineraries, &PRECEDENCE, &end("A"), &end("B"), false)
+            .await
+            .map(|built| built.timetable.trips.len())
+            .map_err(|e| e.to_string())
+    };
+    assert_eq!(built(Some(PlannerId::Transitous)).await, Ok(1));
+    assert_eq!(built(None).await, Err("no planner given for the ride t".to_owned()));
+    let sj = "SJ not in the planners' precedence, for the ride t".to_owned();
+    assert_eq!(built(Some(PlannerId::Sj)).await, Err(sj));
 }
 
 // ---------------------------------------------------------------- times
@@ -5174,7 +5195,7 @@ fn coupled_portions_of_one_feed_stay_separate_trains() {
         serde_json::from_str(include_str!("../testdata/motis/plan_snalltaget_e14b.json")).unwrap();
     let itineraries: Vec<Itinerary> = serde_json::from_value(plan["itineraries"].clone()).unwrap();
     let (mut stations, mut rough) = rough(&itineraries, false);
-    add_departures(&mut rough, &departures, &HashMap::new(), &mut stations);
+    add_departures(&mut rough, &departures, &HashMap::new(), &mut stations).unwrap();
     let trips = merge(&stations.list, &Boards::new(), rough.trips, Vec::new(), false);
 
     let names = |t: &Trip| t.calls.iter().map(|c| stations.list[c.station.0].name.as_str()).collect::<Vec<_>>();
@@ -7116,7 +7137,7 @@ fn a_ring_train_from_transitous_departures_keeps_both_its_calls_at_malmo_c() {
             .collect();
         // As `build` has them: the legs joined once all are in, then merged.
         let (mut stations, mut rough) = rough(&[], false);
-        add_departures(&mut rough, &departures, &HashMap::new(), &mut stations);
+        add_departures(&mut rough, &departures, &HashMap::new(), &mut stations).unwrap();
         join_legs(&mut rough.trips);
         let trips = finish(merge(&stations.list, &Boards::new(), rough.trips, Vec::new(), false));
         let calls: Vec<Vec<String>> = trips

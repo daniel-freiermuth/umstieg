@@ -13,7 +13,7 @@ use serde::Deserialize;
 
 use crate::cache::DiskCache;
 use crate::checked;
-use crate::plan::{Answer, Itinerary, Leg, Mode, Place, Planner, Rule, Stop};
+use crate::plan::{Answer, Itinerary, Leg, Mode, Place, Planner, PlannerId, Rule, Stop};
 use crate::sketch::{self, Sketch};
 use crate::zone;
 
@@ -27,8 +27,6 @@ const BACKOFF: Duration = if cfg!(test) { Duration::from_millis(1) } else { Dura
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(60);
 /// EFA answers with several trips per request; ask it this often across the departures.
 const STEP: SignedDuration = SignedDuration::from_hours(1);
-/// Its name as a planner.
-pub const NAME: &str = "EFA";
 /// Trip ids of EFA runs start with this.
 const TRIP_PREFIX: &str = "efa:";
 
@@ -214,8 +212,8 @@ impl Efa {
 /// departure, and its first departure doesn't show that the hours before it
 /// are empty. Failures only cost coverage: each is a note.
 impl Planner for Efa {
-    fn name(&self) -> &'static str {
-        NAME
+    fn id(&self) -> PlannerId {
+        PlannerId::Efa
     }
 
     fn plan<'a>(
@@ -366,7 +364,7 @@ fn itinerary(journey: &Journey) -> Option<Itinerary> {
             headsign: transport.destination.as_ref().and_then(|d| d.name.clone()),
             agency_name: None,
             intermediate_stops: intermediate,
-            planner: NAME,
+            planner: Some(PlannerId::Efa),
             run: None,
             named_number: None,
         };
@@ -383,7 +381,7 @@ fn itinerary(journey: &Journey) -> Option<Itinerary> {
 /// data as well); and, a rail train without `trainNumber`, the number its
 /// name has after the category ("ICE 273", "Zug 4711").
 pub fn identify(ride: &mut Leg, run: String) {
-    ride.planner = NAME;
+    ride.planner = Some(PlannerId::Efa);
     let data = run.split(':').next().unwrap_or_default();
     ride.run = Some((format!("{TRIP_PREFIX}{data}"), run));
     if ride.train_number().is_none() && ride.class().is_some() {
@@ -417,7 +415,7 @@ const fn walk(from: Place, to: Place, start: Timestamp, end: Timestamp) -> Leg {
         headsign: None,
         agency_name: None,
         intermediate_stops: Vec::new(),
-        planner: NAME,
+        planner: Some(PlannerId::Efa),
         run: None,
         named_number: None,
     }

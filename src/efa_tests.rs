@@ -182,12 +182,13 @@ async fn efa_s_line_from_kvv_and_db_data_is_one_trip() {
         &motis,
         crate::timetable::Boarders::default(),
         &all,
-        &[NAME, crate::motis::SOURCE],
+        &[PlannerId::Efa, PlannerId::Transitous],
         &from,
         &to,
         false,
     )
-    .await;
+    .await
+    .unwrap();
     let labels: Vec<&str> = built.timetable.trips.iter().map(|t| t.label.as_str()).collect();
     assert_eq!(labels.iter().filter(|l| l.starts_with("S5")).count(), 1, "{labels:?}");
 }
@@ -775,6 +776,7 @@ async fn timetables_with(
             false,
         )
         .await
+        .unwrap()
         .timetable
         .trips;
         built.push((db.is_some(), trips));

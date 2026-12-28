@@ -325,7 +325,7 @@ pub async fn run(
         &query.destination,
         args.all_stops,
     );
-    let mut built = ticking(boards, events, asked).await;
+    let mut built = ticking(boards, events, asked).await?;
     if args.planned {
         built.timetable.ignore_delays();
     }
