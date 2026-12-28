@@ -687,8 +687,27 @@ async fn german_stations_get_boards_without_timetables() {
     let (visits, _) = db.visits(&ident.id, &[berlin_hour(2026, 12, 7, 8)], &|_, _| {}).await.unwrap();
     assert!(!visits.is_empty() && db.boarded());
     assert!(fake.log().iter().all(|path| path.starts_with("/ob/")), "{:?}", fake.log());
-    // A station the table lacks still fails, and says so.
-    assert!(matches!(db.identify(Spot::named("Unbekannt")).await, Identified::Failed(_)));
+    // A station the table lacks isn't found, and the refusal is said.
+    let refused = Identified::Unavailable(TIMETABLES_REFUSED.to_owned());
+    assert_eq!(db.identify(Spot::named("Unbekannt")).await, refused);
+}
+
+// Origin: review — of the fix for Timetables' refusal blocking Rejseplanen's boards: a search looks its stations up all at once, so each still sent a request refused already; data invented (401 as for a missing subscription). The point: only the requests out when the first refusal comes are sent, and none waits for the quota.
+#[tokio::test]
+async fn lookups_waiting_when_timetables_refuses_the_credentials_are_not_sent() {
+    use crate::timetable::{BoardSource, Spot};
+    let names: Vec<String> = (0..=REQUESTS_PER_MINUTE).map(|n| format!("Unbekannt {n}")).collect();
+    let fake = Arc::new(Fake::default());
+    for name in &names {
+        fake.on(&format!("/station/{}", urlencode(name)), 401, "not subscribed");
+    }
+    let db = client(&fake).await;
+    let found = futures::future::join_all(names.iter().map(|name| db.identify(Spot::named(name)))).await;
+    let refused = Identified::Unavailable(TIMETABLES_REFUSED.to_owned());
+    assert!(found.iter().all(|f| *f == refused), "{found:?}");
+    let sent = fake.count("/station/");
+    assert!((1..=MAX_CONCURRENT_REQUESTS).contains(&sent), "{sent} requests");
+    assert_eq!(db.waited(), Duration::ZERO);
 }
 
 // Origin: feature — same-place resolve fallback, aac781a; data invented
@@ -913,7 +932,8 @@ async fn stations_on_openboards_routes_are_known_without_timetables() {
     openboards_hours(&fake, 15, &FRANKFURT_DEPARTURES, &FRANKFURT_ARRIVALS);
     openboards_hours(&fake, 8, &FLENSBURG_DEPARTURES, &FLENSBURG_ARRIVALS);
     let db = client(&fake).await;
-    assert!(matches!(db.identify(Spot::named("Basel Bad Bf")).await, Identified::Failed(_)), "before any board");
+    let refused = Identified::Unavailable(TIMETABLES_REFUSED.to_owned());
+    assert_eq!(db.identify(Spot::named("Basel Bad Bf")).await, refused, "before any board");
     assert_eq!(fake.count("/station/"), 1);
     // A miss kept from when Timetables answered 404.
     lock(&db.stations).insert("Kolding st".to_owned(), None);

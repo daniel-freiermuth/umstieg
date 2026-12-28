@@ -1433,11 +1433,11 @@ pub enum Identified {
     /// stations is unknown, so a board found for another source's station
     /// there could be a partial one (`route_station`).
     Failed(String),
-    /// It can't tell, nor give any board this search (Trafikverket without
-    /// its station list, which its boards need too): this warning, said
-    /// once. For the place it is as `Not`: no board of its can be lost, so
-    /// it keeps no other source's station from being boarded, as a lookup
-    /// failing does.
+    /// It can't tell, nor give the place's board this search (Trafikverket
+    /// without its station list, which its boards need too; DB's Timetables
+    /// refusing the credentials): this warning, said once. For the place it
+    /// is as `Not`: no board of its can be lost, so it keeps no other source's
+    /// station from being boarded, as a lookup failing does.
     Unavailable(String),
     /// Perhaps one of its stations, but finding out takes a request, worth
     /// making only where the station's board is asked for (`Spot::board`).
