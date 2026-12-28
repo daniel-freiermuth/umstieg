@@ -1818,12 +1818,17 @@ async fn fetch_boards(
     let mut boards = load_boards(boarders, &stations.list, wanted, false, motis.sketch(), taken, warnings).await;
 
     // A boarded station under any source's name for it, or its own
-    // (Transitous names Danish stations as Rejseplanen does).
-    let by_name: HashMap<&str, StationIdx> = boards
+    // (Transitous names Danish stations as Rejseplanen does), else under one
+    // alike (`station_key`): DB's "Kolding st" is Rejseplanen's "Kolding St.",
+    // but its "Husum" not Copenhagen's "Husum St." if both are boarded. In
+    // order, so of names alike the same one is taken every time.
+    let by_name: BTreeMap<&str, StationIdx> = boards
         .keys()
         .filter_map(|&idx| stations.list.get(idx.0).map(|s| (s, idx)))
         .flat_map(|(s, idx)| s.source_names().chain([s.name.as_str()]).map(move |n| (n, idx)))
         .collect();
+    let by_key: HashMap<String, StationIdx> = by_name.iter().map(|(n, &idx)| (board::station_key(n), idx)).collect();
+    let boarded = |name: &str| by_name.get(name).or_else(|| by_key.get(&board::station_key(name))).copied();
     // A route's names are its source's: (source, name).
     let mut between: HashMap<(usize, String), (usize, Timestamp, Timestamp)> = HashMap::new();
     for (idx, board) in &boards {
@@ -1832,9 +1837,7 @@ async fn fetch_boards(
             let Some(departure) = &visit.departure else { continue };
             let Some(t_from) = departure.planned else { continue };
             let path = departure.path();
-            let Some((next, next_idx)) =
-                path.iter().enumerate().find_map(|(i, name)| Some((i, *by_name.get(name.as_str())?)))
-            else {
+            let Some((next, next_idx)) = path.iter().enumerate().find_map(|(i, name)| Some((i, boarded(name)?))) else {
                 continue;
             };
             let t_to = boards

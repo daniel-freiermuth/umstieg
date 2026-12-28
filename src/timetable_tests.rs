@@ -4406,6 +4406,110 @@ async fn stations_along_a_boards_routes_are_found_by_the_routes_source() {
     }
 }
 
+// Origin: bug — DB's routes say "Kolding st", the boarded station Rejseplanen's "Kolding St." alone, so no station on the way was found (deferred from PR #198)
+#[tokio::test]
+async fn danish_stops_on_dbs_routes_are_found_by_rejseplanens_name() {
+    // IC 5762 leaves Flensburg 18:05 for Fredericia by "Padborg st" ...
+    // "Kolding st" (OpenBoards' board, recorded 6 Dec 2026). Kolding St. has
+    // Rejseplanen's ident only, as where Timetables can't be asked; its board
+    // is empty (invented).
+    let departures = include_str!("../testdata/openboards/departures_8000103_261206_18.json");
+    let db_base = fake_db(&[], vec![("8000103", departures.to_owned())]).await;
+    let credentials = crate::db::Credentials { client_id: "id".to_owned(), api_key: "key".to_owned() };
+    let db = crate::db::Db::new(&db_base, credentials, "t").unwrap();
+    let rp = crate::rejseplanen::Rejseplanen::new(&rejseplanen_at_kolding(&[]).await, "t").unwrap();
+    let motis = crate::motis::Motis::new(&transitous_at_kolding().await, "t").unwrap();
+    let mut stations = Stations::default();
+    let flensburg = stations.intern(Sighting {
+        name: "Flensburg",
+        idents: &[db_id("8000103", Some("Flensburg"))],
+        ..Sighting::default()
+    });
+    let kolding = stations.intern(Sighting {
+        name: "Kolding St.",
+        idents: &[rp_id("8600083", "Kolding St.")],
+        motis_id: Some("dk-rejseplanen_000008600083"),
+        ..Sighting::default()
+    });
+    let at = |s: &str| -> Timestamp { format!("2026-12-06T{s}:00+01:00").parse().unwrap() };
+    let corridor = HashMap::from([(flensburg, (at("18:00"), at("18:59"))), (kolding, (at("18:30"), at("20:00")))]);
+    let (mut discovered, mut warnings) = (Vec::new(), Vec::new());
+    super::fetch_boards(
+        &motis,
+        &super::Boarders::default().then(Some(&rp)).then(Some(&db)),
+        &mut stations,
+        &corridor,
+        &mut super::Taken::default(),
+        &mut discovered,
+        &mut warnings,
+    )
+    .await;
+    discovered.sort_unstable();
+    assert_eq!(
+        discovered,
+        ["Lunderskov st", "Padborg st", "Roedekro st", "Tinglev st", "Vamdrup st", "Vojens st"],
+        "{warnings:?}"
+    );
+}
+
+// Origin: feature — exact names go before folded ones on routes (with the fix above); data invented but for the stations' names
+#[tokio::test]
+async fn a_routes_exact_name_goes_before_another_stations_alike() {
+    // Husum and Copenhagen's Husum St., told apart by their numbers (the
+    // latter's invented), are both boarded, and alike but for "St.". A train
+    // leaves Flensburg 10:00 by Jübek for "Husum", arriving 14:00: Jübek's
+    // board is asked until then, not for the one hour taken where the next
+    // station's board doesn't list the train.
+    struct Listed {
+        visits: HashMap<&'static str, Visit>,
+        asked: std::sync::Mutex<Vec<(String, Vec<Timestamp>)>>,
+    }
+    impl super::BoardSource for Listed {
+        fn name(&self) -> &'static str {
+            crate::db::SOURCE
+        }
+        fn identify<'a>(&'a self, place: super::Spot<'a>) -> super::BoxFuture<'a, super::Identified> {
+            Box::pin(async move { super::Identified::Found(db_id(place.name, Some(place.name))) })
+        }
+        fn board<'a>(&'a self, ask: &'a super::Ask<'a>) -> super::BoxFuture<'a, Result<Board, super::Unboarded>> {
+            self.asked.lock().unwrap().push((ask.id.to_owned(), ask.hours.to_vec()));
+            let visits = self.visits.get(ask.id).cloned().into_iter().collect();
+            Box::pin(async { Ok(Board { visits, ..Board::default() }) })
+        }
+    }
+    let mut leaving = visit("r", 1, "IC 1", Some(LongDistance), "", "10:00");
+    leaving.departure.as_mut().unwrap().planned_path = vec!["Jübek".to_owned(), "Husum".to_owned()];
+    let arriving = visit("r", 3, "IC 1", Some(LongDistance), "14:00", "");
+    let source = Listed {
+        visits: HashMap::from([("8000103", leaving), ("8000181", arriving)]),
+        asked: std::sync::Mutex::default(),
+    };
+    let motis = crate::motis::Motis::new(&transitous_at_kolding().await, "t").unwrap();
+    let mut stations = Stations::default();
+    let mut boarded =
+        |name, eva| stations.intern(Sighting { name, idents: &[db_id(eva, Some(name))], ..Sighting::default() });
+    let flensburg = boarded("Flensburg", "8000103");
+    let husum = boarded("Husum", "8000181");
+    let copenhagens = boarded("Husum St.", "8699999");
+    assert_ne!(husum, copenhagens);
+    let corridor = [flensburg, husum, copenhagens].map(|i| (i, (at("10:00"), at("14:00")))).into();
+    let (mut discovered, mut warnings) = (Vec::new(), Vec::new());
+    super::fetch_boards(
+        &motis,
+        &super::Boarders::default().then(Some(&source)),
+        &mut stations,
+        &corridor,
+        &mut super::Taken::default(),
+        &mut discovered,
+        &mut warnings,
+    )
+    .await;
+    assert_eq!(discovered, ["Jübek"], "{warnings:?}");
+    let asked = source.asked.into_inner().unwrap();
+    let (_, hours) = asked.iter().find(|(id, _)| id == "Jübek").unwrap();
+    assert_eq!((hours.first(), hours.last()), (Some(&at("09:00")), Some(&at("14:00"))));
+}
+
 // Origin: bug — Rejseplanen's routes said "Berlin Hbf", the station's DB ident "Berlin Hauptbahnhof" since 6b8fb7d, so no station on the way was found and merge dropped the stop
 #[tokio::test]
 async fn german_stops_on_rejseplanens_routes_are_found_by_dbs_name() {
