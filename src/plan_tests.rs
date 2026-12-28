@@ -151,8 +151,9 @@ enum Lookup {
 struct Looking(&'static str, Lookup);
 
 impl Planner for Looking {
-    fn name(&self) -> &'static str {
-        self.0
+    /// Not looked at: runs are looked up in the planners' order, whichever they are.
+    fn id(&self) -> PlannerId {
+        PlannerId::Transitous
     }
 
     fn plan<'a>(

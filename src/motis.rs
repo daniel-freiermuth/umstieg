@@ -9,13 +9,13 @@ use tokio::sync::Semaphore;
 
 use crate::board::fold;
 use crate::cache::DiskCache;
-use crate::plan::{Itinerary, Leg, Mode, Place, Stop};
+use crate::plan::{Itinerary, Leg, Mode, Place, PlannerId, Stop};
 use crate::sketch::{self, Sketch};
 use crate::timetable::{Timetable, TripIdx};
 use crate::zone;
 
-/// Its name as a planner, and the source of the planners' stop ids for a
-/// station (`timetable::Station::idents`), Transitous's mostly.
+/// The source of the planners' stop ids for a station
+/// (`timetable::Station::idents`), Transitous's mostly.
 pub const SOURCE: &str = "Transitous";
 /// Parallel requests against the API. Transitous is volunteer-run; keep it light.
 const MAX_CONCURRENT_REQUESTS: usize = 2;
@@ -135,7 +135,7 @@ impl StopTime {
             agency_name: self.agency_name,
             intermediate_stops: stops,
             trip_from: None,
-            planner: SOURCE,
+            planner: Some(PlannerId::Transitous),
             run: None,
             named_number: None,
         };
@@ -148,7 +148,7 @@ impl StopTime {
 /// run once, and the trip id) and, for a rail train without a number of its
 /// own, the number a `FlixTrain`'s trip id has.
 pub fn identify(leg: &mut Leg) {
-    leg.planner = SOURCE;
+    leg.planner = Some(PlannerId::Transitous);
     let Some(id) = leg.trip_id.as_deref() else { return };
     let Some((feed, trip)) = feed_trip(id) else { return };
     let named = (leg.train_number().is_none() && leg.class().is_some()).then(|| flixtrain_number(feed, trip));

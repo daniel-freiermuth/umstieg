@@ -253,7 +253,7 @@ fn route(stops: &[(&str, &str)]) -> Itinerary {
         headsign: None,
         agency_name: None,
         intermediate_stops: places[1..places.len().saturating_sub(1)].to_vec(),
-        planner: "",
+        planner: None,
         run: None,
         named_number: None,
     };
@@ -444,7 +444,8 @@ async fn where_sj_and_transitous_copies_of_a_train_meet_transitous_s_live_times_
         &end(&sj_319.to),
         false,
     )
-    .await;
+    .await
+    .unwrap();
     let trains: Vec<_> = built.timetable.trips.iter().filter(|t| t.numbers.contains(&319)).collect();
     let arrives = |t: &crate::timetable::Trip| t.calls.last().and_then(|c| c.arrival).map(|a| (a.planned, a.actual));
     assert_eq!(

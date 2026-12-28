@@ -16,15 +16,13 @@ use jiff::{SignedDuration, Timestamp};
 use serde::Deserialize;
 
 use crate::cache::DiskCache;
-use crate::plan::{self, Itinerary, Leg, Mode, More, Place, Planner, Stop};
+use crate::plan::{self, Itinerary, Leg, Mode, More, Place, Planner, PlannerId, Stop};
 use crate::rough::Query;
 use crate::trafikverket;
 use crate::zone;
 
 /// The API (`--sj` overrides it; empty: not asked).
 pub const API: &str = "https://prod-api.adp.sj.se/public/sales/booking/v3";
-/// Its name as a planner.
-const NAME: &str = "SJ";
 /// The key sj.se itself sends with every request.
 const KEY: &str = "d6625619def348d38be070027fd24ff6";
 /// A search answers a whole day; repeating or tweaking it reuses that.
@@ -180,8 +178,8 @@ impl<'a> Through<'a> {
 }
 
 impl Planner for Through<'_> {
-    fn name(&self) -> &'static str {
-        NAME
+    fn id(&self) -> PlannerId {
+        PlannerId::Sj
     }
 
     fn plan<'a>(
@@ -341,7 +339,7 @@ fn ride(leg: &SjLeg, stations: &[trafikverket::Station]) -> Leg {
         headsign: None,
         agency_name: kind.and_then(|k| k.operator_name.clone()),
         intermediate_stops: Vec::new(),
-        planner: NAME,
+        planner: Some(PlannerId::Sj),
         // Not said: the timetable doesn't keep SJ's runs at the very times
         // apart by their source.
         run: None,
@@ -365,7 +363,7 @@ fn walk(from: Place, to: Place, start: Timestamp, end: Timestamp) -> Leg {
         headsign: None,
         agency_name: None,
         intermediate_stops: Vec::new(),
-        planner: NAME,
+        planner: Some(PlannerId::Sj),
         run: None,
         named_number: None,
     }
