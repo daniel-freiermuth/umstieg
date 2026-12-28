@@ -850,6 +850,47 @@ fn journeys_without_usable_transit_are_dropped() {
     }
 }
 
+// Origin: bug — rides without line id or trip code shared the ids "?" and 0, so different runs became one train, and legs without product class became walks, 421772c (hunter finding); data invented
+#[test]
+fn journeys_with_a_leg_that_cannot_be_identified_are_dropped() {
+    let answer = |transportations: &[serde_json::Value]| {
+        let journeys: Vec<serde_json::Value> = transportations
+            .iter()
+            .zip(8..)
+            .map(|(transportation, hour)| {
+                let text = journey(&[
+                    (0, Some("2026-10-24T06:00:00Z"), Some("2026-10-24T06:30:00Z"), json!({})),
+                    (
+                        4,
+                        Some(&format!("2026-10-24T{hour:02}:00:00Z")),
+                        Some(&format!("2026-10-24T{hour:02}:30:00Z")),
+                        json!({ "transportation": transportation }),
+                    ),
+                ]);
+                serde_json::from_str::<serde_json::Value>(&text).unwrap()["journeys"][0].take()
+            })
+            .collect();
+        itineraries(&json!({ "journeys": journeys }).to_string())
+    };
+    let tram = json!({ "class": 4 });
+    let run = |code: i64| json!({ "id": "tram", "product": tram, "properties": { "tripCode": code } });
+    let cases = [
+        ("no trip code", json!({ "id": "tram", "product": tram, "properties": {} })),
+        ("trip code 0, EFA's for no run", run(0)),
+        ("no properties", json!({ "id": "tram", "product": tram })),
+        ("no line id", json!({ "product": tram, "properties": { "tripCode": 7 } })),
+        ("no product class", json!({ "id": "tram", "product": {}, "properties": { "tripCode": 7 } })),
+        ("no product", json!({ "id": "tram", "properties": { "tripCode": 7 } })),
+        ("no transportation", json!(null)),
+    ];
+    for (what, unidentified) in cases {
+        // Two runs of the line, and one EFA identifies, which stays.
+        let found = answer(&[unidentified.clone(), unidentified, run(9)]);
+        let ids: Vec<_> = found.iter().map(|i| i.legs[1].trip_id.as_deref()).collect();
+        assert_eq!(ids, [Some("efa:tram:9:20261024")], "{what}");
+    }
+}
+
 // Origin: bug — staying aboard (class 97, without line id) was a bus "efa:?:0", one for all such stays of a day, 421772c (hunter finding); data real: bus 17 in Freiburg, 17 Dec 2026, VRN EFA, cut to the fields read
 #[test]
 fn staying_aboard_while_the_run_changes_is_no_ride() {
@@ -923,7 +964,10 @@ fn trains_are_labelled_with_the_category_in_their_name() {
             class,
             Some("2026-10-25T05:15:00Z"),
             Some("2026-10-25T07:00:00Z"),
-            json!({ "transportation": { "id": "line", "name": name, "number": number, "product": { "class": class } } }),
+            json!({ "transportation": {
+                "id": "line", "name": name, "number": number,
+                "product": { "class": class }, "properties": { "tripCode": 7 },
+            } }),
         )]);
         let leg = &itineraries(&text)[0].legs[0];
         assert_eq!((leg.label(), leg.class()), (label.to_owned(), db_class), "{name:?}");
@@ -939,7 +983,6 @@ fn places_drop_unusable_coordinates() {
         Some("2026-10-24T08:30:00Z"),
         json!({
             "origin": { "name": "A", "departureTimePlanned": "2026-10-24T08:00:00Z", "coord": [1.0, 2.0, 3.0] },
-            "transportation": { "product": { "class": 0 } },
         }),
     )]);
     let leg = &itineraries(&text)[0].legs[0];

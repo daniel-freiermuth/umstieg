@@ -294,13 +294,21 @@ pub fn parse(text: &str) -> Result<Vec<Itinerary>> {
     Ok(response.journeys.iter().filter_map(itinerary).collect())
 }
 
+/// `journey` as an itinerary; none where it has no ride or can't be used: a
+/// time is missing, or what a leg is (its product class) or which run it
+/// rides (line id and trip code). A guess at the latter would make one train
+/// of different runs.
 fn itinerary(journey: &Journey) -> Option<Itinerary> {
     let mut legs = Vec::new();
     let mut clock: Option<Timestamp> = None;
     for leg in &journey.legs {
         let (from, to) = (place(&leg.origin), place(&leg.destination));
-        let transport = leg.transportation.as_ref();
-        let Some(mode) = mode(transport.and_then(|t| t.product.as_ref()?.class).unwrap_or(99)) else {
+        let Some((transport, class)) = leg.transportation.as_ref().and_then(|t| Some((t, t.product.as_ref()?.class?)))
+        else {
+            tracing::warn!(from = from.name, to = to.name, "EFA: journey dropped: a leg without product class");
+            return None;
+        };
+        let Some(mode) = mode(class) else {
             // No ride: EFA gives its duration, times follow from the legs around it.
             // A duration beyond representable time makes the journey unusable.
             let start = from.departure.or(clock)?;
@@ -309,7 +317,6 @@ fn itinerary(journey: &Journey) -> Option<Itinerary> {
             clock = Some(end);
             continue;
         };
-        let transport = transport?;
         let category = category(transport);
         let mode = if category.is_some_and(crate::timetable::is_long_distance) { Mode::LongDistance } else { mode };
         let name = match (category, transport.number.as_deref()) {
@@ -322,9 +329,20 @@ fn itinerary(journey: &Journey) -> Option<Itinerary> {
         let train_number = properties.and_then(|p| p.train_number.clone());
         // One id per run, shared by every journey using it, so the timetable
         // merges them: the line's id and the trip code, the same on either
-        // side of midnight, then the day.
-        let run = properties.and_then(|p| p.trip_code).unwrap_or_default();
-        let run = format!("{}:{run}", transport.id.as_deref().unwrap_or("?"));
+        // side of midnight, then the day. Trip code 0 is EFA's for no run (its
+        // walks have it).
+        let code = properties.and_then(|p| p.trip_code).filter(|&code| code != 0);
+        let (Some(line), Some(code)) = (transport.id.as_deref(), code) else {
+            tracing::warn!(
+                from = from.name,
+                to = to.name,
+                %start,
+                name,
+                "EFA: journey dropped: a ride without line id or trip code"
+            );
+            return None;
+        };
+        let run = format!("{line}:{code}");
         let day = zone::berlin().to_datetime(from.scheduled_departure.unwrap_or(start)).strftime("%Y%m%d");
         let stops = &leg.stop_sequence;
         let inner = stops.get(1..stops.len().saturating_sub(1)).unwrap_or_default();
