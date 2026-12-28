@@ -60,6 +60,10 @@ fn stations_are_found_by_the_names_boards_spell() {
         ("Frankfurt(M) Flughafen Fernbf", "8070003"),
         ("Frankfurt am Main - Stadion", "8002040"),
         ("Rostock Thierfelder Str.", "8079629"),
+        ("Ludwigshafen(Rh)Hbf", "8000236"),
+        ("Celle", "8000064"),
+        ("Köln Messe/Deutz Gl.11-12", "8003368"),
+        ("München Hbf Gl.27-36", "8000261"),
     ] {
         assert_eq!(by_name(name).map(|s| s.eva), Some(eva), "{name}");
     }
