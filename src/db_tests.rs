@@ -1529,6 +1529,31 @@ async fn a_board_cut_short_is_asked_again_in_halves_and_a_class_still_cut_is_not
     assert_eq!(fake.count("/ob/departures"), 1 + 2 + 4 + 1, "hour, halves, quarters, and the hour after");
 }
 
+// Origin: review — an unknown cut type was dropped, its class still covered; board recorded
+// (Frankfurt(Main)Hbf, 6 Dec 2026, 16:00), the type "NIGHT_TRAIN" and `meta` invented
+#[tokio::test]
+async fn a_board_cut_in_an_unknown_transport_type_covers_no_class() {
+    // The ICEs have a type the API may add: their category still says they are
+    // long-distance trains, but some may be missing from the board.
+    let unknown = FRANKFURT_DEPARTURES[1].replace(r#""type":"HIGH_SPEED_TRAIN""#, r#""type":"NIGHT_TRAIN""#);
+    assert_ne!(unknown, FRANKFURT_DEPARTURES[1]);
+    let cut = unknown.replace(
+        r#""meta":{"consideredStopPlaces":["8000105"]}"#,
+        r#""meta":{"consideredStopPlaces":["8000105"],"truncatedTransportTypes":["NIGHT_TRAIN"]}"#,
+    );
+    assert_ne!(cut, unknown);
+    let hour = berlin_hour(2026, 12, 6, 16);
+    for (board, covered) in [(&unknown, true), (&cut, false)] {
+        let fake = Arc::new(Fake::default());
+        openboards_hours(&fake, 16, &[board.as_str()], &[FRANKFURT_ARRIVALS[1]]);
+        let (visits, coverage) = client(&fake).await.visits("8000105", &[hour], &|_, _| {}).await.unwrap();
+        assert!(visits.iter().any(|v| v.class == Some(ProductClass::LongDistance) && v.departure.is_some()));
+        for class in ProductClass::ALL {
+            assert_eq!(coverage.covers(hour, class), covered, "{class:?}");
+        }
+    }
+}
+
 #[tokio::test(start_paused = true)]
 async fn openboards_requests_keep_to_its_burst_limit_without_counting_as_quota_waits() {
     let db = Db::new("http://unused.test", credentials(), "t").unwrap();

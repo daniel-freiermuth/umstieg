@@ -61,7 +61,7 @@ pub fn hour_window(hour: Timestamp) -> Result<(Timestamp, Timestamp)> {
 pub struct Answer {
     /// Each train's arrival or departure planned within the window; `pair` joins them.
     pub visits: Vec<Visit>,
-    /// Classes the board has more trains of than it lists.
+    /// Classes the board has, or may have, more trains of than it lists.
     pub cut: Vec<ProductClass>,
     /// The stations on its trains' routes the station table (`db_stations`)
     /// lacks: their names, as the visits' paths have them, and EVA numbers.
@@ -90,7 +90,17 @@ pub fn parse(json: &str, board: Board, (start, end): (Timestamp, Timestamp)) -> 
             visits.push(visit(entry, board, planned, &names)?);
         }
     }
-    let cut = answer.meta.truncated_transport_types.iter().filter_map(|t| class(t)).collect();
+    let mut cut = Vec::new();
+    for kind in &answer.meta.truncated_transport_types {
+        match kind.class() {
+            Ok(class) => cut.push(class),
+            Err(unknown) => {
+                // The trains left out may be of any class.
+                tracing::warn!("OpenBoards: board cut in unknown transport type {unknown:?}: no class is complete");
+                cut.extend(ProductClass::ALL);
+            }
+        }
+    }
     let stations = names
         .iter()
         .filter(|(eva, _)| db_stations::by_eva(eva).is_none())
@@ -125,19 +135,6 @@ pub fn pair(halves: Vec<Visit>) -> Vec<Visit> {
         out.extend(visits);
     }
     out
-}
-
-/// The product class of an OpenBoards transport type.
-fn class(kind: &str) -> Option<ProductClass> {
-    match kind {
-        "HIGH_SPEED_TRAIN" | "INTERCITY_TRAIN" | "INTER_REGIONAL_TRAIN" => Some(ProductClass::LongDistance),
-        "REGIONAL_TRAIN" => Some(ProductClass::Regional),
-        "CITY_TRAIN" => Some(ProductClass::SBahn),
-        _ => {
-            tracing::debug!("OpenBoards: unknown transport type {kind:?}");
-            None
-        }
-    }
 }
 
 fn visit(entry: &Entry, board: Board, planned: Timestamp, names: &HashMap<&str, &str>) -> Result<Visit> {
@@ -210,8 +207,13 @@ fn visit(entry: &Entry, board: Board, planned: Timestamp, names: &HashMap<&str, 
         trip: trip_key(transport.journey_number, &start),
         seq,
         number: Some(transport.journey_number),
-        class: class(&transport.kind)
-            .or_else(|| is_long_distance(&transport.category).then_some(ProductClass::LongDistance)),
+        class: transport.kind.class().map_or_else(
+            |unknown| {
+                tracing::debug!("OpenBoards: unknown transport type {unknown:?}");
+                is_long_distance(&transport.category).then_some(ProductClass::LongDistance)
+            },
+            Some,
+        ),
         category: Some(transport.category.clone()),
         line: transport.line.as_ref().map(|l| l.name.clone()),
         arrival,
@@ -240,7 +242,32 @@ struct Json {
 #[serde(rename_all = "camelCase")]
 struct Meta {
     #[serde(default)]
-    truncated_transport_types: Vec<String>,
+    truncated_transport_types: Vec<TransportType>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+enum TransportType {
+    HighSpeedTrain,
+    IntercityTrain,
+    InterRegionalTrain,
+    RegionalTrain,
+    CityTrain,
+    /// Any other, by the API's name for it.
+    #[serde(untagged)]
+    Other(String),
+}
+
+impl TransportType {
+    /// Its product class; the API's name for a type not known.
+    fn class(&self) -> Result<ProductClass, &str> {
+        match self {
+            Self::HighSpeedTrain | Self::IntercityTrain | Self::InterRegionalTrain => Ok(ProductClass::LongDistance),
+            Self::RegionalTrain => Ok(ProductClass::Regional),
+            Self::CityTrain => Ok(ProductClass::SBahn),
+            Self::Other(name) => Err(name),
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -296,7 +323,7 @@ struct Stop {
 #[serde(rename_all = "camelCase")]
 struct Transport {
     #[serde(rename = "type")]
-    kind: String,
+    kind: TransportType,
     category: String,
     journey_number: u32,
     line: Option<Line>,
