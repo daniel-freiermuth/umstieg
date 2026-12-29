@@ -764,6 +764,15 @@ fn near_germany((lat, lon): (f64, f64)) -> bool {
     (47.27..=55.06).contains(&lat) && (5.87..=15.04).contains(&lon)
 }
 
+/// Whether a station is a German one, if DB's number for it (`eva`) says so
+/// or, without one, its position: outside the box around Germany it is none,
+/// inside it may be either. Transitous's id doesn't tell: Flensburg's from
+/// Rejseplanen's feed has a Danish number (dk-rejseplanen_000008600313).
+pub fn is_german(eva: Option<&str>, position: Option<(f64, f64)>) -> Option<bool> {
+    let abroad = || position.filter(|&p| !near_germany(p)).map(|_| false);
+    eva.map(|eva| eva.starts_with(GERMANY)).or_else(abroad)
+}
+
 fn urlencode(s: &str) -> String {
     s.bytes()
         .map(|b| match b {
