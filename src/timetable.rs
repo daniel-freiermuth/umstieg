@@ -1832,15 +1832,22 @@ async fn fetch_boards(
     // A boarded station under any source's name for it, or its own
     // (Transitous names Danish stations as Rejseplanen does), else under one
     // alike (`station_key`): DB's "Kolding st" is Rejseplanen's "Kolding St.",
-    // but its "Husum" not Copenhagen's "Husum St." if both are boarded. In
-    // order, so of names alike the same one is taken every time.
+    // but its "Husum" not Copenhagen's "Husum St.": an exact name goes first,
+    // and a German station's (routes have the station table's) is none abroad.
+    // In order, so of names alike the same one is taken every time.
     let by_name: BTreeMap<&str, StationIdx> = boards
         .keys()
         .filter_map(|&idx| stations.list.get(idx.0).map(|s| (s, idx)))
         .flat_map(|(s, idx)| s.source_names().chain([s.name.as_str()]).map(move |n| (n, idx)))
         .collect();
     let by_key: HashMap<String, StationIdx> = by_name.iter().map(|(n, &idx)| (board::station_key(n), idx)).collect();
-    let boarded = |name: &str| by_name.get(name).or_else(|| by_key.get(&board::station_key(name))).copied();
+    let names_german = |name: &str| db_stations::by_name(name).is_some_and(|s| s.name == name);
+    let alike = |name: &str| {
+        let idx = by_key.get(&board::station_key(name))?;
+        let abroad = stations.list.get(idx.0).and_then(Station::is_german) == Some(false);
+        (!(abroad && names_german(name))).then_some(idx)
+    };
+    let boarded = |name: &str| by_name.get(name).or_else(|| alike(name)).copied();
     // A route's names are its source's: (source, name).
     let mut between: HashMap<(usize, String), (usize, Timestamp, Timestamp)> = HashMap::new();
     for (idx, board) in &boards {
@@ -1872,8 +1879,13 @@ async fn fetch_boards(
     // so feeds naming it differently unify, and trains there can be looked
     // up; discovered if a source has its board. A stop MOTIS lacks is no
     // error; failing to ask is, as the station then has no position or id.
+    // One abroad is none of a German station's name.
+    let is_stop = |stop: &Stop, name: &str| {
+        let abroad = crate::db::is_german(None, stop.position) == Some(false);
+        board::same_place(&stop.name, name) && !(abroad && names_german(name))
+    };
     let lookups = between.iter().map(|((at, name), _)| async move {
-        let stop = motis.find_stop(name).await.map(|(stop, _)| stop.filter(|s| board::same_place(&s.name, name)));
+        let stop = motis.find_stop(name).await.map(|(stop, _)| stop.filter(|s| is_stop(s, name)));
         let at_stop = stop.as_ref().ok().and_then(Option::as_ref);
         (route_station(boarders, *at, name, at_stop).await, stop)
     });
