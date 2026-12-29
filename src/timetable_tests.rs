@@ -863,6 +863,30 @@ fn stations_unify_by_eva_across_names() {
     assert_eq!(stations.list[0].idents, [db_id("8070003", None)]);
 }
 
+// Origin: review — hunter on the routes' German names: DB's "Husum" joined Copenhagen's "Husum St." by name; Husum St.'s number invented, its position rough
+#[test]
+fn stations_alike_by_name_are_apart_if_one_is_german_and_one_abroad() {
+    let husum = [db_id("8000181", Some("Husum"))];
+    let german = Sighting { name: "Husum", idents: &husum, ..Sighting::default() };
+    let copenhagens = Sighting { name: "Husum St.", position: Some((55.71, 12.48)), ..Sighting::default() };
+    // Within the box around Germany a position tells nothing: Flensburg St.
+    let near = Sighting { name: "Husum St.", position: Some((54.77, 9.44)), ..Sighting::default() };
+    for (first, second, same) in [
+        (german, copenhagens, false),
+        (copenhagens, german, false),
+        (german, near, true),
+        (near, german, true),
+        (copenhagens, copenhagens, true),
+    ] {
+        let mut stations = Stations::default();
+        let case = format!("{} {:?} / {} {:?}", first.name, first.position, second.name, second.position);
+        let (a, b) = (stations.intern(first), stations.intern(second));
+        assert_eq!(a == b, same, "{case}");
+        // Each seen again, whichever of them the name was last.
+        assert_eq!((stations.intern(first), stations.intern(second)), (a, b), "{case}");
+    }
+}
+
 // Origin: feature — stations unify by proximity unless their EVA numbers differ, aac781a (direct commit, no PR); data invented
 #[test]
 fn stations_unify_by_proximity_unless_both_have_different_evas() {
@@ -990,7 +1014,7 @@ fn stations_fill_unknown_fields_from_later_sightings_first_wins() {
     stations.intern(Sighting {
         name: "Fulda",
         idents: &[tv_id("Fu")],
-        position: Some((1.0, 1.0)),
+        position: Some((50.6, 9.7)),
         motis_id: Some("other"),
         bus: false,
     });

@@ -369,6 +369,11 @@ impl Station {
         self.idents.iter().find(|i| i.source == source).map(|i| i.id.as_str())
     }
 
+    /// Whether it is a German one, as far as known (`db::is_german`).
+    fn is_german(&self) -> Option<bool> {
+        crate::db::is_german(self.id(crate::db::SOURCE), self.position)
+    }
+
     /// The names sources give it, as their trains' routes name it.
     fn source_names(&self) -> impl Iterator<Item = &str> {
         self.idents.iter().filter_map(|i| i.name.as_deref())
@@ -548,13 +553,18 @@ impl Stations {
     /// or proximity. Stations a source's ids tell apart (EVA numbers,
     /// signatures) stay separate: nearby (S-Bahn vs. long-distance station)
     /// they get a footpath instead; alike named (two local feeds'
-    /// "Hauptbahnhof") they are different places.
+    /// "Hauptbahnhof") they are different places. So are a German station and
+    /// one abroad (DB's "Husum", Copenhagen's "Husum St.").
     fn intern(&mut self, s: Sighting<'_>) -> StationIdx {
         let name_key = format!("name:{}", board::station_key(s.name));
         let id_keys: Vec<String> = s.idents.iter().map(Ident::key).collect();
         let compatible = |st: &Station| s.idents.iter().all(|i| st.id(i.source).is_none_or(|id| id == i.id));
         let by_id = id_keys.iter().find_map(|k| Some((k.clone(), *self.by_key.get(k)?)));
-        let by_name = || self.by_key.get(&name_key).filter(|&&i| self.list.get(i.0).is_some_and(compatible)).copied();
+        let eva = s.idents.iter().find(|i| i.source == crate::db::SOURCE).map(|i| i.id.as_str());
+        let german = crate::db::is_german(eva, s.position);
+        let one_country = |st: &Station| st.is_german().zip(german).is_none_or(|(a, b)| a == b);
+        let alike = |st: &Station| compatible(st) && one_country(st);
+        let by_name = || self.by_key.get(&name_key).filter(|&&i| self.list.get(i.0).is_some_and(alike)).copied();
         let known = by_id.as_ref().map(|&(_, i)| i).or_else(by_name);
         let found = known.or_else(|| {
             let here = s.position?;
