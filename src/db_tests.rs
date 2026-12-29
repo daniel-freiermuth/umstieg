@@ -797,6 +797,40 @@ async fn a_stop_outside_germany_whose_id_names_no_country_gets_no_german_station
     assert_eq!(empty.log(), Vec::<String>::new(), "nothing asked");
 }
 
+// Origin: review — hunter on this fix: Copenhagen's "Husum St.", the end of a search, was DB's Husum in Nordfriesland, as DB's search finds only that one under "Husum"; answers and Husum St.'s number invented, its position rough
+#[tokio::test]
+async fn a_stop_outside_germany_gets_no_german_station_of_its_very_name() {
+    let fake = Arc::new(Fake::default());
+    fake.on("/station/Husum", 200, &stations_xml(&[("Husum", "8000181")]));
+    // Not in the station table, so searched for wherever the stop lies.
+    fake.on("/station/Testheim", 200, &stations_xml(&[("Testheim", "8000999")]));
+    fake.on("/station/Beidheim", 200, &stations_xml(&[("Beidheim", "8000998"), ("Beidheim st", "8600998")]));
+    let copenhagen = Some((55.71, 12.48));
+    let danish = Some("dk-rejseplanen_000008600999");
+    let cases = [
+        ("Husum St.", danish, copenhagen, None),
+        ("Husum St.", Some("no-Entur_NSR:Quay:1"), copenhagen, None),
+        // Without a position the name's match stands: DB may number a station
+        // across the border otherwise. Each keeps its own answer.
+        ("Testheim St.", danish, None, Some("8000999")),
+        ("Testheim St.", danish, copenhagen, None),
+        ("Beidheim St.", danish, copenhagen, Some("8600998")),
+    ];
+    let db = client(&fake).await;
+    for (name, stop_id, position, expected) in cases {
+        let station = db.resolve(name, stop_id, position).await.unwrap();
+        assert_eq!(station.map(|s| s.eva).as_deref(), expected, "{name} {stop_id:?} {position:?}");
+    }
+    // A new client reads them back from the station cache file.
+    let empty = Arc::new(Fake::default());
+    let again = client(&empty).await;
+    for (name, stop_id, position, expected) in cases {
+        let station = again.resolve(name, stop_id, position).await.unwrap();
+        assert_eq!(station.map(|s| s.eva).as_deref(), expected, "{name} {stop_id:?} {position:?}, cached");
+    }
+    assert_eq!(empty.log(), Vec::<String>::new(), "nothing asked");
+}
+
 // Origin: review — hunter on #167: no test sent the same-place fallback a
 // stop whose id names a country. Data real but the failure: DB's answers (7
 // Dec 2026) for 8600100 (none), "Padborg St." (only the bus stop "Padborg
