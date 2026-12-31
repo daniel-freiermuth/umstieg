@@ -5,6 +5,7 @@
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::marker::PhantomData;
+use std::ops::Bound;
 
 use anyhow::Context;
 use futures::future::{BoxFuture, join_all};
@@ -24,6 +25,10 @@ const SAME_TIME: SignedDuration = SignedDuration::from_mins(2);
 /// A U-Bahn's, tram's or bus's number is its line's, and its runs can follow
 /// each other within `SAME_TIME`: copies of one run keep the same minute.
 const SAME_MINUTE: SignedDuration = SignedDuration::from_secs(59);
+/// Two sources' runs of one number starting this close are one day's: a daily
+/// train's next run starts a day later. Not by the minute, as the sources may
+/// differ on it, or on where the run starts (`shared_runs`).
+const SAME_DAYS_RUN: SignedDuration = SignedDuration::from_hours(12);
 /// A train makes up at most 1/`MAX_CATCH_UP` of a stretch's planned time.
 const MAX_CATCH_UP: i64 = 4;
 /// Boards are fetched this far around the times MOTIS has for a station.
@@ -1765,7 +1770,90 @@ async fn all_boards(
     let position = |i: StationIdx| stations.list.get(i.0).and_then(|s| s.position);
     let line = position(ends.0).zip(position(ends.1));
     change_point_boards(motis, boarders, stations, &mut boards, &mut taken, line, discovered, warnings).await;
+    let shared = shared_runs(&boards, &stations.list, &taken.by);
+    for visit in boards.values_mut().flat_map(|b| &mut b.visits) {
+        if let Some(run) = shared.get(&visit.trip) {
+            visit.trip.clone_from(run);
+        }
+    }
     (boards, taken)
+}
+
+/// The run a visit is of, by its id at the first source with a board of it.
+fn run_id<'a>(shared: &'a HashMap<String, String>, visit: &'a Visit) -> &'a str {
+    shared.get(&visit.trip).unwrap_or(&visit.trip)
+}
+
+/// The runs two sources' boards name differently: the later source's id
+/// (`Visit::trip`) to the first's. An id is the run's number and planned
+/// start, and the sources may differ on the start: RJ 384 leaves Praha hl.n.
+/// 06:31 for DB and 06:28 for Rejseplanen, ECE 396 Hamburg Hbf 09:03 and
+/// 08:55 (4 Jan 2027), and of RJ 382, cancelled to Dresden that day,
+/// Rejseplanen's run starts there, 2 h 22 min later. As two trains, none
+/// crossed the border. Two sources' runs of one number are one if they start
+/// within `SAME_DAYS_RUN` and each passes a station the other's board has it
+/// at: a Danish IC may have an ICE's number. They are paired one to one, those
+/// of one id first, then the nearest in time: two runs one source lists stay
+/// two (hunter on #215). `source_of` gives each board's source, by its place in
+/// `Boarders`.
+fn shared_runs(
+    boards: &Boards,
+    stations: &[Station],
+    source_of: &HashMap<StationIdx, usize>,
+) -> HashMap<String, String> {
+    /// A number's runs by id, and which are one: by source and id.
+    type Runs<'a> = (BTreeMap<&'a str, Vec<(StationIdx, &'a Visit)>>, BTreeMap<&'a str, BTreeSet<(usize, &'a str)>>);
+    let mut by_number: HashMap<u32, Runs<'_>> = HashMap::new();
+    for (&idx, board) in boards {
+        let Some(&source) = source_of.get(&idx) else { continue };
+        for visit in &board.visits {
+            let Some(number) = visit.number else { continue };
+            let (runs, groups) = by_number.entry(number).or_default();
+            runs.entry(&visit.trip).or_default().push((idx, visit));
+            groups.entry(&visit.trip).or_default().insert((source, &visit.trip));
+        }
+    }
+    let route = |visits: &[(StationIdx, &Visit)]| -> HashSet<String> {
+        let events = visits.iter().flat_map(|(_, v)| [&v.arrival, &v.departure]).flatten();
+        events.flat_map(|e| e.planned_path.iter().chain(e.changed_path.iter().flatten())).cloned().collect()
+    };
+    let passes = |route: &HashSet<String>, visits: &[(StationIdx, &Visit)]| {
+        visits.iter().any(|(idx, _)| stations.get(idx.0).is_some_and(|s| s.named_on(route)))
+    };
+    let mut shared = HashMap::new();
+    for (runs, groups) in by_number.into_values() {
+        let mut near = Vec::new();
+        for (&a, at_a) in &runs {
+            let Some(start) = board::trip_start(a) else { continue };
+            for (&b, at_b) in runs.range::<str, _>((Bound::Excluded(a), Bound::Unbounded)) {
+                let Some(apart) = board::trip_start(b).map(|other| other.duration_since(start).abs()) else { continue };
+                if apart < SAME_DAYS_RUN && passes(&route(at_a), at_b) && passes(&route(at_b), at_a) {
+                    near.push((apart, a, b));
+                }
+            }
+        }
+        near.sort_unstable();
+        let mut groups: Vec<BTreeSet<(usize, &str)>> = groups.into_values().collect();
+        for (_, a, b) in near {
+            let (pair, mut others): (Vec<_>, Vec<_>) =
+                groups.into_iter().partition(|g| g.iter().any(|&(_, id)| id == a || id == b));
+            match pair.as_slice() {
+                // A source listing both has them as two trains.
+                [x, y] if x.iter().all(|(source, _)| y.iter().all(|(other, _)| source != other)) => {
+                    others.push(x.iter().chain(y).copied().collect());
+                }
+                _ => others.extend(pair),
+            }
+            groups = others;
+        }
+        for group in &groups {
+            let Some(&(_, first)) = group.first() else { continue };
+            for &(_, id) in group.iter().filter(|&&(_, id)| id != first) {
+                shared.insert(id.to_owned(), first.to_owned());
+            }
+        }
+    }
+    shared
 }
 
 /// The boards of the change points the sources find on `boards`' trains
@@ -1848,6 +1936,7 @@ async fn fetch_boards(
         (!(abroad && names_german(name))).then_some(idx)
     };
     let boarded = |name: &str| by_name.get(name).or_else(|| alike(name)).copied();
+    let shared = shared_runs(&boards, &stations.list, &taken.by);
     // A route's names are its source's: (source, name).
     let mut between: HashMap<(usize, String), (usize, Timestamp, Timestamp)> = HashMap::new();
     for (idx, board) in &boards {
@@ -1861,7 +1950,7 @@ async fn fetch_boards(
             };
             let t_to = boards
                 .get(&next_idx)
-                .and_then(|later| later.visits.iter().find(|w| w.trip == visit.trip))
+                .and_then(|later| later.visits.iter().find(|w| run_id(&shared, w) == run_id(&shared, visit)))
                 .and_then(|w| w.arrival.as_ref()?.planned)
                 // Only a range to fetch boards for; past representable time it is open-ended.
                 .unwrap_or_else(|| checked::later_or_max(t_from, SignedDuration::from_hours(1)));

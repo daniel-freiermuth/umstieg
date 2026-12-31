@@ -4,6 +4,26 @@ What changed and why, newest first. How things work now is in
 [ARCHITECTURE.md](ARCHITECTURE.md); this file keeps what they replaced and
 what that cost. Numbers are as measured at the time.
 
+## Unreleased: trains from Hamburg to Denmark run through again
+
+December 2026.
+
+### Before
+
+- A train on both OpenBoards' and Rejseplanen's boards was one train only if
+  both gave its run the very same planned start. Since the timetable of
+  13 December 2026 they differ on every train starting in Germany or
+  Praha for København: by 1 to 8 minutes, or by where it starts (RJ 382,
+  cancelled up to Dresden on 4 January). Each was two trains, and where the
+  Danish boards covered its hours, its German part got no Danish stop: Bad Dürkheim → Göteborg C, 4 January 2027 from
+  05:53, arrived 23:20 at the earliest instead of 21:20 with RJ 384.
+
+### Now
+
+- They are one train by number, day and route: two sources' runs of one
+  number starting within 12 hours, each passing a station the other's board
+  has it at. Southbound trains, where both agree, stay as they were.
+
 ## Unreleased: DB's stations are known without Timetables
 
 December 2026.
