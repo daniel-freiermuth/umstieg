@@ -4,6 +4,7 @@
 //! speaks these.
 
 use jiff::Timestamp;
+use jiff::civil::DateTime;
 
 use crate::timetable::ProductClass;
 
@@ -160,6 +161,12 @@ pub fn utc_hour(t: Timestamp) -> i64 {
 /// OpenBoards, Kolding on Timetables) is one run only by this.
 pub fn trip_key(number: u32, start: &str) -> String {
     format!("{number}@{start}")
+}
+
+/// The planned start in a `trip_key`, German local time; none in another
+/// trip id (a train without a number).
+pub fn trip_start(trip: &str) -> Option<DateTime> {
+    DateTime::strptime("%y%m%d%H%M", trip.split_once('@')?.1).ok()
 }
 
 /// Lowercase ASCII-ish form so that "Koebenhavn H" and "København H" compare equal.

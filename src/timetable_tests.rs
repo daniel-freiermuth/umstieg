@@ -4476,20 +4476,22 @@ async fn danish_stops_on_dbs_routes_are_found_by_rejseplanens_name() {
     );
 }
 
-/// A fake DB knowing any station, by the station table's number or its name as
-/// one, and listing at each board's id at most one train; it keeps what was
-/// asked.
+/// A fake `source` (DB) knowing any station, by the station table's number or
+/// its name as one, and listing at each board's id at most one train; it keeps
+/// what was asked.
 struct Listed {
+    source: &'static str,
     visits: HashMap<&'static str, Visit>,
     asked: std::sync::Mutex<Vec<(String, Vec<Timestamp>)>>,
 }
 impl super::BoardSource for Listed {
     fn name(&self) -> &'static str {
-        crate::db::SOURCE
+        self.source
     }
     fn identify<'a>(&'a self, place: super::Spot<'a>) -> super::BoxFuture<'a, super::Identified> {
         let eva = crate::db_stations::by_name(place.name).map_or(place.name, |s| s.eva);
-        Box::pin(async move { super::Identified::Found(db_id(eva, Some(place.name))) })
+        let ident = Ident { source: self.source, ..db_id(eva, Some(place.name)) };
+        Box::pin(async move { super::Identified::Found(ident) })
     }
     fn board<'a>(&'a self, ask: &'a super::Ask<'a>) -> super::BoxFuture<'a, Result<Board, super::Unboarded>> {
         self.asked.lock().unwrap().push((ask.id.to_owned(), ask.hours.to_vec()));
@@ -4510,6 +4512,7 @@ async fn a_routes_exact_name_goes_before_another_stations_alike() {
     leaving.departure.as_mut().unwrap().planned_path = vec!["Jübek".to_owned(), "Husum".to_owned()];
     let arriving = visit("r", 3, "IC 1", Some(LongDistance), "14:00", "");
     let source = Listed {
+        source: crate::db::SOURCE,
         visits: HashMap::from([("8000103", leaving), ("8000181", arriving)]),
         asked: std::sync::Mutex::default(),
     };
@@ -4565,7 +4568,8 @@ async fn a_german_station_on_a_route_is_not_the_one_alike_abroad() {
     for (route, alike, motis_id, position, expected) in cases {
         let mut leaving = visit("r", 1, "IC 1", Some(LongDistance), "", "10:00");
         leaving.departure.as_mut().unwrap().planned_path = route.map(str::to_owned).into();
-        let db = Listed { visits: HashMap::from([("8002549", leaving)]), asked: std::sync::Mutex::default() };
+        let visits = HashMap::from([("8002549", leaving)]);
+        let db = Listed { source: crate::db::SOURCE, visits, asked: std::sync::Mutex::default() };
         let mut stations = Stations::default();
         let hamburg = stations.intern(Sighting {
             name: "Hamburg Hbf",
@@ -4686,7 +4690,8 @@ async fn a_german_station_found_on_a_route_is_apart_from_the_one_alike_abroad() 
         let mut leaving = visit("r", 1, "IC 1", Some(LongDistance), "", "10:00");
         leaving.departure.as_mut().unwrap().planned_path =
             ["Husum", "Heide (Holst)", "Hamburg Hbf"].map(str::to_owned).into();
-        let db = Listed { visits: HashMap::from([("8006369", leaving)]), asked: std::sync::Mutex::default() };
+        let visits = HashMap::from([("8006369", leaving)]);
+        let db = Listed { source: crate::db::SOURCE, visits, asked: std::sync::Mutex::default() };
         let mut stations = Stations::default();
         let [westerland, hamburg] =
             [("Westerland (Sylt)", "8006369"), ("Hamburg Hbf", "8002549")].map(|(name, eva)| {
@@ -9016,4 +9021,231 @@ fn a_bus_passing_its_first_stop_again_doesnt_start_there() {
         let legs = [(copy(efa), None), (copy(transitous), Some(("ZOB", first)))];
         assert_eq!(starts_of(&legs, &[]), [expected.clone(), expected], "starting at {first}");
     }
+}
+
+// Origin: bug — reported 31 Dec 2026: Bad Dürkheim → Göteborg C on 4 Jan 2027 missed RJ 384 across the border; recorded, but for the planner's copy (invented)
+#[tokio::test]
+async fn a_train_whose_start_the_sources_differ_on_runs_across_the_border() {
+    // RJ 384 leaves Praha hl.n. 06:31 for DB (OpenBoards at Schleswig, 4 Jan
+    // 2027 14:00 to 15:00, recorded 31 Dec 2026) and 06:28 for Rejseplanen
+    // (Kolding St., 15:00 to 16:00, recorded then too, trimmed to this train).
+    // As two trains, the copy went into one, and the Danish board covering its
+    // hour kept Kolding St. off the other.
+    #[derive(serde::Deserialize)]
+    struct Recorded {
+        boards: HashMap<String, String>,
+        journeys: HashMap<String, String>,
+    }
+    let recorded: Recorded =
+        serde_json::from_str(include_str!("../testdata/rejseplanen/kolding_270104_15_rj384.json")).unwrap();
+    let recorded = std::sync::Arc::new(recorded);
+    let nothing = r#"{"err":"OK","svcResL":[{"meth":"LocMatch","err":"OK","res":{"match":{"locL":[]}}}]}"#;
+    let empty = r#"{"err":"OK","svcResL":[{"meth":"StationBoard","err":"OK","res":{"common":{},"jnyL":[]}}]}"#;
+    let gate = move |body: String| {
+        let recorded = recorded.clone();
+        async move {
+            let body: serde_json::Value = serde_json::from_str(&body).unwrap();
+            let req = &body["svcReqL"][0]["req"];
+            if let Some(jid) = req["jid"].as_str() {
+                return recorded.journeys[jid].clone();
+            }
+            match (req["type"].as_str(), req["stbLoc"]["lid"].as_str()) {
+                (Some(kind), Some("A=1@L=8600083@")) => recorded.boards[kind].clone(),
+                (Some(_), _) => empty.to_owned(),
+                _ => nothing.to_owned(),
+            }
+        }
+    };
+    let gate = crate::testkit::serve(axum::Router::new().fallback(gate)).await;
+    let rp = crate::rejseplanen::Rejseplanen::new(&gate, "t").unwrap();
+    let departures = include_str!("../testdata/openboards/departures_8005362_270104_14.json");
+    let db_base = fake_db(&[], vec![("8005362", departures.to_owned())]).await;
+    let credentials = crate::db::Credentials { client_id: "id".to_owned(), api_key: "key".to_owned() };
+    let db = crate::db::Db::new(&db_base, credentials, "t").unwrap();
+    let motis = crate::motis::Motis::new(&transitous_at_kolding().await, "t").unwrap();
+
+    let mut stations = Stations::default();
+    let schleswig = stations.intern(Sighting {
+        name: "Schleswig",
+        idents: &[db_id("8005362", Some("Schleswig"))],
+        ..Sighting::default()
+    });
+    let kolding = stations.intern(Sighting {
+        name: "Kolding St.",
+        idents: &[rp_id("8600083", "Kolding St.")],
+        motis_id: Some("dk-rejseplanen_000008600083"),
+        ..Sighting::default()
+    });
+    let at = |s: &str| -> Timestamp { format!("2027-01-04T{s}:00+01:00").parse().unwrap() };
+    let corridor = HashMap::from([(schleswig, (at("14:27"), at("14:27"))), (kolding, (at("15:47"), at("15:49")))]);
+    let (boards, _) = super::all_boards(
+        &motis,
+        &super::Boarders::default().then(Some(&rp)).then(Some(&db)),
+        &mut stations,
+        &corridor,
+        (schleswig, kolding),
+        &mut Vec::new(),
+        &mut Vec::new(),
+    )
+    .await;
+
+    let mut copy = motis_trip("RJ 384", Some(LongDistance), &[(schleswig.0, "", ""), (kolding.0, "", "")]);
+    copy.calls[0].departure = Time::new(Some(at("14:26")), None);
+    copy.calls[1].arrival = Time::new(Some(at("15:47")), None);
+    let trips = merge(&stations.list, &boards, raw(vec![("m", copy)]), Vec::new(), false);
+    let trains: Vec<&Trip> = trips.iter().filter(|t| t.numbers.contains(&384)).collect();
+    let [train] = trains.as_slice() else { panic!("one train: {trains:?}") };
+    let calls: Vec<_> = train
+        .calls
+        .iter()
+        .map(|c| (c.station, c.arrival.map(|t| t.planned), c.departure.map(|t| t.planned), c.from_board))
+        .collect();
+    assert_eq!(
+        calls,
+        [(schleswig, None, Some(at("14:27")), true), (kolding, Some(at("15:47")), Some(at("15:49")), true)]
+    );
+}
+
+// Origin: feature — which runs of two sources are one (with the fix above); numbers, starts and routes as named below, the visits invented
+#[test]
+fn runs_of_one_number_are_one_by_day_and_route() {
+    let stations = [
+        station("Schleswig", Some("Schleswig")),
+        Station { idents: vec![rp_id("8600083", "Kolding St.")], ..station("Kolding St.", None) },
+        Station { idents: vec![rp_id("8600512", "Odense St.")], ..station("Odense St.", None) },
+    ];
+    let to = |trip: &str, number: &str, path: &[&str]| {
+        let mut v = visit(trip, 1, number, Some(LongDistance), "", "10:00");
+        v.departure.as_mut().unwrap().planned_path = path.iter().map(|&s| s.to_owned()).collect();
+        v
+    };
+    let from = |trip: &str, number: &str, path: &[&str]| {
+        let mut v = visit(trip, 9, number, Some(LongDistance), "12:00", "");
+        v.arrival.as_mut().unwrap().planned_path = path.iter().map(|&s| s.to_owned()).collect();
+        v
+    };
+    // DB's run at Schleswig and Rejseplanen's at `station`, by its id and
+    // route: whether they are one.
+    let dbs = "382@2701041031";
+    let route = ["Kolding st", "Odense st", "Koebenhavn H"];
+    let one = |db: &[&str], trip: &str, station: usize, path: &[&str]| {
+        let boards = boards([(0, to(dbs, "RJ 382", db)), (station, from(trip, "RJ 382", path))]);
+        let sources = HashMap::from([(StationIdx(0), 1), (StationIdx(1), 0), (StationIdx(2), 0)]);
+        let shared = super::shared_runs(&boards, &stations, &sources);
+        assert!(shared.is_empty() || shared == HashMap::from([(dbs.to_owned(), trip.to_owned())]), "{shared:?}");
+        !shared.is_empty()
+    };
+    // Rejseplanen's real starts: Praha 10:28 (6 Jan 2027's run), and Dresden
+    // 12:53, the train being cancelled up to there on 4 Jan.
+    assert!(one(&route, "382@2701041028", 1, &["Dresden Hbf", "Schleswig"]));
+    assert!(one(&route, "382@2701041253", 2, &["Dresden Hbf", "Schleswig"]));
+    // The next and the last day's, a day off.
+    assert!(!one(&route, "382@2701051028", 1, &["Dresden Hbf", "Schleswig"]));
+    assert!(!one(&route, "382@2701031028", 1, &["Dresden Hbf", "Schleswig"]));
+    // Invented starts, as no recorded ones are near the limit: within 12 hours
+    // is one day's, 12 hours are not (kills `<` to `<=`).
+    assert!(one(&route, "382@2701042230", 1, &["Dresden Hbf", "Schleswig"]));
+    assert!(!one(&route, "382@2701042231", 1, &["Dresden Hbf", "Schleswig"]));
+    // Another train of the number: it doesn't pass Schleswig, or DB's not Kolding.
+    assert!(!one(&route, "382@2701041028", 1, &["Aarhus H", "Fredericia St."]));
+    assert!(!one(&["Flensburg"], "382@2701041028", 1, &["Dresden Hbf", "Schleswig"]));
+    // The same id: one already.
+    assert!(!one(&route, dbs, 1, &["Dresden Hbf", "Schleswig"]));
+
+    // One source's two runs of a number are two, and of two that fit, the
+    // nearer in time is the other source's. Ids that aren't a number and start
+    // tell nothing.
+    let schleswig = ["Schleswig"];
+    let cases = [
+        ([(1, "382@2701041000"), (2, "382@2701041040")], Some("382@2701041040")),
+        ([(1, "382@2701041028"), (2, "382@2701041200")], Some("382@2701041028")),
+        ([(1, "rejseplanen:1"), (2, "rejseplanen:2")], None),
+    ];
+    for (rejseplanens, expected) in cases {
+        let theirs = rejseplanens.map(|(i, trip)| (i, from(trip, "RJ 382", &schleswig)));
+        let boards = boards(theirs.into_iter().chain([(0, to(dbs, "RJ 382", &route))]));
+        let sources = HashMap::from([(StationIdx(0), 1), (StationIdx(1), 0), (StationIdx(2), 0)]);
+        let shared = super::shared_runs(&boards, &stations, &sources);
+        assert_eq!(shared, expected.map(|e| (dbs.to_owned(), e.to_owned())).into_iter().collect(), "{rejseplanens:?}");
+    }
+}
+
+// Origin: bug — hunter on #215: two runs DB lists became one, taking the same run of Rejseplanen's; data invented, as no recorded board has two runs of a number a day: starts, routes and the third source
+#[test]
+fn runs_of_several_sources_are_paired_one_to_one() {
+    let stations = [
+        station("Schleswig", Some("Schleswig")),
+        Station { idents: vec![rp_id("8600083", "Kolding St.")], ..station("Kolding St.", None) },
+        Station { idents: vec![rp_id("8600512", "Odense St.")], ..station("Odense St.", None) },
+    ];
+    // Runs of RJ 382, each at a station, whose source is its place here.
+    let sources = HashMap::from([(StationIdx(1), 0), (StationIdx(0), 1), (StationIdx(2), 2)]);
+    let (schleswig, kolding, odense) = (0, 1, 2);
+    let shared = |runs: &[(usize, &str)]| {
+        let boards = boards(runs.iter().map(|&(at, trip)| {
+            let mut v = visit(trip, 1, "RJ 382", Some(LongDistance), "", "10:00");
+            v.departure.as_mut().unwrap().planned_path =
+                ["Schleswig", "Kolding st", "Odense st"].map(str::to_owned).into();
+            (at, v)
+        }));
+        super::shared_runs(&boards, &stations, &sources)
+    };
+    let to = |pairs: &[(&str, &str)]| -> HashMap<String, String> {
+        pairs.iter().map(|&(id, first)| (id.to_owned(), first.to_owned())).collect()
+    };
+    // A cancelled run and the one restarted in Dresden: only the nearer is
+    // Rejseplanen's, whichever that is.
+    let (cancelled, restarted) = ((schleswig, "382@2701041031"), (schleswig, "382@2701041253"));
+    let rejseplanens = "382@2701041028";
+    assert_eq!(shared(&[cancelled, restarted, (kolding, rejseplanens)]), to(&[(cancelled.1, rejseplanens)]));
+    let rejseplanens = "382@2701041250";
+    assert_eq!(shared(&[cancelled, restarted, (kolding, rejseplanens)]), to(&[(restarted.1, rejseplanens)]));
+    // One has the very id of Rejseplanen's: the other stays its own.
+    assert_eq!(shared(&[cancelled, restarted, (kolding, cancelled.1)]), to(&[]));
+    // Three sources' are all the first's, though the later two are nearer to
+    // each other.
+    assert_eq!(
+        shared(&[(kolding, "382@2701041028"), cancelled, (odense, "382@2701041033")]),
+        to(&[(cancelled.1, "382@2701041028"), ("382@2701041033", "382@2701041028")])
+    );
+}
+
+// Origin: feature — stations between two sources' boards (with the fix above); data invented: ECE 396's starts are recorded (4 Jan 2027), its stops and times made up
+#[tokio::test]
+async fn stations_between_two_sources_boards_are_asked_until_the_train_arrives() {
+    // DB has ECE 396 leaving Hamburg by "Zwischenhalt", Rejseplanen arriving
+    // at København H four hours later, each with its own start: Zwischenhalt's
+    // board is asked until then, not for the one hour taken where the next
+    // station's board doesn't list the train.
+    let mut leaving = visit("396@2701040903", 1, "ECE 396", Some(LongDistance), "", "10:00");
+    leaving.departure.as_mut().unwrap().planned_path = ["Zwischenhalt", "København H"].map(str::to_owned).into();
+    let mut arriving = visit("396@2701040855", 3, "ECE 396", Some(LongDistance), "14:00", "");
+    arriving.arrival.as_mut().unwrap().planned_path = ["Hamburg Hbf", "Zwischenhalt"].map(str::to_owned).into();
+    let asked = std::sync::Mutex::default;
+    let rejseplanen =
+        Listed { source: crate::rejseplanen::SOURCE, visits: HashMap::from([("8600626", arriving)]), asked: asked() };
+    let db = Listed { source: crate::db::SOURCE, visits: HashMap::from([("8002549", leaving)]), asked: asked() };
+    let motis = crate::motis::Motis::new(&transitous_at_kolding().await, "t").unwrap();
+    let mut stations = Stations::default();
+    let mut boarded =
+        |name, ident| stations.intern(Sighting { name, idents: std::slice::from_ref(&ident), ..Sighting::default() });
+    let hamburg = boarded("Hamburg Hbf", db_id("8002549", Some("Hamburg Hbf")));
+    let copenhagen = boarded("København H", rp_id("8600626", "København H"));
+    let corridor = [hamburg, copenhagen].map(|i| (i, (at("10:00"), at("14:00")))).into();
+    let (mut discovered, mut warnings) = (Vec::new(), Vec::new());
+    super::fetch_boards(
+        &motis,
+        &super::Boarders::default().then(Some(&rejseplanen)).then(Some(&db)),
+        &mut stations,
+        &corridor,
+        &mut super::Taken::default(),
+        &mut discovered,
+        &mut warnings,
+    )
+    .await;
+    assert_eq!(discovered, ["Zwischenhalt"], "{warnings:?}");
+    // Rejseplanen's, as the fake one knows any station and goes first.
+    let asked = rejseplanen.asked.into_inner().unwrap();
+    let (_, hours) = asked.iter().find(|(id, _)| id == "Zwischenhalt").unwrap();
+    assert_eq!((hours.first(), hours.last()), (Some(&at("09:00")), Some(&at("14:00"))));
 }
