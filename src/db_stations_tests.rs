@@ -25,6 +25,35 @@ fn a_stops_station_by_the_dhid_in_its_id() {
     }
 }
 
+// Origin: review — hunter on #214: Tirol's Westendorf was DB's near Augsburg; ids real (Transitous, 1 Jan 2027) but the malformed ones
+#[test]
+fn another_countrys_station_ids() {
+    let cases = [
+        ("at-Railway-Current-Reference-Data-2026_Pat:47:1165", Some("at")),
+        ("at-PTA-Styria-Flex-2026_at:46:3464:0:1", Some("at")),
+        ("de-DELFI_ch:23005:6:3:5", Some("ch")),
+        ("de-DELFI_fr:24057:40271", Some("fr")),
+        ("at:47:1165", Some("at")),
+        ("de-DELFI_de:09772:4450", None),
+        ("at-Railway-Current-Reference-Data-2026_Pde:02000:80953", None),
+        // Switzerland's numbers, Konstanz's and Basel Bad Bf's.
+        ("ch-opentransportdataswiss27_ch:1:sloid:1101535", None),
+        ("de-DELFI_ch:1:sloid:90", None),
+        ("dk-rejseplanen_000008600313", None),
+        ("no-Entur_NSR:Quay:109089", None),
+        ("fr-horaires-sncf_FR::LMU:7c47c570-cb0a-11e8-8bfa-f784c1c7c611:", None),
+        ("x_abc:47:1165", None),
+        ("x_AT:47:1165", None),
+        ("x_at:x:1165", None),
+        ("x_at:47:", None),
+        ("x_at:47", None),
+        ("", None),
+    ];
+    for (id, expected) in cases {
+        assert_eq!(foreign_country(id), expected, "{id}");
+    }
+}
+
 // Origin: feature — a renewed table whose rows don't parse would be skipped row by row, unseen
 #[test]
 fn every_row_of_the_table_is_a_station() {

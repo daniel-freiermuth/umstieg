@@ -23,10 +23,12 @@ pub struct Station {
 impl Station {
     /// Whether the DHID in a planner's stop id, if it has one, is of this
     /// station's district: `OpenStation` calls Hamburg's S-Bahn station just
-    /// "Königstraße", a tram stop's name elsewhere.
+    /// "Königstraße", a tram stop's name elsewhere. Another country's station
+    /// id is of none's.
     pub fn in_district_of(&self, stop_id: &str) -> bool {
         let district = |dhid: &str| dhid.split(':').nth(1).map(str::to_owned);
-        station_dhid(stop_id).is_none_or(|dhid| district(dhid) == district(self.dhid))
+        foreign_country(stop_id).is_none()
+            && station_dhid(stop_id).is_none_or(|dhid| district(dhid) == district(self.dhid))
     }
 }
 
@@ -121,6 +123,20 @@ fn station_dhid(stop_id: &str) -> Option<&str> {
         return None;
     }
     id.get(..id.len().checked_sub(rest.len())?.checked_add(station)?)
+}
+
+/// The country, if not Germany, of a planner's stop id of the DHID's form
+/// (country, district, station): "at" in
+/// "at-Railway-Current-Reference-Data-2026_Pat:47:1165", the feed's name
+/// before the "_". Not of Switzerland's own numbers, which German stops have
+/// too: "ch:1:sloid:1101535" is Konstanz's.
+pub fn foreign_country(stop_id: &str) -> Option<&str> {
+    let id = stop_id.split_once('_').map_or(stop_id, |(_, id)| id);
+    let mut parts = id.strip_prefix('P').unwrap_or(id).splitn(3, ':');
+    let (country, district, station) = (parts.next()?, parts.next()?, parts.next()?);
+    let is_country = country.len() == 2 && country.bytes().all(|b| b.is_ascii_lowercase());
+    let is_number = |s: &str| s.starts_with(|c: char| c.is_ascii_digit());
+    (is_country && country != "de" && is_number(district) && is_number(station)).then_some(country)
 }
 
 #[cfg(test)]

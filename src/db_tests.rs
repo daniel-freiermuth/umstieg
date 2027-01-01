@@ -850,6 +850,48 @@ async fn a_stop_outside_germany_gets_no_german_station_of_its_very_name() {
     assert_eq!(empty.log(), Vec::<String>::new(), "nothing asked");
 }
 
+// Origin: review — hunter on #214: Tirol's Westendorf, the end of a search, was DB's Westendorf near Augsburg, as it lies in the box around Germany. Ids and positions as Transitous has them (1 Jan 2027), but Falkenberg's, invented, as are DB's answers
+#[tokio::test]
+async fn a_stop_whose_id_names_another_country_gets_no_station_of_the_table() {
+    let fake = Arc::new(Fake::default());
+    fake.on("/station/Westendorf", 200, &stations_xml(&[("Westendorf", "8006363")]));
+    for _ in 0..2 {
+        fake.on("/station/Falkenberg", 200, &stations_xml(&[("Falkenberg(Elster)", "8010103")]));
+    }
+    fake.on("/station/Basel%20Bad%20Bf", 200, &stations_xml(&[("Basel Bad Bf", "8000026")]));
+    let tirol = Some("at-Railway-Current-Reference-Data-2026_Pat:47:1165");
+    let cases = [
+        ("Westendorf Bahnhof", tirol, Some((47.441_303, 12.2229)), None),
+        ("Westendorf", Some("de-DELFI_de:09772:4450"), Some((48.571_846, 10.843_37)), Some("8006363")),
+        // Each keeps its own answer.
+        ("Falkenberg", None, None, Some("8010103")),
+        ("Falkenberg", Some("at-Railway-Current-Reference-Data-2026_Pat:47:1"), Some((47.5, 12.2)), None),
+        // DB's own station in Switzerland, numbered as a German one.
+        ("Basel Bad Bf", Some("de-DELFI_ch:23005:6"), Some((47.567_795, 7.606_924)), Some("8000026")),
+        // Swiss numbers don't tell the country, nor do Rejseplanen's.
+        (
+            "Konstanz, Bahnhof",
+            Some("ch-opentransportdataswiss27_ch:1:sloid:1101535"),
+            Some((47.659, 9.177)),
+            Some("8003400"),
+        ),
+        ("Flensburg St.", Some("dk-rejseplanen_000008600313"), Some((54.77, 9.44)), Some("8000103")),
+    ];
+    let db = client(&fake).await;
+    for (name, stop_id, position, expected) in cases {
+        let station = db.resolve(name, stop_id, position).await.unwrap();
+        assert_eq!(station.map(|s| s.eva).as_deref(), expected, "{name} {stop_id:?}");
+    }
+    // A new client reads them back from the station cache file.
+    let empty = Arc::new(Fake::default());
+    let again = client(&empty).await;
+    for (name, stop_id, position, expected) in cases {
+        let station = again.resolve(name, stop_id, position).await.unwrap();
+        assert_eq!(station.map(|s| s.eva).as_deref(), expected, "{name} {stop_id:?}, cached");
+    }
+    assert_eq!(empty.log(), Vec::<String>::new(), "nothing asked");
+}
+
 // Origin: review — hunter on #167: no test sent the same-place fallback a
 // stop whose id names a country. Data real but the failure: DB's answers (7
 // Dec 2026) for 8600100 (none), "Padborg St." (only the bus stop "Padborg
