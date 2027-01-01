@@ -265,6 +265,9 @@ pub struct Trip {
     /// Train numbers; a run can change number on the way.
     pub numbers: Vec<u32>,
     pub class: Option<ProductClass>,
+    /// Whether it is a train, not a tram or bus; its class may be unknown
+    /// (Timetables gives HLB's trains none).
+    pub is_train: bool,
     /// Who runs it, and its label there, by each planner's copy that says:
     /// neighbours' feeds list each other's trains as their own.
     pub operators: Vec<(String, String)>,
@@ -1035,6 +1038,7 @@ fn add_trip(
             label: leg.label(),
             numbers: leg.train_number().into_iter().collect(),
             class: leg.class(),
+            is_train: leg.mode.is_train(),
             operators: leg.agency_name.iter().map(|o| (o.clone(), leg.label())).collect(),
             headsign: leg.headsign.clone(),
             calls: Vec::new(),
@@ -2271,6 +2275,7 @@ fn run_trip(run: &Run, stations: &mut Stations) -> Fed {
         label: run.label.clone(),
         numbers: run.numbers.clone(),
         class: run.class,
+        is_train: true,
         operators: Vec::new(),
         headsign: run.headsign.clone(),
         calls,
@@ -2426,22 +2431,17 @@ fn board_trip(stations: &[Station], mut calls: Vec<(StationIdx, &Visit)>) -> Fed
     let planned_time = |e: &Option<Event>| e.as_ref().and_then(Time::from_event).map(|t| t.planned);
     let planned =
         calls.iter().map(|&(station, v)| (station, planned_time(&v.arrival), planned_time(&v.departure))).collect();
-    (
-        Trip {
-            label,
-            numbers,
-            class: calls.iter().find_map(|(_, v)| v.class),
-            operators: Vec::new(),
-            headsign: calls.iter().rev().find_map(|(_, v)| v.departure.as_ref()?.path().last().cloned()),
-            calls: board_calls,
-            from_planner: false,
-        },
-        route,
-        (None, None),
-        planned,
-        gap,
-        ends,
-    )
+    let trip = Trip {
+        label,
+        numbers,
+        class: calls.iter().find_map(|(_, v)| v.class),
+        is_train: true,
+        operators: Vec::new(),
+        headsign: calls.iter().rev().find_map(|(_, v)| v.departure.as_ref()?.path().last().cloned()),
+        calls: board_calls,
+        from_planner: false,
+    };
+    (trip, route, (None, None), planned, gap, ends)
 }
 
 /// Coupled trains (e.g. ICE 774 + ICE 2808) appear as separate runs with the
@@ -2935,6 +2935,7 @@ fn merge(
                     label: trip.label.clone(),
                     numbers: trip.numbers.clone(),
                     class: trip.class,
+                    is_train: trip.is_train,
                     operators: trip.operators.clone(),
                     headsign: trip.headsign.clone(),
                     calls: before,

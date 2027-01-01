@@ -9,6 +9,7 @@ fn train(label: &str, number: u32, class: Option<ProductClass>) -> Trip {
         label: label.to_owned(),
         numbers: vec![number],
         class,
+        is_train: class.is_some(),
         operators: Vec::new(),
         headsign: None,
         calls: Vec::new(),
@@ -74,6 +75,7 @@ fn drawn_trains_db_sells_come_with_their_planned_times_and_own_stops() {
         b.trips[t.0].class = Some(LongDistance);
     }
     b.trips[s3.0].class = Some(SBahn);
+    b.trips[tram.0].is_train = false;
     for (k, eva) in [(0, "8000244"), (1, "8000261")] {
         b.stations[k].idents.push(Ident { source: db::SOURCE, id: eva.to_owned(), name: None });
     }
@@ -109,6 +111,32 @@ fn drawn_trains_db_sells_come_with_their_planned_times_and_own_stops() {
     assert_eq!(trains[other.0], None, "not drawn");
     assert_eq!(trains[tram.0], None, "not sold");
     assert_eq!(trains.len(), 4);
+}
+
+// Origin: bug — hunter's review of PR #223: trains lacking a number or class
+// were sent as not sold, like trams, and left out of the link. Recorded:
+// Entur's Öresundståg has no number (testdata/motis/plan_neustadt_goeteborg.json),
+// HLB's trains no class on Timetables' boards. Invented: the times and DB's
+// numbers of their stations.
+#[test]
+fn a_train_lacking_a_number_or_class_may_be_sold_but_has_no_name() {
+    let mut b = Builder::new();
+    let oresundstag = b.trip("Öresundståg", &[("CPH Lufthavn", "", "18:45"), ("Halmstad C", "20:47", "")]);
+    b.trips[oresundstag.0].class = Some(Regional);
+    let hlb = b.trip("HLB (24975)", &[("Gießen", "", "08:00"), ("Fulda", "09:50", "")]);
+    // Across the border, where who runs a train is asked.
+    for (s, eva) in b.stations.iter_mut().zip(["8500010", "8000073", "8500010", "8000073"]) {
+        s.dhid_eva = Some(eva);
+    }
+    // By Transitous's label (hunter's next review).
+    let flix = b.trip("FlixTrain FLX10", &[("Gießen", "", "08:00"), ("Fulda", "09:50", "")]);
+    b.trips[flix.0].numbers.clear();
+    b.trips[flix.0].class = Some(LongDistance);
+    let tt = b.build("CPH Lufthavn", "Fulda");
+    let trains: Vec<_> = out(&tt, [oresundstag, hlb, flix]).unwrap().trains.into_iter().collect();
+    assert!(trains[..2].iter().all(|t| t.as_ref().is_some_and(|t| t.name.is_none())));
+    assert_eq!(trains[flix.0], None, "not sold");
+    assert_eq!(undecided(&tt, [oresundstag, hlb]).unwrap(), [], "asked about for a name they can't have");
 }
 
 // Origin: feature — bahn.de booking links abroad; recorded: bahn.de's contexts
