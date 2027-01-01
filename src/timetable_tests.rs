@@ -69,6 +69,7 @@ fn station(name: &str, board_name: Option<&str>) -> Station {
     Station {
         name: name.to_owned(),
         idents: board_name.map(|b| db_id(b, Some(b))).into_iter().collect(),
+        dhid_eva: None,
         position: None,
         stops: Vec::new(),
     }
@@ -884,6 +885,89 @@ fn stations_alike_by_name_are_apart_if_one_is_german_and_one_abroad() {
         assert_eq!(a == b, same, "{case}");
         // Each seen again, whichever of them the name was last.
         assert_eq!((stations.intern(first), stations.intern(second)), (a, b), "{case}");
+    }
+}
+
+// Origin: review — hunter on the fix above: without DB's keys no stop has DB's number, and Transitous's "Husum" was still Copenhagen's "Husum St."; Husum St.'s number invented, the positions rough
+#[test]
+fn a_planners_german_station_is_apart_from_the_one_alike_abroad_without_dbs_number() {
+    let german = Sighting {
+        name: "Husum",
+        position: Some((54.47, 9.06)),
+        motis_id: Some("de-DELFI_de:01054:44660"),
+        ..Sighting::default()
+    };
+    let copenhagens = Sighting {
+        name: "Husum St.",
+        position: Some((55.71, 12.48)),
+        motis_id: Some("dk-rejseplanen_000008600999"),
+        ..Sighting::default()
+    };
+    // A bus stop's id tells too, though it isn't kept for asking about trains.
+    let bus = Sighting { bus: true, ..german };
+    for (first, second) in [(german, copenhagens), (copenhagens, german), (bus, copenhagens), (copenhagens, bus)] {
+        let case = format!("{} (bus: {}), {} (bus: {})", first.name, first.bus, second.name, second.bus);
+        let mut stations = Stations::default();
+        let a = stations.intern(first);
+        // As `add_stops` goes on with a finished timetable's stations.
+        let mut stations = Stations::from_list(stations.list);
+        let b = stations.intern(second);
+        assert_ne!(a, b, "{case}");
+        // Each seen again, whichever of them the name was last.
+        assert_eq!((stations.intern(first), stations.intern(second)), (a, b), "{case}");
+        for (idx, seen) in [(a, first), (b, second)] {
+            let kept = stations.list[idx.0].id(crate::motis::SOURCE);
+            assert_eq!(kept, seen.motis_id.filter(|_| !seen.bus), "{case}");
+        }
+    }
+    // Flensburg St., by Rejseplanen's feed in the box around Germany, is
+    // still DELFI's Flensburg.
+    let flensburg = Sighting {
+        name: "Flensburg",
+        position: Some((54.774, 9.437)),
+        motis_id: Some("de-DELFI_de:01001:27253"),
+        ..Sighting::default()
+    };
+    let rejseplanens = Sighting {
+        name: "Flensburg St.",
+        position: Some((54.77, 9.44)),
+        motis_id: Some("dk-rejseplanen_000008600313"),
+        ..Sighting::default()
+    };
+    for (first, second) in [(flensburg, rejseplanens), (rejseplanens, flensburg)] {
+        let mut stations = Stations::default();
+        assert_eq!(stations.intern(first), stations.intern(second), "{} first", first.name);
+    }
+}
+
+// Origin: review — as above: a search from Copenhagen's Husum St. boarded the RE6 to Westerland at Husum, and then still a bus there, whose stops' ids were dropped; the times and Husum St.'s number invented, the positions rough
+#[tokio::test]
+async fn without_db_a_search_from_copenhagens_husum_boards_nothing_at_the_german_one() {
+    let husum = Place {
+        lat: Some(54.47),
+        lon: Some(9.06),
+        ..place("Husum", Some("de-DELFI_de:01054:44660"), "13:50", "13:52")
+    };
+    let re6 = ride("re6", vec![stop("Hamburg-Altona", "", "12:00"), husum, stop("Westerland (Sylt)", "14:52", "")]);
+    let origin = Stop {
+        id: "dk-rejseplanen_000008600999".to_owned(),
+        name: "Husum St.".to_owned(),
+        position: Some((55.71, 12.48)),
+    };
+    let rp = crate::rejseplanen::Rejseplanen::new(&rejseplanen_at_kolding(&[]).await, "t").unwrap();
+    let motis = crate::motis::Motis::new(&transitous_at_kolding().await, "t").unwrap();
+    // The train, its replacement bus, and a train of no known class.
+    for mode in [Mode::RegionalRail, Mode::Bus, Mode::Rail] {
+        let itineraries = [Itinerary { legs: vec![Leg { mode, ..re6.clone() }] }];
+        let boarders = super::Boarders::default().then(Some(&rp));
+        let tt = build(&motis, boarders, &itineraries, &origin, &end("Westerland (Sylt)"), false).await.timetable;
+        let [trip] = tt.trips.as_slice() else { panic!("{mode:?}: one trip: {:?}", tt.trips) };
+        let called: Vec<&str> = trip.calls.iter().map(|c| tt.stations[c.station.0].name.as_str()).collect();
+        assert_eq!(called, ["Hamburg-Altona", "Husum", "Westerland (Sylt)"], "{mode:?}");
+        assert!(trip.calls.iter().all(|c| c.station != tt.origin), "{mode:?}");
+        // Departures are asked for at a train's stop only, not at a bus's.
+        let asked_at = tt.stations[trip.calls[1].station.0].id(crate::motis::SOURCE);
+        assert_eq!(asked_at.is_some(), mode == Mode::RegionalRail, "{mode:?}: {asked_at:?}");
     }
 }
 

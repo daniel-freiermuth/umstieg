@@ -540,6 +540,7 @@ async fn a_board_within_the_horizon_comes_with_its_runs_one_past_it_is_not_publi
     let station = timetable::Station {
         name: "Göteborg C".to_owned(),
         idents: vec![Ident { source: SOURCE, id: "G".to_owned(), name: Some("Göteborg C".to_owned()) }],
+        dhid_eva: None,
         position: None,
         stops: Vec::new(),
     };

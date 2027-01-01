@@ -361,6 +361,10 @@ pub struct Station {
     /// planners' first for it, `motis::SOURCE`), for asking about trains
     /// there, tells none apart: Transitous's feeds give one station several.
     pub idents: Vec<Ident>,
+    /// The station table's number for the DHID in the id of a stop of it, also
+    /// of one whose id is no ident (a bus stop's): without DB's keys it tells
+    /// a German station (`is_german`).
+    pub dhid_eva: Option<&'static str>,
     pub position: Option<(f64, f64)>,
     /// Where the stops it is known by (its platforms) are, `position` first:
     /// stops joining by a source's id or by name. One joining only by
@@ -376,7 +380,7 @@ impl Station {
 
     /// Whether it is a German one, as far as known (`db::is_german`).
     fn is_german(&self) -> Option<bool> {
-        crate::db::is_german(self.id(crate::db::SOURCE), self.position)
+        crate::db::is_german(self.id(crate::db::SOURCE).or(self.dhid_eva), self.position)
     }
 
     /// The names sources give it, as their trains' routes name it.
@@ -482,7 +486,8 @@ struct Sighting<'a> {
     position: Option<(f64, f64)>,
     /// The planner's id for the stop, Transitous's mostly.
     motis_id: Option<&'a str>,
-    /// Seen as a stop of a bus, not a train.
+    /// Seen as a stop of a bus, not a train: its id isn't kept, as departures
+    /// at a bus stop named "Berlin Hbf" lack the trains.
     bus: bool,
 }
 
@@ -566,7 +571,8 @@ impl Stations {
         let compatible = |st: &Station| s.idents.iter().all(|i| st.id(i.source).is_none_or(|id| id == i.id));
         let by_id = id_keys.iter().find_map(|k| Some((k.clone(), *self.by_key.get(k)?)));
         let eva = s.idents.iter().find(|i| i.source == crate::db::SOURCE).map(|i| i.id.as_str());
-        let german = crate::db::is_german(eva, s.position);
+        let dhid_eva = s.motis_id.and_then(db_stations::by_stop_id).map(|known| known.eva);
+        let german = crate::db::is_german(eva.or(dhid_eva), s.position);
         let one_country = |st: &Station| st.is_german().zip(german).is_none_or(|(a, b)| a == b);
         let alike = |st: &Station| compatible(st) && one_country(st);
         let by_name = || self.by_key.get(&name_key).filter(|&&i| self.list.get(i.0).is_some_and(alike)).copied();
@@ -607,7 +613,13 @@ impl Stations {
             if s.bus {
                 self.bus_named.insert(StationIdx(self.list.len()));
             }
-            self.list.push(Station { name: s.name.to_owned(), idents: Vec::new(), position: None, stops: Vec::new() });
+            self.list.push(Station {
+                name: s.name.to_owned(),
+                idents: Vec::new(),
+                dhid_eva: None,
+                position: None,
+                stops: Vec::new(),
+            });
             StationIdx(self.list.len().saturating_sub(1))
         });
         self.by_key.insert(name_key, idx);
@@ -627,7 +639,8 @@ impl Stations {
         if let Some(here) = s.position.filter(|p| platform && !station.stops.contains(p)) {
             station.stops.push(here);
         }
-        if let Some(id) = s.motis_id.filter(|_| station.id(motis::SOURCE).is_none()) {
+        station.dhid_eva = station.dhid_eva.or(dhid_eva);
+        if let Some(id) = s.motis_id.filter(|_| !s.bus && station.id(motis::SOURCE).is_none()) {
             station.idents.push(Ident { source: motis::SOURCE, id: id.to_owned(), name: None });
         }
         idx
@@ -1241,16 +1254,12 @@ fn leg_places(leg: &Leg) -> Vec<&Place> {
 fn leg_calls(leg: &Leg, resolved: &HashMap<String, Vec<Ident>>, stations: &mut Stations) -> Vec<Call> {
     let places = leg_places(leg);
     let last = places.len().saturating_sub(1);
-    // Ids of rail stops only: departures at a bus stop named "Berlin Hbf" lack the trains.
-    let rail = leg.class().is_some();
+    let bus = leg.class().is_none();
     let calls: Vec<Call> = places
         .iter()
         .enumerate()
         .map(|(k, p)| Call {
-            station: stations.intern(Sighting {
-                bus: !rail,
-                ..sighting(resolved, &p.name, p.lat.zip(p.lon), p.station_id().filter(|_| rail))
-            }),
+            station: stations.intern(Sighting { bus, ..sighting(resolved, &p.name, p.lat.zip(p.lon), p.station_id()) }),
             arrival: if k > 0 { Time::new(p.scheduled_arrival, p.arrival) } else { None },
             departure: if k < last { Time::new(p.scheduled_departure, p.departure) } else { None },
             cancelled: p.cancelled,

@@ -57,7 +57,13 @@ impl Builder {
         if let Some(i) = self.stations.iter().position(|s| s.name == name) {
             return StationIdx(i);
         }
-        self.stations.push(Station { name: name.to_owned(), idents: Vec::new(), position: None, stops: Vec::new() });
+        self.stations.push(Station {
+            name: name.to_owned(),
+            idents: Vec::new(),
+            dhid_eva: None,
+            position: None,
+            stops: Vec::new(),
+        });
         StationIdx(self.stations.len() - 1)
     }
 

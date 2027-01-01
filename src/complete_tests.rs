@@ -85,6 +85,37 @@ fn added_stops_take_on_the_trains_delay() {
     assert_eq!((actual(jubek.arrival), actual(jubek.departure)), (Some(at("16:28")), Some(at("16:29"))));
 }
 
+// Origin: review — hunter on the stations alike by name: the leg's "Husum", without DB's number here, was Copenhagen's "Husum St." where that came later in the list; the trains are invented, the positions rough
+#[test]
+fn an_added_german_stop_is_not_the_station_alike_abroad() {
+    let mut b = Builder::new();
+    b.trip("RE 60", &[("Husum", "", "08:00"), ("Heide (Holst)", "08:30", "")]);
+    b.trip("S 1", &[("Husum St.", "", "08:00"), ("København H", "08:15", "")]);
+    let re6 = b.trip("RE 6", &[("Hamburg-Altona", "", "12:00"), ("Westerland (Sylt)", "14:52", "")]);
+    let mut tt = b.build("Hamburg-Altona", "Westerland (Sylt)");
+    let index = |tt: &Timetable, name: &str| tt.stations.iter().position(|s| s.name == name).unwrap();
+    let (german, copenhagens) = (index(&tt, "Husum"), index(&tt, "Husum St."));
+    assert!(german < copenhagens, "the name is the later one's");
+    for (station, position) in [(german, (54.47, 9.06)), (copenhagens, (55.71, 12.48))] {
+        tt.stations[station].position = Some(position);
+        tt.stations[station].stops = vec![position];
+    }
+    let leg: Leg = serde_json::from_value(json!({
+        "mode": "REGIONAL_RAIL",
+        "tripId": "t",
+        "startTime": "2026-10-24T12:00:00Z",
+        "endTime": "2026-10-24T14:52:00Z",
+        "from": { "name": "Hamburg-Altona", "scheduledDeparture": "2026-10-24T12:00:00Z" },
+        "intermediateStops": [{ "name": "Husum", "stopId": "de-DELFI_de:01054:44660", "lat": 54.47, "lon": 9.06,
+                                "scheduledArrival": "2026-10-24T13:50:00Z",
+                                "scheduledDeparture": "2026-10-24T13:52:00Z" }],
+        "to": { "name": "Westerland (Sylt)", "scheduledArrival": "2026-10-24T14:52:00Z" },
+    }))
+    .unwrap();
+    add_stops(&mut tt, re6, &leg).unwrap();
+    assert_eq!(tt.trips[re6.0].calls[1].station.0, german);
+}
+
 // Origin: bug — added stops kept live times under --planned, 4187a73 (PR #20, Flourish finding 6179); data invented
 #[test]
 fn with_delays_ignored_added_stops_keep_planned_times() {
