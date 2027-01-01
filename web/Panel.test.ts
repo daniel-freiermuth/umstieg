@@ -91,6 +91,8 @@ const N161 =
   "FlixBus N161 → Budapest Népliget bus station · 18:35 GMT+1 Frankfurt (Main) Hauptbahnhof → 19:45 GMT+1 Wertheim Kreisverkehr Almosenberg";
 const picked: PanelState = {
   title: "2 best connections pass it",
+  failed: false,
+  listing: false,
   busy: false,
   drawFailed: null,
   // The id is plot.ts's own (opaque to the panel): made up here.

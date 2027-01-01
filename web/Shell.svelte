@@ -75,13 +75,13 @@
   /**
    * The list and a selection scroll in one element: a selection opens at its
    * top, and back on the same list it is scrolled as it was left. Another
-   * list, of other picks or behind a selection, starts at its top; the same
-   * picks' in another order or found with other settings stays where it is.
+   * list, of other picks or settings or behind a selection, starts at its top;
+   * in another order, or while a setting changed is in view, it stays where it is.
    */
   let scroller: HTMLDivElement | undefined = $state();
-  /** The list shown last, the picks it was for, and how far it was scrolled when it went from the page. */
+  /** The list shown last, the picks and settings it was for, and how far it was scrolled when it went from the page. */
   let list = "";
-  let listPicks = "";
+  let listFor = "";
   let left: number | null = null;
   /** Whether a connection was selected since. */
   let opened = false;
@@ -93,22 +93,64 @@
   $effect.pre(() => {
     if (!listing && list !== "") left = untrack(() => scroller)?.scrollTop ?? null;
   });
+  /**
+   * What scrolls, held as high as it reaches when a setting in view changes:
+   * the cards gone while the list is searched, or fewer of them after, would
+   * scroll the setting away from under the pointer.
+   */
+  let content: HTMLDivElement | undefined = $state();
+  /** A setting in view changed, its list not shown yet. */
+  let held = false;
+  const settings = $derived(JSON.stringify([panel.restricted, panel.transfer]));
+  let settingsBefore = untrack(() => settings);
+  $effect.pre(() => {
+    if (settings === settingsBefore) return;
+    settingsBefore = settings;
+    untrack(() => {
+      if (!content || !scroller) return;
+      const top = scroller.getBoundingClientRect().top;
+      // The panel's inputs are its settings.
+      held = [...content.querySelectorAll("input")].some((i) => i.getBoundingClientRect().bottom > top);
+      const reach = scroller.scrollTop + scroller.clientHeight;
+      content.style.minHeight = held && scroller.scrollTop > 0 ? `${String(reach)}px` : "";
+    });
+  });
+  // The height is held until other picks or another connection are shown, or nothing is found, which the top says. What
+  // the setting itself selects or drops, once its list is found, leaves it: gone back from meanwhile, a selection goes
+  // before that.
+  let heldFor = "";
+  let heldSelection: number | null = null;
+  const nothing = $derived(!panel.listing && selected === null && panel.rows.length === 0);
+  $effect(() => {
+    const now = JSON.stringify([picks, nothing]);
+    const other = now !== heldFor || (selected !== heldSelection && (!held || panel.listing));
+    heldFor = now;
+    heldSelection = selected;
+    if (!other || !content) return;
+    held = false;
+    content.style.minHeight = "";
+  });
   // Each connection selected, also in another's place (the picks leaving only it).
   $effect(() => {
     if (selected === null || !scroller) return;
     opened = true;
-    scroller.scrollTop = 0;
+    if (!held) scroller.scrollTop = 0;
   });
   $effect(() => {
     if (!listing || !scroller) return;
     const shown = panel.rows.map((r) => r.i).join();
     if (shown === list) {
       if (left !== null) scroller.scrollTop = left;
-    } else if (opened || picks !== listPicks) scroller.scrollTop = 0;
+    } else if (!held && (opened || picks + settings !== listFor)) scroller.scrollTop = 0;
     left = null;
     opened = false;
     list = shown;
-    listPicks = picks;
+    listFor = picks + settings;
+  });
+  // The setting's list found and shown: what comes next is the user's.
+  const settled = $derived(panel.listing ? null : settings);
+  $effect(() => {
+    if (settled !== null) held = false;
   });
   const SHEET_NAMES: Record<Sheet, string> = { title: "title only", half: "half the height", full: "the whole height" };
 </script>
@@ -164,7 +206,7 @@
       </button>
     {/if}
     <div class="scroll" bind:this={scroller}>
-      <Panel {panel} {actions} />
+      <div bind:this={content}><Panel {panel} {actions} /></div>
     </div>
   </section>
   {#if wide}
@@ -274,6 +316,8 @@
     flex: 1;
     min-height: 0;
     overflow: auto;
+    /* Without the cards, as while a list is searched, a scrollbar going would widen the panel and wrap its text anew. */
+    scrollbar-gutter: stable;
     padding: 12px 14px;
   }
 

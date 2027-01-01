@@ -47,7 +47,7 @@
 </script>
 
 <div class="panel" aria-busy={panel.busy}>
-  <h2 class={["title", { busy: panel.busy }]}>{panel.title}</h2>
+  <h2 class={["title", { busy: panel.busy, failed: panel.failed }]}><span>{panel.title}</span></h2>
   <label
     class="switch"
     title="Board and leave trains only where passengers may (some long-distance trains don't take local passengers). Off: anywhere they stop, as the drawn network has it."
@@ -291,6 +291,7 @@
     font-size: 12px;
   }
   .title {
+    position: relative;
     font-size: 11px;
     font-weight: 600;
     text-transform: uppercase;
@@ -298,13 +299,22 @@
     color: var(--muted);
     margin: 4px 0 8px;
   }
+  /* One line, however narrow the panel: the title changes for a search, and a line more or less would move what is
+     below. A failure is read whole. */
+  .title:not(.failed) > span {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   /* While the page's worker searches (the list, the picks' list, the
-     selection's fallbacks): a light runs along under the title. */
+     selection's fallbacks): a light runs along under the title, in its
+     margin, so nothing below moves as it comes and goes. */
   .title.busy::after {
     content: "";
-    display: block;
+    position: absolute;
+    inset: calc(100% + 3px) 0 auto;
     height: 2px;
-    margin-top: 6px;
     border-radius: 1px;
     background: linear-gradient(90deg, transparent, var(--accent), transparent) no-repeat;
     background-size: 40% 100%;

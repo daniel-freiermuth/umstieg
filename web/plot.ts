@@ -2053,6 +2053,8 @@ function renderPanel(): void {
   panelKey = key;
   // The picks, each unpicked by clicking it (or its line again).
   Object.assign(panel, {
+    failed: failed !== null && pinned === null,
+    listing,
     busy: waiting,
     drawFailed,
     picks: picks.map(({ id, info }) => ({ id, info })),
