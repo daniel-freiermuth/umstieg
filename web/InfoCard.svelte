@@ -55,7 +55,7 @@
   </svg>
 {/snippet}
 
-<div class="info" class:open bind:this={root}>
+<div class={["info", { open }]} bind:this={root}>
   <button
     class="info-btn"
     type="button"

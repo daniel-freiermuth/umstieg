@@ -48,14 +48,12 @@
   <span class="bar" aria-hidden="true" bind:clientWidth={width}>
     {#each row.bar as s, j (j)}
       {#if s.kind === "ride"}
-        <span class="block {s.service}" class:plan={s.plan} style:left={pct(s.left)} style:width={pct(s.width)}></span>
+        <span class={["block", s.service, { plan: s.plan }]} style:left={pct(s.left)} style:width={pct(s.width)}></span>
       {:else if s.kind === "walk"}
-        <span class="walk" class:plan={s.plan} style:left={pct(s.left)} style:width={pct(s.width)}></span>
+        <span class={["walk", { plan: s.plan }]} style:left={pct(s.left)} style:width={pct(s.width)}></span>
       {:else}
         <span
-          class="wait {s.level}"
-          class:plan={s.plan}
-          class:tick={s.width * width < 3}
+          class={["wait", s.level, { plan: s.plan, tick: s.width * width < 3 }]}
           style:left={pct(s.left)}
           style:width={pct(s.width)}
         ></span>
