@@ -77,6 +77,7 @@ struct SjLeg {
     #[serde(default)]
     service_name: String,
     service_identifier: Option<String>,
+    service_schedule_date: Option<String>,
     #[serde(default)]
     transport_method: String,
     service_type: Option<ServiceType>,
@@ -92,6 +93,7 @@ struct SjStation {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct ServiceType {
+    code: Option<String>,
     modality: Option<String>,
     description: Option<String>,
     operator_name: Option<String>,
@@ -302,12 +304,27 @@ fn place(station: &SjStation, stations: &[trafikverket::Station]) -> Place {
     }
 }
 
+/// The run `leg` rides, as its trip id names it: a train's number, service
+/// and the day its run starts (not the one it is boarded). Not SJ's service
+/// identifier, which names the leg: it is base32 of these three and the leg's
+/// times and stops, so a train has one per stop it is ridden to. Only where
+/// one of the three is missing, and for buses and trams, whose number is
+/// their line's, it stands for the run.
+fn run_of(leg: &SjLeg) -> Option<String> {
+    let number = Some(&leg.service_name).filter(|n| leg.transport_method == "TRAIN" && !n.is_empty());
+    let service = leg.service_type.as_ref().and_then(|s| s.code.as_ref());
+    match (number, service, &leg.service_schedule_date) {
+        (Some(number), Some(service), Some(date)) => Some(format!("{number}|{service}|{date}")),
+        _ => leg.service_identifier.clone(),
+    }
+}
+
 /// `leg` as a ride; none, with a warning, where SJ doesn't say which run it
-/// is. A guess from its name would make one vehicle of different runs: a
-/// bus's or tram's is its line.
+/// is ([`run_of`]). A guess from its name would make one vehicle of different
+/// runs: a bus's or tram's is its line.
 fn ride(leg: &SjLeg, stations: &[trafikverket::Station]) -> Option<Leg> {
     let (departs, arrives) = (leg.departure_date_time, leg.arrival_date_time);
-    let Some(run) = &leg.service_identifier else {
+    let Some(run) = run_of(leg) else {
         tracing::warn!(
             from = leg.origin.name,
             to = leg.destination.name,

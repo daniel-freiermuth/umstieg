@@ -501,3 +501,97 @@ async fn where_sj_and_transitous_copies_of_a_train_meet_transitous_s_live_times_
         "one train, late at Emmaboda"
     );
 }
+
+// Origin: bug — SJ's serviceIdentifier, which names a leg, was taken for the run, 776d177 (hunter finding); data invented: every recorded leg has all of it
+#[test]
+fn a_train_s_run_is_its_number_service_and_day_any_other_s_what_sj_identifies() {
+    let run = |method: &str, name: &str, service: Option<&str>, date: Option<&str>| {
+        let leg: SjLeg = serde_json::from_value(serde_json::json!({
+            "origin": { "uicStationCode": "740000002", "name": "A" },
+            "destination": { "uicStationCode": "740000003", "name": "B" },
+            "departureDateTime": swedish("06:00"),
+            "arrivalDateTime": swedish("07:00"),
+            "serviceName": name,
+            "serviceIdentifier": "leg",
+            "serviceScheduleDate": date,
+            "transportMethod": method,
+            "serviceType": { "code": service },
+        }))
+        .unwrap();
+        run_of(&leg).unwrap()
+    };
+    let (service, date) = (Some("SJHIGH"), Some("2026-10-30"));
+    // Boarded on the 30th, whichever day its run started.
+    assert_eq!(run("TRAIN", "481", service, date), "481|SJHIGH|2026-10-30");
+    assert_eq!(run("TRAIN", "481", service, Some("2026-10-29")), "481|SJHIGH|2026-10-29");
+    // A line's runs on a day are told apart by the identifier only.
+    assert_eq!(run("TRAM", "8", service, date), "leg");
+    // A train SJ says less of: not one with every other lacking the same.
+    assert_eq!(run("TRAIN", "", service, date), "leg");
+    assert_eq!(run("TRAIN", "481", None, date), "leg");
+    assert_eq!(run("TRAIN", "481", service, None), "leg");
+}
+
+// Origin: bug — SJ's serviceIdentifier, which names a leg, was taken for the run, so a train ridden to different stops became several, 776d177 (hunter finding). Recorded: SJ Snabbtåg 481's legs in SJ's answer for Göteborg C → Malmö Hyllie, 9 Jan 2027, without their connections' onward trains.
+#[tokio::test]
+async fn a_train_s_legs_to_different_stops_are_one_train() {
+    let stop = |(code, name): (&str, &str)| serde_json::json!({ "uicStationCode": code, "name": name });
+    let goteborg = ("740000002", "Göteborg Central");
+    let departure = |to: (&str, &str), arrives: &str, identifier: &str| -> Departure {
+        serde_json::from_value(serde_json::json!({
+            "origin": stop(goteborg),
+            "destination": stop(to),
+            "legs": [{
+                "origin": stop(goteborg),
+                "destination": stop(to),
+                "departureDateTime": "2027-01-09T06:39:00+01:00",
+                "arrivalDateTime": format!("2027-01-09T{arrives}:00+01:00"),
+                "serviceName": "481",
+                "serviceIdentifier": identifier,
+                "serviceScheduleDate": "2027-01-09",
+                "transportMethod": "TRAIN",
+                "serviceType": { "code": "SJHIGH", "modality": "HIGHSPEED_RAIL", "description": "SJ Snabbtåg", "operatorName": "SJ" },
+            }],
+        }))
+        .unwrap()
+    };
+    let departures = [
+        departure(
+            ("740000120", "Lund Central"),
+            "08:44",
+            "GA5FERCBJ5CHYNBYGF6FGSSIJFDUQ7BSGAZDOLJQGEWTAOL4GIYDENZNGAYS2MBZKQYDMORTHF6DEMBSG4WTAMJNGA4VIMBYHI2DI7BXGQYDAMBQGAYDE7BXGQYDAMBQGEZDA",
+        ),
+        departure(
+            ("740000003", "Malmö Central"),
+            "08:57",
+            "GA5FERCBJ5CHYNBYGF6FGSSIJFDUQ7BSGAZDOLJQGEWTAOL4GIYDENZNGAYS2MBZKQYDMORTHF6DEMBSG4WTAMJNGA4VIMBYHI2TO7BXGQYDAMBQGAYDE7BXGQYDAMBQGAYDG",
+        ),
+        departure(
+            ("740000044", "Helsingborg Central"),
+            "08:19",
+            "GA5FERCBJ5CHYNBYGF6FGSSIJFDUQ7BSGAZDOLJQGEWTAOL4GIYDENZNGAYS2MBZKQYDMORTHF6DEMBSG4WTAMJNGA4VIMBYHIYTS7BXGQYDAMBQGAYDE7BXGQYDAMBQGA2DI",
+        ),
+    ];
+    let leaves = "2027-01-09T06:39:00+01:00".parse().unwrap();
+    let itineraries = itineraries_of(&departures, leaves, leaves, &[]);
+    let end = |p: &Place| Stop { id: p.stop_id.clone().unwrap(), name: p.name.clone(), position: None };
+    // No boards, as without Trafikverket's key.
+    let built = crate::timetable::build(
+        &crate::motis::Motis::new("http://127.0.0.1:9", "umstieg-test").unwrap(),
+        crate::timetable::Boarders::default(),
+        &itineraries,
+        &[PlannerId::Sj],
+        &end(&itineraries[0].legs[0].from),
+        &end(&itineraries[1].legs[0].to),
+        false,
+    )
+    .await
+    .unwrap();
+    let timetable = &built.timetable;
+    let trains: Vec<Vec<&str>> = timetable
+        .trips
+        .iter()
+        .map(|t| t.calls.iter().map(|c| timetable.stations[c.station.0].name.as_str()).collect())
+        .collect();
+    assert_eq!(trains, [["Göteborg Central", "Helsingborg Central", "Lund Central", "Malmö Central"]]);
+}
