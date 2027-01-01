@@ -169,7 +169,8 @@ away from the goal goes up (e.g. København → Malmö on the way to Göteborg).
 
 The panel lists the best connections as cards, feasible ones first, each by
 departure; hovering a card previews the connection in the plot, hovering one
-of its trains emphasises that train too, clicking selects it. A card shows
+of its trains emphasises that train too, clicking selects it (a middle
+click opens it in a new tab). A card shows
 departure → arrival, the duration, the number of changes ("direct" without
 one), the worst buffer ("min 14m"; amber with ⚠ below the time needed to
 change trains, red "missed 2m ✗" for a change the times, planned or live,

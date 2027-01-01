@@ -24,6 +24,8 @@ export interface PanelPick {
 export interface ListRow {
   i: number;
   card: Card;
+  /** The page's link with this connection selected, to open it in a new tab. */
+  href: string;
   /** The connection as text ("09:21 CET → 12:41 CET  3h20  1×  min 14m" and its route), for screen readers. */
   header: string;
   route: string;

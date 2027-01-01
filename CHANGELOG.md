@@ -4,6 +4,22 @@ What changed and why, newest first. How things work now is in
 [ARCHITECTURE.md](ARCHITECTURE.md); this file keeps what they replaced and
 what that cost. Numbers are as measured at the time.
 
+## Unreleased: a connection opens in a new tab
+
+January 2027.
+
+### Before
+
+- The list's cards were buttons: a middle click did nothing, and comparing
+  two connections side by side took copying the link.
+
+### Now
+
+- They are links to the page with that connection selected, the picks and the
+  rest of the link as they are: a middle click, Ctrl or Shift and a click, or
+  the browser's menu opens them elsewhere, a plain click selects as before.
+  Enter still selects a focused card, Space no longer does.
+
 ## Unreleased: back to the list as it was scrolled
 
 January 2027.

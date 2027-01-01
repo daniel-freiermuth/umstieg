@@ -2,7 +2,8 @@
   The side panel: the picks (each removed by clicking it), the title, and the
   best connections as cards (hovering one previews it until another is hovered
   or the list is left, hovering one of its
-  trains emphasises that train, clicking selects it) or the selected one:
+  trains emphasises that train, clicking selects it; each a link, so a
+  middle click opens it in a new tab) or the selected one:
   its card and its timeline, with the fallbacks behind each change as small
   bars (FallbackBar.svelte; hovering one emphasises it in the plot),
   collapsed until the change is clicked. The list's order is chosen above it.
@@ -248,13 +249,16 @@
           {#if row.missed && !panel.rows[k - 1]?.missed}
             <div class="divider" role="separator" aria-label={panel.missedLabel}></div>
           {/if}
-          <button
-            type="button"
+          <a
             class="connection"
+            href={row.href}
             onpointerenter={(e) => {
               if (e.pointerType !== "touch") actions.preview(row.i);
             }}
-            onclick={() => {
+            onclick={(e) => {
+              // The browser's own: a new tab, a new window, a download.
+              if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+              e.preventDefault();
               actions.select(row.i);
             }}
           >
@@ -270,7 +274,7 @@
                 }}
               />
             </span>
-          </button>
+          </a>
         {/each}
       </div>
       {#if panel.more > 0}
@@ -388,8 +392,12 @@
       border-color 0.15s,
       box-shadow 0.15s;
   }
-  button.connection:hover,
-  button.connection:focus-visible {
+  a.connection {
+    color: inherit;
+    text-decoration: none;
+  }
+  a.connection:hover,
+  a.connection:focus-visible {
     border-color: color-mix(in srgb, var(--accent) 55%, var(--grid));
     box-shadow:
       0 1px 2px rgb(0 0 0 / 6%),

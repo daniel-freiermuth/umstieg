@@ -168,7 +168,7 @@ async function load(): Promise<void> {
   await import("./plot");
 }
 const title = (): string => screen.getByRole("heading", { level: 2 }).textContent;
-const rows = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>("button.connection")];
+const rows = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>("a.connection")];
 const busy = (): string | null => document.querySelector(".panel")?.getAttribute("aria-busy") ?? null;
 /**
  * Where the selection's fallbacks go: the search's state, else each change's fallbacks, opened
@@ -299,6 +299,26 @@ test("a selection opens at its top; back on the same list it is scrolled as it w
   await back();
   expect(rows().length).not.toBe(64);
   expect(scroller.scrollTop).toBe(0);
+});
+
+// Origin: feature — a connection opened in a new tab (the user's request of 1 Jan 2027); recorded — Worms Hbf →
+// Heidelberg Hbf (testdata/web/plot-worms-heidelberg.json)
+test("a card links to the page with its connection selected, whatever else the link says by then", async () => {
+  await load();
+  await waitFor(() => {
+    expect([title(), busy()]).toEqual(["64 best connections", "false"]);
+  });
+  const metric = document.querySelector<HTMLSelectElement>("#metric");
+  const other = metric?.options[1];
+  if (!metric || !other) throw new Error("no other metric");
+  await fireEvent.change(metric, { target: { value: other.value } });
+  await fireEvent.change(showSelect(), { target: { value: "best" } });
+  const card = item(rows(), 40);
+  const href = card.getAttribute("href") ?? "";
+  await fireEvent.click(card);
+  expect(href).toBe(location.href);
+  const link = new URL(href).searchParams;
+  expect([link.get("metric"), link.get("show"), link.has("select")]).toEqual([other.text, "best", true]);
 });
 
 // Origin: recorded — Worms Hbf → Heidelberg Hbf, Sat 5 Dec 2026 09:00, Transitous + EFA + DB, searched 5 Dec 2026 (testdata/web/plot-worms-heidelberg.json); feature — the best connections as cards (this commit, PR #159)

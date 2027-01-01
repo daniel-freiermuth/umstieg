@@ -54,6 +54,7 @@ function row(i: number, start: string, beaten: boolean): ListRow {
   return {
     i,
     card: cardOf(c, names, trips, minTransfer, clock),
+    href: `/search?select=${String(i)}`,
     header: header(c, minTransfer, clock),
     route: route(c, names, trips, minTransfer, clock),
     beaten,
@@ -120,7 +121,7 @@ test("the list: the picks under the title, each removed by a click; cards; the m
   await fireEvent.click(pick);
   expect(a.unpick).toHaveBeenCalledWith("ride:41:18:35");
 
-  const cards = [...container.querySelectorAll<HTMLButtonElement>("button.connection")];
+  const cards = [...container.querySelectorAll<HTMLAnchorElement>("a.connection")];
   // What a card shows: times, duration and chips; the trains' blocks with the labels that fit and the
   // changes' minutes under them; the change stations; the note on one found only through the picks.
   expect(cards.map((c) => texts(c, ".top, .block, .wait-label, .foot"))).toEqual([
@@ -175,7 +176,7 @@ test("the list: the picks under the title, each removed by a click; cards; the m
 test("a card previews under a mouse, not under a finger, a train of it too; a click or tap selects it", async () => {
   const a = actions();
   const { container } = render(Panel, { props: { panel: picked, actions: a } });
-  const card = container.querySelector("button.connection");
+  const card = container.querySelector("a.connection");
   const block = card?.querySelector(".block");
   if (!card || !block) throw new Error("no card");
   await fireEvent.pointerEnter(card, { pointerType: "touch" });
@@ -200,6 +201,29 @@ test("a card previews under a mouse, not under a finger, a train of it too; a cl
   expect(a.preview).toHaveBeenLastCalledWith(null);
   await fireEvent.click(card);
   expect(a.select).toHaveBeenCalledWith(1);
+});
+
+// Origin: feature — a connection opened in a new tab (the user's request of 1 Jan 2027); recorded — the plot above,
+// Mannheim Hbf → Würzburg Hbf, Sun 6 Dec 2026 17:00, searched 5 Dec 2026; the links are made up (plot.ts writes them)
+test("a card is a link: a plain click selects it here, one with a modifier key is left to the browser", async () => {
+  const a = actions();
+  const { container } = render(Panel, { props: { panel: picked, actions: a } });
+  const card = container.querySelector("a.connection");
+  if (!card) throw new Error("no card");
+  expect(card.getAttribute("href")).toBe("/search?select=1");
+  // jsdom can't navigate: what the panel left to the browser is stopped once seen.
+  const followed: boolean[] = [];
+  const seen = (e: Event): void => {
+    followed.push(!e.defaultPrevented);
+    e.preventDefault();
+  };
+  document.addEventListener("click", seen);
+  for (const key of ["ctrlKey", "metaKey", "shiftKey", "altKey"]) await fireEvent.click(card, { [key]: true });
+  expect(a.select).not.toHaveBeenCalled();
+  await fireEvent.click(card);
+  document.removeEventListener("click", seen);
+  expect(followed).toEqual([true, true, true, true, false]);
+  expect(a.select).toHaveBeenCalledExactlyOnceWith(1);
 });
 
 // Origin: recorded — the plot above, Mannheim Hbf → Würzburg Hbf, Sun 6 Dec 2026 17:00, Transitous + EFA + DB, searched 5 Dec 2026; feature 88c72cd (PR #155), as cards by this commit (PR #159)
