@@ -69,6 +69,7 @@ import {
 } from "./labels";
 import { SHOWS, piecesShown, rowsShown, showIn, withShow } from "./show";
 import { DEFAULT_TRANSFER, TRANSFER_KEY, transferIn } from "./transfer";
+import { PARTY_KEY, partyIn } from "./travellers";
 import { entry, item } from "./util";
 import { type Note, type PanelActions, legend, panel, tip } from "./ui.svelte";
 
@@ -160,7 +161,7 @@ const D = load(decodeData(parseJson(byId("data", HTMLScriptElement).text), "data
 D.limits = {
   ...D.limits,
   restricted: restrictedIn(location.search),
-  minTransfer: (transferIn(storedTransfer()) ?? DEFAULT_TRANSFER) * 60e3,
+  minTransfer: (transferIn(stored(TRANSFER_KEY)) ?? DEFAULT_TRANSFER) * 60e3,
 };
 const clock = clockIn(D.tz);
 /** When connection `i` leaves: the earliest point of its pieces. */
@@ -386,10 +387,16 @@ const actions: PanelActions = {
     refresh();
   },
   transfer: setTransfer,
+  party: (party) => {
+    panel.party = party;
+    store(PARTY_KEY, JSON.stringify(party));
+    render();
+  },
 };
 panel.restricted = D.limits.restricted;
 panel.order = order;
 panel.transfer = D.limits.minTransfer / 60e3;
+panel.party = partyIn(stored(PARTY_KEY));
 mount(Shell, { target: byId("shell", HTMLElement), props: { actions } });
 flushSync();
 const plotEl = byId("plot", HTMLDivElement);
@@ -645,11 +652,18 @@ function restrict(on: boolean): void {
 }
 
 // Storage may be refused (private windows, policies): the setting then lasts the visit.
-function storedTransfer(): string | null {
+function stored(key: string): string | null {
   try {
-    return localStorage.getItem(TRANSFER_KEY);
+    return localStorage.getItem(key);
   } catch {
     return null;
+  }
+}
+function store(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Kept for the visit only.
   }
 }
 
@@ -663,11 +677,7 @@ function setTransfer(minutes: number): void {
   if (minTransfer === D.limits.minTransfer) return;
   D.limits = { ...D.limits, minTransfer };
   panel.transfer = minutes;
-  try {
-    localStorage.setItem(TRANSFER_KEY, String(minutes));
-  } catch {
-    // Kept for the visit only.
-  }
+  store(TRANSFER_KEY, String(minutes));
   found.forEach((c, i) => {
     const now = { ...c, odds: connectionOdds(c, minTransfer) };
     found[i] = now;
@@ -2040,6 +2050,7 @@ function renderPanel(): void {
     order,
     // The cards' chances and ⚠ flags count from it, whether or not a list comes with it.
     D.limits.minTransfer,
+    panel.party,
     // The selection's fallbacks found: on their own, as they may come while the list is searched.
     pinned !== null && D.details.has(pinned),
   ]);
@@ -2072,7 +2083,7 @@ function renderPanel(): void {
       changes:
         d?.changes.map((ch) => fallbackRowsOf(ch.fallbacks, c, D.names, D.trips, D.limits.minTransfer, clock)) ?? null,
       failed: fbFailed,
-      booking: bahnLink(c, D.bahn, D.names),
+      booking: bahnLink(c, D.bahn, D.names, panel.party),
     };
     return;
   }

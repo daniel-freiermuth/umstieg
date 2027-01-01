@@ -351,7 +351,10 @@ tickets on bahn.de ↗" instead, a search from the connection's start to its
 end. DB may list a train abroad without selling it, mostly more than a few
 months ahead. Walks before the first train and after the last are
 left out. bahn.de finds the trains by their planned times, so a late train
-doesn't matter.
+doesn't matter. Below the link stands who the prices are for, one adult at first:
+click it to set up to five travellers, their ages and discount cards
+(BahnCards and some Austrian, Swiss and Dutch ones, up to four each), 1st class or a
+Deutschland-Ticket; the browser remembers them.
 
 ### Times
 

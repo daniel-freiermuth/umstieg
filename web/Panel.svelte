@@ -11,6 +11,7 @@
 <script lang="ts">
   import ConnectionCard from "./ConnectionCard.svelte";
   import FallbackBar from "./FallbackBar.svelte";
+  import PartyForm from "./PartyForm.svelte";
   import { trainColor } from "./color";
   import { SvelteSet } from "svelte/reactivity";
   import { ORDERS, type Order } from "./connections";
@@ -131,6 +132,7 @@
           <a class="booking" href={s.booking.href} target="_blank" rel="noopener noreferrer">
             {s.booking.exact ? "Prices and tickets on bahn.de ↗" : "Search for tickets on bahn.de ↗"}
           </a>
+          <PartyForm party={panel.party} onchange={actions.party} />
         {/if}
         {#if s.failed !== null}
           <div class="status failed">The search failed: {s.failed}</div>

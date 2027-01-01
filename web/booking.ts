@@ -5,6 +5,7 @@
 // München, a change DB doesn't offer itself, came up at €89.99).
 
 import { type Connection, type Ride, alightAt, boardAt } from "./model";
+import { type Party, partyParams } from "./travellers";
 import { item } from "./util";
 
 /** A link to bahn.de. */
@@ -127,9 +128,9 @@ function contextOf(legs: readonly Leg[], walked: readonly number[]): string | nu
 /**
  * The bahn.de link for `c`: showing it for booking, or, where a train's name there or a station
  * between isn't known, searching from its first train's start to its last one's end. Null where
- * bahn.de doesn't sell a train or an end's number isn't known.
+ * bahn.de doesn't sell a train or an end's number isn't known. Priced for `party`.
  */
-export function bahnLink(c: Connection, bahn: Bahn, names: readonly string[]): Booking | null {
+export function bahnLink(c: Connection, bahn: Bahn, names: readonly string[], party: Party): Booking | null {
   const legs: Leg[] = [];
   /** Minutes walked before each leg, from the leg before. */
   const walked: number[] = [];
@@ -159,7 +160,7 @@ export function bahnLink(c: Connection, bahn: Bahn, names: readonly string[]): B
     "sts=true",
     `so=${enc(origin)}`,
     `zo=${enc(destination)}`,
-    "kl=2",
+    ...partyParams(party),
     `soid=${enc(`A=1@O=${origin}@L=${first.from}@`)}`,
     `zoid=${enc(`A=1@O=${destination}@L=${last.to}@`)}`,
     ...(context === null ? [] : ["cbs=true"]),
