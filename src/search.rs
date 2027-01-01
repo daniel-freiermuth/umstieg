@@ -20,7 +20,7 @@ use crate::sketch::{self, Sketch};
 use crate::text::{clock, clock_from, duration, moment};
 use crate::trafikverket::{self, Trafikverket};
 use crate::usable::{Pieces, Usable};
-use crate::{checked, complete, db, dead_ends, departures, efa, fallback, plot, rough, timetable, zone};
+use crate::{bahn, checked, complete, db, dead_ends, departures, efa, fallback, plot, rough, timetable, zone};
 
 /// Upper limit of the options in minutes (`--missed-by`):
 /// a week, far beyond any search the timetable covers.
@@ -339,7 +339,8 @@ pub async fn run(
     let completing = async |tt: &mut timetable::Timetable, wanted: &[timetable::TripIdx]| {
         ticking(complete_stops(&planners, tt, wanted, events, &sketch), events, asked).await;
     };
-    let (built, limits, Found { found, network }) = searched(built, limits, events, completing).await?;
+    let (mut built, limits, Found { found, network }) = searched(built, limits, events, completing).await?;
+    who_runs(&motis, &mut built.timetable, network.rides.iter().map(|r| r.trip)).await?;
     let requests = feeds.summary(&motis);
     // What the search cost the services, for the operator (Transitous asks to keep the load light).
     tracing::info!(
@@ -502,6 +503,31 @@ async fn complete_stops(
             }
         }
     }
+}
+
+/// Learns from Transitous's departures who else lists the trains of `rides`
+/// only neighbours' feeds are known to, for their names on bahn.de
+/// (`bahn::undecided`). Unanswered, the page's link there is a plain search.
+async fn who_runs(
+    motis: &Motis,
+    tt: &mut timetable::Timetable,
+    rides: impl Iterator<Item = timetable::TripIdx>,
+) -> Result<()> {
+    let asked = bahn::undecided(tt, rides)?;
+    let tt_ref = &*tt;
+    for found in join_all(asked.iter().map(|asked| motis.operators(tt_ref, asked))).await {
+        match found {
+            Ok(found) => {
+                for (trip, operator) in found {
+                    if let Some(trip) = tt.trips.get_mut(trip.0) {
+                        trip.operators.push(operator);
+                    }
+                }
+            }
+            Err(e) => tracing::warn!("who runs trains across the border, from Transitous: {e:#}"),
+        }
+    }
+    Ok(())
 }
 
 /// Runs `job` on a blocking thread (CPU-bound work, keeping the runtime's

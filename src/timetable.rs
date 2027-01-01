@@ -265,6 +265,9 @@ pub struct Trip {
     /// Train numbers; a run can change number on the way.
     pub numbers: Vec<u32>,
     pub class: Option<ProductClass>,
+    /// Who runs it, and its label there, by each planner's copy that says:
+    /// neighbours' feeds list each other's trains as their own.
+    pub operators: Vec<(String, String)>,
     pub headsign: Option<String>,
     pub calls: Vec<Call>,
     /// Whether a planner knows its stops: it came from a rough route or one
@@ -379,7 +382,7 @@ impl Station {
     }
 
     /// Whether it is a German one, as far as known (`db::is_german`).
-    fn is_german(&self) -> Option<bool> {
+    pub fn is_german(&self) -> Option<bool> {
         crate::db::is_german(self.id(crate::db::SOURCE).or(self.dhid_eva), self.position)
     }
 
@@ -1032,6 +1035,7 @@ fn add_trip(
             label: leg.label(),
             numbers: leg.train_number().into_iter().collect(),
             class: leg.class(),
+            operators: leg.agency_name.iter().map(|o| (o.clone(), leg.label())).collect(),
             headsign: leg.headsign.clone(),
             calls: Vec::new(),
             from_planner: true,
@@ -2267,6 +2271,7 @@ fn run_trip(run: &Run, stations: &mut Stations) -> Fed {
         label: run.label.clone(),
         numbers: run.numbers.clone(),
         class: run.class,
+        operators: Vec::new(),
         headsign: run.headsign.clone(),
         calls,
         from_planner: false,
@@ -2426,6 +2431,7 @@ fn board_trip(stations: &[Station], mut calls: Vec<(StationIdx, &Visit)>) -> Fed
             label,
             numbers,
             class: calls.iter().find_map(|(_, v)| v.class),
+            operators: Vec::new(),
             headsign: calls.iter().rev().find_map(|(_, v)| v.departure.as_ref()?.path().last().cloned()),
             calls: board_calls,
             from_planner: false,
@@ -2774,6 +2780,7 @@ fn merge(
                 let Some((trip, route)) = trips.get_mut(i).zip(routes.get(i)) else { continue };
                 let whole = coupled.is_none() || in_copy(trip);
                 trip.from_planner = true;
+                trip.operators.extend_from_slice(&motis.operators);
                 // Entur's copy of an Öresundståg has no number; Trafiklab's has.
                 if trip.numbers.is_empty() && !motis.numbers.is_empty() {
                     trip.label.clone_from(&motis.label);
@@ -2928,6 +2935,7 @@ fn merge(
                     label: trip.label.clone(),
                     numbers: trip.numbers.clone(),
                     class: trip.class,
+                    operators: trip.operators.clone(),
                     headsign: trip.headsign.clone(),
                     calls: before,
                     from_planner: trip.from_planner,

@@ -9,6 +9,7 @@ mod dead_ends;
 mod departures;
 mod efa;
 mod fallback;
+mod foreign_stations;
 mod http;
 mod keys;
 mod motis;

@@ -7,6 +7,7 @@ use jiff::{SignedDuration, Timestamp};
 use serde::Deserialize;
 use tokio::sync::Semaphore;
 
+use crate::bahn::Asked;
 use crate::board::fold;
 use crate::cache::DiskCache;
 use crate::plan::{Itinerary, Leg, Mode, Place, PlannerId, Stop};
@@ -32,6 +33,13 @@ const BACKOFF: std::time::Duration =
 const REQUEST_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
 /// Departures asked for to find a train's run: enough for a busy hub's few minutes.
 const DEPARTURES: usize = 30;
+/// The modes of regional trains, to ask for them alone.
+const REGIONAL: &str = "REGIONAL_RAIL,REGIONAL_FAST_RAIL,SUBURBAN";
+/// How far off its planned time a train may be to be found by it: Transitous
+/// picks a station's trains by their live times (RE18 18924 left Herzogenrath
+/// 10 minutes late by DELFI's copy, on time by Arriva's, 2 Jan 2027).
+const EARLY: SignedDuration = SignedDuration::from_mins(10);
+const LATE: SignedDuration = SignedDuration::from_hours(1);
 /// Same train in both feeds: departures this close at the same station.
 const SAME_TIME: SignedDuration = SignedDuration::from_mins(2);
 
@@ -116,10 +124,23 @@ pub struct StopTime {
 impl StopTime {
     /// The ride from here to the last of `next_stops`; `None` without any.
     pub fn onward(self) -> Option<Leg> {
-        let mut stops = self.next_stops;
+        let mut this = self;
+        let mut stops = std::mem::take(&mut this.next_stops);
         let to = stops.pop()?;
-        let start_time = self.place.departure.or(self.place.scheduled_departure)?;
+        let start_time = this.place.departure.or(this.place.scheduled_departure)?;
         let end_time = to.arrival.or(to.scheduled_arrival)?;
+        Some(this.leg(to, stops, start_time, end_time))
+    }
+
+    /// The train at this stop alone, for its name; `None` without a time there.
+    fn standing(self) -> Option<Leg> {
+        let place = self.place.clone();
+        let time = place.scheduled_departure.or(place.departure).or(place.scheduled_arrival).or(place.arrival)?;
+        Some(self.leg(place, Vec::new(), time, time))
+    }
+
+    /// The ride from here to `to`.
+    fn leg(self, to: Place, intermediate_stops: Vec<Place>, start_time: Timestamp, end_time: Timestamp) -> Leg {
         let mut leg = Leg {
             mode: self.mode,
             from: self.place,
@@ -133,14 +154,14 @@ impl StopTime {
             trip_short_name: self.trip_short_name,
             headsign: self.headsign,
             agency_name: self.agency_name,
-            intermediate_stops: stops,
+            intermediate_stops,
             trip_from: None,
             planner: Some(PlannerId::Transitous),
             run: None,
             named_number: None,
         };
         identify(&mut leg);
-        Some(leg)
+        leg
     }
 }
 
@@ -525,6 +546,48 @@ impl Motis {
             return Ok(None);
         };
         Ok(Some(self.trip(&st.trip_id).await?))
+    }
+
+    /// Who runs the trains `asked` is about, and their labels there, by every
+    /// feed listing them at the station: the same number within `SAME_TIME`.
+    /// One request.
+    pub async fn operators(&self, tt: &Timetable, asked: &Asked) -> Result<Vec<(TripIdx, (String, String))>> {
+        let station = tt.station(asked.station)?;
+        // Each feed has a stop of its own there, so by position where known.
+        let place = match (station.position, station.id(SOURCE)) {
+            (Some((lat, lon)), _) => {
+                vec![("center", format!("{lat},{lon}")), ("radius", CENTER_RADIUS_METERS.to_string())]
+            }
+            (None, Some(id)) => vec![("stopId", id.to_owned())],
+            (None, None) => return Ok(Vec::new()),
+        };
+        let times = asked.trips.iter().map(|&(_, time)| time);
+        let Some((first, last)) = times.clone().min().zip(times.max()) else { return Ok(Vec::new()) };
+        let from = first.checked_sub(EARLY).ok().context("first call out of range")?;
+        let until = last.checked_add(LATE).ok().context("last call out of range")?;
+        // Arrivals are asked for backward from their last.
+        let (time, arriving) = if asked.arriving { (until, "true") } else { (from, "false") };
+        let mut query = place;
+        query.extend([
+            ("time", zone::utc_seconds(time)),
+            ("window", until.duration_since(from).as_secs().to_string()),
+            ("n", "1".to_owned()),
+            ("arriveBy", arriving.to_owned()),
+            ("mode", REGIONAL.to_owned()),
+        ]);
+        let mut found = Vec::new();
+        for leg in self.stop_times(&query).await?.into_iter().filter_map(StopTime::standing) {
+            let (Some(number), Some(operator)) = (leg.train_number(), &leg.agency_name) else { continue };
+            let place = &leg.from;
+            let at = if asked.arriving { place.scheduled_arrival } else { place.scheduled_departure };
+            for &(i, time) in &asked.trips {
+                let same_time = at.is_some_and(|at| at.duration_since(time).abs() <= SAME_TIME);
+                if same_time && tt.trip(i)?.numbers.contains(&number) {
+                    found.push((i, (operator.clone(), leg.label())));
+                }
+            }
+        }
+        Ok(found)
     }
 }
 

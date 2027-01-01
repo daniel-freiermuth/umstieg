@@ -86,7 +86,7 @@ pub fn name_of<'a>(eva: &str, name: &'a str) -> &'a str {
 /// Thierfelder Straße" "Rostock Thierfelder Str.", "Celle Pbf" "Celle",
 /// "Ludwigshafen (Rhein) Hbf" "Ludwigshafen(Rh)Hbf". A part of a station
 /// ("München Hbf Gl.27-36") is the station, as the table names it.
-fn name_key(name: &str) -> String {
+pub fn name_key(name: &str) -> String {
     let key = station_key(name);
     let is_track = |c: char| c.is_ascii_digit() || c == ' ';
     let station = key.rsplit_once(" gl ").filter(|(_, tracks)| tracks.chars().all(is_track)).map_or(&*key, |(s, _)| s);

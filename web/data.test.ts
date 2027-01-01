@@ -118,7 +118,7 @@ describe("decodeData", () => {
         [2, 29965422, null, "8000261"],
       ],
     };
-    const bahn = { stations: ["8000183", null, "8000261"], trains: [null, ice] };
+    const bahn = { stations: ["8000183", null, "8000261"], trains: [null, ice, { ...ice, name: null }] };
     expect(decodeData(withBahn(bahn), "data").bahn).toEqual(bahn);
     const cases: [Json, string][] = [
       [withBahn({ ...bahn, stations: [1] }), "data.bahn.stations[0]: expected a string"],

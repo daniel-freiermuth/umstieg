@@ -85,7 +85,7 @@ const decodePiece: Decoder<PieceData> = (v, path) => {
 const decodeTrain: Decoder<BahnTrain> = (v, path) => {
   const o = object(v, path);
   return {
-    name: field(o, "name", string, path),
+    name: field(o, "name", nullable(string), path),
     calls: field(o, "calls", array(quad(number, nullable(number), nullable(number), nullable(string))), path),
   };
 };

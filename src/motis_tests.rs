@@ -11,8 +11,8 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::sketch::{Item, Place};
-use crate::testkit::{self, at};
-use crate::timetable::{CallIdx, ProductClass, TripIdx, add_stops};
+use crate::testkit::{self, Builder, at};
+use crate::timetable::{CallIdx, Ident, ProductClass, TripIdx, add_stops};
 
 const PLAN: &str = include_str!("../testdata/motis/plan_neustadt_goeteborg.json");
 
@@ -862,7 +862,7 @@ async fn lookup_needs_a_station_transitous_knows_and_the_train_there() {
     assert!(motis.whole_run(&tt, TripIdx(0)).await.unwrap().is_none());
     assert_eq!(fake.stoptimes.load(Ordering::SeqCst), 0, "nothing asked");
     // Known there, but Transitous has no such train at that time.
-    let mut b = testkit::Builder::new();
+    let mut b = Builder::new();
     b.trip("FLX 1236", &[("Frankfurt Süd", "", "07:30"), ("Hamburg Hbf", "13:21", "")]);
     let mut tt = b.build("Frankfurt Süd", "Hamburg Hbf");
     tt.stations[0].idents.push(testkit::transitous_id("x"));
@@ -882,4 +882,65 @@ async fn found_stops_fill_the_gap() {
     // Only between the known calls; Stuttgart is before Frankfurt Süd.
     assert_eq!(names, ["Frankfurt Süd", "Fulda (FlixTrain)", "Berlin Hbf (FlixTrain)", "Hamburg Hbf"]);
     assert_eq!(moved, [CallIdx(0), CallIdx(3)]);
+}
+
+// Origin: bug — hunter's review of PR #220: bahn.de's name for DB's RB93
+// needs its German operator, which Transitous's planner hides behind Koleje
+// Dolnośląskie's copy. Recorded: the departures at Forst (Lausitz), 12 Jan
+// 2027 08:31-10:35 (stoptimes_forst_rb93.json). Invented: their day, the
+// trains' other calls, and a second timetable train a minute range away. The
+// window reaches past the planned times, as Transitous goes by live ones (hunter's
+// next review: RE18 18920 at Herzogenrath, 7 minutes late, wasn't found).
+#[tokio::test]
+async fn departures_tell_every_operator_listing_a_train() {
+    let answer = include_str!("../testdata/motis/stoptimes_forst_rb93.json").replace("2027-01-12", "2026-10-24");
+    let fake = Arc::new(Fake::default());
+    fake.on("/api/v5/stoptimes", 200, None, &answer);
+    let motis = client(&fake).await;
+    let mut b = Builder::new();
+    let first = b.trip("D14 5614", &[("Forst", "07:30", "07:33"), ("Cottbus", "07:51", "")]);
+    let second = b.trip("D14 5616", &[("Forst", "", "09:33"), ("Cottbus", "09:51", "")]);
+    b.trips[first.0].numbers = vec![5614];
+    b.trips[second.0].numbers = vec![5616];
+    b.stations[0].position = Some((51.738_884, 14.637_148));
+    let tt = b.build("Forst", "Cottbus");
+    let station = tt.origin;
+    // The second ten minutes off: another train of its number, for all known.
+    let asked = Asked { station, arriving: false, trips: vec![(first, at("07:33")), (second, at("09:23"))] };
+    let found = motis.operators(&tt, &asked).await.unwrap();
+    let says = |operator: &str, label: &str| (first, (operator.to_owned(), label.to_owned()));
+    assert_eq!(
+        found,
+        [
+            says("DB Regio AG Nordost", "RB93 (5614)"),
+            says("DB Regio AG", "RB93 (5614)"),
+            says("Koleje Dolnośląskie", "D14 5614"),
+        ]
+    );
+    let arriving = Asked { station, arriving: true, trips: vec![(first, at("07:31"))] };
+    assert_eq!(motis.operators(&tt, &arriving).await.unwrap().len(), 3, "by their arrivals");
+    let log = fake.log.lock().unwrap();
+    let asked_for = |i: usize| ["center", "time", "window", "arriveBy", "mode"].map(|k| log[i].1[k].as_str());
+    let (center, modes) = ("51.738884,14.637148", "REGIONAL_RAIL,REGIONAL_FAST_RAIL,SUBURBAN");
+    assert_eq!(asked_for(0), [center, "2026-10-24T07:23:00Z", "10800", "false", modes]);
+    assert_eq!(asked_for(1), [center, "2026-10-24T08:31:00Z", "4200", "true", modes]);
+}
+
+// Origin: feature — a station without a position is asked about by Transitous's id (PR #220); data invented
+#[tokio::test]
+async fn operators_are_asked_for_by_stop_id_without_a_position() {
+    let fake = Arc::new(Fake::default());
+    fake.on("/api/v5/stoptimes", 200, None, r#"{ "stopTimes": [] }"#);
+    let motis = client(&fake).await;
+    let mut b = Builder::new();
+    let t = b.trip("D14 5614", &[("Forst", "", "07:33"), ("Cottbus", "07:51", ""), ("Nowhere", "08:00", "")]);
+    b.stations[0].idents.push(Ident { source: SOURCE, id: "pl-Polish-Trains_179210".to_owned(), name: None });
+    let tt = b.build("Forst", "Nowhere");
+    for station in [tt.origin, tt.destination] {
+        let asked = Asked { station, arriving: false, trips: vec![(t, at("07:33"))] };
+        assert_eq!(motis.operators(&tt, &asked).await.unwrap(), []);
+    }
+    let log = fake.log.lock().unwrap();
+    assert_eq!(log.len(), 1, "none for a station Transitous has nothing of");
+    assert_eq!(log[0].1["stopId"], "pl-Polish-Trains_179210");
 }

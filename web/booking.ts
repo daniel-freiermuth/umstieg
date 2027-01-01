@@ -7,12 +7,19 @@
 import { type Connection, type Ride, alightAt, boardAt } from "./model";
 import { item } from "./util";
 
+/** A link to bahn.de. */
+export interface Booking {
+  href: string;
+  /** It shows that very connection; else a search from its start to its end, from when it leaves. */
+  exact: boolean;
+}
+
 /**
- * A train bahn.de sells: its name as bahn.de writes it, its calls (station, planned arrival and
+ * A train bahn.de sells: its name as bahn.de writes it (null where that isn't known), its calls (station, planned arrival and
  * departure in unix minutes, DB's EVA number of the stop where it isn't the station's).
  */
 export interface BahnTrain {
-  name: string;
+  name: string | null;
   calls: BahnCall[];
 }
 type BahnCall = [station: number, arr: number | null, dep: number | null, stop: string | null];
@@ -49,7 +56,7 @@ function stamp(minutes: number): string {
 /**
  * The train's call at `station` that the ride uses there, as its stop's EVA number and planned
  * time: of those with that half, the one planned nearest to when the ride goes (a train may call
- * twice). Null where bahn.de knows neither the stop nor the station.
+ * twice). Null where it has none.
  */
 function callAt(
   train: BahnTrain,
@@ -57,7 +64,7 @@ function callAt(
   station: number,
   half: 1 | 2,
   at: number,
-): { eva: string; time: number } | null {
+): { eva: string | null; time: number } | null {
   let best: BahnCall | null = null;
   let bestTime = 0;
   for (const call of train.calls) {
@@ -68,17 +75,19 @@ function callAt(
       bestTime = t;
     }
   }
-  const eva = best?.[3] ?? bahn.stations[station] ?? null;
-  return best === null || eva === null ? null : { eva, time: bestTime };
+  return best === null ? null : { eva: best[3] ?? bahn.stations[station] ?? null, time: bestTime };
 }
 
-/** A ride as bahn.de's context has it: both ends, planned times and name; null if bahn.de doesn't sell it. */
+/**
+ * A ride as bahn.de's context has it: both ends, planned times and name, null what isn't known;
+ * no leg if bahn.de doesn't sell it.
+ */
 interface Leg {
-  from: string;
-  to: string;
+  from: string | null;
+  to: string | null;
   dep: number;
   arr: number;
-  name: string;
+  name: string | null;
 }
 function legOf(r: Ride, bahn: Bahn): Leg | null {
   const train = bahn.trains[r.trip] ?? null;
@@ -92,15 +101,35 @@ function legOf(r: Ride, bahn: Bahn): Leg | null {
 const at = (eva: string): string => `A=1@L=${eva}@`;
 
 /**
- * The bahn.de link showing `c` for booking, or null where bahn.de can't: a train it doesn't sell
- * or a station it doesn't know. Walks before the first train and after the last are left out
+ * bahn.de's context for `legs`, `walked` minutes walked before each; null where a name or station
+ * of them isn't known. Walks before the first train and after the last are left out
  * (the ticket is for the trains). Between two trains at different stops, the context walks ("W")
  * from the planned arrival for as long as the walk takes, as bahn.de writes them (probed 21 Dec
  * 2026: ICE 983 to München Hbf 08:42, "W" to München Hbf Gl.27-36 08:42–08:52, the RB on at
  * 09:02); a change at one station between two of DB's stops (München Hbf to its S-Bahn, München
  * Hbf (tief)) walks 0 minutes. Without a walk there bahn.de doesn't find the connection.
  */
-export function bahnLink(c: Connection, bahn: Bahn, names: readonly string[]): string | null {
+function contextOf(legs: readonly Leg[], walked: readonly number[]): string | null {
+  const parts: string[] = [];
+  let before: { to: string; arr: number } | null = null;
+  for (const [k, { from, to, dep, arr, name }] of legs.entries()) {
+    if (from === null || to === null || name === null) return null;
+    if (before !== null && before.to !== from) {
+      const end = before.arr + Math.round(walked[k] ?? 0);
+      parts.push(`W$${at(before.to)}$${at(from)}$${stamp(before.arr)}$${stamp(end)}$$$1$$$$$$`);
+    }
+    parts.push(`T$${at(from)}$${at(to)}$${stamp(dep)}$${stamp(arr)}$${name}$$1$$$$$$`);
+    before = { to, arr };
+  }
+  return `¶HKI¶${parts.join("§")}`;
+}
+
+/**
+ * The bahn.de link for `c`: showing it for booking, or, where a train's name there or a station
+ * between isn't known, searching from its first train's start to its last one's end. Null where
+ * bahn.de doesn't sell a train or an end's number isn't known.
+ */
+export function bahnLink(c: Connection, bahn: Bahn, names: readonly string[]): Booking | null {
   const legs: Leg[] = [];
   /** Minutes walked before each leg, from the leg before. */
   const walked: number[] = [];
@@ -118,16 +147,8 @@ export function bahnLink(c: Connection, bahn: Bahn, names: readonly string[]): s
   }
   const first = legs[0],
     last = legs[legs.length - 1];
-  if (first === undefined || last === undefined) return null;
-  const parts: string[] = [];
-  legs.forEach((leg, k) => {
-    const before = legs[k - 1];
-    if (before !== undefined && before.to !== leg.from) {
-      const end = before.arr + Math.round(walked[k] ?? 0);
-      parts.push(`W$${at(before.to)}$${at(leg.from)}$${stamp(before.arr)}$${stamp(end)}$$$1$$$$$$`);
-    }
-    parts.push(`T$${at(leg.from)}$${at(leg.to)}$${stamp(leg.dep)}$${stamp(leg.arr)}$${leg.name}$$1$$$$$$`);
-  });
+  if (!first?.from || !last?.to) return null;
+  const context = contextOf(legs, walked);
   const rides = c.steps.filter((s): s is Ride => s.kind === "ride");
   const origin = item(names, item(item(rides, 0).calls, 0).station);
   const lastRide = item(rides, rides.length - 1);
@@ -141,7 +162,7 @@ export function bahnLink(c: Connection, bahn: Bahn, names: readonly string[]): s
     "kl=2",
     `soid=${enc(`A=1@O=${origin}@L=${first.from}@`)}`,
     `zoid=${enc(`A=1@O=${destination}@L=${last.to}@`)}`,
-    "cbs=true",
+    ...(context === null ? [] : ["cbs=true"]),
     `hd=${date}T${time}:00`,
     "hza=D",
     "hz=[]",
@@ -150,7 +171,7 @@ export function bahnLink(c: Connection, bahn: Bahn, names: readonly string[]): s
     "d=false",
     "vm=00,01,02,03,04,05,06,07,08,09",
     "fm=false",
-    `gh=${enc(`¶HKI¶${parts.join("§")}`)}`,
+    ...(context === null ? [] : [`gh=${enc(context)}`]),
   ];
-  return `${SEARCH}#${params.join("&")}`;
+  return { href: `${SEARCH}#${params.join("&")}`, exact: context !== null };
 }

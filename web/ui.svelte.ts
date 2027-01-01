@@ -2,6 +2,7 @@
 // (plot.ts): Svelte state, so the components follow every change. The
 // components call back into the script through `PanelActions`.
 
+import type { Booking } from "./booking";
 import type { Card, ChangeFallbacks, Entry } from "./cards";
 import type { Order } from "./connections";
 import type { Strengths } from "./raptor";
@@ -52,8 +53,8 @@ export interface Selected {
   changes: ChangeFallbacks[] | null;
   /** Why finding the fallbacks failed, if it did: selecting the connection again asks again. */
   failed: string | null;
-  /** The link opening it on bahn.de to book (booking.ts); null where bahn.de can't. */
-  booking: string | null;
+  /** The link to it on bahn.de (booking.ts); null where bahn.de can't show it. */
+  booking: Booking | null;
 }
 /** The side panel: the picks, its title, and the list or the selection. */
 export interface Panel {
