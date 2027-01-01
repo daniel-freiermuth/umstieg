@@ -395,14 +395,19 @@ impl Db {
         // stop's that lies outside Germany, by whatever name and whether its
         // id names a country or not (Entur's no-Entur_NSR:Quay:109089,
         // Falkenberg station): DB's search has only DB's Husum for
-        // Copenhagen's Husum St.
+        // Copenhagen's Husum St. Nor is a station of the table, all of them
+        // in Germany, a stop's whose id is another country's: Westendorf in
+        // Tirol lies in the box around Germany. Others numbered as German
+        // stand there: DB's own in Switzerland, Basel Bad Bf (8000026).
         let country = stop_id.and_then(country);
+        let foreign = stop_id.and_then(db_stations::foreign_country);
         let abroad = position.is_some_and(|p| !near_germany(p));
         let of_country = |s: &&Station| country.as_ref().is_none_or(|c| s.eva.starts_with(c.as_str()));
         // A same-place station of one country is none of another's. (Those
         // cached as "[not 80]" may be German ones of the very name.)
         let of = country.as_ref().map(|c| format!(" [{c}]")).unwrap_or_default();
-        let cache_key = format!("{name}{of}{}", if abroad { " [abroad]" } else { "" });
+        let of_foreign = foreign.map(|c| format!(" [{c}]")).unwrap_or_default();
+        let cache_key = format!("{name}{of}{of_foreign}{}", if abroad { " [abroad]" } else { "" });
         if let Some(hit) = lock(&self.stations).get(&cache_key) {
             return Ok(hit.clone());
         }
@@ -426,6 +431,7 @@ impl Db {
             };
             let mut candidates = parse_stations(&xml)?;
             candidates.retain(|s| !(abroad && s.eva.starts_with(GERMANY)));
+            candidates.retain(|s| foreign.is_none() || db_stations::by_eva(&s.eva).is_none());
             // The station the stop id's EVA number names, if it is of the
             // place; else prefer the exact name (searching "Fulda" also
             // matches "Fulda-Horas"), then the station under DB's spelling
