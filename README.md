@@ -218,7 +218,8 @@ and, behind it, its fallbacks, those missing a change last under "Only if a
 train waits". They are collapsed at first: the change says how many there
 are and when the first of them lands ("17m change · 7 fallbacks · best 20:25
 +48m"), and clicking it opens or closes them, kept while the connection
-stays selected. Each fallback is a thin bar of its trains on one time for all
+stays selected. "← all … connections" leads back to the list, scrolled as it
+was left. Each fallback is a thin bar of its trains on one time for all
 of that change's (one leaving later starts further right), faded from where
 it is back on the plan, with its arrival and how much later than planned
 (green on time, amber under an hour, red from an hour), with a change the

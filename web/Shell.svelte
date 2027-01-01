@@ -7,6 +7,7 @@
   the height. One plot element in both, which plot.ts draws into.
 -->
 <script lang="ts">
+  import { untrack } from "svelte";
   import InfoCard from "./InfoCard.svelte";
   import Panel from "./Panel.svelte";
   import Tooltip from "./Tooltip.svelte";
@@ -71,6 +72,44 @@
   let pulled = $state<{ y: number; from: number; to: number } | null>(null);
   const sheetAt = $derived(sheetHeight(sheet, height, TITLE));
   const sheetShown = $derived(pulled?.to ?? sheetAt);
+  /**
+   * The list and a selection scroll in one element: a selection opens at its
+   * top, and back on the same list it is scrolled as it was left. Another
+   * list, of other picks or behind a selection, starts at its top; the same
+   * picks' in another order or found with other settings stays where it is.
+   */
+  let scroller: HTMLDivElement | undefined = $state();
+  /** The list shown last, the picks it was for, and how far it was scrolled when it went from the page. */
+  let list = "";
+  let listPicks = "";
+  let left: number | null = null;
+  /** Whether a connection was selected since. */
+  let opened = false;
+  const selected = $derived(panel.selection?.i ?? null);
+  const picks = $derived(JSON.stringify(panel.picks.map((p) => p.id)));
+  const listing = $derived(selected === null && panel.rows.length > 0);
+  // Before the list's cards go, for a selection or a search (which may end in one): without them
+  // the browser scrolls up.
+  $effect.pre(() => {
+    if (!listing && list !== "") left = untrack(() => scroller)?.scrollTop ?? null;
+  });
+  // Each connection selected, also in another's place (the picks leaving only it).
+  $effect(() => {
+    if (selected === null || !scroller) return;
+    opened = true;
+    scroller.scrollTop = 0;
+  });
+  $effect(() => {
+    if (!listing || !scroller) return;
+    const shown = panel.rows.map((r) => r.i).join();
+    if (shown === list) {
+      if (left !== null) scroller.scrollTop = left;
+    } else if (opened || picks !== listPicks) scroller.scrollTop = 0;
+    left = null;
+    opened = false;
+    list = shown;
+    listPicks = picks;
+  });
   const SHEET_NAMES: Record<Sheet, string> = { title: "title only", half: "half the height", full: "the whole height" };
 </script>
 
@@ -124,7 +163,7 @@
         <span class="grip"></span>
       </button>
     {/if}
-    <div class="scroll">
+    <div class="scroll" bind:this={scroller}>
       <Panel {panel} {actions} />
     </div>
   </section>
