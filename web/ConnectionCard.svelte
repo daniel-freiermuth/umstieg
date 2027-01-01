@@ -34,25 +34,23 @@
 
 <span class="top">
   <span class="times">
-    <span class="time" class:best={strengths?.times}>{card.departure.time}</span>
+    <span class={["time", { best: strengths?.times }]}>{card.departure.time}</span>
     {#if card.departure.zone !== card.arrival.zone}<span class="zone">{card.departure.zone}</span>{/if}
     <span class="arrow">→</span>
-    <span class="time" class:best={strengths?.times}>{card.arrival.time}</span>
+    <span class={["time", { best: strengths?.times }]}>{card.arrival.time}</span>
     <span class="zone">{card.arrival.zone}</span>
   </span>
   <span class="side">
     <span class="duration">{card.duration}</span>
     <span class="chips">
-      <span class="chip" class:best={strengths?.changes}>{card.changes}</span>
+      <span class={["chip", { best: strengths?.changes }]}>{card.changes}</span>
       {#if card.worst}<span
-          class="chip {card.worst.level}"
-          class:best={strengths?.buffer && card.worst.level !== "missed"}
+          class={["chip", card.worst.level, { best: strengths?.buffer && card.worst.level !== "missed" }]}
         >
           {card.worst.text}
         </span>{/if}
       {#if card.odds}<span
-          class="chip odds"
-          class:best={strengths?.odds}
+          class={["chip odds", { best: strengths?.odds }]}
           title="The chance that every change works, from typical delays and the time needed to change trains"
         >
           {card.odds}
@@ -63,7 +61,7 @@
 <span class="bar">
   {#each card.bar as s, j (j)}
     {#if s.kind === "ride"}
-      {@const label = fit(s.labels, s.width * width - 2)}
+      {const label = $derived(fit(s.labels, s.width * width - 2))}
       <span
         class="block {s.service}"
         style:left={pct(s.left)}
@@ -90,9 +88,7 @@
       </span>
     {:else}
       <span
-        class="wait {s.level}"
-        class:tightest={s.tightest}
-        class:tick={s.width * width < 3}
+        class={["wait", s.level, { tightest: s.tightest, tick: s.width * width < 3 }]}
         style:left={pct(s.left)}
         style:width={pct(s.width)}
       ></span>
@@ -108,9 +104,9 @@
 </span>
 <span class="minutes">
   {#each card.bar as s, j (j)}
-    {@const x = placed[j]}
+    {const x = $derived(placed[j])}
     {#if s.kind === "wait" && x !== null && x !== undefined}
-      <span class="wait-label {s.level}" class:tightest={s.tightest} style:left="{x}px">{s.text}</span>
+      <span class={["wait-label", s.level, { tightest: s.tightest }]} style:left="{x}px">{s.text}</span>
     {/if}
   {/each}
 </span>

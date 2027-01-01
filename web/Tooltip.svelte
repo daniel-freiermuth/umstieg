@@ -13,7 +13,7 @@
     {#if tip.swatch}<span style:color={tip.swatch}>■</span> {tip.name}{:else}{tip.name}{/if}
   </b>{#if tip.sub}{tip.sub}{/if}
   {#each tip.notes as note, k (k)}
-    <span class="note" class:accent={note.tone === "accent"} class:warn={note.tone === "warn"}>{note.text}</span>
+    <span class={["note", { accent: note.tone === "accent", warn: note.tone === "warn" }]}>{note.text}</span>
   {/each}
 </div>
 

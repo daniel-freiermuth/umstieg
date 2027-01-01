@@ -46,7 +46,7 @@
 </script>
 
 <div class="panel" aria-busy={panel.busy}>
-  <h2 class="title" class:busy={panel.busy}>{panel.title}</h2>
+  <h2 class={["title", { busy: panel.busy }]}>{panel.title}</h2>
   <label
     class="switch"
     title="Board and leave trains only where passengers may (some long-distance trains don't take local passengers). Off: anywhere they stop, as the drawn network has it."
@@ -114,7 +114,7 @@
   {/if}
   <div class="details" bind:clientWidth={listWidth} style:--inset="{CARD_INSET - 1}px">
     {#if panel.selection}
-      {@const s = panel.selection}
+      {const s = $derived(panel.selection)}
       {#if s.all > 1}
         <button type="button" class="back" onclick={actions.back}>← all {s.all} connections</button>
       {/if}
@@ -170,14 +170,14 @@
             {:else if e.kind === "walk"}
               <li class="walking">{e.text}</li>
             {:else}
-              {@const ch = s.changes?.[e.k] ?? null}
-              {@const any = ch !== null && ch.fallbacks.length + ch.missed.length > 0}
-              {@const open = any && expanded.open.has(e.k)}
-              {@const change = e.walk ? `change, ${e.walk}` : "change"}
-              {@const hover = (k: number) => (hovered: boolean) => {
+              {const ch = $derived(s.changes?.[e.k] ?? null)}
+              {const any = $derived(ch !== null && ch.fallbacks.length + ch.missed.length > 0)}
+              {const open = $derived(any && expanded.open.has(e.k))}
+              {const change = $derived(e.walk ? `change, ${e.walk}` : "change")}
+              {const hover = $derived((k: number) => (hovered: boolean) => {
                 actions.selectedFallback(hovered ? { change: e.k, k } : null);
-              }}
-              <li class="change" class:tightest={e.tightest}>
+              })}
+              <li class={["change", { tightest: e.tightest }]}>
                 <!-- The change, and once its fallbacks are found what is behind it: how many, the first to land. -->
                 {#snippet head()}
                   <span class="chip {e.level}">{e.chip}</span>

@@ -75,9 +75,7 @@
 </script>
 
 <div
-  class="shell"
-  class:wide
-  class:narrow={!wide}
+  class={["shell", { wide, narrow: !wide }]}
   bind:this={shell}
   bind:clientWidth={width}
   bind:clientHeight={height}
@@ -86,7 +84,7 @@
   style:--sheet="{sheetShown}px"
   style:--sheet-rest="{sheetAt}px"
 >
-  <section class="pane" class:closed={wide && share === 0} aria-label="Connections">
+  <section class={["pane", { closed: wide && share === 0 }]} aria-label="Connections">
     {#if !wide}
       <button
         type="button"
@@ -134,10 +132,7 @@
     <!-- A focusable separator is a control (WAI-ARIA window splitter). -->
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
     <div
-      class="divider"
-      class:dragging={dragged !== null}
-      class:start={share === 0}
-      class:end={share === 1}
+      class={["divider", { dragging: dragged !== null, start: share === 0, end: share === 1 }]}
       role="separator"
       aria-orientation="vertical"
       aria-label="Panel width"
