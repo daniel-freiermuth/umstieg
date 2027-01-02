@@ -111,7 +111,7 @@ pub fn by_stop_id(stop_id: &str) -> Option<Station> {
 /// The station's part of the German DHID in a stop id (country, district,
 /// station): "de:08222:2417" in "de-DELFI_de:08222:2417:1:1" and in
 /// "de-KVV_Pde:08222:2417".
-fn station_dhid(stop_id: &str) -> Option<&str> {
+pub fn station_dhid(stop_id: &str) -> Option<&str> {
     let id = stop_id.get(stop_id.find("de:")?..)?;
     let mut parts = id.splitn(3, ':').skip(1);
     let (district, rest) = (parts.next()?, parts.next()?);

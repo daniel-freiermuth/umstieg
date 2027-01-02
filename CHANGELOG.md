@@ -4,6 +4,22 @@ What changed and why, newest first. How things work now is in
 [ARCHITECTURE.md](ARCHITECTURE.md); this file keeps what they replaced and
 what that cost. Numbers are as measured at the time.
 
+## Unreleased: links outlive Transitous's stop ids
+
+January 2027.
+
+### Before
+
+- A link's stations were refused ("no longer knows the station") once
+  Transitous had changed their ids. An id names the feed Transitous has in
+  front, which changes: Mannheim Hbf was `de-DELFI_de:08222:2417_G` in
+  October and is `at-Railway-Current-Reference-Data-2026_de:08222:2417:4:2`.
+
+### Now
+
+- They are found by their German station number, or by their number in the
+  same feed of another year. Any other changed id is refused as before.
+
 ## Unreleased: trains from Hamburg to Denmark run through again
 
 December 2026.
