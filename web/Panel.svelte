@@ -2,7 +2,8 @@
   The side panel: the picks (each removed by clicking it), the title, and the
   best connections as cards (hovering one previews it until another is hovered
   or the list is left, hovering one of its
-  trains emphasises that train, clicking selects it) or the selected one:
+  trains emphasises that train, clicking selects it; each a link, so a
+  middle click opens it in a new tab) or the selected one:
   its card and its timeline, with the fallbacks behind each change as small
   bars (FallbackBar.svelte; hovering one emphasises it in the plot),
   collapsed until the change is clicked. The list's order is chosen above it.
@@ -46,7 +47,7 @@
 </script>
 
 <div class="panel" aria-busy={panel.busy}>
-  <h2 class={["title", { busy: panel.busy }]}>{panel.title}</h2>
+  <h2 class={["title", { busy: panel.busy, failed: panel.failed }]}><span>{panel.title}</span></h2>
   <label
     class="switch"
     title="Board and leave trains only where passengers may (some long-distance trains don't take local passengers). Off: anywhere they stop, as the drawn network has it."
@@ -248,13 +249,16 @@
           {#if row.missed && !panel.rows[k - 1]?.missed}
             <div class="divider" role="separator" aria-label={panel.missedLabel}></div>
           {/if}
-          <button
-            type="button"
+          <a
             class="connection"
+            href={row.href}
             onpointerenter={(e) => {
               if (e.pointerType !== "touch") actions.preview(row.i);
             }}
-            onclick={() => {
+            onclick={(e) => {
+              // The browser's own: a new tab, a new window, a download.
+              if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+              e.preventDefault();
               actions.select(row.i);
             }}
           >
@@ -270,7 +274,7 @@
                 }}
               />
             </span>
-          </button>
+          </a>
         {/each}
       </div>
       {#if panel.more > 0}
@@ -287,6 +291,7 @@
     font-size: 12px;
   }
   .title {
+    position: relative;
     font-size: 11px;
     font-weight: 600;
     text-transform: uppercase;
@@ -294,13 +299,22 @@
     color: var(--muted);
     margin: 4px 0 8px;
   }
+  /* One line, however narrow the panel: the title changes for a search, and a line more or less would move what is
+     below. A failure is read whole. */
+  .title:not(.failed) > span {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   /* While the page's worker searches (the list, the picks' list, the
-     selection's fallbacks): a light runs along under the title. */
+     selection's fallbacks): a light runs along under the title, in its
+     margin, so nothing below moves as it comes and goes. */
   .title.busy::after {
     content: "";
-    display: block;
+    position: absolute;
+    inset: calc(100% + 3px) 0 auto;
     height: 2px;
-    margin-top: 6px;
     border-radius: 1px;
     background: linear-gradient(90deg, transparent, var(--accent), transparent) no-repeat;
     background-size: 40% 100%;
@@ -388,8 +402,12 @@
       border-color 0.15s,
       box-shadow 0.15s;
   }
-  button.connection:hover,
-  button.connection:focus-visible {
+  a.connection {
+    color: inherit;
+    text-decoration: none;
+  }
+  a.connection:hover,
+  a.connection:focus-visible {
     border-color: color-mix(in srgb, var(--accent) 55%, var(--grid));
     box-shadow:
       0 1px 2px rgb(0 0 0 / 6%),

@@ -168,7 +168,7 @@ async function load(): Promise<void> {
   await import("./plot");
 }
 const title = (): string => screen.getByRole("heading", { level: 2 }).textContent;
-const rows = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>("button.connection")];
+const rows = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>("a.connection")];
 const busy = (): string | null => document.querySelector(".panel")?.getAttribute("aria-busy") ?? null;
 /**
  * Where the selection's fallbacks go: the search's state, else each change's fallbacks, opened
@@ -263,6 +263,62 @@ test("loaded with the panel over the whole width, the panel lists, selects and s
     expect(document.querySelectorAll("#plot > svg .overlay .strong").length).toBeGreaterThan(0);
   });
   expect(document.querySelectorAll("#plot > svg .fallback polyline").length).toBeGreaterThan(0);
+});
+
+// Origin: feature — back to the list as it was scrolled (the user's request of 1 Jan 2027); recorded — Worms Hbf →
+// Heidelberg Hbf (testdata/web/plot-worms-heidelberg.json). jsdom lays nothing out: how far it is scrolled is made up.
+test("a selection opens at its top; back on the same list it is scrolled as it was left, on another list at its top", async () => {
+  await load();
+  await waitFor(() => {
+    expect([title(), busy()]).toEqual(["64 best connections", "false"]);
+  });
+  const scroller = document.querySelector<HTMLElement>(".scroll");
+  if (!scroller) throw new Error("no panel");
+  const back = async (): Promise<void> => {
+    await fireEvent.click(screen.getByRole("button", { name: /^← all/ }));
+  };
+  for (const top of [700, 300]) {
+    scroller.scrollTop = top;
+    await fireEvent.click(item(rows(), 40));
+    expect([title(), scroller.scrollTop]).toEqual(["Selected connection", 0]);
+    scroller.scrollTop = 90;
+    await back();
+    expect([rows().length, scroller.scrollTop]).toEqual([64, top]);
+  }
+  // The selection kept over a flip of the switch, the list behind it another one.
+  const first = item(rows(), 0);
+  await fireEvent.click(first);
+  await fireEvent.change(screen.getByRole("spinbutton", { name: /Time to change trains/ }), {
+    target: { value: "20" },
+  });
+  await waitFor(() => {
+    expect(busy()).toBe("false");
+  });
+  scroller.scrollTop = 90;
+  expect(title()).toBe("Selected connection");
+  await back();
+  expect(rows().length).not.toBe(64);
+  expect(scroller.scrollTop).toBe(0);
+});
+
+// Origin: feature — a connection opened in a new tab (the user's request of 1 Jan 2027); recorded — Worms Hbf →
+// Heidelberg Hbf (testdata/web/plot-worms-heidelberg.json)
+test("a card links to the page with its connection selected, whatever else the link says by then", async () => {
+  await load();
+  await waitFor(() => {
+    expect([title(), busy()]).toEqual(["64 best connections", "false"]);
+  });
+  const metric = document.querySelector<HTMLSelectElement>("#metric");
+  const other = metric?.options[1];
+  if (!metric || !other) throw new Error("no other metric");
+  await fireEvent.change(metric, { target: { value: other.value } });
+  await fireEvent.change(showSelect(), { target: { value: "best" } });
+  const card = item(rows(), 40);
+  const href = card.getAttribute("href") ?? "";
+  await fireEvent.click(card);
+  expect(href).toBe(location.href);
+  const link = new URL(href).searchParams;
+  expect([link.get("metric"), link.get("show"), link.has("select")]).toEqual([other.text, "best", true]);
 });
 
 // Origin: recorded — Worms Hbf → Heidelberg Hbf, Sat 5 Dec 2026 09:00, Transitous + EFA + DB, searched 5 Dec 2026 (testdata/web/plot-worms-heidelberg.json); feature — the best connections as cards (this commit, PR #159)
@@ -418,6 +474,255 @@ test("a train of the selection hovered while the picks are searched goes when th
   });
   expect(title()).toBe("Selected connection");
   expect(hovered()).toBe(0);
+});
+
+// Origin: review — of PR #221 (hunter), on the recorded Worms Hbf → Heidelberg Hbf plot (testdata/web/plot-worms-heidelberg.json),
+// with the picks of the test above: a connection selected in place of another by the picks (pinAfter) opened scrolled as
+// the other was. jsdom lays nothing out: how far it is scrolled is made up.
+test("a connection the picks select in another's place opens at its top, and the list stays as it was left", async () => {
+  room = { width: 800, height: 500 };
+  await load();
+  await waitFor(() => {
+    expect(title()).toBe("64 best connections");
+  });
+  await fireEvent.click(item(stationNamed("Bürstadt, Bahnhof"), 0));
+  await fireEvent.click(item(stationNamed("Ladenburg, Bahnhof"), 0));
+  await waitFor(() => {
+    expect(title()).toBe("6 best connections pass all 2");
+  });
+  const scroller = document.querySelector<HTMLElement>(".scroll");
+  const rb68 = rows().find((r) => r.querySelector(".top")?.textContent.replace(/\s+/g, " ").includes("09:20 → 12:32"));
+  if (!scroller || !rb68) throw new Error("09:20 → 12:32 not listed");
+  scroller.scrollTop = 250;
+  await fireEvent.click(rb68);
+  scroller.scrollTop = 400;
+  // The RB63 (13716) at 11:20 picked too: one connection left.
+  await clickLine(72);
+  await waitFor(() => {
+    expect(document.querySelector(".timeline .leg")?.textContent).toMatch(/^11:20 Worms Hbf RB63 \(13716\)/);
+  });
+  expect(scroller.scrollTop).toBe(0);
+  // That pick removed, back on the list of the two before it.
+  const picked = [...document.querySelectorAll(".pick")];
+  await fireEvent.click(item(picked, 2));
+  await fireEvent.click(await screen.findByRole("button", { name: "← all 6 connections" }));
+  expect([title(), scroller.scrollTop]).toEqual(["6 best connections pass all 2", 250]);
+});
+
+/**
+ * The panel's scroller, kept within its content as a browser does, which jsdom doesn't. The sizes are made up: 700 px
+ * high, over the cards at 170 px each and 150 px above them (the settings from 30 to 80 px), or the height the content
+ * is held at if that is more.
+ */
+function scrolling(): HTMLElement {
+  const scroller = document.querySelector<HTMLElement>(".scroll");
+  if (!scroller) throw new Error("no panel");
+  const pane = 700;
+  let top = 0;
+  const within = (): number => {
+    const held = [...scroller.querySelectorAll<HTMLElement>(":scope > *")].map(
+      (c) => parseFloat(c.style.minHeight) || 0,
+    );
+    return Math.max(0, Math.min(top, Math.max(150 + 170 * rows().length, ...held) - pane));
+  };
+  Object.defineProperty(scroller, "clientHeight", { value: pane });
+  for (const setting of scroller.querySelectorAll("input"))
+    setting.getBoundingClientRect = () => new DOMRect(0, 30 - scroller.scrollTop, 100, 50);
+  Object.defineProperty(scroller, "scrollTop", {
+    get: () => (top = within()),
+    set: (to: number) => {
+      top = to;
+      top = within();
+    },
+  });
+  return scroller;
+}
+
+// Origin: review — of PR #221 (hunter), on the recorded Worms Hbf → Heidelberg Hbf plot
+// (testdata/web/plot-worms-heidelberg.json): the cards gone while the picks were searched, the browser scrolled up
+// before the one connection left was selected, so back on the full list it was at its top; with the picks' list
+// known, it was not. The sizes are made up (scrolling).
+test("the list is scrolled as it was left also after a pick from it that selected a connection, searched or known", async () => {
+  room = { width: 800, height: 500 };
+  await load();
+  await waitFor(() => {
+    expect(title()).toBe("64 best connections");
+  });
+  const scroller = scrolling();
+  scroller.scrollTop = 1500;
+  for (const searched of [true, false]) {
+    if (searched) worker.holding.add("picks");
+    // The RB68 (15311) from Bensheim at 09:55: one connection takes it.
+    await clickLine(49);
+    if (searched) {
+      expect([title(), rows().length, scroller.scrollTop]).toEqual(["Finding connections…", 0, 0]);
+      release("picks");
+    }
+    await waitFor(() => {
+      expect(title()).toBe("Selected connection");
+    });
+    await fireEvent.click(item([...document.querySelectorAll(".pick")], 0));
+    await fireEvent.click(await screen.findByRole("button", { name: "← all 64 connections" }));
+    expect([rows().length, scroller.scrollTop]).toEqual([64, 1500]);
+  }
+});
+
+// Origin: as above; the list of other picks at its top also where it is known, as where it is searched.
+test("the list of other picks starts at its top, searched or known; in another order it stays where it is", async () => {
+  room = { width: 800, height: 500 };
+  await load();
+  await waitFor(() => {
+    expect(title()).toBe("64 best connections");
+  });
+  const scroller = scrolling();
+  const station = (): Element => item(stationNamed("Bürstadt, Bahnhof"), 0);
+  for (let k = 0; k < 2; k++) {
+    scroller.scrollTop = 300;
+    await fireEvent.click(station());
+    await waitFor(() => {
+      expect(title()).toMatch(/pass it$/);
+    });
+    expect(scroller.scrollTop).toBe(0);
+    scroller.scrollTop = 300;
+    await fireEvent.click(item([...document.querySelectorAll(".pick")], 0));
+    expect([title(), scroller.scrollTop]).toEqual(["64 best connections", 0]);
+  }
+  scroller.scrollTop = 60;
+  const order = screen.getByRole("combobox", { name: "Order by" });
+  await fireEvent.change(order, { target: { value: "buffer" } });
+  expect(scroller.scrollTop).toBe(60);
+});
+
+// Origin: review — of PR #221 (hunter), on the recorded Worms Hbf → Heidelberg Hbf plot
+// (testdata/web/plot-worms-heidelberg.json): with the panel scrolled a little, the cards gone while the list was searched
+// with a new setting, the browser scrolled up and the setting moved. The sizes are made up (scrolling); the failure too
+// (the worker throws): what it says at the top is not left out of view.
+test("a setting changed in a scrolled panel stays where it is while the list is searched and after; a failure is shown at the top", async () => {
+  await load();
+  await waitFor(() => {
+    expect([title(), busy()]).toEqual(["64 best connections", "false"]);
+  });
+  const scroller = scrolling();
+  scroller.scrollTop = 60;
+  const set = (minutes: string): Promise<boolean> =>
+    fireEvent.change(screen.getByRole("spinbutton", { name: /Time to change trains/ }), { target: { value: minutes } });
+  worker.holding.add("list");
+  await set("20");
+  expect([title(), rows().length, scroller.scrollTop]).toEqual(["Finding connections…", 0, 60]);
+  release("list");
+  await waitFor(() => {
+    expect(rows().length).toBeGreaterThan(0);
+  });
+  expect(scroller.scrollTop).toBe(60);
+  // Known by now: the list of the setting before.
+  await set("5");
+  expect([rows().length, scroller.scrollTop]).toEqual([64, 60]);
+  worker.failing.add("best");
+  await set("30");
+  await waitFor(() => {
+    expect([title(), busy()]).toEqual([expect.stringMatching(/^The search failed: /), "false"]);
+  });
+  expect(scroller.scrollTop).toBe(0);
+});
+
+// Origin: review — of PR #221 (hunter), on the recorded Worms Hbf → Heidelberg Hbf plot
+// (testdata/web/plot-worms-heidelberg.json): a time typed, the list scrolled, then the time set by a click elsewhere:
+// held as high as it was scrolled, the panel was empty, for good if fewer connections were found. The sizes are made up
+// (scrolling).
+test("a setting changed while scrolled out of view: the search is seen, and the list found starts at its top, searched or known", async () => {
+  await load();
+  await waitFor(() => {
+    expect([title(), busy()]).toEqual(["64 best connections", "false"]);
+  });
+  const scroller = scrolling();
+  const set = (minutes: string): Promise<boolean> =>
+    fireEvent.change(screen.getByRole("spinbutton", { name: /Time to change trains/ }), { target: { value: minutes } });
+  // Held for a change in view before: not for this one.
+  scroller.scrollTop = 60;
+  await set("6");
+  await waitFor(() => {
+    expect(rows().length).toBeGreaterThan(0);
+  });
+  expect(scroller.scrollTop).toBe(60);
+  scroller.scrollTop = 1500;
+  worker.holding.add("list");
+  await set("20");
+  expect([title(), rows().length, scroller.scrollTop]).toEqual(["Finding connections…", 0, 0]);
+  release("list");
+  await waitFor(() => {
+    expect(rows().length).toBeGreaterThan(0);
+  });
+  expect(scroller.scrollTop).toBe(0);
+  scroller.scrollTop = 1500;
+  await set("5");
+  expect([rows().length, scroller.scrollTop]).toEqual([64, 0]);
+});
+
+// Origin: review — of PR #221 (hunter), on the recorded Worms Hbf → Heidelberg Hbf plot
+// (testdata/web/plot-worms-heidelberg.json): a connection selected that the list of the new setting lacks: the list in
+// its place started at its top, and the setting moved. The sizes are made up (scrolling).
+test("a setting that drops the selected connection stays where it is, searched or known; going back leads where it did", async () => {
+  await load();
+  await waitFor(() => {
+    expect([title(), busy()]).toEqual(["64 best connections", "false"]);
+  });
+  const scroller = scrolling();
+  const set = (minutes: string): Promise<boolean> =>
+    fireEvent.change(screen.getByRole("spinbutton", { name: /Time to change trains/ }), { target: { value: minutes } });
+  const listed = async (minutes: string): Promise<string[]> => {
+    await set(minutes);
+    await waitFor(() => {
+      expect([rows().length > 0, busy()]).toEqual([true, "false"]);
+    });
+    return rows().map((r) => r.getAttribute("href") ?? "");
+  };
+  const select = async (without: readonly string[]): Promise<void> => {
+    const row = rows().find((r) => !without.includes(r.getAttribute("href") ?? ""));
+    if (!row) throw new Error("all listed with the other setting");
+    await fireEvent.click(row);
+    expect([title(), scroller.scrollTop]).toEqual(["Selected connection", 0]);
+    // The selection is higher than the panel: jsdom has no height for it.
+    const content = scroller.querySelector<HTMLElement>(":scope > *");
+    if (!content) throw new Error("no panel");
+    content.style.minHeight = "2000px";
+    scroller.scrollTop = 60;
+  };
+  const five = await listed("5");
+  await listed("20");
+  // Known: the list for 5 min.
+  await select(five);
+  await set("5");
+  expect([title(), scroller.scrollTop]).toEqual(["64 best connections", 60]);
+  // Searched: none of 20 min's own is listed for 6 either.
+  await listed("20");
+  await select(five);
+  worker.holding.add("list");
+  await set("6");
+  expect([title(), scroller.scrollTop]).toEqual(["Selected connection", 60]);
+  release("list");
+  await waitFor(() => {
+    expect(title()).toMatch(/best connections$/);
+  });
+  expect(scroller.scrollTop).toBe(60);
+  // Gone back after a setting that kept the selection, its list the same as before: as that was left.
+  scroller.scrollTop = 500;
+  await select([]);
+  await set("5");
+  expect([title(), scroller.scrollTop]).toEqual(["Selected connection", 60]);
+  await fireEvent.click(screen.getByRole("button", { name: /^← all/ }));
+  expect([rows().length > 0, scroller.scrollTop]).toEqual([true, 500]);
+  // By Escape while the list is searched, when there is no button: at the top.
+  scroller.scrollTop = 0;
+  await select([]);
+  worker.holding.add("list");
+  await set("7");
+  await fireEvent.keyDown(document, { key: "Escape" });
+  expect([title(), scroller.scrollTop]).toEqual(["Finding connections…", 0]);
+  release("list");
+  await waitFor(() => {
+    expect(rows().length).toBeGreaterThan(0);
+  });
+  expect(scroller.scrollTop).toBe(0);
 });
 
 // Origin: recorded — Worms Hbf → Heidelberg Hbf, Sat 5 Dec 2026 09:00, Transitous + EFA + DB, searched 5 Dec 2026 (testdata/web/plot-worms-heidelberg.json); feature 88c72cd (PR #155)

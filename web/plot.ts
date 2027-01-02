@@ -447,12 +447,15 @@ function pin(i: number | null): void {
   pinned = i;
   writeLink();
 }
-/** The link names the picks, the selection (the link's own while its list is searched) and the metric unless the plot's own (the first). */
-function writeLink(): void {
-  const selected = pinned === null ? linked : connectionKey(item(found, pinned), D.names, D.trips);
+/** The page's link naming the picks, the connection `selected` (connectionKey) and the metric unless the plot's own (the first). */
+function linkTo(selected: string | null): string {
   const keys = picks.flatMap((p) => (p.need === null ? [] : [pickKey(p.need, D.names, D.trips)]));
   const metric = metricIndex === 0 ? null : item(D.metrics, metricIndex).id;
-  const href = withView(location.href, keys, selected, metric);
+  return withView(location.href, keys, selected, metric);
+}
+/** Puts the picks, the selection (the link's own while its list is searched) and the metric into the link. */
+function writeLink(): void {
+  const href = linkTo(pinned === null ? linked : connectionKey(item(found, pinned), D.names, D.trips));
   if (href !== location.href) history.replaceState(history.state, "", href);
 }
 /** The connection of `chains` the link selects, if listed there; the link's selection is settled either way. */
@@ -599,8 +602,9 @@ metricSelect.addEventListener("change", () => {
   buildModel();
   // The highlight follows the picks' (buildModel).
   applyPicks();
-  render();
+  // Before the panel is written, whose cards link here.
   writeLink();
+  render();
 });
 applyMetric(+metricSelect.value);
 // How much is drawn, picked in the header, kept in the link.
@@ -2042,11 +2046,15 @@ function renderPanel(): void {
     D.limits.minTransfer,
     // The selection's fallbacks found: on their own, as they may come while the list is searched.
     pinned !== null && D.details.has(pinned),
+    // The cards' links carry what else it says (the metric, what is drawn, the switch).
+    location.href,
   ]);
   if (key === panelKey) return;
   panelKey = key;
   // The picks, each unpicked by clicking it (or its line again).
   Object.assign(panel, {
+    failed: failed !== null && pinned === null,
+    listing,
     busy: waiting,
     drawFailed,
     picks: picks.map(({ id, info }) => ({ id, info })),
@@ -2097,6 +2105,7 @@ function renderPanel(): void {
     return {
       i,
       card: cardOf(c, names, trips, limits.minTransfer, clock),
+      href: linkTo(connectionKey(c, names, trips)),
       header: chain.header,
       route: route(c, names, trips, limits.minTransfer, clock),
       beaten,

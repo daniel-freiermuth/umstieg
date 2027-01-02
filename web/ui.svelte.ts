@@ -24,6 +24,8 @@ export interface PanelPick {
 export interface ListRow {
   i: number;
   card: Card;
+  /** The page's link with this connection selected, to open it in a new tab. */
+  href: string;
   /** The connection as text ("09:21 CET → 12:41 CET  3h20  1×  min 14m" and its route), for screen readers. */
   header: string;
   route: string;
@@ -58,6 +60,10 @@ export interface Selected {
 /** The side panel: the picks, its title, and the list or the selection. */
 export interface Panel {
   title: string;
+  /** The title says why the search failed. */
+  failed: boolean;
+  /** The list (the picks' or the best overall) is being searched. */
+  listing: boolean;
   /** A search the panel waits for is running. */
   busy: boolean;
   /** Why finding the fallbacks the plot draws failed, if it did (they are left out). */
@@ -114,6 +120,8 @@ export interface Tip {
 export const legend: Legend = $state({ tz: "", description: "", unit: "", about: [] });
 export const panel: Panel = $state({
   title: "Finding connections…",
+  failed: false,
+  listing: true,
   busy: true,
   drawFailed: null,
   picks: [],
