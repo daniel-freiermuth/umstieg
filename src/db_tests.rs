@@ -438,6 +438,35 @@ fn station_patterns_try_db_spellings_first() {
     }
 }
 
+// Origin: review — hunter on #225: EFA was asked nothing for Singen, Waldshut, Lörrach Hbf and Aachen Hbf; names, ids and positions real (Transitous, 2 Jan 2027), Mannheim's name too. Invented: Zürich's stop named as a German station, a German number for a name DB's table lacks, and one for Bürstadt (Ried), which the table has without DHID (8098360)
+#[test]
+fn a_german_stations_dhid_whichever_feed_numbers_it() {
+    for (name, id, position, expected) in [
+        ("MANNHEIM HBF", "at-Railway-Current-Reference-Data-2026_de:08222:2417:4:2", None, Some("de:08222:2417")),
+        (
+            "Singen (Hohentwiel)",
+            "ch-opentransportdataswiss27_Parent8014558",
+            Some((47.758_877, 8.841_273)),
+            Some("de:08335:6588"),
+        ),
+        ("Waldshut", "ch-opentransportdataswiss27_Parent8014474", Some((47.621_372, 8.219_521)), Some("de:08337:6575")),
+        (
+            "Lörrach, Hauptbahnhof",
+            "ch-opentransportdataswiss27_Parent8014441",
+            Some((47.614_056, 7.665_423)),
+            Some("de:08336:6600"),
+        ),
+        ("Aachen, Hbf", "be-sncb_8015345", Some((50.767_76, 6.091_39)), Some("de:05334:1008")),
+        ("Waldshut", "ch-opentransportdataswiss27_Parent8503000", Some((47.378, 8.54)), None),
+        ("Nirgendwo", "ch-opentransportdataswiss27_Parent8014474", None, None),
+        ("Bürstadt (Ried)", "be-sncb_8098360", None, None),
+        ("Waldshut", "x_1", None, None),
+    ] {
+        let stop = Stop { id: id.to_owned(), name: name.to_owned(), position };
+        assert_eq!(dhid(&stop), expected, "{name} {id}");
+    }
+}
+
 // Origin: feature — EVA numbers in stop ids, aac781a; data invented
 #[test]
 fn eva_numbers_in_stop_ids() {

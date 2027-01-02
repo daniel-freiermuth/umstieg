@@ -4,6 +4,24 @@ What changed and why, newest first. How things work now is in
 [ARCHITECTURE.md](ARCHITECTURE.md); this file keeps what they replaced and
 what that cost. Numbers are as measured at the time.
 
+## Unreleased: EFA is asked about all German stops again
+
+January 2027.
+
+### Before
+
+- EFA was asked only between stops whose Transitous id is DELFI's
+  (`de-DELFI_de:…`). Transitous now names many German stations by the
+  Austrian feed's (`at-Railway-Current-Reference-Data-2026_de:08222:2417:4:2`,
+  Mannheim Hbf), so Mannheim Hbf → Heidelberg Hbf sent it no request.
+
+### Now
+
+- It is asked wherever both ids carry a German station number, whichever
+  feed they are of. Where a neighbour's feed numbers a German station its own
+  way (Singen, Waldshut and Lörrach Hbf in Switzerland's, Aachen Hbf in
+  Belgium's), DB's station table gives the number by the name.
+
 ## Unreleased: trains from Hamburg to Denmark run through again
 
 December 2026.

@@ -20,6 +20,7 @@ use tokio::time::Instant;
 use crate::board::{Coverage, Event, STATION_WORDS, Visit, fold, same_place, station_key, trip_key, utc_hour};
 use crate::db_stations;
 use crate::openboards;
+use crate::plan::Stop;
 use crate::sync::lock;
 use crate::timetable::{Ask, Board, BoardSource, Ident, Identified, ProductClass, Spot, Unboarded};
 use crate::zone;
@@ -734,6 +735,18 @@ fn known_station(name: &str, stop_id: Option<&str>, position: Option<(f64, f64)>
     };
     let station = by_eva().or_else(|| stop_id.and_then(db_stations::by_stop_id)).or_else(by_name)?;
     Some(Station { eva: station.eva.to_owned(), name: db_stations::name_of(station.eva, name).to_owned() })
+}
+
+/// The station's German DHID for a planner's stop: the one in its id, or, as a
+/// neighbour's feed numbers German stations its own way (Singen is
+/// "ch-opentransportdataswiss27_Parent8014558", Aachen Hbf "be-sncb_8015345"),
+/// the station table's by name where the id's number is Germany's.
+pub fn dhid(stop: &Stop) -> Option<&str> {
+    db_stations::station_dhid(&stop.id).or_else(|| {
+        country(&stop.id).filter(|code| code == GERMANY)?;
+        let known = known_station(&stop.name, Some(&stop.id), stop.position)?;
+        db_stations::by_eva(&known.eva).map(|s| s.dhid).filter(|dhid| !dhid.is_empty())
+    })
 }
 
 /// Candidate search patterns for the DB station search, best first.
