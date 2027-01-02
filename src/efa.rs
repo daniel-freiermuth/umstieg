@@ -13,6 +13,7 @@ use serde::Deserialize;
 
 use crate::cache::DiskCache;
 use crate::checked;
+use crate::db;
 use crate::plan::{Answer, Itinerary, Leg, Mode, Place, Planner, PlannerId, Rule, Stop};
 use crate::sketch::{self, Sketch};
 use crate::zone;
@@ -121,14 +122,6 @@ pub struct Efa {
     sketch: Sketch,
 }
 
-/// EFA addresses German stops by their DHID ("de:07332:116"), which DELFI
-/// stop ids in Transitous carry ("de-DELFI_de:07332:116_G").
-fn dhid(stop_id: &str) -> Option<String> {
-    let id = stop_id.strip_prefix("de-DELFI_")?;
-    let id = id.strip_suffix("_G").unwrap_or(id);
-    id.starts_with("de:").then(|| id.to_owned())
-}
-
 impl Efa {
     pub fn new(base: &str, user_agent: &str) -> Result<Self> {
         Ok(Self {
@@ -205,9 +198,11 @@ impl Efa {
     }
 }
 
-/// EFA as a planner, between German stops (by DHID). Asked every `STEP`
-/// across the window, without skipping empty hours as Transitous's slices
-/// do: EFA answers journeys whose first train leaves before the time asked
+/// EFA as a planner, between German stops: it addresses them by their
+/// station's DHID ("de:07332:116", `db::dhid`), whichever feed their Transitous
+/// ids are of. Asked every `STEP` across the window, without skipping empty
+/// hours as Transitous's slices do: EFA answers journeys whose first train
+/// leaves before the time asked
 /// (RNV 4 at 04:13 for 05:00), so the time it answers from is not the first
 /// departure, and its first departure doesn't show that the hours before it
 /// are empty. Failures only cost coverage: each is a note.
@@ -224,10 +219,10 @@ impl Planner for Efa {
         window: SignedDuration,
         _known: Option<Vec<Itinerary>>,
     ) -> Option<BoxFuture<'a, Answer>> {
-        let (from, to) = (dhid(&from.id)?, dhid(&to.id)?);
+        let (from, to) = (db::dhid(from)?, db::dhid(to)?);
         Some(Box::pin(async move {
             let (mut found, mut notes) = (Vec::new(), Vec::new());
-            for result in join_all(starts(time, window).into_iter().map(|t| self.trips(&from, &to, t))).await {
+            for result in join_all(starts(time, window).into_iter().map(|t| self.trips(from, to, t))).await {
                 match result {
                     Ok(trips) => found.extend(trips),
                     Err(e) => notes.push(format!("EFA {from} → {to}: {e:#}")),

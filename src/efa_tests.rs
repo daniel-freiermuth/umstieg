@@ -22,24 +22,6 @@ fn names(places: &[Place]) -> Vec<&str> {
     places.iter().map(|p| p.name.as_str()).collect()
 }
 
-// Origin: feature — DHIDs from DELFI stop ids, aac781a; data real (stop ids from the recorded Transitous answers)
-#[test]
-fn dhids_from_delfi_stop_ids() {
-    let cases = [
-        ("de-DELFI_de:07332:116_G", Some("de:07332:116")),
-        ("de-DELFI_de:08222:2417", Some("de:08222:2417")),
-        ("de-DELFI_de:08222:2417:4:2", Some("de:08222:2417:4:2")),
-        ("de-DELFI_000008601770", None),
-        ("de-VBB_de:11000:900003201", None),
-        ("dk-rejseplanen_000008600626", None),
-        ("de:07332:116", None),
-        ("", None),
-    ];
-    for (id, expected) in cases {
-        assert_eq!(dhid(id).as_deref(), expected, "{id:?}");
-    }
-}
-
 // Origin: feature — no panic paths: windows past representable time end there, e51b80d; data invented
 #[test]
 fn request_times_past_representable_time_end_there() {
@@ -761,8 +743,8 @@ async fn timetables_with(
     // The planners' precedence as a search has it: EFA's copies ahead of Transitous's.
     let efa = Efa::new(&base, "umstieg-test").unwrap();
     let precedence = crate::plan::Planners::new(&motis).ahead(Some(&efa)).precedence();
-    let credentials = crate::db::Credentials { client_id: "id".to_owned(), api_key: "key".to_owned() };
-    let db = crate::db::Db::new(&base, credentials, "umstieg-test").unwrap();
+    let credentials = db::Credentials { client_id: "id".to_owned(), api_key: "key".to_owned() };
+    let db = db::Db::new(&base, credentials, "umstieg-test").unwrap();
     let mut built = Vec::new();
     for db in [None, Some(&db)] {
         let tv_boards = tv.map(|tv| crate::trafikverket::Boarding::new(tv, motis.sketch().clone()));
@@ -1074,6 +1056,33 @@ async fn trips_are_asked_in_german_local_time_and_cached() {
     let log = fake.log.lock().unwrap().clone();
     assert_eq!((log.len(), log[1]["itdDate"].as_str(), log[1]["itdTime"].as_str()), (2, "20261024", "0800"));
     assert_eq!(efa.request_count(), 2);
+}
+
+// Origin: bug — EFA was asked nothing for Mannheim Hbf → Heidelberg Hbf on 2 Jan 2027, as Transitous gave both the Austrian feed's ids; ids real (Transitous, 2 Jan 2027; København's from the recorded answers), EFA's answer that of Bad Dürkheim → Mannheim (testdata/efa/trips_bad_duerkheim.json), only to have one
+#[tokio::test]
+async fn german_stops_are_asked_about_whichever_feed_their_id_is_of() {
+    let stop = |id: &str| Stop { id: id.to_owned(), name: String::new(), position: None };
+    let mannheim = stop("at-Railway-Current-Reference-Data-2026_de:08222:2417:4:2");
+    let heidelberg = stop("at-Railway-Current-Reference-Data-2026_de:08221:1160:1:1");
+    let duerkheim = stop("de-DELFI_de:07332:116");
+    let copenhagen = stop("dk-rejseplanen_000008600626");
+    let hour = SignedDuration::from_hours(1);
+    for (from, to, asked) in [
+        (&mannheim, &heidelberg, ("de:08222:2417", "de:08221:1160")),
+        (&duerkheim, &mannheim, ("de:07332:116", "de:08222:2417")),
+    ] {
+        let (efa, fake) = client(&[(200, TRIPS)]).await;
+        let answer = efa.plan(from, to, at("22:30"), hour, None).unwrap().await;
+        assert_eq!((answer.found.unwrap().len(), answer.notes), (4, Vec::new()));
+        let log = fake.log.lock().unwrap().clone();
+        assert_eq!(
+            (log.len(), log[0]["name_origin"].as_str(), log[0]["name_destination"].as_str()),
+            (1, asked.0, asked.1)
+        );
+    }
+    let (efa, _) = client(&[(200, TRIPS)]).await;
+    assert!(efa.plan(&mannheim, &copenhagen, at("22:30"), hour, None).is_none());
+    assert!(efa.plan(&copenhagen, &mannheim, at("22:30"), hour, None).is_none());
 }
 
 // Origin: feature — failures are retried then reported, aac781a; data invented
