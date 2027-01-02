@@ -15,6 +15,7 @@
 // predates the plots' boarding and alighting restrictions: its rides carry
 // none (empty no_board and no_alight, as the page read every plot before).
 /// <reference types="vite/client" />
+import { decodeData } from "./data";
 import { fireEvent, screen, waitFor } from "@testing-library/svelte";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import altona from "../testdata/web/plot-altona-harburg.json?raw";
@@ -1559,6 +1560,33 @@ test("the time needed to change trains: kept for every plot; set, the list is fo
   expect(topOf("16:41")).toBe(at3);
   await fireEvent.change(transferInput(), { target: { value: "8" } });
   expect([title(), topOf("16:41")]).toEqual(at8);
+});
+
+// Origin: feature — prices for the travellers (the user, 2 Jan 2027), on the recorded Altona → Harburg plot. Invented:
+// what bahn.de needs, which it was made before: every train sold, unnamed, calling everywhere at one time.
+test("the travellers chosen are in the link to bahn.de, and kept for every plot", async () => {
+  const plot = decodeData(parseJson(altona), "data");
+  const calls = plot.names.map((_, s) => [s, 29e6, 29e6, null]);
+  const bahn = { stations: plot.names.map(() => "8002553"), trains: plot.trips.map(() => ({ name: null, calls })) };
+  const withBahn = altona.replace("{", `{"bahn":${JSON.stringify(bahn)},`);
+  const card = (): HTMLSelectElement =>
+    screen.getByRole<HTMLSelectElement>("combobox", { name: "Discount card of traveller 1", hidden: true });
+  const href = (): string => screen.getByRole("link", { name: /bahn\.de/ }).getAttribute("href") ?? "";
+  const open = async (): Promise<void> => {
+    await reopen(withBahn);
+    await waitFor(() => {
+      expect(title()).toMatch(/best connections$/);
+    });
+    await fireEvent.click(rows()[0] ?? fail("no connection"));
+  };
+  history.replaceState(null, "", searchLink);
+  await open();
+  expect([card().value, href().includes("&r=13:16:KLASSENLOS:1&")]).toEqual(["", true]);
+  await fireEvent.change(card(), { target: { value: "bc25" } });
+  expect([card().value, href().includes("&r=13:17:KLASSE_2:1&")]).toEqual(["bc25", true]);
+  history.replaceState(null, "", searchLink);
+  await open();
+  expect([card().value, href().includes("&r=13:17:KLASSE_2:1&")]).toEqual(["bc25", true]);
 });
 
 const picksShown = (): string[] =>

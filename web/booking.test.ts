@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
-import { type Bahn, bahnLink } from "./booking";
+import { type Bahn, type Booking, bahnLink } from "./booking";
 import type { Connection, Step } from "./model";
+import { ALONE, type Party } from "./travellers";
 
 /** 22 Dec 2026 at "HH:MM" in Germany (CET, UTC+1), as unix minutes. */
 const cet = (hhmm: string): number => {
@@ -29,6 +30,9 @@ const connection = (steps: Step[]): Connection => ({
   slack: null,
   odds: 1,
 });
+
+/** The link for one adult. */
+const linkOf = (c: Connection, b: Bahn, stations: readonly string[]): Booking | null => bahnLink(c, b, stations, ALONE);
 
 // Frankfurt(Main)Hbf 0, Mannheim Hbf 1, München Hbf 2, Mannheim Paradeplatz 3 (no EVA number).
 const names = ["Frankfurt(Main)Hbf", "Mannheim Hbf", "München Hbf", "Mannheim Paradeplatz"];
@@ -63,9 +67,9 @@ test("a connection of trains DB sells opens on bahn.de by their planned times", 
   const context =
     "¶HKI¶T$A=1@L=8000105@$A=1@L=8000244@$202612220802$202612220843$ECE           151$$1$$$$$$" +
     "§T$A=1@L=8000244@$A=1@L=8000261@$202612220933$202612221229$ICE           513$$1$$$$$$";
-  expect(bahnLink(c, bahn, names)?.exact).toBe(true);
-  expect(bahnLink(c, bahn, names)?.href).toBe(
-    "https://www.bahn.de/buchung/fahrplan/suche#sts=true&so=Frankfurt(Main)Hbf&zo=M%C3%BCnchen%20Hbf&kl=2" +
+  expect(linkOf(c, bahn, names)?.exact).toBe(true);
+  expect(linkOf(c, bahn, names)?.href).toBe(
+    "https://www.bahn.de/buchung/fahrplan/suche#sts=true&so=Frankfurt(Main)Hbf&zo=M%C3%BCnchen%20Hbf&kl=2&r=13:16:KLASSENLOS:1" +
       `&soid=${encodeURIComponent("A=1@O=Frankfurt(Main)Hbf@L=8000105@")}` +
       `&zoid=${encodeURIComponent("A=1@O=München Hbf@L=8000261@")}` +
       "&cbs=true&hd=2026-12-22T08:02:00&hza=D&hz=[]&ar=false&s=true&d=false&vm=00,01,02,03,04,05,06,07,08,09&fm=false" +
@@ -100,7 +104,7 @@ test("a change to another of DB's stops at one station walks there for no time",
   };
   const c = connection([ride(0, 0, "08:02", 1, "08:42"), ride(1, 1, "08:59", 2, "09:46")]);
   const gh = decodeURIComponent(
-    bahnLink(c, munich, ["Ingolstadt Hbf", "München Hbf", "Holzkirchen"])?.href.split("&gh=")[1] ?? "",
+    linkOf(c, munich, ["Ingolstadt Hbf", "München Hbf", "Holzkirchen"])?.href.split("&gh=")[1] ?? "",
   );
   expect(gh.split("§")).toEqual([
     "¶HKI¶T$A=1@L=8000183@$A=1@L=8000261@$202612220802$202612220842$ICE           983$$1$$$$$$",
@@ -114,9 +118,9 @@ test("a change to another of DB's stops at one station walks there for no time",
 test("a train DB doesn't sell leaves the connection without a link; walks at its ends don't", () => {
   const tram = ride(2, 3, "07:50", 0, "07:58");
   const trains = [ride(0, 0, "08:02", 1, "08:43"), ride(1, 1, "09:33", 2, "12:29")];
-  expect(bahnLink(connection([tram, ...trains]), bahn, names)).toBeNull();
+  expect(linkOf(connection([tram, ...trains]), bahn, names)).toBeNull();
   const walk: Step = { kind: "walk", from: 3, to: 0, start: ms("07:50"), end: ms("07:58") };
-  expect(bahnLink(connection([walk, ...trains]), bahn, names)?.href).toContain("&hd=2026-12-22T08:02:00&");
+  expect(linkOf(connection([walk, ...trains]), bahn, names)?.href).toContain("&hd=2026-12-22T08:02:00&");
 });
 
 // Origin: feature — bahn.de booking links; the walk's form recorded: bahn.de's context for
@@ -143,7 +147,7 @@ test("a walk between two trains is the context's walk", () => {
     { kind: "walk", from: 1, to: 3, start: ms("08:43"), end: ms("08:53") },
     ride(1, 3, "09:33", 2, "12:29"),
   ]);
-  const gh = decodeURIComponent(bahnLink(c, walked, names)?.href.split("&gh=")[1] ?? "");
+  const gh = decodeURIComponent(linkOf(c, walked, names)?.href.split("&gh=")[1] ?? "");
   expect(gh.split("§")).toEqual([
     "¶HKI¶T$A=1@L=8000105@$A=1@L=8000244@$202612220802$202612220843$ECE           151$$1$$$$$$",
     "W$A=1@L=8000244@$A=1@L=8000999@$202612220843$202612220853$$$1$$$$$$",
@@ -157,15 +161,28 @@ test("a walk between two trains is the context's walk", () => {
 test("what bahn.de's context needs unknown, it searches between the ends; an end unknown, no link", () => {
   const c = connection([ride(0, 0, "08:02", 1, "08:43"), ride(1, 1, "09:33", 2, "12:29")]);
   const search =
-    "https://www.bahn.de/buchung/fahrplan/suche#sts=true&so=Frankfurt(Main)Hbf&zo=M%C3%BCnchen%20Hbf&kl=2" +
+    "https://www.bahn.de/buchung/fahrplan/suche#sts=true&so=Frankfurt(Main)Hbf&zo=M%C3%BCnchen%20Hbf&kl=2&r=13:16:KLASSENLOS:1" +
     `&soid=${encodeURIComponent("A=1@O=Frankfurt(Main)Hbf@L=8000105@")}` +
     `&zoid=${encodeURIComponent("A=1@O=München Hbf@L=8000261@")}` +
     "&hd=2026-12-22T08:02:00&hza=D&hz=[]&ar=false&s=true&d=false&vm=00,01,02,03,04,05,06,07,08,09&fm=false";
   const [ece = null, ice = null] = bahn.trains;
   const unnamed: Bahn = { ...bahn, trains: [ece, ice && { ...ice, name: null }] };
-  expect(bahnLink(c, unnamed, names)).toEqual({ href: search, exact: false });
+  expect(linkOf(c, unnamed, names)).toEqual({ href: search, exact: false });
   const at = (stations: Bahn["stations"]): Bahn => ({ ...bahn, stations });
-  expect(bahnLink(c, at(["8000105", null, "8000261"]), names)).toEqual({ href: search, exact: false });
-  expect(bahnLink(c, at([null, "8000244", "8000261"]), names)).toBeNull();
-  expect(bahnLink(c, at(["8000105", "8000244", null]), names)).toBeNull();
+  expect(linkOf(c, at(["8000105", null, "8000261"]), names)).toEqual({ href: search, exact: false });
+  expect(linkOf(c, at([null, "8000244", "8000261"]), names)).toBeNull();
+  expect(linkOf(c, at(["8000105", "8000244", null]), names)).toBeNull();
+});
+
+// Origin: feature — several travellers, ages and discount cards for bahn.de's prices (the user, 2 Jan 2027); data invented.
+test("the link is for the travellers given, exact or a search", () => {
+  const c = connection([ride(0, 0, "08:02", 1, "08:43")]);
+  const unnamed = { ...bahn, trains: bahn.trains.map((t) => t && { ...t, name: null }) };
+  const party: Party = { travellers: [{ age: "senior", cards: ["bc50"] }], first: true, deutschlandTicket: true };
+  for (const b of [bahn, unnamed]) {
+    const alone = linkOf(c, b, names)?.href ?? "";
+    expect(bahnLink(c, b, names, party)?.href).toBe(
+      alone.replace("&kl=2&r=13:16:KLASSENLOS:1&", "&kl=1&r=12:23:KLASSE_2:1&dltv=true&"),
+    );
+  }
 });

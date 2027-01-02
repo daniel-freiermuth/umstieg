@@ -21,6 +21,7 @@ import { header, route } from "./connections";
 import { decodeData, load } from "./data";
 import { Fallbacks, arrive } from "./fallback";
 import { parseJson } from "./decode";
+import { ALONE } from "./travellers";
 import type { Connection } from "./model";
 import { bestConnections, strengths } from "./raptor";
 import { clockIn } from "./search";
@@ -36,6 +37,7 @@ const actions = (): PanelActions => ({
   restrict: vi.fn(),
   reorder: vi.fn(),
   transfer: vi.fn(),
+  party: vi.fn(),
 });
 
 const plot = load(decodeData(parseJson(data), "data"));
@@ -104,6 +106,7 @@ const picked: PanelState = {
   restricted: true,
   order: "departure",
   transfer: 5,
+  party: ALONE,
 };
 const texts = (root: ParentNode, selector: string): string[] =>
   [...root.querySelectorAll(selector)].map((e) => e.textContent.replace(/\s+/g, " ").trim());
@@ -491,9 +494,11 @@ test("a selection bahn.de can book links there in a new tab; one it can't has no
     },
   });
   expect(screen.getByRole("link", { name: "Search for tickets on bahn.de ↗" }).getAttribute("href")).toBe(link);
+  screen.getByText("For 1 adult");
   search.unmount();
   render(Panel, { props: { panel: selected, actions: actions() } });
   expect(screen.queryByRole("link", { name: /bahn\.de/ })).toBeNull();
+  expect(screen.queryByText("For 1 adult")).toBeNull();
 });
 
 // Origin: recorded — the texts of a real plot above, Mannheim Hbf → Würzburg Hbf, Sat 5 Dec 2026 17:00, Transitous + EFA + DB, searched 4 Dec 2026; feature 88c72cd (PR #155)
