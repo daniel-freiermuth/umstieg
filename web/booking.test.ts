@@ -113,14 +113,47 @@ test("a change to another of DB's stops at one station walks there for no time",
   ]);
 });
 
-// Origin: feature — bahn.de booking links; data invented: a tram DB doesn't sell (no train sent
-// for it), and a walk from a stop without an EVA number, around the recorded ECE 151 + ICE 513.
-test("a train DB doesn't sell leaves the connection without a link; walks at its ends don't", () => {
-  const tram = ride(2, 3, "07:50", 0, "07:58");
-  const trains = [ride(0, 0, "08:02", 1, "08:43"), ride(1, 1, "09:33", 2, "12:29")];
-  expect(linkOf(connection([tram, ...trains]), bahn, names)).toBeNull();
+// Origin: feature — the part DB sells of a connection with trams at its ends (the user's Bad Dürkheim → Göteborg C, by RNV
+// 9 to Mannheim, 2 Jan 2027); data invented: a tram DB doesn't sell (no train sent for it), and a walk from a stop
+// without an EVA number, around the recorded ECE 151 + ICE 513.
+test("rides DB doesn't sell are left out at the ends, and leave no link between its trains; walks are left out too", () => {
+  const tram = ride(2, 3, "07:50", 0, "07:58"),
+    late = ride(2, 2, "12:35", 3, "12:45");
+  const ece = ride(0, 0, "08:02", 1, "08:43"),
+    ice = ride(1, 1, "09:33", 2, "12:29");
+  const whole = linkOf(connection([ece, ice]), bahn, names);
+  expect(whole).toMatchObject({ exact: true, from: null, to: null });
+  const from = "Frankfurt(Main)Hbf",
+    to = "München Hbf";
+  expect(linkOf(connection([tram, tram, ece, ice]), bahn, names)).toEqual({ ...whole, from });
+  expect(linkOf(connection([ece, ice, late, late]), bahn, names)).toEqual({ ...whole, to });
+  expect(linkOf(connection([tram, ece, ice, late]), bahn, names)).toEqual({ ...whole, from, to });
+  expect(linkOf(connection([ece, ride(2, 1, "09:00", 1, "09:20"), ice]), bahn, names)).toBeNull();
+  expect(linkOf(connection([tram]), bahn, names)).toBeNull();
   const walk: Step = { kind: "walk", from: 3, to: 0, start: ms("07:50"), end: ms("07:58") };
-  expect(linkOf(connection([walk, ...trains]), bahn, names)?.href).toContain("&hd=2026-12-22T08:02:00&");
+  expect(linkOf(connection([walk, ece, ice]), bahn, names)).toEqual(whole);
+});
+
+// Origin: bug — hunter's review of PR #223: a train lacking a number, as Entur's Öresundståg does, was left out like a tram,
+// and the link stopped short of it. Data invented: a train without a name or planned times after ECE 151 and ICE 513.
+test("a train at the end that bahn.de may sell is never left out of the link", () => {
+  const ece = ride(0, 0, "08:02", 1, "08:43"),
+    ice = ride(1, 1, "09:33", 2, "12:29"),
+    last = ride(2, 2, "12:35", 0, "15:45");
+  const ending = (calls: Bahn["trains"]): Booking | null =>
+    linkOf(connection([ece, ice, last]), { ...bahn, trains: [...bahn.trains.slice(0, 2), ...calls] }, names);
+  const search = ending([
+    {
+      name: null,
+      calls: [
+        [2, null, cet("12:35"), null],
+        [0, cet("15:45"), null, null],
+      ],
+    },
+  ]);
+  expect(search).toMatchObject({ exact: false, from: null, to: null });
+  expect(search?.href).toContain("&zo=Frankfurt(Main)Hbf&");
+  expect(ending([{ name: null, calls: [] }])).toBeNull();
 });
 
 // Origin: feature — bahn.de booking links; the walk's form recorded: bahn.de's context for
@@ -167,9 +200,14 @@ test("what bahn.de's context needs unknown, it searches between the ends; an end
     "&hd=2026-12-22T08:02:00&hza=D&hz=[]&ar=false&s=true&d=false&vm=00,01,02,03,04,05,06,07,08,09&fm=false";
   const [ece = null, ice = null] = bahn.trains;
   const unnamed: Bahn = { ...bahn, trains: [ece, ice && { ...ice, name: null }] };
-  expect(linkOf(c, unnamed, names)).toEqual({ href: search, exact: false });
+  expect(linkOf(c, unnamed, names)).toEqual({ href: search, exact: false, from: null, to: null });
   const at = (stations: Bahn["stations"]): Bahn => ({ ...bahn, stations });
-  expect(linkOf(c, at(["8000105", null, "8000261"]), names)).toEqual({ href: search, exact: false });
+  expect(linkOf(c, at(["8000105", null, "8000261"]), names)).toEqual({
+    href: search,
+    exact: false,
+    from: null,
+    to: null,
+  });
   expect(linkOf(c, at([null, "8000244", "8000261"]), names)).toBeNull();
   expect(linkOf(c, at(["8000105", "8000244", null]), names)).toBeNull();
 });

@@ -159,6 +159,7 @@ fn motis_trip(label: &str, class: Option<ProductClass>, stops: &[(usize, &str, &
         label: label.to_owned(),
         numbers: digits.parse().into_iter().collect(),
         class,
+        is_train: class.is_some(),
         operators: Vec::new(),
         headsign: None,
         calls: stops.iter().map(|&(s, a, d)| call(s, false, a, d)).collect(),
@@ -598,6 +599,7 @@ fn finish_drops_single_calls_and_orders_calls_by_planned_time() {
         label: "ICE 378".to_owned(),
         numbers: vec![378],
         class: Some(LongDistance),
+        is_train: true,
         operators: Vec::new(),
         headsign: None,
         // DB calls first, MOTIS calls appended by the merge.
@@ -1231,6 +1233,22 @@ fn places_carry_their_stops_positions() {
     let at = |name: &str| (places[name].stop_id, places[name].position);
     assert_eq!(at("Laholm station"), (Some("no-Entur_NSR:Quay:109083"), Some((56.502_316_000_000_01, 12.998_937))));
     assert_eq!(at("Mannheim, Hauptbahnhof"), (Some("de-DELFI_de:08222:2417:4:2"), Some((49.479_23, 8.470_026))));
+}
+
+// Origin: bug — hunter's review of PR #223: Entur's Öresundståg without a number was taken for no train. Recorded as above
+// (testdata/motis/plan_neustadt_goeteborg.json), with a FlixBus.
+#[test]
+fn a_ride_is_a_train_by_its_mode() {
+    let plan: serde_json::Value =
+        serde_json::from_str(include_str!("../testdata/motis/plan_neustadt_goeteborg.json")).unwrap();
+    let itineraries: Vec<Itinerary> = serde_json::from_value(plan["itineraries"].clone()).unwrap();
+    let (_, rough) = rough(&itineraries, false);
+    let is_train = |label: &str| -> Vec<bool> {
+        rough.trips.values().filter(|t| t.trip.label.contains(label)).map(|t| t.trip.is_train).collect()
+    };
+    let (oresundstag, bus) = (is_train("Göteborg-Halmstad"), is_train("FlixBus"));
+    assert!(!oresundstag.is_empty() && oresundstag.iter().all(|&t| t), "{oresundstag:?}");
+    assert!(!bus.is_empty() && !bus.iter().any(|&t| t), "{bus:?}");
 }
 
 // Origin: recorded — the fixture itinerary Bad Dürkheim → Hamburg-Altona (RB45, S4, ICE 774, S1), Transitous, 24 Oct 2026 (testdata/timetable/motis-itinerary.json); test added aac781a
@@ -7098,6 +7116,7 @@ fn transitous_copies_merge_into_trafikverket_runs_whatever_their_class() {
         label: "Öresundståg 1036".to_owned(),
         numbers: vec![1036],
         class: Some(Regional),
+        is_train: true,
         operators: Vec::new(),
         headsign: Some("Karlshamn".to_owned()),
         calls: vec![call(0, true, "", "09:41"), call(1, true, "10:14", "10:16"), call(2, true, "11:21", "")],

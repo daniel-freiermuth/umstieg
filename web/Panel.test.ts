@@ -475,11 +475,11 @@ test("a selection whose fallbacks' search failed says so where they would be, no
 });
 
 // Origin: feature — bahn.de booking links; data invented: the link stands for one booking.ts builds
-test("a selection bahn.de can book links there in a new tab; one it can't has no link", () => {
+test("a selection bahn.de can book links there in a new tab; one it can't has no link", async () => {
   const link = "https://www.bahn.de/buchung/fahrplan/suche#cbs=true&gh=x";
   const { unmount } = render(Panel, {
     props: {
-      panel: { ...selected, selection: { ...selection, booking: { href: link, exact: true } } },
+      panel: { ...selected, selection: { ...selection, booking: { href: link, exact: true, from: null, to: null } } },
       actions: actions(),
     },
   });
@@ -489,12 +489,22 @@ test("a selection bahn.de can book links there in a new tab; one it can't has no
   unmount();
   const search = render(Panel, {
     props: {
-      panel: { ...selected, selection: { ...selection, booking: { href: link, exact: false } } },
+      panel: { ...selected, selection: { ...selection, booking: { href: link, exact: false, from: null, to: null } } },
       actions: actions(),
     },
   });
   expect(screen.getByRole("link", { name: "Search for tickets on bahn.de ↗" }).getAttribute("href")).toBe(link);
   screen.getByText("For 1 adult");
+  // Trams before and after left out: the link says from where to where it is.
+  const part = { href: link, exact: true, from: "Mannheim Hbf", to: "Göteborg C" };
+  for (const [booking, name] of [
+    [part, "Prices and tickets from Mannheim Hbf to Göteborg C on bahn.de ↗"],
+    [{ ...part, to: null }, "Prices and tickets from Mannheim Hbf on bahn.de ↗"],
+    [{ ...part, exact: false, from: null }, "Search for tickets to Göteborg C on bahn.de ↗"],
+  ] as const) {
+    await search.rerender({ panel: { ...selected, selection: { ...selection, booking } }, actions: actions() });
+    screen.getByRole("link", { name });
+  }
   search.unmount();
   render(Panel, { props: { panel: selected, actions: actions() } });
   expect(screen.queryByRole("link", { name: /bahn\.de/ })).toBeNull();

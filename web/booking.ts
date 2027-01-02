@@ -13,6 +13,9 @@ export interface Booking {
   href: string;
   /** It shows that very connection; else a search from its start to its end, from when it leaves. */
   exact: boolean;
+  /** The stations it is from and to where rides DB doesn't sell are left out there; null at the connection's own ends. */
+  from: string | null;
+  to: string | null;
 }
 
 /**
@@ -81,7 +84,7 @@ function callAt(
 
 /**
  * A ride as bahn.de's context has it: both ends, planned times and name, null what isn't known;
- * no leg if bahn.de doesn't sell it.
+ * no leg if the train's planned times there aren't.
  */
 interface Leg {
   from: string | null;
@@ -90,9 +93,7 @@ interface Leg {
   arr: number;
   name: string | null;
 }
-function legOf(r: Ride, bahn: Bahn): Leg | null {
-  const train = bahn.trains[r.trip] ?? null;
-  if (train === null) return null;
+function legOf(r: Ride, train: BahnTrain, bahn: Bahn): Leg | null {
   const from = callAt(train, bahn, item(r.calls, 0).station, 2, boardAt(r)),
     to = callAt(train, bahn, item(r.calls, r.calls.length - 1).station, 1, alightAt(r));
   if (from === null || to === null) return null;
@@ -127,22 +128,35 @@ function contextOf(legs: readonly Leg[], walked: readonly number[]): string | nu
 
 /**
  * The bahn.de link for `c`: showing it for booking, or, where a train's name there or a station
- * between isn't known, searching from its first train's start to its last one's end. Null where
- * bahn.de doesn't sell a train or an end's number isn't known. Priced for `party`.
+ * between isn't known, searching from its first train's start to its last one's end. Rides at either
+ * end that DB doesn't sell (trams, buses) are left out. Null where there are such between its
+ * trains, or an end's number isn't known. Priced for `party`.
  */
 export function bahnLink(c: Connection, bahn: Bahn, names: readonly string[], party: Party): Booking | null {
   const legs: Leg[] = [];
+  /** The ride of each leg. */
+  const rides: Ride[] = [];
   /** Minutes walked before each leg, from the leg before. */
   const walked: number[] = [];
   let walking = 0;
+  /** Rides not sold, before the first leg and since the last. */
+  let before = false,
+    after = false;
   for (const s of c.steps) {
     if (s.kind === "walk") {
       walking += (s.end - s.start) / 60e3;
       continue;
     }
-    const leg = legOf(s, bahn);
-    if (leg === null) return null;
+    const train = bahn.trains[s.trip] ?? null;
+    if (train === null) {
+      if (legs.length === 0) before = true;
+      else after = true;
+      continue;
+    }
+    const leg = legOf(s, train, bahn);
+    if (after || leg === null) return null;
     legs.push(leg);
+    rides.push(s);
     walked.push(walking);
     walking = 0;
   }
@@ -150,7 +164,6 @@ export function bahnLink(c: Connection, bahn: Bahn, names: readonly string[], pa
     last = legs[legs.length - 1];
   if (!first?.from || !last?.to) return null;
   const context = contextOf(legs, walked);
-  const rides = c.steps.filter((s): s is Ride => s.kind === "ride");
   const origin = item(names, item(item(rides, 0).calls, 0).station);
   const lastRide = item(rides, rides.length - 1);
   const destination = item(names, item(lastRide.calls, lastRide.calls.length - 1).station);
@@ -174,5 +187,10 @@ export function bahnLink(c: Connection, bahn: Bahn, names: readonly string[], pa
     "fm=false",
     ...(context === null ? [] : [`gh=${enc(context)}`]),
   ];
-  return { href: `${SEARCH}#${params.join("&")}`, exact: context !== null };
+  return {
+    href: `${SEARCH}#${params.join("&")}`,
+    exact: context !== null,
+    from: before ? origin : null,
+    to: after ? destination : null,
+  };
 }

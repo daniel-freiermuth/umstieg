@@ -342,7 +342,9 @@ a fallback stretch names it and every fallback using it.
 Under its card, "Prices and tickets on bahn.de ↗" opens that very
 connection on bahn.de, priced and ready to book, even one DB's own search
 doesn't offer (another train after a change, a longer change). The link
-needs every train to be one DB sells (no trams, buses or FlixTrain). Abroad
+is for the trains DB sells: trams, buses and FlixTrain before the first and
+after the last of them are left out, and it then says so ("Prices and
+tickets from Mannheim Hbf on bahn.de ↗"); between them, they leave no link. Abroad
 too: DB sells through to Denmark and Sweden with DSB's ICs and regional
 trains, Öresundståg and SJ's Snabbtåg, and into Switzerland with ICs and REs, and into Austria with Railjets, ICs,
 Nightjets and IRs. Where it isn't known how bahn.de names

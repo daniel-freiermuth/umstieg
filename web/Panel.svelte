@@ -12,6 +12,7 @@
   import ConnectionCard from "./ConnectionCard.svelte";
   import FallbackBar from "./FallbackBar.svelte";
   import PartyForm from "./PartyForm.svelte";
+  import type { Booking } from "./booking";
   import { trainColor } from "./color";
   import { SvelteSet } from "svelte/reactivity";
   import { ORDERS, type Order } from "./connections";
@@ -36,6 +37,9 @@
   const toggle = (k: number): void => {
     if (!expanded.open.delete(k)) expanded.open.add(k);
   };
+  /** " from Mannheim Hbf", where the link leaves out trams or buses before; " to …" after. */
+  const ofPart = ({ from, to }: Booking): string =>
+    (from === null ? "" : ` from ${from}`) + (to === null ? "" : ` to ${to}`);
   /** Each order as the menu names it. */
   const ORDER_NAMES: Record<Order, string> = {
     departure: "departure",
@@ -130,7 +134,7 @@
         />
         {#if s.booking !== null}
           <a class="booking" href={s.booking.href} target="_blank" rel="noopener noreferrer">
-            {s.booking.exact ? "Prices and tickets on bahn.de ↗" : "Search for tickets on bahn.de ↗"}
+            {s.booking.exact ? "Prices and tickets" : "Search for tickets"}{ofPart(s.booking)} on bahn.de ↗
           </a>
           <PartyForm party={panel.party} onchange={actions.party} />
         {/if}

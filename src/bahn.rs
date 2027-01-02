@@ -26,8 +26,8 @@ use crate::timetable::{PerStation, PerTrip, ProductClass, Station, StationIdx, T
 /// `WESTbahn`, whose WB 963 Augsburg Hbf → München-Pasing bahn.de's search
 /// listed without a price beside priced DB trains (22 Dec 2026, asked 21 Dec).
 /// DELFI calls `WESTbahn`'s trains "DRF (964)", bahn.de's category for it and
-/// `RegioJet`.
-const NOT_SOLD: [&str; 3] = ["FLX", "WB", "DRF"];
+/// `RegioJet`; Transitous labels `FlixTrain`'s by name and line, without a number.
+const NOT_SOLD: [&str; 4] = ["FLX", "FlixTrain", "WB", "DRF"];
 
 /// Long-distance categories bahn.de's contexts were seen to name trains by, in
 /// Germany ICE, ECE and abroad RJ 384, ECE 392 and DSB's IC 854 in bahn.de's answer for
@@ -77,7 +77,7 @@ pub type Call = (StationIdx, Option<i64>, Option<i64>, Option<String>);
 pub struct Out {
     /// DB's EVA number of each station, null where none is known.
     pub stations: PerStation<Option<String>>,
-    /// Each train in `trips` that DB sells, by trip; null for the others.
+    /// Each train in `trips` that DB may sell, by trip; null for the others.
     pub trains: PerTrip<Option<Train>>,
 }
 
@@ -144,12 +144,12 @@ fn laid_out(category: &str, id: &str) -> String {
     format!("{category:<8}{id:>9}")
 }
 
-/// Whether DB may sell a train: not one without a class (trams, buses) or
-/// number, nor `NOT_SOLD`, also where a feed calls them regional (Transitous's
-/// Austrian one `WESTbahn`'s).
+/// Whether DB may sell `trip`: a train, also one whose class or number isn't
+/// known (Entur's Öresundståg has none), but not `NOT_SOLD`, also where a feed
+/// calls them regional (Transitous's Austrian one `WESTbahn`'s).
 fn sold(trip: &Trip) -> bool {
     let category = trip.label.split_whitespace().next().unwrap_or_default();
-    trip.class.is_some() && !trip.numbers.is_empty() && !NOT_SOLD.contains(&category)
+    trip.is_train && !NOT_SOLD.contains(&category)
 }
 
 /// Operators of neighbours' regional trains, as their names begin in
@@ -212,8 +212,9 @@ pub fn undecided(tt: &Timetable, trips: impl IntoIterator<Item = TripIdx>) -> an
     let mut at: BTreeMap<(StationIdx, bool), Vec<(TripIdx, Timestamp)>> = BTreeMap::new();
     for i in trips {
         let trip = tt.trip(i)?;
-        let is_regional = trip.class != Some(ProductClass::LongDistance);
-        if !is_regional || !sold(trip) || has_german_operator(trip) {
+        // Without a class or number it can't be named whoever runs it.
+        let is_regional = matches!(trip.class, Some(ProductClass::Regional | ProductClass::SBahn));
+        if !is_regional || trip.numbers.is_empty() || !sold(trip) || has_german_operator(trip) {
             continue;
         }
         let mut on_dbs_lines = Vec::new();
