@@ -128,8 +128,8 @@
           }}
         />
         {#if s.booking !== null}
-          <a class="booking" href={s.booking} target="_blank" rel="noopener noreferrer">
-            Prices and tickets on bahn.de ↗
+          <a class="booking" href={s.booking.href} target="_blank" rel="noopener noreferrer">
+            {s.booking.exact ? "Prices and tickets on bahn.de ↗" : "Search for tickets on bahn.de ↗"}
           </a>
         {/if}
         {#if s.failed !== null}

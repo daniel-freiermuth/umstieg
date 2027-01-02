@@ -4,6 +4,24 @@ What changed and why, newest first. How things work now is in
 [ARCHITECTURE.md](ARCHITECTURE.md); this file keeps what they replaced and
 what that cost. Numbers are as measured at the time.
 
+## Unreleased: tickets on bahn.de for connections abroad
+
+January 2027.
+
+### Before
+
+- Connections partly abroad mostly had no link to bahn.de: stations there
+  had no DB number unless a DB train's route named them, and Danish and
+  Swedish trains would have gone by names bahn.de doesn't use. But DB sells
+  them: Mannheim → Göteborg with an Öresundståg from København, €139.55.
+
+### Now
+
+- They link to bahn.de like German ones, also with a change DB doesn't offer
+  (ICE 76, RJ 384, Öresundståg 1130: €159.99, 1 January 2027).
+- Where bahn.de's name for a train isn't known (Austrian REX, Swiss IRs and Rs,
+  SJ Regional, any train only in Czechia or Italy), the link searches from the connection's start to its end.
+
 ## Unreleased: trains from Hamburg to Denmark run through again
 
 December 2026.

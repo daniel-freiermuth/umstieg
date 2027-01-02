@@ -159,6 +159,7 @@ fn motis_trip(label: &str, class: Option<ProductClass>, stops: &[(usize, &str, &
         label: label.to_owned(),
         numbers: digits.parse().into_iter().collect(),
         class,
+        operators: Vec::new(),
         headsign: None,
         calls: stops.iter().map(|&(s, a, d)| call(s, false, a, d)).collect(),
         from_planner: true,
@@ -597,6 +598,7 @@ fn finish_drops_single_calls_and_orders_calls_by_planned_time() {
         label: "ICE 378".to_owned(),
         numbers: vec![378],
         class: Some(LongDistance),
+        operators: Vec::new(),
         headsign: None,
         // DB calls first, MOTIS calls appended by the merge.
         calls: vec![
@@ -2246,7 +2248,7 @@ fn motis_stops_of_a_db_train_turned_short_go_where_it_runs() {
     for s in 0..4 {
         cover(&mut b, s, &[(at("08:00"), Regional)]);
     }
-    let motis = motis_trip(
+    let mut motis = motis_trip(
         "RE 70",
         Some(Regional),
         &[
@@ -2259,6 +2261,9 @@ fn motis_stops_of_a_db_train_turned_short_go_where_it_runs() {
             (4, "08:40", ""),
         ],
     );
+    // Who runs it only the copy says (invented), of both parts.
+    let operators = vec![("DB Regio AG".to_owned(), "RE70".to_owned())];
+    motis.operators.clone_from(&operators);
     let trips = finish(merge(&stations, &b, raw(vec![("re", motis)]), Vec::new(), false));
     let calls = call_times(&trips);
     assert_eq!(
@@ -2269,6 +2274,7 @@ fn motis_stops_of_a_db_train_turned_short_go_where_it_runs() {
         ],
         "nothing from the stretch between B and C (G); U as on base, E after D"
     );
+    assert!(trips.iter().all(|t| t.operators == operators), "{trips:?}");
 }
 
 // Origin: bug — a DB train turned short couldn't be left at its new end or boarded at its new start (call marked fully cancelled), 6607911 (PR #42, Flourish finding 6347); data invented
@@ -7092,6 +7098,7 @@ fn transitous_copies_merge_into_trafikverket_runs_whatever_their_class() {
         label: "Öresundståg 1036".to_owned(),
         numbers: vec![1036],
         class: Some(Regional),
+        operators: Vec::new(),
         headsign: Some("Karlshamn".to_owned()),
         calls: vec![call(0, true, "", "09:41"), call(1, true, "10:14", "10:16"), call(2, true, "11:21", "")],
         from_planner: false,

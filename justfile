@@ -113,6 +113,83 @@ db-stations:
         table.writelines("\t".join(row) + "\n" for row in sorted(rows))
     os.replace(TABLE + ".new", TABLE)
 
+# Renew src/foreign_stations.tsv, DB's own numbers of stations in the countries
+# around Germany (EVA number, name, latitude, longitude), by number: from
+# Trainline's station list (ODbL), https://github.com/trainline-eu/stations.
+foreign-stations:
+    #!/usr/bin/env python3
+    import csv, io, math, os, re, urllib.request
+
+    TABLE = "src/foreign_stations.tsv"
+    COUNTRIES = {"AT", "BE", "CH", "CZ", "DK", "FR", "IT", "LU", "NL", "NO", "PL", "SE"}
+    # Bus stops, metro stations, piers and second entries beside a station.
+    OTHER = re.compile(
+        r"metro|\bbus\b|busbahnhof|busparkplatz|autobus|autocar|noctilien|togbus|terminal|vorplatz|routi[eè]re|parking|carpark|\(U\d"
+        r"|Skagen St\. \(Frederikshavn\)|Ingerslevsgade",
+        re.I,
+    )
+    # Such of Switzerland's: its stations are never named "Bahnhof".
+    SWISS_OTHER = re.compile(r"bahnhof|\b(gare|poste?|posta|stazione|BrS|ThS|CGN|SGV|ZSG|BLM|Harderbahn)\b", re.I)
+    # Listed by the name of another station nearby, which would get their number.
+    RENAMED = {"5400071": "Kadaň-Prunéřov", "8501561": "Vernayaz MC"}
+    # Listed where the big station is, by another name: Paris Gare de Lyon's
+    # banlieue and Montparnasse's third hall, CDG 2's RER, Reggio Emilia AV.
+    BESIDE = {"8702341", "8704045", "8705053", "8329210"}
+    url = "https://raw.githubusercontent.com/trainline-eu/stations/master/stations.csv"
+    with urllib.request.urlopen(url) as answer:
+        listed = list(csv.DictReader(io.TextIOWrapper(answer, encoding="utf-8"), delimiter=";"))
+    for s in listed:
+        s["name"] = RENAMED.get(s["db_id"], s["name"])
+    listed = [s for s in listed if s["country"] in COUNTRIES and re.fullmatch(r"\d{7}", s["db_id"]) and s["latitude"]]
+
+    def by_rail(s):
+        # UIC numbers from 8520000 on are Swiss bus stops'.
+        return s["uic"] and not re.match("85[2-9]", s["uic"])
+
+    swiss = [s for s in listed if s["country"] == "CH" and by_rail(s)]
+
+    def near(a, b, meters=1000):
+        (lat, lon), (lat2, lon2) = ((float(s["latitude"]), float(s["longitude"])) for s in (a, b))
+        return math.hypot(lat - lat2, (lon - lon2) * math.cos(math.radians(lat))) * 111_195 < meters
+
+    def is_station(s):
+        number = s["db_id"]
+        # nn96nnn are whole cities' (8796001 Paris), nn98nnn Eurostar's second
+        # ones, 5480nnn Praha's metro and trams, nn89nnn coach stops except in
+        # Italy; 5471014 is a stop beside Praha hl.n., 8691101 isn't Hirtshals'.
+        if number in BESIDE or OTHER.search(s["name"]) or re.match(r"\d\d9[68]|869|5480|5471014|(?!83|[57])\d\d89", number):
+            return False
+        if s["country"] == "CH":
+            # 80xxxxx are DB's own (Basel Bad Bf), from 8520000 on bus stops'.
+            # Of the rest a UIC number is a railway station's; without one, it
+            # may be a bus stop beside one.
+            if not re.match("80|85[01]", number):
+                return False
+            if number.startswith("80") or by_rail(s):
+                return True
+            return not SWISS_OTHER.search(s["name"]) and not any(near(s, t) for t in swiss)
+        # Austria's from 8110000 on are bus stops'.
+        return not re.match("80|81[1-9]", number)
+
+    def is_double(s):
+        # A second number for a station: for some of its platforms (Wien Hbf's
+        # 8101590), else the higher one (Paris Nord's 8703374).
+        def name(s):
+            return re.sub(r" (Station|RER( [A-E])?|RATP|TGV|\(?Bahnsteige .*)$", "", s["name"])
+
+        def rank(s):
+            return name(s) != s["name"], s["db_id"]
+
+        return any(rank(t) < rank(s) and name(t) == name(s) and near(s, t, 200) for t in stations)
+
+    stations = [s for s in listed if is_station(s)]
+    rows = sorted(
+        (s["db_id"], s["name"], f"{float(s['latitude']):.5f}", f"{float(s['longitude']):.5f}") for s in stations if not is_double(s)
+    )
+    with open(TABLE + ".new", "w", encoding="utf-8") as table:
+        table.writelines("\t".join(row) + "\n" for row in rows)
+    os.replace(TABLE + ".new", TABLE)
+
 fmt:
     cargo fmt
     cd web && npx prettier --write .

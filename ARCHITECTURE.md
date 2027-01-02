@@ -577,7 +577,9 @@ through a stop filled in, is not completed. There is no warning for either.
 - `bahn` (`src/bahn.rs`): DB's EVA number per station, and per drawn
   train DB sells its name as bahn.de writes it (a long-distance train by
   category and number, "ICE           513"; an S-Bahn by its line, "S3";
-  any other regional train by its number) with its calls' planned times,
+  any other regional train by its number; one running only abroad by the
+  names seen there, "R            1114" for an Öresundståg, an RE "R" in
+  Denmark but "RE" in Switzerland, or null) with its calls' planned times,
   and a call's own EVA number where its DB board names another stop of the
   station (`Call::stop`: OpenBoards lists München Hbf's S-Bahn at München
   Hbf (tief), 8098263; bahn.de finds the S3 only by that).
@@ -589,7 +591,19 @@ through a stop filled in, is not completed. There is no warning for either.
   bahn.de's search with `cbs=true`, which then shows that connection alone,
   priced. Probed 21 Dec 2026: a context joining ECE 151 with ICE 513 at
   Mannheim, which DB's search doesn't pair, was priced; stations by EVA
-  number alone work, a context without train names doesn't. bahn.de's bot
+  number alone work, a context without train names doesn't. Abroad (1 Jan
+  2027) ICE 76 + RJ 384 + Öresundståg 1130 to Göteborg, a change DB didn't
+  offer, was priced too. Stations abroad that no board gave DB's number get
+  it by name and position (`src/foreign_stations.rs`), only here: as an `Ident` it
+  would decide whose board a station gets. A
+  regional train across the border is a German one, named by its number, if
+  any feed gives it a German operator. Transitous's planner answers with one
+  feed's copy of a train, often the neighbour's (RB93 Forst → Cottbus as
+  Koleje Dolnośląskie's D14), and DB's boards don't say who runs a train, so
+  for those crossing the border `search.rs::who_runs` asks for the
+  departures at their German stations, which list all copies: one request per
+  station, at most 5 (`bahn::undecided`). Without a train's name or a
+  change's number, the link is a plain search between the ends. bahn.de's bot
   protection blocks a browser after a few quick requests, so the server
   can't fetch prices itself; the user's browser opens the link.
 

@@ -475,12 +475,23 @@ test("a selection whose fallbacks' search failed says so where they would be, no
 test("a selection bahn.de can book links there in a new tab; one it can't has no link", () => {
   const link = "https://www.bahn.de/buchung/fahrplan/suche#cbs=true&gh=x";
   const { unmount } = render(Panel, {
-    props: { panel: { ...selected, selection: { ...selection, booking: link } }, actions: actions() },
+    props: {
+      panel: { ...selected, selection: { ...selection, booking: { href: link, exact: true } } },
+      actions: actions(),
+    },
   });
   const a = screen.getByRole("link", { name: "Prices and tickets on bahn.de ↗" });
   expect(a.getAttribute("href")).toBe(link);
   expect(a.getAttribute("target")).toBe("_blank");
   unmount();
+  const search = render(Panel, {
+    props: {
+      panel: { ...selected, selection: { ...selection, booking: { href: link, exact: false } } },
+      actions: actions(),
+    },
+  });
+  expect(screen.getByRole("link", { name: "Search for tickets on bahn.de ↗" }).getAttribute("href")).toBe(link);
+  search.unmount();
   render(Panel, { props: { panel: selected, actions: actions() } });
   expect(screen.queryByRole("link", { name: /bahn\.de/ })).toBeNull();
 });

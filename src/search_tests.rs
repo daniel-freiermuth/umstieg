@@ -5,11 +5,13 @@ use jiff::{SignedDuration, Timestamp};
 
 use super::{
     Endpoints, Event, Outcome, PlotPage, Report, SearchArgs, bundled_zone, dated_at, etc_timezone_zone, extra_time,
-    machine_zone, parse_time_in, time_zone,
+    machine_zone, parse_time_in, time_zone, who_runs,
 };
+use crate::bahn;
+use crate::motis::Motis;
 use crate::reach::{self, At, Limits, Network};
 use crate::testkit::{self, Builder, at};
-use crate::timetable::{CallIdx, TripIdx};
+use crate::timetable::{CallIdx, ProductClass, TripIdx};
 use crate::usable::Pieces;
 use crate::zone::berlin;
 
@@ -560,7 +562,7 @@ async fn slow_work_reports_progress_while_it_runs() {
 // Origin: feature — progress counts requests per service, 15283f3 (no PR); data invented
 #[test]
 fn progress_counts_the_requests_per_service_asked() {
-    let motis = crate::motis::Motis::new("http://unused.test", "t").unwrap();
+    let motis = Motis::new("http://unused.test", "t").unwrap();
     let efa = crate::efa::Efa::new("http://unused.test", "t").unwrap();
     let credentials = crate::db::Credentials { client_id: "id".to_owned(), api_key: "key".to_owned() };
     let db = crate::db::Db::new("http://unused.test", credentials, "t").unwrap();
@@ -589,7 +591,7 @@ async fn sj_adds_rough_routes_only_through_sweden_and_its_failures_are_warnings(
     let working = testkit::serve(router).await;
     let refusing =
         testkit::serve(axum::Router::new().fallback(|| async { (axum::http::StatusCode::FORBIDDEN, "no") })).await;
-    let motis = crate::motis::Motis::new("http://unused.test", "t").unwrap();
+    let motis = Motis::new("http://unused.test", "t").unwrap();
     let sj = |url: &str| crate::sj::Sj::new(url, "t").unwrap();
     let stop = |id: &str| crate::plan::Stop { id: id.to_owned(), name: id.to_owned(), position: None };
     let query = |from: &str, to: &str| crate::rough::Query {
@@ -770,4 +772,29 @@ fn a_fallback_through_a_dead_end_does_not_bring_it_back() {
         !drawn.iter().any(|d| d.starts_with("VT 3") || d.starts_with("VT 5") || d.starts_with("wait Alingsås")),
         "{drawn:?}"
     );
+}
+
+// Origin: bug — hunter's review of PR #220: RB93 5614, in the plan only as
+// Koleje Dolnośląskie's, had no name for bahn.de. Recorded: the departures at
+// Forst (Lausitz), 12 Jan 2027. Invented: their day, and the failing answer.
+#[tokio::test]
+async fn a_german_train_listed_as_a_neighbours_gets_its_name_from_the_departures() {
+    let answer = include_str!("../testdata/motis/stoptimes_forst_rb93.json").replace("2027-01-12", "2026-10-24");
+    for (answer, expected) in [(Some(answer), Some("             5614")), (None, None)] {
+        let router =
+            axum::Router::new().fallback(async move || answer.clone().ok_or(axum::http::StatusCode::NOT_FOUND));
+        let motis = Motis::new(&testkit::serve(router).await, "umstieg-test").unwrap();
+        let mut b = Builder::new();
+        let t = b.trip("D14 5614", &[("Forst", "", "07:33"), ("Cottbus", "07:51", "")]);
+        b.trips[t.0].numbers = vec![5614];
+        b.trips[t.0].class = Some(ProductClass::Regional);
+        b.trips[t.0].operators = vec![("Koleje Dolnośląskie".to_owned(), "D14 5614".to_owned())];
+        b.stations[0].position = Some((51.738_884, 14.637_148));
+        b.stations[0].dhid_eva = Some("8010111");
+        b.stations[1].dhid_eva = Some("8010073");
+        let mut tt = b.build("Forst", "Cottbus");
+        who_runs(&motis, &mut tt, std::iter::once(t)).await.unwrap();
+        let train = bahn::out(&tt, [t]).unwrap().trains.into_iter().next().flatten().unwrap();
+        assert_eq!(train.name.as_deref(), expected);
+    }
 }
