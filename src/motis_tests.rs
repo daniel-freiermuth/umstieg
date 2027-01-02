@@ -564,6 +564,78 @@ async fn a_picked_stop_is_found_by_its_id_among_those_of_its_name() {
     assert!(error.contains("no longer knows the station \"Hamburg Hbf\" (gone)"), "{error}");
 }
 
+// Origin: feature — remembered stations outlive their ids; ids, names and order recorded (Transitous geocoder, "Mannheim Hbf", 2 Jan 2027, abridged), Mannheim's earlier id is the one in 8c732f6 (Oct 2026). Invented: the earlier years of the Austrian feed's ids for Wien and Köln (today's answer has that feed as 2026 and as 2027 side by side) and the ids that are another stop's, to show what isn't taken for the same.
+#[tokio::test]
+async fn a_picked_stop_is_found_after_its_id_changed() {
+    let fake = Arc::new(Fake::default());
+    let (mannheim, wien, koeln) = (
+        "at-Railway-Current-Reference-Data-2026_de:08222:2417:4:2",
+        "at-Railway-Current-Reference-Data-2026_Pat:49:1349",
+        "at-Railway-Current-Reference-Data-2027_de:05315:11201:7:72",
+    );
+    fake.geocode(
+        "Mannheim Hbf",
+        json!([
+            stop("STOP", "Lindenhof, MA Hauptbahnhof Süd", "de-DELFI_de:08222:2383:1:TrRiN"),
+            stop("STOP", "MANNHEIM HBF", mannheim),
+            stop("STOP", "Wien Hauptbahnhof", wien),
+            stop("STOP", "Köln Hauptbahnhof", koeln),
+        ]),
+    );
+    let motis = client(&fake).await;
+    for (picked, now) in [
+        ("de-DELFI_de:08222:2417_G", Some(mannheim)),
+        ("at-Railway-Current-Reference-Data-2025_Pat:49:1349", Some(wien)),
+        ("at-Railway-Current-Reference-Data-2026_de:05315:11201:7:72", Some(koeln)),
+        // Another feed's number may be another stop's, unless it is a DHID.
+        ("hu-other_Pat:49:1349", None),
+        ("at-Railway-Current-Reference-Data-2025_Pat:49:1350", None),
+        ("de-DELFI_de:08222:2418", None),
+        ("gone", None),
+    ] {
+        assert_eq!(motis.stop_by_id("Mannheim Hbf", picked).await.ok().map(|s| s.id).as_deref(), now, "{picked}");
+    }
+}
+
+// Origin: review — hunter on #224: Marseille's feeds 39601 and 39602 number different stops alike; feed names real (Transitous's feed list, 2 Jan 2027), stop numbers real for the first, Singen's and Marseille's, the other years and "1" invented
+#[test]
+fn only_the_year_in_a_feeds_name_may_change() {
+    let marseille =
+        "fr-reseaux-de-transports-en-commun-de-la-metropole-daix-marseille-provence-et-des-bouches-du-rhone-";
+    let grand_est = "fr-offre-de-transport-du-reseau-fluo-grand-est";
+    for (a, b, same) in [
+        (
+            "at-Railway-Current-Reference-Data-2026_Pat:49:1349".to_owned(),
+            "at-Railway-Current-Reference-Data-2027_Pat:49:1349".to_owned(),
+            true,
+        ),
+        (
+            "ch-opentransportdataswiss26_Parent8014558".to_owned(),
+            "ch-opentransportdataswiss27_Parent8014558".to_owned(),
+            true,
+        ),
+        (format!("{marseille}-39601_MAMP-20013"), format!("{marseille}-39602_MAMP-20013"), false),
+        (format!("{grand_est}-haut-rhin-68_1"), format!("{grand_est}-haut-rhin-67_1"), false),
+        ("si-greengo-1451_1".to_owned(), "si-greengo-1452_1".to_owned(), false),
+        (
+            "au-nsw-Transport-for-New-South-Wales-northcoast2_1".to_owned(),
+            "au-nsw-Transport-for-New-South-Wales-northcoast3_1".to_owned(),
+            false,
+        ),
+    ] {
+        assert_eq!(same_stop(&a, &b), same, "{a} {b}");
+    }
+}
+
+// Origin: bug avoided — the stop picked itself, not another of its station; data invented (platforms of Mannheim Hbf as two stops), as no recorded answer lists one station twice
+#[tokio::test]
+async fn a_picked_stop_still_known_is_taken_before_another_of_its_station() {
+    let fake = Arc::new(Fake::default());
+    let (first, second) = ("de-DELFI_de:08222:2417:1:1", "de-DELFI_de:08222:2417:4:2");
+    fake.geocode("Mannheim Hbf", json!([stop("STOP", "Mannheim Hbf", first), stop("STOP", "Mannheim Hbf", second)]));
+    assert_eq!(client(&fake).await.stop_by_id("Mannheim Hbf", second).await.unwrap().id, second);
+}
+
 // Origin: feature — plans cached on disk, aac781a (in-memory cache dropped 024818d, PR #96, Flourish finding 7509); data real (testdata/motis/plan_neustadt_goeteborg.json)
 #[tokio::test]
 async fn plans_are_asked_once_then_cached_on_disk() {

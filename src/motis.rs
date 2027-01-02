@@ -378,13 +378,16 @@ impl Motis {
     }
 
     /// The stop `id` named `name`, as picked from [`Motis::suggest`]: the
-    /// geocoder's answer for the name gives its position.
+    /// geocoder's answer for the name gives its position, and its id now if
+    /// that has changed since it was picked ([`same_stop`]).
     pub async fn stop_by_id(&self, name: &str, id: &str) -> Result<Stop> {
-        let matches: Vec<GeocodeMatch> =
+        let mut matches: Vec<GeocodeMatch> =
             self.get("/api/v1/geocode", &[("text", name.to_owned()), ("type", "STOP".to_owned())]).await?;
         let m = matches
-            .into_iter()
-            .find(|m| m.id == id)
+            .iter()
+            .position(|m| m.id == id)
+            .or_else(|| matches.iter().position(|m| same_stop(&m.id, id)))
+            .map(|i| matches.swap_remove(i))
             .with_context(|| format!("Transitous no longer knows the station {name:?} ({id}); choose it again"))?;
         Ok(Stop { position: m.lat.zip(m.lon), id: m.id, name: m.name })
     }
@@ -541,6 +544,32 @@ fn stop_queries(text: &str) -> [String; 4] {
     let bare = text.split_whitespace().filter(|w| !STATION_WORDS.contains(&fold(w).as_str())).collect::<Vec<_>>();
     let bare = bare.join(" ");
     [text.to_owned(), format!("{bare} Bahnhof"), format!("{bare} Hauptbahnhof"), bare]
+}
+
+/// Whether two stop ids are of one stop. An id is a feed's name and the stop's
+/// number there, and Transitous names a stop by whichever feed it has in
+/// front: Mannheim Hbf was "de-DELFI_de:08222:2417_G" and is
+/// "at-Railway-Current-Reference-Data-2026_de:08222:2417:4:2". So they are if
+/// both carry one German station's DHID, or one number in one feed but for
+/// the year in its name.
+fn same_stop(a: &str, b: &str) -> bool {
+    let of_feed = |id| str::split_once(id, '_').map(|(feed, number)| (without_year(feed), number));
+    let dhid = crate::db_stations::station_dhid;
+    of_feed(a).is_some_and(|a| of_feed(b) == Some(a)) || dhid(a).is_some_and(|a| dhid(b) == Some(a))
+}
+
+/// A feed's name without the year it ends in: "…-Reference-Data-2026",
+/// "ch-opentransportdataswiss27". Other numbers tell feeds apart: the
+/// département in "fr-…-haut-rhin-68", "…-bouches-du-rhone--39601".
+fn without_year(feed: &str) -> &str {
+    let stem = feed.trim_end_matches(|c: char| c.is_ascii_digit());
+    let number = feed.strip_prefix(stem).unwrap_or_default();
+    let year = match number.len() {
+        4 => number.starts_with("20"),
+        2 => !stem.ends_with('-'),
+        _ => false,
+    };
+    if year { stem } else { feed }
 }
 
 /// [`fold`] with accents dropped instead of spelled out: "Köln", "Koln" and
