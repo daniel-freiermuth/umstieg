@@ -1467,9 +1467,10 @@ pub struct Board {
     /// The whole runs of its trains, where the source knows every stop of
     /// them (Trafikverket).
     pub runs: Vec<Run>,
-    /// Planners' rides from the station, each up to its last stop
-    /// (Transitous's departures standing in for Trafikverket's): trains as
-    /// the rough routes' are, merged into them by their trip id.
+    /// Rides of its trains, as the planners' are: from the station, each up to
+    /// its last stop (Transitous's departures standing in for Trafikverket's),
+    /// or whole runs (Rejseplanen's of the trains running on into Sweden).
+    /// Trains as the rough routes' are, merged into them by their trip id.
     pub legs: Vec<Leg>,
     /// Which product classes it covers per hour: all of a covered hour's
     /// trains of a class are on it.
@@ -2803,6 +2804,13 @@ fn merge(
                 // Past where its route is known (Trafikverket's announced
                 // stretch) the route names nothing to be off.
                 let (from, until) = known.get(i).copied().unwrap_or_default();
+                // Nor is the last stop announced where it is headed: a copy
+                // running on past it says.
+                if until.is_some_and(|until| motis.calls.iter().any(|c| c.planned() > Some(until)))
+                    && motis.headsign.is_some()
+                {
+                    trip.headsign.clone_from(&motis.headsign);
+                }
                 let known_at = |t: Option<Timestamp>| {
                     t.is_some_and(|t| from.is_none_or(|f| f <= t) && until.is_none_or(|u| t <= u))
                 };

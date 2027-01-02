@@ -481,8 +481,9 @@ trains, IC, IC Lyn, regional and international (not the S-tog), with live
 times, each from its whole run, so they join their German part from
 OpenBoards by number, day and route: the two often differ by minutes on
 when a train leaves Hamburg or Praha. DB's Timetables board there lists only
-DB's own trains. Trains running on into Sweden (Øresundstog, Snälltåget) are
-left to Trafikverket and Transitous, as before. It is not an open API but the
+DB's own trains. Trains running on into Sweden (Øresundstog, Snälltåget) go
+into Trafikverket's by number: it announces them only up to the last Swedish
+station. It is not an open API but the
 backend of rejseplan.dk, with its web app's client id (Rejseplanen's API 2.0
 needs a key): requests go four at a time, a refusal is asked again twice,
 answers are cached in `~/.cache/umstieg/rejseplanen/` for 10 minutes, and
