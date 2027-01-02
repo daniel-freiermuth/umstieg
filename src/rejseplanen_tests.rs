@@ -15,6 +15,8 @@ const KOLDING: &str = include_str!("../testdata/rejseplanen/kolding_261206_18.js
 // Recorded 6 Dec 2026: Odense St.'s boards for 7 Dec, 08:00 to 09:00, and the runs.
 const ODENSE: &str = include_str!("../testdata/rejseplanen/odense_261207_08.json");
 // Recorded 8 Dec 2026: JourneyDetails of Lokaltog 960R, Hillerød St. 07:04.
+/// København H's boards of Sat 9 Jan 2027 10:00 (asked 2 Jan), cut to Öresundståg 1045 and 1050 and IC 116.
+const KOEBENHAVN: &str = include_str!("../testdata/rejseplanen/koebenhavn_270109_10.json");
 const LOKALTOG: &str = include_str!("../testdata/rejseplanen/lokaltog_960r_261208.json");
 
 #[test]
@@ -124,7 +126,7 @@ async fn a_train_leaving_in_the_hour_is_on_its_board_though_it_arrived_before() 
     let rp = recorded_client(&fake, ODENSE).await;
     let hour = t("2026-12-07T08:00:00+01:00");
     let seen = Mutex::new(Vec::new());
-    let (visits, coverage) = rp
+    let Board { visits, coverage, .. } = rp
         .visits("8600512", &[hour], &|_, v: &[Visit]| seen.lock().unwrap().extend(v.iter().map(Visit::label)))
         .await
         .unwrap();
@@ -196,7 +198,7 @@ async fn a_board_gives_its_trains_from_their_whole_runs_with_live_times() {
         labels.sort();
         seen.lock().unwrap().push((hour, labels));
     };
-    let (visits, coverage) = rp.visits("8600083", &hours(), &record).await.unwrap();
+    let Board { visits, coverage, .. } = rp.visits("8600083", &hours(), &record).await.unwrap();
 
     // IC 863 Østerport 16:23 → Esbjerg: at Kolding 18:46 (18:47 live) / 18:48.
     let ic = visits.iter().find(|v| v.number == Some(863)).unwrap();
@@ -236,7 +238,7 @@ async fn a_cross_border_train_is_one_run_with_its_openboards_copy() {
     // IC 5762 Flensburg 18:05 → Fredericia and IC 5765 Fredericia 18:30 →
     // Flensburg: OpenBoards at Flensburg, Rejseplanen at Kolding name each alike.
     let fake = Arc::new(Fake::default());
-    let (visits, _) = client(&fake).await.visits("8600083", &hours(), &|_, _| {}).await.unwrap();
+    let Board { visits, .. } = client(&fake).await.visits("8600083", &hours(), &|_, _| {}).await.unwrap();
     let mut flensburg = Vec::new();
     for (json, h) in FLENSBURG {
         let hour = t(&format!("2026-12-06T{h}:00:00+01:00"));
@@ -261,7 +263,7 @@ async fn a_refusal_is_asked_again() {
     // 6 Dec 2026) and answered it right after; the refusal here is invented.
     let fake = Arc::new(Fake { refusals: Mutex::new(1) });
     let rp = client(&fake).await;
-    let (visits, _) = rp.visits("8600083", &hours(), &|_, _| {}).await.unwrap();
+    let Board { visits, .. } = rp.visits("8600083", &hours(), &|_, _| {}).await.unwrap();
     assert_eq!(visits.len(), 13);
     assert_eq!(rp.request_count(), 2 + 14 + 1);
 }
@@ -279,7 +281,7 @@ async fn a_board_refused_every_time_fails_and_no_refusal_is_cached() {
     assert_eq!(rp.request_count() - before, 3);
     // Asked again, answered: the refusal isn't taken from the cache.
     *fake.refusals.lock().unwrap() = 0;
-    assert_eq!(rp.visits("8600083", &hours(), &|_, _| {}).await.unwrap().0.len(), 13);
+    assert_eq!(rp.visits("8600083", &hours(), &|_, _| {}).await.unwrap().visits.len(), 13);
 }
 
 /// The `JourneyDetails` result for the train named `name` in `recorded`.
@@ -377,7 +379,7 @@ async fn a_run_on_several_boards_is_asked_once() {
     let hours = hours();
     let (kolding, fredericia) =
         tokio::join!(rp.visits("8600083", &hours, &|_, _| {}), rp.visits("8600079", &hours, &|_, _| {}));
-    assert_eq!(kolding.unwrap().0.len(), 13);
+    assert_eq!(kolding.unwrap().visits.len(), 13);
     assert!(fredericia.is_ok());
     // Two boards each, and each of the 14 runs once.
     assert_eq!(rp.request_count(), 2 * 2 + 14);
@@ -421,7 +423,70 @@ async fn a_sweden_bound_trains_hour_covers_neither_class() {
     }
     let fake = Arc::new(Fake::default());
     let rp = recorded_client(&fake, &recorded.to_string()).await;
-    let (visits, coverage) = rp.visits("8600083", &hours(), &|_, _| {}).await.unwrap();
+    let Board { visits, coverage, .. } = rp.visits("8600083", &hours(), &|_, _| {}).await.unwrap();
     assert!(visits.iter().any(|v| v.number == Some(863) && v.class == Some(ProductClass::Regional)));
     assert!(!coverage.covers(t("2026-12-06T18:30:00+01:00"), ProductClass::Regional));
+}
+
+// Origin: bug — the user's search Göteborg C → Freiburg Littenweiler, 9 Jan 2027 06:00 (searched 2 Jan): Öresundståg 1045
+// and most others ended in Hyllie, where Trafikverket's announcements do, unless Transitous's planner happened to ride
+// them to København H. Recorded: København H's boards 10:00-11:00 that day, cut to 1045, 1050 and IC 116
+// (testdata/rejseplanen/koebenhavn_270109_10.json).
+#[tokio::test]
+async fn a_train_running_on_into_sweden_comes_as_a_ride_of_its_whole_run() {
+    let rp = recorded_client(&Arc::new(Fake::default()), KOEBENHAVN).await;
+    let hour = [t("2027-01-09T10:00:00+01:00")];
+    let board = rp.visits("8600626", &hour, &|_, _| {}).await.unwrap();
+    assert_eq!(board.visits.iter().map(|v| v.number).collect::<Vec<_>>(), [Some(116)], "the Danish train's visits");
+    let mut legs = board.legs;
+    legs.sort_by_key(Leg::train_number);
+    let numbers: Vec<_> = legs.iter().map(Leg::train_number).collect();
+    assert_eq!(numbers, [Some(1045), Some(1050)]);
+    let south = &legs[0];
+    assert_eq!((south.label().as_str(), south.class()), ("Re 1045", Some(ProductClass::Regional)));
+    assert_eq!((south.from.name.as_str(), south.to.name.as_str()), ("Karlskrona C", "Østerport St."));
+    assert_eq!(south.intermediate_stops.len(), 21);
+    let copenhagen = south.intermediate_stops.iter().find(|p| p.name == "København H").unwrap();
+    assert_eq!(copenhagen.stop_id.as_deref(), Some("dk-rejseplanen_000008600626"), "as Transitous names it");
+    assert_eq!((copenhagen.lat, copenhagen.lon), (Some(55.672_911), Some(12.565_472)));
+    assert_eq!(copenhagen.scheduled_arrival, Some(t("2027-01-09T10:13:00+01:00")));
+    assert_eq!(copenhagen.scheduled_departure, Some(t("2027-01-09T10:16:00+01:00")));
+    // Its hour covers no regional train: Transitous's copies stay.
+    assert!(!board.coverage.covers(hour[0], ProductClass::Regional));
+    // Not at the station in the hour asked for.
+    let later = rp.visits("8600626", &[t("2027-01-09T12:00:00+01:00")], &|_, _| {}).await.unwrap();
+    assert_eq!(later.legs.len(), 0);
+}
+
+// Origin: feature — as above, on the same recorded run of Öresundståg 1045. Invented: the delay, the cancellations (at
+// Tårnby, and arriving only at Malmö C), the closed way off at Lund C, and the run as a replacement bus.
+#[test]
+fn a_ride_has_its_stops_delays_cancellations_and_rules() {
+    let recorded = run_of(KOEBENHAVN, "Re 1045");
+    let edited = |name: &str, key: &str, value: serde_json::Value, res: &mut serde_json::Value| {
+        let at = res["common"]["locL"].as_array().unwrap().iter().position(|l| l["name"] == name).unwrap();
+        let stops = res["journey"]["stopL"].as_array_mut().unwrap();
+        stops.iter_mut().find(|s| s["locX"] == at).unwrap()[key] = value;
+    };
+    let mut res = recorded.clone();
+    edited("København H", "aTimeR", "101900".into(), &mut res);
+    edited("Tårnby St.", "aCncl", true.into(), &mut res);
+    edited("Tårnby St.", "dCncl", true.into(), &mut res);
+    edited("Malmö C", "aCncl", true.into(), &mut res);
+    edited("Lund C", "aOutS", false.into(), &mut res);
+    let leg = parsed(res).leg().unwrap();
+    let stop = |name: &str| leg.intermediate_stops.iter().find(|p| p.name == name).unwrap();
+    assert_eq!(stop("København H").arrival, Some(t("2027-01-09T10:19:00+01:00")));
+    assert!(stop("Tårnby St.").cancelled && stop("Tårnby St.").scheduled_arrival.is_some());
+    let malmo = stop("Malmö C");
+    assert_eq!((malmo.cancelled, malmo.scheduled_arrival.is_some()), (false, false));
+    assert!(malmo.scheduled_departure.is_some());
+    let rules = |name: &str| (stop(name).access().board, stop(name).access().alight);
+    assert_eq!(rules("Lund C"), (Some(true), Some(false)));
+    let mut bus = recorded;
+    for product in bus["common"]["prodL"].as_array_mut().unwrap() {
+        product["cls"] = 8.into();
+        product["prodCtx"]["catOut"] = "Togbus".into();
+    }
+    assert!(parsed(bus).leg().is_none(), "no train");
 }

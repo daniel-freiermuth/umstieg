@@ -20,6 +20,7 @@ use tokio::sync::{OnceCell, Semaphore};
 
 use crate::board::{Coverage, Event, Visit, trip_key, utc_hour};
 use crate::cache::DiskCache;
+use crate::plan::{Leg, Mode, Place, PlannerId, Rule};
 use crate::timetable::{Ask, Board, BoardSource, Ident, Identified, ProductClass, Spot, Unboarded};
 use crate::{db_stations, zone};
 
@@ -27,6 +28,9 @@ use crate::{db_stations, zone};
 pub const API: &str = "https://www.rejseplan.dk/gate";
 /// Rejseplanen's name as a source: its `Ident`s', and in warnings.
 pub const SOURCE: &str = "Rejseplanen";
+/// How Transitous's ids for the stops of Rejseplanen's own feed begin; the
+/// station's number follows, padded to 12 digits.
+const FEED: &str = "dk-rejseplanen_";
 /// The client id the web app sends.
 const AID: &str = "nextgen";
 /// The interface version the web app speaks.
@@ -151,17 +155,18 @@ impl Rejseplanen {
     /// Also returns which product classes the board covers per hour: all it
     /// lists, as Rejseplanen has every Danish operator's trains. `seen` gets
     /// each hour's trains. Trains running on into Sweden (Øresundstog,
-    /// Snälltåget) are left out, and the hours they call in cover none of
-    /// their class: they are Trafikverket's there, whose runs aren't joined
-    /// with boards' trains, and Transitous's copies fill them in, as before.
+    /// Snälltåget) come as rides of their whole runs (`Board::legs`), which
+    /// go into Trafikverket's trains by their number: it announces them only
+    /// in Sweden, Öresundståg 1045 up to Hyllie. The hours they call in cover
+    /// none of their class, so Transitous's copies stay too.
     pub async fn visits(
         &self,
         id: &str,
         hours: &[Timestamp],
         seen: &(dyn Fn(Timestamp, &[Visit]) + Sync),
-    ) -> Result<(Vec<Visit>, Coverage)> {
+    ) -> Result<Board> {
         let (Some(&from), Some(&last)) = (hours.first(), hours.last()) else {
-            return Ok((Vec::new(), Coverage::default()));
+            return Ok(Board::default());
         };
         let until = last.checked_add(SignedDuration::from_hours(1))?;
         let minutes = until.duration_since(from).as_mins();
@@ -190,12 +195,16 @@ impl Rejseplanen {
         let wanted: HashSet<i64> = hours.iter().map(|&h| utc_hour(h)).collect();
         let mut visits = Vec::new();
         let mut swedish = Vec::new();
+        let mut legs = Vec::new();
         for run in runs {
-            let at = run.visits_at(id).into_iter().filter(|v| in_hours(v, &wanted).is_some());
+            let mut at = run.visits_at(id).into_iter().filter(|v| in_hours(v, &wanted).is_some()).peekable();
             if run.stops.iter().any(|s| s.id.as_deref().is_some_and(|id| id.starts_with("74"))) {
                 // Transitous classes these trains (Øresundståg, Snälltåget,
                 // RJ) as regional, Rejseplanen as long-distance: their hours
                 // cover no train class of theirs.
+                if at.peek().is_some() {
+                    legs.extend(run.leg());
+                }
                 swedish.extend(
                     at.filter_map(|v| in_hours(&v, &wanted))
                         .flat_map(|t| [(t, ProductClass::LongDistance), (t, ProductClass::Regional)]),
@@ -215,7 +224,7 @@ impl Rejseplanen {
                 visits.iter().filter(|v| in_hours(v, &wanted).map(utc_hour) == Some(utc_hour(hour))).cloned().collect();
             seen(hour, &of_hour);
         }
-        Ok((visits, Coverage::of(&entries)))
+        Ok(Board { visits, legs, coverage: Coverage::of(&entries), ..Board::default() })
     }
 
     /// Rejseplanen's rail station named `name` (as another feed names it:
@@ -233,7 +242,7 @@ impl Rejseplanen {
         let found: LocMatchRes = self.ask(&req).await?;
         Ok(found.r#match.loc_l.into_iter().find_map(|loc| {
             let id = rail_station(loc.ext_id.as_deref()?)?;
-            let at = loc.crd.map(|c| (f64::from(c.y) / 1e6, f64::from(c.x) / 1e6));
+            let at = loc.crd.as_ref().map(Coordinate::position);
             let here = match (position, at) {
                 _ if exact => crate::board::station_key(&loc.name) == crate::board::station_key(name),
                 (Some(position), Some(at)) => crate::timetable::meters(position, at) <= SAME_STATION_METERS,
@@ -296,17 +305,14 @@ impl BoardSource for Rejseplanen {
     }
 
     fn board<'a>(&'a self, ask: &'a Ask<'a>) -> BoxFuture<'a, Result<Board, Unboarded>> {
-        Box::pin(async move {
-            let (visits, coverage) = self.visits(ask.id, ask.hours, ask.seen).await?;
-            Ok(Board { visits, coverage, ..Board::default() })
-        })
+        Box::pin(async move { Ok(self.visits(ask.id, ask.hours, ask.seen).await?) })
     }
 }
 
 /// Rejseplanen's station for a Transitous stop: "dk-rejseplanen_000008600083"
 /// is Kolding St., 8600083.
 fn station_id(stop_id: &str) -> Option<String> {
-    rail_station(stop_id.strip_prefix("dk-rejseplanen_")?.trim_start_matches('0'))
+    rail_station(stop_id.strip_prefix(FEED)?.trim_start_matches('0'))
 }
 
 /// A Rejseplanen number that is a rail station's (860xxxx): not a bus
@@ -397,6 +403,8 @@ fn time(date: Date, s: &str) -> Result<Timestamp> {
 struct Stop {
     name: String,
     id: Option<String>,
+    /// Latitude, longitude.
+    position: Option<(f64, f64)>,
     arrival: Option<Moment>,
     departure: Option<Moment>,
     /// Added to the plan: not on the planned path.
@@ -417,6 +425,30 @@ impl Stop {
         let moments = || [self.arrival, self.departure].into_iter().flatten();
         moments().next().is_some() && moments().all(|m| m.cancelled)
     }
+
+    /// The stop as Transitous has it from Rejseplanen's feed.
+    fn place(&self) -> Place {
+        let cancelled = self.cancelled();
+        // Cancelled one way, it is called at the other.
+        let runs = |m: Option<Moment>| m.filter(|m| cancelled || !m.cancelled);
+        let (arrival, departure) = (runs(self.arrival), runs(self.departure));
+        let rule = |m: Option<Moment>| m.map(|m| if m.hidden { Rule::NotAllowed } else { Rule::Normal });
+        Place {
+            name: self.name.clone(),
+            stop_id: self.id.as_ref().map(|id| format!("{FEED}{id:0>12}")),
+            parent_id: None,
+            tz: None,
+            lat: self.position.map(|(lat, _)| lat),
+            lon: self.position.map(|(_, lon)| lon),
+            arrival: arrival.and_then(|m| m.live),
+            departure: departure.and_then(|m| m.live),
+            scheduled_arrival: arrival.map(|m| m.planned),
+            scheduled_departure: departure.map(|m| m.planned),
+            cancelled,
+            pickup_type: rule(departure),
+            dropoff_type: rule(arrival),
+        }
+    }
 }
 
 /// A train's whole run as Rejseplanen has it.
@@ -430,6 +462,39 @@ struct Run {
 }
 
 impl Run {
+    /// The whole run as one ride, like Transitous's of it; none for a
+    /// replacement bus or a run of one stop.
+    fn leg(&self) -> Option<Leg> {
+        let mode = match self.class? {
+            ProductClass::LongDistance => Mode::LongDistance,
+            ProductClass::Regional => Mode::RegionalRail,
+            ProductClass::SBahn => Mode::Suburban,
+        };
+        let [first, between @ .., last] = self.stops.as_slice() else { return None };
+        let (from, to) = (first.place(), last.place());
+        let name: Vec<String> = self.category.iter().cloned().chain(self.number.map(|n| n.to_string())).collect();
+        Some(Leg {
+            mode,
+            start_time: from.departure.or(from.scheduled_departure)?,
+            end_time: to.arrival.or(to.scheduled_arrival)?,
+            display_name: Some(name.join(" ")),
+            route_short_name: None,
+            route_long_name: None,
+            trip_id: Some(format!("{SOURCE}:{}", self.trip)),
+            trip_short_name: self.number.map(|n| n.to_string()),
+            headsign: Some(last.name.clone()),
+            agency_name: None,
+            intermediate_stops: between.iter().map(Stop::place).collect(),
+            trip_from: Some(from.clone()),
+            from,
+            to,
+            // Ranked as Transitous's copies, which are from Rejseplanen's feed too.
+            planner: Some(PlannerId::Transitous),
+            run: Some((SOURCE.to_owned(), self.trip.clone())),
+            named_number: None,
+        })
+    }
+
     /// The train at the station `id`, once per call there.
     fn visits_at(&self, id: &str) -> Vec<Visit> {
         let changed = self.stops.iter().any(|s| s.additional || s.cancelled());
@@ -518,6 +583,7 @@ fn parse_run(res: &JourneyRes) -> Result<Run> {
         stops.push(Stop {
             name: route_name(&loc.name, loc.ext_id.as_deref()).to_owned(),
             id: loc.ext_id.clone(),
+            position: loc.crd.as_ref().map(Coordinate::position),
             // aHide and dHide only hide a time shown twice (arrival at the
             // departure's minute), not a way off or on.
             arrival: moment(&s.a_time_s, &s.a_time_r, s.a_cncl, s.a_out_s == Some(false))?,
@@ -615,6 +681,13 @@ struct Coordinate {
     y: i32,
 }
 
+impl Coordinate {
+    /// Latitude, longitude.
+    fn position(&self) -> (f64, f64) {
+        (f64::from(self.y) / 1e6, f64::from(self.x) / 1e6)
+    }
+}
+
 #[derive(Deserialize)]
 struct JourneyRes {
     common: Common,
@@ -635,6 +708,7 @@ struct Common {
 struct Loc {
     name: String,
     ext_id: Option<String>,
+    crd: Option<Coordinate>,
 }
 
 #[derive(Deserialize)]

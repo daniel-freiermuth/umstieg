@@ -7,8 +7,8 @@ use proptest::prelude::*;
 
 use super::ProductClass::{LongDistance, Regional, SBahn};
 use super::{
-    Access, Board, Boards, Build, Call, Footpath, Ident, PlannerTrip, ProductClass, Sighting, Station, Stations, Time,
-    Trip, add_departures, board_trip, finish, footpaths, from_motis, hours, join_legs, merge, meters,
+    Access, Board, Boards, Build, Call, Footpath, Ident, PlannerTrip, ProductClass, Rough, Sighting, Station, Stations,
+    Time, Trip, add_departures, board_trip, finish, footpaths, from_motis, hours, join_legs, merge, meters,
     one_board_per_stop, places, propagate_delays, run_trip, whole_seconds,
 };
 use crate::board::{Coverage, Event, Visit};
@@ -303,7 +303,7 @@ fn fixture_itinerary() -> Itinerary {
 
 /// MOTIS itineraries as `build` has them from `from_motis`, with origin and
 /// destination interned first and legs joined as `build` does.
-fn rough(itineraries: &[Itinerary], all_stops: bool) -> (Stations, super::Rough) {
+fn rough(itineraries: &[Itinerary], all_stops: bool) -> (Stations, Rough) {
     let mut stations = Stations::default();
     let origin = stations.intern(Sighting { name: "Origin", ..Sighting::default() });
     let destination = stations.intern(Sighting { name: "Destination", ..Sighting::default() });
@@ -4868,7 +4868,7 @@ async fn a_planners_german_stop_stays_on_a_train_only_rejseplanen_lists() {
     let rejseplanen = rejseplanen_at_kolding(&["8600083"]).await;
     let rp = crate::rejseplanen::Rejseplanen::new(&rejseplanen, "t").unwrap();
     let at = |s: &str| -> Timestamp { format!("2026-12-06T{s}:00+01:00").parse().unwrap() };
-    let (visits, _) = rp.visits("8600083", &[at("19:00")], &|_, _| {}).await.unwrap();
+    let Board { visits, .. } = rp.visits("8600083", &[at("19:00")], &|_, _| {}).await.unwrap();
     let visit = visits.into_iter().find(|v| v.trip == "382@2612061031").unwrap();
     let stations = [
         Station { idents: vec![rp_id("8600083", "Kolding St.")], ..station("Kolding St.", None) },
@@ -4906,7 +4906,7 @@ async fn without_db_a_train_skipping_its_last_danish_stop_still_runs_to_berlin()
     let at = |s: &str| -> Timestamp { format!("2026-12-06T{s}:00+01:00").parse().unwrap() };
     let mut listed = Vec::new();
     for (station, id) in ["8600083", "8600100"].into_iter().enumerate() {
-        let (visits, _) = rp.visits(id, &[at("18:00"), at("19:00")], &|_, _| {}).await.unwrap();
+        let Board { visits, .. } = rp.visits(id, &[at("18:00"), at("19:00")], &|_, _| {}).await.unwrap();
         listed.extend(visits.into_iter().filter(|v| v.number == Some(5765)).map(|v| (station, v)));
     }
     assert_eq!(listed.len(), 2);
@@ -5935,6 +5935,110 @@ fn a_copy_keeps_its_stops_past_where_trafikverket_announces_the_train() {
         let mut called: Vec<usize> = trips[0].calls.iter().map(|c| c.station.0).collect();
         called.sort_unstable();
         assert_eq!(called, [0, 1, 2, airport.0, copenhagen.0], "{label}");
+    }
+}
+
+// Origin: bug — the user's search of 9 Jan 2027, as in
+// `a_train_running_on_into_sweden_comes_as_a_ride_of_its_whole_run`: no planner
+// rode Öresundståg 1045. Recorded: its run from Rejseplanen's board of
+// København H, and Trafikverket's announcements from Malmö C 09:33/09:35 to
+// Hyllie 09:42/09:44, cut to these; times UTC.
+#[tokio::test]
+async fn rejseplanens_ride_takes_a_swedish_train_on_to_copenhagen() {
+    let recorded: serde_json::Value =
+        serde_json::from_str(include_str!("../testdata/rejseplanen/koebenhavn_270109_10.json")).unwrap();
+    let answer = move |body: String| {
+        let body: serde_json::Value = serde_json::from_str(&body).unwrap();
+        let req = &body["svcReqL"][0]["req"];
+        let of = |kind: &str, key: &str| recorded[kind][req[key].as_str()?].as_str();
+        of("boards", "type").or_else(|| of("journeys", "jid")).unwrap().to_owned()
+    };
+    let rejseplanen =
+        crate::testkit::serve(axum::Router::new().fallback(move |body: String| async move { answer(body) })).await;
+    let rp = crate::rejseplanen::Rejseplanen::new(&rejseplanen, "t").unwrap();
+    let at = |s: &str| -> Timestamp { format!("2027-01-09T{s}:00Z").parse().unwrap() };
+    let board = rp.visits("8600626", &[at("09:00")], &|_, _| {}).await.unwrap();
+    let list = tv_stations(&[("Mc", (55.609, 13.000)), ("Tri", (55.594, 13.001)), ("Hie", (55.563, 12.975))]);
+    let by_sig = list.iter().map(|s| (s.signature.as_str(), s)).collect();
+    let moment = |s: &str| Some(crate::timetable::Moment { planned: at(s), live: None, cancelled: false });
+    let stops = [("Mc", "08:33", "08:35"), ("Tri", "08:38", "08:38"), ("Hie", "08:42", "08:44")];
+    let run = crate::trafikverket::Run {
+        key: crate::trafikverket::RunKey { ident: "1045".to_owned(), date: "2027-01-09".to_owned() },
+        product: Some("Öresundståg".to_owned()),
+        class: Regional,
+        stops: stops
+            .iter()
+            .map(|&(sig, a, d)| crate::trafikverket::Stop {
+                signature: sig.to_owned(),
+                arrival: moment(a),
+                departure: moment(d),
+            })
+            .collect(),
+    };
+    let mut stations = Stations::default();
+    let fed = run_trip(&run.timetable_run(&by_sig), &mut stations);
+    let mut rough = Rough {
+        trips: HashMap::new(),
+        corridor: HashMap::new(),
+        footpaths: HashMap::new(),
+        precedence: vec![PlannerId::Transitous],
+    };
+    add_departures(&mut rough, &board.legs, &HashMap::new(), &mut stations).unwrap();
+    let trips = merge(&stations.list, &Boards::new(), rough.trips, vec![fed], false);
+    let trips: Vec<&Trip> = trips.iter().filter(|t| t.numbers == [1045]).collect();
+    let [trip] = trips.as_slice() else { panic!("one train: {trips:?}") };
+    assert_eq!((trip.label.as_str(), trip.headsign.as_deref()), ("Öresundståg 1045", Some("Østerport St.")));
+    let mut calls: Vec<&Call> = trip.calls.iter().collect();
+    calls.sort_by_key(|c| c.planned());
+    let names: Vec<&str> = calls.iter().map(|c| stations.list[c.station.0].name.as_str()).collect();
+    let past: Vec<&str> =
+        names.iter().copied().skip_while(|&n| !n.starts_with("Hie") && !n.starts_with("Hyllie")).collect();
+    assert_eq!(
+        past[1..],
+        ["CPH Lufthavn", "Tårnby St.", "Ørestad St.", "København H", "Nørreport St.", "Østerport St."]
+    );
+    let known: HashSet<StationIdx> = calls.iter().map(|c| c.station).collect();
+    assert_eq!(known.len(), calls.len(), "no stop twice: {names:?}");
+}
+
+// Origin: bug — the user's search of 9 Jan 2027: Öresundståg drawn to København H were "→ Hyllie", the last stop
+// Trafikverket announces. Recorded: 1045's times at Malmö C, Hyllie and København H (UTC). Invented: a copy ending at
+// Hyllie by another headsign, one without any, and Trafikverket's run ending there.
+#[test]
+fn a_train_running_on_past_its_announced_stops_is_headed_where_a_copy_says() {
+    let stations = tv_stations(&[("Mc", (55.609, 13.000)), ("Hie", (55.563, 12.975))]);
+    let by_sig = stations.iter().map(|s| (s.signature.as_str(), s)).collect();
+    let moment = |hhmm: &str| Some(crate::timetable::Moment { planned: at(hhmm), live: None, cancelled: false });
+    let on = [(0, "08:33", "08:35"), (1, "08:42", "08:44"), (2, "09:13", "")];
+    let ends = [(0, "08:33", "08:35"), (1, "08:44", "")];
+    for (announced_on, copy, headsign, expected) in [
+        (true, &on[..], Some("Østerport"), "Østerport"),
+        (true, &on[..], None, "Hie"),
+        (true, &ends[..], Some("Hyllie St."), "Hie"),
+        (false, &on[..], Some("Østerport"), "Hie"),
+    ] {
+        let stop = |signature: &str, arrival, departure| crate::trafikverket::Stop {
+            signature: signature.to_owned(),
+            arrival,
+            departure,
+        };
+        let run = crate::trafikverket::Run {
+            key: crate::trafikverket::RunKey { ident: "1045".to_owned(), date: "2027-01-09".to_owned() },
+            product: Some("Öresundståg".to_owned()),
+            class: Regional,
+            stops: vec![
+                stop("Mc", moment("08:33"), moment("08:35")),
+                stop("Hie", moment("08:42"), moment("08:44").filter(|_| announced_on)),
+            ],
+        };
+        let mut interned = Stations::default();
+        let fed = run_trip(&run.timetable_run(&by_sig), &mut interned);
+        interned.intern(Sighting { name: "København H", ..Sighting::default() });
+        let mut motis = motis_trip("Re 1045", Some(Regional), copy);
+        motis.headsign = headsign.map(str::to_owned);
+        let trips = merge(&interned.list, &Boards::new(), raw(vec![("m", motis)]), vec![fed], false);
+        let [trip] = trips.as_slice() else { panic!("one train: {trips:?}") };
+        assert_eq!(trip.headsign.as_deref(), Some(expected), "{announced_on} {headsign:?}");
     }
 }
 
