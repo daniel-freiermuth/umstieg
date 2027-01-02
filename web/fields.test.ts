@@ -2,6 +2,9 @@ import { describe, expect, test } from "vitest";
 import { parseJson } from "./decode";
 import {
   nextIndex,
+  offered,
+  recalled,
+  remembered,
   type Field,
   type Kind,
   changed,
@@ -420,6 +423,97 @@ describe("picked station", () => {
     test(JSON.stringify(values), () => {
       expect(picked(values, "from")).toEqual(stop);
     });
+});
+
+// Origin: feature — the stations of the last searches offered again (the user's request of 2 Jan 2027); data invented (real names, short ids), as the rules don't depend on what Transitous answers
+describe("remembered stations", () => {
+  const mannheim = { name: "Mannheim Hbf", id: "ma", area: "Mannheim" };
+  const duerkheim = { name: "Bad Dürkheim", id: "duew", area: "Bad Dürkheim" };
+  const altona = { name: "Hamburg-Altona", id: "aa", area: "Hamburg" };
+  const town = { name: "Markaryd", id: "town", area: "Markaryds kommun" };
+  const hamlet = { name: "Markaryd", id: "hamlet", area: "Ödeshögs kommun" };
+
+  test("the last search's come first, each station once", () => {
+    expect(remembered([mannheim, altona], [duerkheim, mannheim])).toEqual([duerkheim, mannheim, altona]);
+    expect(remembered([], [altona, altona])).toEqual([altona]);
+  });
+
+  test("one name in two places is two stations, a new id of one isn't", () => {
+    expect(remembered([town], [hamlet])).toEqual([hamlet, town]);
+    const renumbered = { ...mannheim, id: "ma-2" };
+    expect(remembered([mannheim, altona], [renumbered])).toEqual([renumbered, altona]);
+    const elsewhere = { ...altona, area: "Mannheim" };
+    expect(remembered([mannheim], [elsewhere])).toEqual([elsewhere, mannheim]);
+    // Transitous's two names of 2 Jan 2027 for one id.
+    const hamburg = { name: "Hamburg Hbf", id: "ah", area: "Hamburg" };
+    const sued = { ...hamburg, name: "Hauptbahnhof Süd" };
+    expect(remembered([hamburg, altona], [sued])).toEqual([sued, altona]);
+  });
+
+  // Names and ids real: the link's of 8c732f6 and Transitous's of 2 Jan 2027.
+  const linked = { name: "Mannheim Hbf", id: "de-DELFI_de:08222:2417_G", area: null };
+  const spelled = {
+    name: "MANNHEIM HBF",
+    id: "at-Railway-Current-Reference-Data-2026_de:08222:2417:4:2",
+    area: "Mannheim",
+  };
+
+  test("a new id with another spelling, or a link's without area, is no second station", () => {
+    expect(remembered([{ ...linked, area: "Mannheim" }, altona], [spelled])).toEqual([spelled, altona]);
+    expect(remembered([linked, altona], [spelled])).toEqual([spelled, altona]);
+    expect(remembered([spelled, altona], [linked])).toEqual([linked, altona]);
+    expect(offered([linked], [altona, spelled])).toEqual([{ ...spelled, name: "Mannheim Hbf" }, altona]);
+  });
+
+  test("a station remembered without its area is offered with it", () => {
+    expect(offered([{ ...town, area: null }], [hamlet, town])).toEqual([town, hamlet]);
+  });
+
+  test("a station from a link keeps the area it was remembered with", () => {
+    expect(remembered([altona, mannheim], [{ ...mannheim, area: null }])).toEqual([mannheim, altona]);
+    expect(remembered([altona], [{ ...mannheim, area: null }])).toEqual([{ ...mannheim, area: null }, altona]);
+  });
+
+  test("twelve are kept, the longest unused goes", () => {
+    const many = Array.from({ length: 12 }, (_, i) => ({ name: `Halt ${String(i)}`, id: String(i), area: null }));
+    expect(remembered(many, [mannheim])).toEqual([mannheim, ...many.slice(0, 11)]);
+  });
+
+  test("an empty field offers all but those in the form", () => {
+    expect(recalled([mannheim, duerkheim, altona], " ", ["ma", ""])).toEqual([duerkheim, altona]);
+  });
+
+  test("typing offers those with every word typed, whatever its case and accents", () => {
+    const recent = [mannheim, duerkheim, altona];
+    const names = (text: string): string[] => recalled(recent, text, ["ma"]).map((s) => s.name);
+    expect(names("m")).toEqual(["Mannheim Hbf", "Bad Dürkheim", "Hamburg-Altona"]);
+    expect(names(" hbf  MANN ")).toEqual(["Mannheim Hbf"]);
+    expect(names("durk")).toEqual(["Bad Dürkheim"]);
+    expect(names("dürk")).toEqual(["Bad Dürkheim"]);
+    expect(names("hamburg hbf")).toEqual([]);
+    expect(names("nam")).toEqual([]);
+    const giessen = { name: "Gießen", id: "gi", area: null };
+    expect(recalled([altona, giessen], "giess", [])).toEqual([giessen]);
+  });
+
+  test("they stand before the suggestions, which don't repeat them", () => {
+    expect(offered([altona, mannheim], [duerkheim, { ...mannheim }, town])).toEqual([
+      altona,
+      mannheim,
+      duerkheim,
+      town,
+    ]);
+  });
+
+  test("a remembered one is offered by its name, with the id suggested now", () => {
+    const renumbered = { ...mannheim, id: "ma-2" };
+    expect(offered([mannheim], [altona, renumbered])).toEqual([renumbered, altona]);
+    // As Transitous names Hamburg Hbf when asked for "Mannheim Hbf" (2 Jan 2027).
+    const hamburg = { name: "Hamburg Hbf", id: "ah", area: "Hamburg" };
+    expect(offered([hamburg], [mannheim, { ...hamburg, name: "Hauptbahnhof Süd" }])).toEqual([hamburg, mannheim]);
+    // The very stop remembered, if it is still there, not another listed alike.
+    expect(offered([mannheim], [renumbered, mannheim])).toEqual([mannheim, renumbered]);
+  });
 });
 
 describe("nextIndex", () => {

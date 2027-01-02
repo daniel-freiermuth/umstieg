@@ -71,7 +71,9 @@ Stations are chosen from Transitous's suggestions as one types, each with its
 municipality (a bus stop "Markaryd" lies in Ödeshögs kommun, 200 km from
 Markaryd station): a field shows "✓ found" once its text names one exactly,
 and the search can't start before every station is chosen. The chosen stop
-goes with the search, so it runs from exactly that stop. A departure time
+goes with the search, so it runs from exactly that stop. The twelve stations
+last searched with are offered on entering a field and come first among the
+suggestions; they are kept in the browser, not on the server. A departure time
 ("Leave at or after") stands above the origin; "Arrive by a time instead"
 below the destination moves it there as an arrival time ("Arrive at or
 before"), and back. The time zone is the browser's, filled in next to the

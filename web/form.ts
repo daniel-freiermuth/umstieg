@@ -14,8 +14,11 @@ import {
   initial,
   label,
   nextIndex,
+  offered,
   omitted,
   picked,
+  recalled,
+  remembered,
   sections,
   sentTime,
   stationSearch,
@@ -34,23 +37,43 @@ const element = <K extends keyof HTMLElementTagNameMap>(
 ): HTMLElementTagNameMap[K] => Object.assign(document.createElement(tag), props);
 
 /** Every station suggested so far, by name: typing or choosing a name exactly picks it. */
-const known = new Map<string, string>();
+const known = new Map<string, Suggestion>();
+
+/** The stations of the last searches, kept in this browser. */
+const RECENT = "umstieg.stations";
+function recent(): Suggestion[] {
+  try {
+    return decodeSuggestions(parseJson(localStorage.getItem(RECENT) ?? "[]"), RECENT);
+  } catch {
+    // Storage refused (private windows, policies) or written by another version: none.
+    return [];
+  }
+}
+function remember(used: readonly Suggestion[]): void {
+  try {
+    localStorage.setItem(RECENT, JSON.stringify(remembered(recent(), used)));
+  } catch {
+    // Not remembered.
+  }
+}
 
 async function lookup(q: string): Promise<Suggestion[]> {
   const response = await fetch(`/stops?q=${encodeURIComponent(q)}`);
   if (!response.ok) return [];
   const stops = decodeSuggestions(parseJson(await response.text()), "stops");
-  for (const s of stops) if (!known.has(s.name)) known.set(s.name, s.id);
+  // One from a link is known without its area.
+  for (const s of stops) if ((known.get(s.name)?.id ?? s.id) === s.id) known.set(s.name, s);
   return stops;
 }
 
-const pickedNow = (text: string): Stop | null => {
-  const id = known.get(text);
-  return id === undefined ? null : { name: text, id };
-};
+const pickedNow = (text: string): Suggestion | null => known.get(text) ?? null;
+
+/** The ids of the stations picked in the form, empty where none is. */
+const picks: HTMLInputElement[] = [];
 
 /**
- * A text input suggesting stations from Transitous as one types, each with
+ * A text input offering the stations of the last searches when entered, and
+ * as one types those matching, then Transitous's suggestions, each with
  * where it lies; `typed` runs on every change with the station the text
  * names exactly, if any, `chosen` with one chosen from the list. The list
  * stays while the text names one exactly: "Markaryd" is a bus stop in
@@ -72,26 +95,31 @@ function stationText(
   input.setAttribute("aria-controls", list.id);
   input.setAttribute("aria-expanded", "false");
   let shown: Suggestion[] = [];
+  /** Transitous's last answer, shown until the next while typing on. */
+  let answered: Suggestion[] = [];
   let active = -1;
   const highlight = (i: number): void => {
     active = i;
+    list.children[i]?.scrollIntoView({ block: "nearest" });
     [...list.children].forEach((li, k) => li.classList.toggle("active", k === i));
     if (i < 0) input.removeAttribute("aria-activedescendant");
     else input.setAttribute("aria-activedescendant", `${list.id}-${String(i)}`);
   };
   const open = (yes: boolean): void => {
     list.hidden = !yes;
+    if (!yes) answered = [];
     input.setAttribute("aria-expanded", String(yes));
     highlight(-1);
   };
   const choose = (s: Suggestion): void => {
     // The one chosen, also where another stop has the same name.
-    known.set(s.name, s.id);
+    known.set(s.name, s);
     input.value = s.name;
     open(false);
-    chosen({ name: s.name, id: s.id });
+    chosen(s);
   };
   const show = (stops: Suggestion[]): void => {
+    const highlighted = shown[active]?.id;
     shown = stops;
     list.replaceChildren(
       ...stops.map((s, i) => {
@@ -99,18 +127,40 @@ function stationText(
         li.setAttribute("role", "option");
         li.append(element("span", { className: "name", textContent: s.name }));
         if (s.area !== null) li.append(element("span", { className: "area", textContent: s.area }));
-        // Before the input loses focus, which closes the list.
-        li.addEventListener("pointerdown", (e) => {
-          e.preventDefault();
-          choose(s);
+        // Not on click: an answer coming in meanwhile replaces the row pressed.
+        // A touch scrolling the list presses no mouse button, a tap does.
+        li.addEventListener("mousedown", (e) => {
+          if (e.button === 0) choose(s);
         });
         return li;
       }),
     );
     open(stops.length > 0 && document.activeElement === input);
+    // An answer coming in keeps the one highlighted.
+    highlight(stops.findIndex((s) => s.id === highlighted));
   };
+  // The input keeps the focus, whose loss closes the list, also while scrolling the list.
+  list.addEventListener("mousedown", (e) => {
+    e.preventDefault();
+  });
+  const offer = (text: string): void => {
+    const taken = picks.map((p) => p.value);
+    show(offered(recalled(recent(), text, taken), answered));
+  };
+  /** The remembered stations, if nothing is listed: over a picked one all others, to change it. */
+  const recall = (): void => {
+    if (list.hidden) offer(pickedNow(input.value) === null ? input.value : "");
+  };
+  input.addEventListener("focus", recall);
+  input.addEventListener("click", recall);
   input.addEventListener("keydown", (e) => {
-    if (list.hidden) return;
+    if (list.hidden) {
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        recall();
+      }
+      return;
+    }
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       highlight(nextIndex(active, shown.length, e.key === "ArrowDown" ? 1 : -1));
@@ -130,17 +180,17 @@ function stationText(
     typed(pickedNow(input.value));
     clearTimeout(timer);
     const q = stationSearch(input.value);
-    if (q === null) {
-      open(false);
-      return;
-    }
+    if (q === null) answered = [];
+    offer(input.value);
+    if (q === null) return;
     timer = setTimeout(() => {
       void lookup(q).then((stops) => {
         // Only if the text is still what was asked about.
         if (stationSearch(input.value) !== q) return;
         // The text may name a suggestion exactly by now.
         typed(pickedNow(input.value));
-        show(stops);
+        answered = stops;
+        offer(input.value);
       });
     }, 250);
   });
@@ -160,6 +210,7 @@ interface StationField {
 function stationField(f: Field, id: string): StationField {
   const box = element("div", { className: "station" });
   const stationId = hidden(`${f.name}_id`);
+  picks.push(stationId);
   const status = element("div", { className: "status" });
   const show = (stop: Stop | null): void => {
     stationId.value = stop?.id ?? "";
@@ -172,7 +223,7 @@ function stationField(f: Field, id: string): StationField {
   Object.assign(input, { name: f.name, required: true, placeholder: "Station" });
   box.append(input, list, stationId, status);
   const stop = picked(SPEC.values, f.name);
-  if (stop !== null) known.set(stop.name, stop.id);
+  if (stop !== null) known.set(stop.name, { ...stop, area: null });
   input.value = stop?.name ?? given(SPEC.values, f.name)?.trim() ?? "";
   show(stop);
   // A name without its id (an older link): picked if Transitous suggests exactly it.
@@ -276,6 +327,9 @@ if (fromField !== undefined && toField !== undefined) {
     to.refresh();
   });
   trip.append(row(fromField, from.box, "f-from", false), swap, row(toField, to.box, "f-to", false));
+  form.addEventListener("submit", () => {
+    remember([from, to].flatMap(({ input }) => pickedNow(input.value) ?? []));
+  });
 }
 // A departure time stands above the origin, an arrival time below the
 // destination; the other end offers to move it there.

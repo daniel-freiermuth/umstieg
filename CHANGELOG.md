@@ -4,6 +4,23 @@ What changed and why, newest first. How things work now is in
 [ARCHITECTURE.md](ARCHITECTURE.md); this file keeps what they replaced and
 what that cost. Numbers are as measured at the time.
 
+## Unreleased: the form remembers the stations searched with
+
+January 2027.
+
+### Before
+
+- Every new search meant typing both stations again, at least three letters
+  each, and waiting for Transitous's suggestions, also between the same few.
+
+### Now
+
+- Entering a station field offers the twelve stations last searched with,
+  without the one in the other field: after a search the same two are first.
+- Typing filters them from the first letter, at once; Transitous's suggestions
+  follow below.
+- They are kept in the browser (`localStorage`), not on the server.
+
 ## Unreleased: links outlive Transitous's stop ids
 
 January 2027.

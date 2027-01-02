@@ -248,6 +248,56 @@ const decodeSuggestion: Decoder<Suggestion> = (v, path) => {
 /** The server's suggestions for a station input. */
 export const decodeSuggestions: Decoder<Suggestion[]> = array(decodeSuggestion);
 
+/** Stations remembered: about ten to offer, besides the two in the form. */
+const REMEMBERED = 12;
+
+/** Upper case, which spells out ß, without accents: "Gießen" → "GIESSEN", "Dürkheim" → "DURKHEIM". */
+const plain = (s: string): string => s.normalize("NFD").replace(/\p{M}/gu, "").toUpperCase();
+
+/**
+ * Whether two are one station to the user. Transitous may give it a new id, and
+ * another spelling with it ("Mannheim Hbf", "MANNHEIM HBF"); one from a link
+ * has no area to tell.
+ */
+const same = (a: Suggestion, b: Suggestion): boolean =>
+  a.id === b.id || (plain(a.name) === plain(b.name) && (a.area === b.area || a.area === null || b.area === null));
+
+/**
+ * The stations to remember, last used first, after a search with `used`. One
+ * from a link comes without its area: the remembered one is kept.
+ */
+export function remembered(recent: readonly Suggestion[], used: readonly Suggestion[]): Suggestion[] {
+  const all = [
+    ...used.map((s) => ({ ...s, area: s.area ?? recent.find((r) => r.id === s.id)?.area ?? null })),
+    ...recent,
+  ];
+  return all.filter((s, i) => all.findIndex((other) => same(other, s)) === i).slice(0, REMEMBERED);
+}
+
+/**
+ * The remembered stations to offer for `text`: those with each of its words
+ * in the name, or for an empty field all but the ones in the form (`taken`, ids).
+ */
+export function recalled(recent: readonly Suggestion[], text: string, taken: readonly string[]): Suggestion[] {
+  const words = plain(text).trim();
+  if (words === "") return recent.filter((s) => !taken.includes(s.id));
+  return recent.filter((s) => words.split(" ").every((w) => plain(s.name).includes(w)));
+}
+
+/**
+ * The list under a station input: the remembered stations, then the other
+ * suggested ones. A remembered one keeps its name (Transitous names Hamburg Hbf
+ * "Hauptbahnhof Süd" when asked for "Mannheim Hbf") but takes the id and area
+ * suggested now.
+ */
+export function offered(recent: readonly Suggestion[], suggested: readonly Suggestion[]): Suggestion[] {
+  const first = recent.map((r) => {
+    const now = suggested.find((s) => s.id === r.id) ?? suggested.find((s) => same(s, r));
+    return { ...r, ...now, name: r.name };
+  });
+  return [...first, ...suggested.filter((s) => !first.some((r) => r.id === s.id))];
+}
+
 /**
  * The suggestion highlighted after moving `by` (±1) from `current` among
  * `count`, wrapping around; -1 (none) before the first move.
